@@ -1,0 +1,6 @@
+@Sds.Api_HostAddress = http://localhost:5174
+
+GET {{Sds.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

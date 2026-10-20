@@ -1,2 +1,11 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Sds.Api/Sds.Api.csproj" />
+    <Project Path="src/Sds.Application/Sds.Application.csproj" />
+    <Project Path="src/Sds.Core/Sds.Core.csproj" />
+    <Project Path="src/Sds.DataAccess/Sds.DataAccess.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sds.Core.Tests/Sds.Core.Tests.csproj" />
+  </Folder>
 </Solution>
