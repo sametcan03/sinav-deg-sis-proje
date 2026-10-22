@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Sds.Application.Abstractions;
+using Sds.DataAccess.Repositories;
 
 namespace Sds.DataAccess;
 
@@ -14,6 +16,9 @@ public static class DependencyInjection
                 .UseSnakeCaseNamingConvention()
                 .ConfigureWarnings(w => w.Ignore(
                     CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
+
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IAuditLogWriter, AuditLogWriter>();
 
         return services;
     }
