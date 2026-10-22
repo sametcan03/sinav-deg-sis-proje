@@ -21,6 +21,9 @@ public class Exam : BaseEntity, ISoftDeletable
     public bool DistributePointsDynamically { get; set; } = true;
     public bool AllowMultipleCorrectOptions { get; set; }
 
+    public Guid? OpticalTemplateId { get; set; }
+    public OpticalTemplate? OpticalTemplate { get; set; }
+
     public Guid CreatedByUserId { get; set; }
     public User CreatedByUser { get; set; } = null!;
 
@@ -33,4 +36,9 @@ public class Exam : BaseEntity, ISoftDeletable
     public bool IsDeleted { get; set; }
     public DateTime? DeletedAt { get; set; }
     public Guid? DeletedByUserId { get; set; }
+
+    public ICollection<ExamFile> Files { get; set; } = new List<ExamFile>();
+    public ICollection<ExamQuestion> Questions { get; set; } = new List<ExamQuestion>();
+    public ICollection<AnswerKey> AnswerKeys { get; set; } = new List<AnswerKey>();
+    public ICollection<ExamResult> Results { get; set; } = new List<ExamResult>();
 }

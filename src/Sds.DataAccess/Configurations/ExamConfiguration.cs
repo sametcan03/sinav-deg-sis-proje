@@ -24,6 +24,11 @@ public class ExamConfiguration : IEntityTypeConfiguration<Exam>
             .HasForeignKey(e => e.CourseId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder.HasOne(e => e.OpticalTemplate)
+            .WithMany()
+            .HasForeignKey(e => e.OpticalTemplateId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(e => e.CreatedByUser)
             .WithMany()
             .HasForeignKey(e => e.CreatedByUserId)
