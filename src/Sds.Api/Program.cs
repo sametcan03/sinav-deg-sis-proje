@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Sds.Api.OpenApi;
 using Sds.Api.Security;
 using Sds.Application;
 using Sds.Core.Enums;
@@ -80,6 +81,7 @@ builder.Services.AddRateLimiter(o =>
 });
 
 builder.Services.AddControllers();
+builder.Services.AddOpenApi(o => o.AddDocumentTransformer<BearerSecurityTransformer>());
 
 var app = builder.Build();
 
@@ -91,9 +93,16 @@ await DbSeeder.SeedAdminAsync(
 if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 
+if (app.Environment.IsDevelopment())
+    app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "SDS API v1"));
+
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi().AllowAnonymous();
+}
 app.Run();
