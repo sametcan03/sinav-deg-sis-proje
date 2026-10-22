@@ -18,5 +18,15 @@ public class CourseConfiguration : IEntityTypeConfiguration<Course>
         builder.Property(c => c.Term).HasConversion<string>().HasMaxLength(20);
 
         builder.HasIndex(c => new { c.Code, c.AcademicYear, c.Term }).IsUnique();
+
+        builder.HasOne(c => c.Department)
+            .WithMany()
+            .HasForeignKey(c => c.DepartmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(c => c.DeletedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

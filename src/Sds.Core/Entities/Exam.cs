@@ -3,10 +3,13 @@ using Sds.Core.Enums;
 
 namespace Sds.Core.Entities;
 
-public class Exam : BaseEntity
+public class Exam : BaseEntity, ISoftDeletable
 {
     public Guid CourseId { get; set; }
     public Course Course { get; set; } = null!;
+
+    public string Name { get; set; } = string.Empty;
+    public DateOnly ExamDate { get; set; }
 
     public ExamType Type { get; set; }
     public ExamFormat Format { get; set; }
@@ -20,4 +23,14 @@ public class Exam : BaseEntity
 
     public Guid CreatedByUserId { get; set; }
     public User CreatedByUser { get; set; } = null!;
+
+    public DateTime? LockedAt { get; set; }
+    public Guid? LockedByUserId { get; set; }
+
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReference { get; set; }
+
+    public bool IsDeleted { get; set; }
+    public DateTime? DeletedAt { get; set; }
+    public Guid? DeletedByUserId { get; set; }
 }
