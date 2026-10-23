@@ -4,8 +4,10 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Sds.Api.OpenApi;
+using Sds.Api.Errors;
 using Sds.Api.Security;
 using Sds.Application;
+using Sds.Application.Abstractions;
 using Sds.Core.Enums;
 using Sds.DataAccess;
 using Sds.DataAccess.Seeding;
@@ -81,6 +83,10 @@ builder.Services.AddRateLimiter(o =>
 });
 
 builder.Services.AddControllers();
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer<BearerSecurityTransformer>());
 
 var app = builder.Build();
@@ -89,6 +95,8 @@ await DbSeeder.SeedAdminAsync(
     app.Services,
     app.Configuration["Seed:AdminEmail"],
     app.Configuration["Seed:AdminPassword"]);
+
+app.UseExceptionHandler();
 
 if (!app.Environment.IsDevelopment())
     app.UseHttpsRedirection();

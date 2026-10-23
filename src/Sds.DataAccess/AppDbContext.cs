@@ -1,9 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Sds.Application.Abstractions;
 using Sds.Core.Entities;
 
 namespace Sds.DataAccess;
 
-public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options)
+public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(options), IAppDbContext
 {
     public DbSet<Faculty> Faculties => Set<Faculty>();
     public DbSet<Department> Departments => Set<Department>();
