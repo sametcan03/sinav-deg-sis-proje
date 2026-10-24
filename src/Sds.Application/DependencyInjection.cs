@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Sds.Application.Auth;
+using Sds.Application.Courses;
 using Sds.Application.Organization;
+using Sds.Application.Users;
 
 namespace Sds.Application;
 
@@ -11,6 +13,8 @@ public static class DependencyInjection
         services.AddScoped<AuthService>();
         services.AddScoped<FacultyService>();
         services.AddScoped<DepartmentService>();
+        services.AddScoped<UserService>();
+        services.AddScoped<CourseService>();
         return services;
     }
 }
