@@ -1,0 +1,71 @@
+using Microsoft.AspNetCore.Mvc;
+using Sds.Application.Grading;
+using Sds.Core.Enums;
+
+namespace Sds.Api.Controllers;
+
+/// <summary>
+/// Sınavın cevap anahtarı, optik verisi ve sonuçları. Okuma: sınavı görebilen herkes.
+/// Değişiklik: Admin ya da derse atanmış öğretim üyesi (servis katmanında kontrol edilir).
+/// </summary>
+[ApiController]
+[Route("api/exams/{examId:guid}")]
+public class ExamGradingController(
+    AnswerKeyService answerKeys, OpticalImportService opticalImport, ResultService results) : ControllerBase
+{
+    // ---------- Cevap anahtarı ----------
+
+    [HttpGet("answer-keys")]
+    public async Task<ActionResult<List<AnswerKeyDto>>> ListAnswerKeys(Guid examId, CancellationToken ct) =>
+        await answerKeys.ListAsync(examId, ct);
+
+    [HttpPut("answer-keys/{booklet}")]
+    public async Task<ActionResult<AnswerKeyDto>> SetAnswerKey(
+        Guid examId, string booklet, AnswerKeyRequest request, CancellationToken ct) =>
+        await answerKeys.SetAsync(examId, booklet, request, ct);
+
+    [HttpDelete("answer-keys/{booklet}")]
+    public async Task<IActionResult> DeleteAnswerKey(Guid examId, string booklet, CancellationToken ct)
+    {
+        await answerKeys.DeleteAsync(examId, booklet, ct);
+        return NoContent();
+    }
+
+    // ---------- Optik veri ----------
+
+    /// <summary>Optik okuyucu dosyasını yükler (multipart, alan adı "file"), öğrencileri eşleştirir ve puanlar.</summary>
+    [HttpPost("optical-file")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(OpticalImportService.MaxFileBytes + 64 * 1024)]
+    public async Task<ActionResult<OpticalImportResultDto>> UploadOpticalFile(
+        Guid examId, IFormFile file, CancellationToken ct)
+    {
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, ct);
+        return await opticalImport.ImportAsync(examId, file.FileName, file.ContentType, buffer.ToArray(), ct);
+    }
+
+    [HttpGet("optical-records")]
+    public async Task<ActionResult<List<OpticalRecordDto>>> ListOpticalRecords(
+        Guid examId, [FromQuery] MatchStatus? status, CancellationToken ct) =>
+        await results.ListRecordsAsync(examId, status, ct);
+
+    [HttpPut("optical-records/{recordId:guid}")]
+    public async Task<ActionResult<OpticalRecordDto>> MatchOpticalRecord(
+        Guid examId, Guid recordId, OpticalRecordMatchRequest request, CancellationToken ct) =>
+        await results.MatchRecordAsync(examId, recordId, request, ct);
+
+    // ---------- Sonuçlar ----------
+
+    [HttpPost("grade")]
+    public async Task<ActionResult<GradingSummaryDto>> Grade(Guid examId, CancellationToken ct) =>
+        await results.RegradeAsync(examId, ct);
+
+    [HttpGet("results")]
+    public async Task<ActionResult<List<ExamResultDto>>> ListResults(Guid examId, CancellationToken ct) =>
+        await results.ListAsync(examId, ct);
+
+    [HttpGet("results/{resultId:guid}")]
+    public async Task<ActionResult<ExamResultDetailDto>> GetResult(Guid examId, Guid resultId, CancellationToken ct) =>
+        await results.GetAsync(examId, resultId, ct);
+}

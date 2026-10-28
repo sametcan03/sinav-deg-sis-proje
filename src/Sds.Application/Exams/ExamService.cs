@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Sds.Application.Abstractions;
 using Sds.Application.Common;
 using Sds.Application.Courses;
+using Sds.Application.Grading;
 using Sds.Core.Entities;
 using Sds.Core.Enums;
 
@@ -11,7 +12,8 @@ namespace Sds.Application.Exams;
 /// Sınav yönetimi. Okuma ders kapsamına tabidir; değişiklik yalnızca Admin ve derse atanmış öğretim üyesine açıktır.
 /// Durum akışı: Taslak → Tamamlandı → Kilitli → Arşiv. Sınav ve soruları yalnızca Taslak durumunda düzenlenir.
 /// </summary>
-public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope scope)
+public class ExamService(
+    IAppDbContext db, ICurrentUser currentUser, CourseScope scope, ExamAccess access, GradingService grading)
 {
     // exam_questions.max_points: numeric(8,4)
     private const int PointDecimals = 4;
@@ -20,7 +22,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
 
     public async Task<List<ExamDto>> ListAsync(Guid? courseId, CancellationToken ct)
     {
-        var query = await VisibleExamsAsync(ct);
+        var query = await access.VisibleExamsAsync(ct);
         if (courseId is { } cid)
             query = query.Where(e => e.CourseId == cid);
 
@@ -29,7 +31,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
 
     public async Task<ExamDto> GetAsync(Guid id, CancellationToken ct)
     {
-        var query = await VisibleExamsAsync(ct);
+        var query = await access.VisibleExamsAsync(ct);
         var dtos = await ToDtosAsync(query.Where(e => e.Id == id), withQuestions: true, ct);
         // Görülemeyen sınav ile olmayan sınav aynı cevabı verir: varlığı sızdırılmaz.
         return dtos.FirstOrDefault() ?? throw new NotFoundException("Sınav bulunamadı.");
@@ -64,7 +66,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
 
     public async Task<ExamDto> UpdateAsync(Guid id, ExamRequest request, CancellationToken ct)
     {
-        var exam = await GetManageableAsync(id, ct);
+        var exam = await access.GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavlar düzenlenebilir.");
         await ValidateAsync(request, exam.OpticalTemplateId, ct);
 
@@ -79,7 +81,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
     /// <summary>Soru listesini bütün olarak kaydeder (1..QuestionCount, her numara bir kez).</summary>
     public async Task<ExamDto> SetQuestionsAsync(Guid id, ExamQuestionsRequest request, CancellationToken ct)
     {
-        var exam = await GetManageableAsync(id, ct);
+        var exam = await access.GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavların soruları düzenlenebilir.");
 
         var items = request.Questions;
@@ -122,7 +124,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
     /// <summary>Soft delete: yalnızca taslak sınav silinebilir.</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
-        var exam = await GetManageableAsync(id, ct);
+        var exam = await access.GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavlar silinebilir.");
 
         exam.IsDeleted = true;
@@ -136,7 +138,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
     /// <summary>Taslak → Tamamlandı. Sorular eksiksiz ve puan toplamı tutarlı olmalı.</summary>
     public async Task<ExamDto> CompleteAsync(Guid id, CancellationToken ct)
     {
-        var exam = await GetManageableAsync(id, ct);
+        var exam = await access.GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınav tamamlanabilir.");
 
         var stats = await QuestionStatsAsync([id], ct);
@@ -146,13 +148,17 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
 
         exam.Status = ExamStatus.Completed;
         await db.SaveChangesAsync(ct);
+
+        // Taslakta sorular değişmiş olabilir; yüklenmiş optik veri varsa sonuçlar yeniden hesaplanır.
+        if (await db.OpticalRecords.AnyAsync(r => r.ExamId == id, ct))
+            await grading.GradeAsync(exam, ct);
         return await LoadAsync(id, ct);
     }
 
     /// <summary>Tamamlandı → Taslak (düzeltme için).</summary>
     public async Task<ExamDto> ReopenAsync(Guid id, CancellationToken ct)
     {
-        var exam = await GetManageableAsync(id, ct);
+        var exam = await access.GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Completed, "Yalnızca tamamlanmış sınav taslağa döndürülebilir.");
 
         exam.Status = ExamStatus.Draft;
@@ -163,7 +169,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
     /// <summary>Tamamlandı → Kilitli. Kilitli sınavda hiçbir değişiklik yapılamaz.</summary>
     public async Task<ExamDto> LockAsync(Guid id, CancellationToken ct)
     {
-        var exam = await GetManageableAsync(id, ct);
+        var exam = await access.GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Completed, "Yalnızca tamamlanmış sınav kilitlenebilir.");
 
         exam.Status = ExamStatus.Locked;
@@ -177,7 +183,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
     public async Task<ExamDto> UnlockAsync(Guid id, CancellationToken ct)
     {
         currentUser.EnsureAdmin();
-        var exam = await GetManageableAsync(id, ct);
+        var exam = await access.GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Locked, "Yalnızca kilitli sınavın kilidi açılabilir.");
 
         exam.Status = ExamStatus.Completed;
@@ -191,7 +197,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
     public async Task<ExamDto> ArchiveAsync(Guid id, ArchiveExamRequest request, CancellationToken ct)
     {
         currentUser.EnsureAdmin();
-        var exam = await GetManageableAsync(id, ct);
+        var exam = await access.GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Locked, "Yalnızca kilitli sınav arşivlenebilir.");
 
         exam.Status = ExamStatus.Archived;
@@ -202,27 +208,6 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
     }
 
     // ---------- Yardımcılar ----------
-
-    private async Task<IQueryable<Exam>> VisibleExamsAsync(CancellationToken ct)
-    {
-        var visibleCourses = await scope.VisibleCoursesAsync(ct);
-        return db.Exams.AsNoTracking().Where(e => visibleCourses.Any(c => c.Id == e.CourseId));
-    }
-
-    /// <summary>Görünür değilse 404, görünür ama yönetilemiyorsa 403.</summary>
-    private async Task<Exam> GetManageableAsync(Guid id, CancellationToken ct)
-    {
-        // Kapsam sorgusu AsNoTracking; aynı sorguya katılırsa sınav da izlenmez ve değişiklikler kaydedilmez.
-        // Bu yüzden sınav ayrı (izlenen) sorguyla yüklenir, görünürlük ayrıca kontrol edilir.
-        var exam = await db.Exams.FirstOrDefaultAsync(e => e.Id == id, ct);
-        var visibleCourses = await scope.VisibleCoursesAsync(ct);
-        if (exam is null || !await visibleCourses.AnyAsync(c => c.Id == exam.CourseId, ct))
-            throw new NotFoundException("Sınav bulunamadı.");
-
-        if (!await scope.CanManageAsync(exam.CourseId, ct))
-            throw new ForbiddenException("Bu sınavı yalnızca derse atanmış öğretim üyesi değiştirebilir.");
-        return exam;
-    }
 
     private static void EnsureStatus(Exam exam, ExamStatus expected, string message)
     {

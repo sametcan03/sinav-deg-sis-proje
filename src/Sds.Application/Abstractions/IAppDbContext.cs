@@ -13,6 +13,18 @@ public interface IAppDbContext
     DbSet<Exam> Exams { get; }
     DbSet<ExamQuestion> ExamQuestions { get; }
     DbSet<OpticalTemplate> OpticalTemplates { get; }
+    DbSet<AnswerKey> AnswerKeys { get; }
+    DbSet<AnswerKeyItem> AnswerKeyItems { get; }
+    DbSet<BookletQuestionMap> BookletQuestionMaps { get; }
+    DbSet<ExamFile> ExamFiles { get; }
+    DbSet<ExamFileContent> ExamFileContents { get; }
+    DbSet<OpticalRecord> OpticalRecords { get; }
+    DbSet<Student> Students { get; }
+    DbSet<ExamResult> ExamResults { get; }
+    DbSet<ExamAnswer> ExamAnswers { get; }
+    DbSet<ScoreAdjustment> ScoreAdjustments { get; }
+    DbSet<LearningOutcome> LearningOutcomes { get; }
+    DbSet<QuestionOutcome> QuestionOutcomes { get; }
     DbSet<AuditLog> AuditLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
