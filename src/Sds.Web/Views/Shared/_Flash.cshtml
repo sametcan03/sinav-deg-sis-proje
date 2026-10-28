@@ -11,7 +11,7 @@
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
     </div>
 }
-@if (!ViewData.ModelState.IsValid)
+@if (!ViewData.ModelState.IsValid && ViewData["InlineErrors"] is not true)
 {
     <div class="alert alert-danger" role="alert" data-flash="Error">
         <i class="bi bi-exclamation-triangle me-2"></i>Lütfen formdaki hataları düzeltin.
