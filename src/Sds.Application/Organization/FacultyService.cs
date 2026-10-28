@@ -5,7 +5,7 @@ using Sds.Core.Entities;
 
 namespace Sds.Application.Organization;
 
-public class FacultyService(IAppDbContext db)
+public class FacultyService(IAppDbContext db, ICurrentUser currentUser)
 {
     public async Task<List<FacultyDto>> ListAsync(CancellationToken ct) =>
         await db.Faculties.AsNoTracking()
@@ -15,6 +15,8 @@ public class FacultyService(IAppDbContext db)
 
     public async Task<FacultyDto> CreateAsync(FacultyRequest request, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var name = request.Name.Trim();
         if (await db.Faculties.AnyAsync(f => f.Name == name, ct))
             throw new ConflictException("Bu isimde bir fakülte zaten var.");
@@ -27,6 +29,8 @@ public class FacultyService(IAppDbContext db)
 
     public async Task<FacultyDto> UpdateAsync(Guid id, FacultyRequest request, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Id == id, ct)
             ?? throw new NotFoundException("Fakülte bulunamadı.");
 
@@ -41,6 +45,8 @@ public class FacultyService(IAppDbContext db)
 
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Id == id, ct)
             ?? throw new NotFoundException("Fakülte bulunamadı.");
 

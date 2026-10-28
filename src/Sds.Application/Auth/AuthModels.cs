@@ -24,6 +24,8 @@ public record UserInfo(Guid Id, string Email, string FullName, string[] Roles);
 
 public record LoginResponse(string AccessToken, DateTime ExpiresAt, bool MustChangePassword, UserInfo User);
 
+public record MeResponse(Guid Id, string? Email, string? Name, string[] Roles, bool MustChangePassword);
+
 public enum LoginStatus { Success, InvalidCredentials, LockedOut }
 
 public record LoginOutcome(LoginStatus Status, LoginResponse? Response = null);

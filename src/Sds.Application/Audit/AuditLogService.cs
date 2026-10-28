@@ -3,14 +3,17 @@ using Microsoft.EntityFrameworkCore;
 using Sds.Application.Abstractions;
 using Sds.Application.Common;
 using Sds.Core.Entities;
+using Sds.Core.Enums;
 
 namespace Sds.Application.Audit;
 
 /// <summary>Denetim kayıtlarını yalnızca okur. Yazma/değiştirme/silme yolu bilerek yoktur.</summary>
-public class AuditLogService(IAppDbContext db)
+public class AuditLogService(IAppDbContext db, ICurrentUser currentUser)
 {
     public async Task<PagedResult<AuditLogDto>> ListAsync(AuditLogQuery filter, CancellationToken ct)
     {
+        currentUser.EnsureAnyRole(UserRoles.Admin | UserRoles.Rector | UserRoles.Dean);
+
         var page = Math.Clamp(filter.Page, 1, 1_000_000);
         var size = Math.Clamp(filter.PageSize, 1, 100);
 
@@ -58,6 +61,8 @@ public class AuditLogService(IAppDbContext db)
 
     public async Task<AuditLogDto> GetAsync(long id, CancellationToken ct)
     {
+        currentUser.EnsureAnyRole(UserRoles.Admin | UserRoles.Rector | UserRoles.Dean);
+
         var row = await db.AuditLogs.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Kayıt bulunamadı.");
         return Map(row);

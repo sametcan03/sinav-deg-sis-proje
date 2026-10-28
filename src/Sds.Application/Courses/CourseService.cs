@@ -24,10 +24,12 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
         return dtos.FirstOrDefault() ?? throw new NotFoundException("Ders bulunamadı.");
     }
 
-    // ---------- Yönetim (yalnızca Admin, controller'da korunur) ----------
+    // ---------- Yönetim (yalnızca Admin; controller politikasına ek olarak burada da kontrol edilir) ----------
 
     public async Task<CourseDto> CreateAsync(CourseRequest request, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == request.DepartmentId, ct)
             ?? throw new BadRequestException("Bölüm bulunamadı.");
 
@@ -50,6 +52,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<CourseDto> UpdateAsync(Guid id, CourseRequest request, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException("Ders bulunamadı.");
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == request.DepartmentId, ct)
@@ -71,6 +75,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
     /// <summary>Soft delete: satır durur, sorgulardan gizlenir, audit'e "Delete" yazılır.</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException("Ders bulunamadı.");
 
@@ -82,6 +88,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<CourseDto> AddInstructorAsync(Guid courseId, Guid userId, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         if (!await db.Courses.AnyAsync(c => c.Id == courseId, ct))
             throw new NotFoundException("Ders bulunamadı.");
 
@@ -100,6 +108,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<CourseDto> RemoveInstructorAsync(Guid courseId, Guid userId, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var link = await db.CourseInstructors
             .FirstOrDefaultAsync(ci => ci.CourseId == courseId && ci.UserId == userId, ct)
             ?? throw new NotFoundException("Atama bulunamadı.");

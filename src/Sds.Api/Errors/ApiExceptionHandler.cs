@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using Sds.Application.Common;
 
 namespace Sds.Api.Errors;
@@ -17,10 +15,6 @@ internal sealed class ApiExceptionHandler(
         var (status, title) = exception switch
         {
             AppException app => (app.StatusCode, app.Message),
-            DbUpdateException { InnerException: PostgresException { SqlState: "23505" } } =>
-                (StatusCodes.Status409Conflict, "Bu değer zaten kayıtlı."),
-            DbUpdateException { InnerException: PostgresException { SqlState: "23503" } } =>
-                (StatusCodes.Status409Conflict, "Kayıt başka kayıtlarla ilişkili olduğu için işlem yapılamadı."),
             _ => (StatusCodes.Status500InternalServerError, "Beklenmeyen bir hata oluştu.")
         };
 
