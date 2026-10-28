@@ -42,6 +42,12 @@ dotnet run --project src/Sds.Api   # API (isteğe bağlı), Swagger: http://loca
 Web ve API aynı user-secrets'ı kullanır; ayarları bir kez girmeniz yeterlidir. İlk girişte seed ile verilen
 yönetici hesabının geçici şifresini değiştirmeniz istenir.
 
+### Kurum kimliği
+
+Giriş ekranındaki logo, kurum adı ve e-posta örneği `src/Sds.Web/appsettings.json` içindeki `Branding`
+bölümünden okunur. Logoyu değiştirmek için dosyayı `src/Sds.Web/wwwroot/img/logo.png` olarak koyun
+(kare, en az 256 px önerilir).
+
 ### Yapay zeka
 
 Soru–kazanım eşleştirmesi ve rapor yorumu için kullanılır; kapalıyken de sistem çalışır
