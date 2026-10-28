@@ -149,8 +149,3 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
         return reader.ReadToEnd();
     }
 }
-
-internal static class StringExtensions
-{
-    public static string Truncate(this string value, int max) => value.Length <= max ? value : value[..max];
-}
