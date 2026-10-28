@@ -14,6 +14,7 @@ public class ExamQuestionConfiguration : IEntityTypeConfiguration<ExamQuestion>
 
         builder.Property(q => q.MaxPoints).HasPrecision(8, 4);
         builder.Property(q => q.Text).HasColumnType("text");
+        builder.Property(q => q.Topic).HasMaxLength(200);
 
         builder.HasIndex(q => new { q.ExamId, q.Number }).IsUnique();
 

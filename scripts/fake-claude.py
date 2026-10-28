@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""
+Test için sahte Claude Messages API sunucusu (gerçek API anahtarı gerektirmez).
+
+Kullanım: python3 scripts/fake-claude.py <port> <istek-kayit-dosyasi>
+API'yi şu ayarlarla başlatın:
+  Ai__Provider=Claude Ai__Claude__ApiKey=test Ai__Claude__BaseUrl=http://localhost:<port>
+
+- Soru–kazanım eşleştirme isteğinde: i. soru -> ÖÇ((i-1) mod k + 1), konu "Konu i".
+- Rapor yorumu isteğinde: sabit bir Türkçe yorum döner.
+Her istek gövdesi kayıt dosyasına bir satır JSON olarak eklenir (testler buradan doğrular).
+"""
+import json
+import re
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+PORT, LOG = int(sys.argv[1]), sys.argv[2]
+
+
+def user_text(body):
+    content = body["messages"][0]["content"]
+    if isinstance(content, str):
+        return content
+    return "\n".join(b.get("text", "") for b in content if b.get("type") == "text")
+
+
+def mapping_answer(text):
+    count = int(re.search(r"soru sayısı: (\d+)", text).group(1))
+    codes = re.findall(r"^- (ÖÇ\d+):", text, re.M)
+    questions = []
+    for i in range(1, count + 1):
+        code = codes[(i - 1) % len(codes)]
+        questions.append({
+            "number": i, "text": f"Soru {i} metni", "topic": f"Konu {i}",
+            "outcomes": [{"code": code, "confidence": 0.9, "rationale": f"Soru {i}, {code} kazanımını ölçüyor."}],
+        })
+    return json.dumps({"questions": questions}, ensure_ascii=False)
+
+
+def analysis_answer(text):
+    return json.dumps({
+        "summary": "Sınav genelinde başarı orta düzeyde.",
+        "findings": [{"title": "ÖÇ2 eksik", "detail": "Öğrencilerin çoğu ÖÇ2 sorularını yanlış yapmış.",
+                      "outcomeCodes": ["ÖÇ2"], "questionNumbers": [2]}],
+        "recommendations": ["ÖÇ2 konuları tekrar edilmeli."],
+    }, ensure_ascii=False)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        with open(LOG, "a", encoding="utf-8") as log:
+            log.write(json.dumps({"path": self.path, "beta": self.headers.get("anthropic-beta"), "body": body},
+                                 ensure_ascii=False) + "\n")
+        text = user_text(body)
+        answer = mapping_answer(text) if "eşleştiriyorsun" in body.get("system", "") else analysis_answer(text)
+        reply = {
+            "id": "msg_test", "type": "message", "role": "assistant", "model": body["model"],
+            "content": [{"type": "text", "text": answer}],
+            "stop_reason": "end_turn", "stop_sequence": None,
+            "usage": {"input_tokens": 100, "output_tokens": 100},
+        }
+        data = json.dumps(reply, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

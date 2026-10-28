@@ -4,6 +4,7 @@ using Sds.Application.Auth;
 using Sds.Application.Courses;
 using Sds.Application.Exams;
 using Sds.Application.Grading;
+using Sds.Application.Mapping;
 using Sds.Application.OpticalTemplates;
 using Sds.Application.Outcomes;
 using Sds.Application.Organization;
@@ -28,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<OpticalImportService>();
         services.AddScoped<ResultService>();
         services.AddScoped<OutcomeService>();
+        services.AddScoped<ExamPaperService>();
+        services.AddScoped<OutcomeMappingService>();
         services.AddScoped<OpticalTemplateService>();
         services.AddScoped<AuditLogService>();
         return services;

@@ -10,4 +10,7 @@ public class ExamQuestion : BaseEntity
     public int Number { get; set; }
     public decimal MaxPoints { get; set; }
     public string? Text { get; set; }
+
+    /// <summary>Sorunun konusu (ör. "Koşullu olasılık"). Yapay zeka önerir, öğretim üyesi düzeltebilir.</summary>
+    public string? Topic { get; set; }
 }
