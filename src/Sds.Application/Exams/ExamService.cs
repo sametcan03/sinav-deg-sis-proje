@@ -45,7 +45,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
         if (!await scope.CanManageAsync(request.CourseId, ct))
             throw new ForbiddenException("Yalnızca derse atanmış öğretim üyesi sınav oluşturabilir.");
 
-        await ValidateAsync(request, ct);
+        await ValidateAsync(request, currentTemplateId: null, ct);
 
         var exam = new Exam
         {
@@ -66,7 +66,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
     {
         var exam = await GetManageableAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavlar düzenlenebilir.");
-        await ValidateAsync(request, ct);
+        await ValidateAsync(request, exam.OpticalTemplateId, ct);
 
         Apply(exam, request);
         var questions = await db.ExamQuestions.Where(q => q.ExamId == id).ToListAsync(ct);
@@ -230,7 +230,8 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
             throw new ConflictException(message);
     }
 
-    private async Task ValidateAsync(ExamRequest request, CancellationToken ct)
+    /// <param name="currentTemplateId">Sınavın mevcut şablonu; değişmediyse pasife alınmış olsa da kabul edilir.</param>
+    private async Task ValidateAsync(ExamRequest request, Guid? currentTemplateId, CancellationToken ct)
     {
         if (!Enum.IsDefined(request.Type))
             throw new BadRequestException("Geçersiz sınav türü (Midterm, Final, Makeup).");
@@ -249,7 +250,7 @@ public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope
                 throw new BadRequestException("Optik şablon yalnızca çoktan seçmeli sınavda kullanılabilir.");
         }
 
-        if (request.OpticalTemplateId is { } templateId
+        if (request.OpticalTemplateId is { } templateId && templateId != currentTemplateId
             && !await db.OpticalTemplates.AnyAsync(t => t.Id == templateId && t.IsActive, ct))
             throw new BadRequestException("Optik şablon bulunamadı ya da aktif değil.");
     }
