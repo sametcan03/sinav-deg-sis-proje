@@ -1,0 +1,13 @@
+@{
+    var suffix = Guid.NewGuid().ToString("N")[..8];
+}
+<div class="d-flex flex-wrap gap-3 mb-2 small">
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="Replace" value="true" id="replace-@suffix" />
+        <label class="form-check-label" for="replace-@suffix">Mevcut kazanımları sil ve yerine koy</label>
+    </div>
+    <div class="form-check">
+        <input class="form-check-input" type="checkbox" name="Source" value="Bologna" id="bologna-@suffix" />
+        <label class="form-check-label" for="bologna-@suffix">Bologna bilgi paketinden</label>
+    </div>
+</div>

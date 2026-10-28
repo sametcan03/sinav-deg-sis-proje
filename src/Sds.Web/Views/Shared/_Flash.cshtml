@@ -1,0 +1,20 @@
+@{
+    var flash = TempData.ReadFlash();
+}
+@if (flash is { } f)
+{
+    var css = f.Kind switch { FlashKind.Success => "success", FlashKind.Error => "danger", _ => "info" };
+    var icon = f.Kind switch { FlashKind.Success => "check-circle", FlashKind.Error => "exclamation-triangle", _ => "info-circle" };
+    <div class="alert alert-@css alert-dismissible fade show d-flex align-items-start gap-2" role="alert" data-flash="@f.Kind">
+        <i class="bi bi-@icon mt-1"></i>
+        <div class="flex-grow-1" style="white-space: pre-line">@f.Message</div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
+@if (!ViewData.ModelState.IsValid)
+{
+    <div class="alert alert-danger" role="alert" data-flash="Error">
+        <i class="bi bi-exclamation-triangle me-2"></i>Lütfen formdaki hataları düzeltin.
+        <div asp-validation-summary="All" class="small mt-1 mb-0"></div>
+    </div>
+}

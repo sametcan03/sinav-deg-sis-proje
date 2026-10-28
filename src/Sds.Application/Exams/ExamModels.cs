@@ -3,7 +3,7 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Exams;
 
-public record ExamQuestionDto(Guid Id, int Number, decimal MaxPoints, string? Text);
+public record ExamQuestionDto(Guid Id, int Number, decimal MaxPoints, string? Text, string? Topic);
 
 /// <summary>Listede <see cref="Questions"/> boş (null) gelir; detayda doludur.</summary>
 public record ExamDto(

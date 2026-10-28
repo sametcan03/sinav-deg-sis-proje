@@ -1,0 +1,152 @@
+@model MappingPageViewModel
+@{
+    var e = Model.Exam;
+    var m = Model.Mapping;
+    ViewData["Title"] = $"{e.Name} · Kazanım eşleştirme";
+    var editable = e.CanManage && e.Status != nameof(ExamStatus.Archived);
+}
+<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "mapping"))" />
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header d-flex align-items-center">
+                <span class="flex-grow-1">1. Sınav kağıdı</span>
+                @if (Model.Paper is not null) { <span class="badge text-bg-success">Yüklendi</span> }
+            </div>
+            <div class="card-body">
+                @if (Model.Paper is { } p)
+                {
+                    <div class="small mb-2"><i class="bi bi-file-earmark-text me-1"></i><strong>@p.FileName</strong> · @Ui.DateTime(p.UploadedAt) · @p.TextLength karakter</div>
+                    <details class="mb-2">
+                        <summary class="small">Okunan metin</summary>
+                        <pre class="small bg-body-tertiary p-2 rounded mt-1 mb-0" style="max-height: 220px; white-space: pre-wrap">@p.TextPreview</pre>
+                    </details>
+                }
+                @if (editable)
+                {
+                    <form asp-action="Paper" asp-route-id="@e.Id" method="post" enctype="multipart/form-data">
+                        <input class="form-control form-control-sm mb-2" type="file" name="file" accept=".pdf,.docx,.txt" />
+                        <div class="text-center small text-body-secondary mb-2">ya da</div>
+                        <textarea class="form-control form-control-sm mb-2" name="text" rows="3" placeholder="Soruların metnini yapıştırın"></textarea>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-upload me-1"></i>@(Model.Paper is null ? "Kaydet" : "Değiştir")</button>
+                        </div>
+                    </form>
+                    @if (Model.Paper is not null)
+                    {
+                        <form asp-action="DeletePaper" asp-route-id="@e.Id" method="post" class="mt-2" data-confirm="Sınav kağıdı silinsin mi?">
+                            <button class="btn btn-sm btn-link text-danger p-0">Kağıdı sil</button>
+                        </form>
+                    }
+                }
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-header">2. Yapay zeka önerisi</div>
+            <div class="card-body">
+                @if (Model.Outcomes.Count == 0)
+                {
+                    <div class="alert alert-warning small mb-0">Dersin öğrenme çıktıları girilmemiş. <a asp-controller="Courses" asp-action="Details" asp-route-id="@e.CourseId">Kazanımları ekleyin</a>.</div>
+                }
+                else if (!m.AiConfigured)
+                {
+                    <p class="small text-body-secondary mb-0">Yapay zeka yapılandırılmamış. Eşleştirmeyi aşağıdan elle yapabilirsiniz; kurulum için README'deki "Yapay zeka" bölümüne bakın.</p>
+                }
+                else
+                {
+                    <p class="small text-body-secondary">Yapay zeka sınav kağıdını okur; her soru için konu ve ilgili kazanımları önerir. Öneriler siz onaylayana kadar "öneri" olarak kalır.</p>
+                    @if (editable)
+                    {
+                        <form asp-action="Suggest" asp-route-id="@e.Id" method="post" data-loading="Yapay zeka sınav kağıdını okuyor…">
+                            <div class="form-check small mb-2">
+                                <input class="form-check-input" type="checkbox" name="overwriteTopics" value="true" id="overwriteTopics" />
+                                <label class="form-check-label" for="overwriteTopics">Mevcut soru metni ve konularının yerine yenilerini yaz</label>
+                            </div>
+                            <button class="btn btn-primary btn-sm" type="submit" disabled="@(Model.Paper is null)"><i class="bi bi-stars me-1"></i>Öneri al</button>
+                            @if (Model.Paper is null) { <span class="small text-body-secondary ms-2">Önce sınav kağıdını yükleyin.</span> }
+                        </form>
+                    }
+                }
+                <hr />
+                <div class="d-flex flex-wrap gap-3 small">
+                    <span><span class="badge text-bg-info">@m.SuggestedCount</span> onay bekleyen</span>
+                    <span><span class="badge text-bg-success">@m.ApprovedCount</span> onaylı</span>
+                    <span><span class="badge text-bg-warning">@m.UnmappedQuestionCount</span> eşleşmemiş soru</span>
+                </div>
+                @if (editable && m.SuggestedCount > 0)
+                {
+                    <form asp-action="ApproveAll" asp-route-id="@e.Id" method="post" class="mt-2">
+                        <button class="btn btn-success btn-sm"><i class="bi bi-check2-all me-1"></i>Tüm önerileri onayla</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">3. Soru – kazanım eşleştirmesi</div>
+    <div class="list-group list-group-flush">
+        @foreach (var q in m.Questions)
+        {
+            var linked = q.Outcomes.ToDictionary(o => o.OutcomeId);
+            <div class="list-group-item" id="q@(q.Number)">
+                <form asp-action="QuestionOutcomes" asp-route-id="@e.Id" asp-route-number="@q.Number" method="post">
+                    <div class="row g-2 align-items-start">
+                        <div class="col-lg-4">
+                            <div class="fw-semibold">@q.Number. soru <span class="small text-body-secondary fw-normal">· @Ui.N(q.MaxPoints) puan</span></div>
+                            <div class="small text-body-secondary">@(q.Text ?? "Metin yok")</div>
+                            <input class="form-control form-control-sm mt-1" name="topic" value="@q.Topic" placeholder="Konu" maxlength="200" disabled="@(!editable)" />
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="d-flex flex-wrap gap-1">
+                                @foreach (var o in Model.Outcomes)
+                                {
+                                    linked.TryGetValue(o.Id, out var link);
+                                    var isChecked = link is not null && link.Status != nameof(LinkStatus.Rejected);
+                                    var id = $"q{q.Number}-o{o.Number}";
+                                    var css = link is null ? "outline-secondary" : link.Status switch { "Approved" => "success", "Suggested" => "info", _ => "outline-secondary" };
+                                    var tip = link?.Rationale is { } why ? $"{o.Description}\n\nGerekçe: {why}" : o.Description;
+                                    <input type="checkbox" class="btn-check" name="outcomeIds" value="@o.Id" id="@id" checked="@isChecked" autocomplete="off" disabled="@(!editable)" />
+                                    <label class="btn btn-sm btn-@css" for="@id" title="@tip">
+                                        @o.Code
+                                        @if (link?.Status == nameof(LinkStatus.Suggested) && link.Confidence is { } c) { <span class="small opacity-75">%@((int)(c * 100))</span> }
+                                        @if (link?.Status == nameof(LinkStatus.Rejected)) { <i class="bi bi-x-lg small"></i> }
+                                    </label>
+                                }
+                            </div>
+                            @foreach (var l in q.Outcomes.Where(l => l.Rationale is not null && l.Status != nameof(LinkStatus.Rejected)))
+                            {
+                                <div class="small text-body-secondary mt-1"><strong>@l.Code:</strong> @l.Rationale</div>
+                            }
+                        </div>
+                        <div class="col-lg-2 text-lg-end">
+                            @if (editable)
+                            {
+                                <button class="btn btn-sm btn-outline-primary" type="submit">Onayla / kaydet</button>
+                            }
+                        </div>
+                    </div>
+                </form>
+            </div>
+        }
+    </div>
+    <div class="card-footer small text-body-secondary">
+        <span class="badge text-bg-info">Mavi</span> yapay zeka önerisi (onay bekliyor, yüzde güven puanı) ·
+        <span class="badge text-bg-success">Yeşil</span> onaylı ·
+        <span class="badge border text-body">Gri</span> bağlı değil. Kaydedilen seçim onaylanır; seçimden çıkarılan öneri reddedilir ve tekrar önerilmez.
+    </div>
+</div>
+@section Scripts {
+    <script>
+        // Uzun süren yapay zeka isteğinde düğme kilitlenir ve bilgi gösterilir.
+        document.querySelectorAll('form[data-loading]').forEach(f => f.addEventListener('submit', () => {
+            const btn = f.querySelector('button[type=submit]');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + f.getAttribute('data-loading');
+        }));
+    </script>
+}

@@ -1,0 +1,158 @@
+@model CourseDetailsViewModel
+@{
+    var c = Model.Course;
+    ViewData["Title"] = c.Code;
+}
+<partial name="_PageHeader" model="@(new PageHeader($"{c.Code} · {c.Name}", $"{c.AcademicYear} {Ui.Term(c.Term)} · {c.FacultyName} / {c.DepartmentName}") { Breadcrumbs = [("Dersler", Url.Action("Index")!)] })" />
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    @if (Model.CanManage)
+    {
+        <a class="btn btn-primary btn-sm" asp-controller="Exams" asp-action="Create" asp-route-courseId="@c.Id"><i class="bi bi-plus-lg me-1"></i>Yeni sınav</a>
+    }
+    @if (User.IsAdmin())
+    {
+        <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@c.Id"><i class="bi bi-pencil me-1"></i>Dersi düzenle</a>
+        <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline" data-confirm="@c.Code dersi silinsin mi? Sınavları da gizlenir.">
+            <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Sil</button>
+        </form>
+    }
+</div>
+
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="card mb-3">
+            <div class="card-header d-flex align-items-center">
+                <span class="flex-grow-1">Öğrenme çıktıları (kazanımlar)</span>
+                <span class="badge text-bg-light border">@Model.Outcomes.Count</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th style="width:70px">Kod</th><th>Açıklama</th><th class="nowrap">Bağlı soru</th>@if (Model.CanManage){<th></th>}</tr></thead>
+                    <tbody>
+                    @foreach (var o in Model.Outcomes)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@o.Code</td>
+                            <td>@o.Description @if (o.Source == nameof(OutcomeSource.Bologna)) { <span class="badge text-bg-light border ms-1">Bologna</span> }</td>
+                            <td class="text-center">@o.LinkedQuestionCount</td>
+                            @if (Model.CanManage)
+                            {
+                                <td class="text-end nowrap">
+                                    <a class="btn btn-sm btn-outline-primary" asp-controller="Outcomes" asp-action="Edit" asp-route-courseId="@c.Id" asp-route-id="@o.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                                    <form asp-controller="Outcomes" asp-action="Delete" asp-route-courseId="@c.Id" asp-route-id="@o.Id" method="post" class="d-inline" data-confirm="@o.Code silinsin mi?">
+                                        <button class="btn btn-sm btn-outline-danger" title="Sil" disabled="@(o.LinkedQuestionCount > 0)"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                    @if (Model.Outcomes.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-body-secondary">Kazanım girilmemiş.</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.CanManage)
+            {
+                <div class="card-body border-top">
+                    <ul class="nav nav-pills nav-sm mb-3" role="tablist">
+                        <li class="nav-item"><button class="nav-link active py-1" data-bs-toggle="pill" data-bs-target="#oc-add" type="button">Tek ekle</button></li>
+                        <li class="nav-item"><button class="nav-link py-1" data-bs-toggle="pill" data-bs-target="#oc-text" type="button">Metinden aktar</button></li>
+                        <li class="nav-item"><button class="nav-link py-1" data-bs-toggle="pill" data-bs-target="#oc-file" type="button">Dosyadan aktar</button></li>
+                    </ul>
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="oc-add">
+                            <form asp-controller="Outcomes" asp-action="Create" asp-route-courseId="@c.Id" method="post" class="row g-2">
+                                <div class="col-sm-2"><input class="form-control" name="Number" type="number" min="1" max="999" placeholder="No" /></div>
+                                <div class="col-sm-7"><input class="form-control" name="Description" placeholder="Kazanım açıklaması" maxlength="1000" required /></div>
+                                <div class="col-sm-3"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Ekle</button></div>
+                            </form>
+                        </div>
+                        <div class="tab-pane fade" id="oc-text">
+                            <form asp-controller="Outcomes" asp-action="Import" asp-route-courseId="@c.Id" method="post">
+                                <textarea class="form-control mb-2" name="Text" rows="6" required
+                                          placeholder="Her satıra bir kazanım:&#10;1. Olasılık kavramını tanımlar.&#10;2. Koşullu olasılık hesaplar."></textarea>
+                                <partial name="_OutcomeImportOptions" />
+                                <button class="btn btn-primary" type="submit"><i class="bi bi-box-arrow-in-down me-1"></i>İçe aktar</button>
+                            </form>
+                        </div>
+                        <div class="tab-pane fade" id="oc-file">
+                            <form asp-controller="Outcomes" asp-action="ImportFile" asp-route-courseId="@c.Id" method="post" enctype="multipart/form-data">
+                                <input class="form-control mb-2" type="file" name="file" accept=".pdf,.docx,.txt" required />
+                                <div class="form-text mb-2">PDF, Word (.docx) ya da metin dosyası. "1.", "ÖÇ1:", "K1)" gibi numaralı satırlar tanınır.</div>
+                                <partial name="_OutcomeImportOptions" />
+                                <button class="btn btn-primary" type="submit"><i class="bi bi-upload me-1"></i>Yükle</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <div class="card">
+            <div class="card-header">Sınavlar</div>
+            <div class="table-responsive">
+                <table class="table table-hover table-sm mb-0">
+                    <thead><tr><th>Sınav</th><th>Tür</th><th>Tarih</th><th>Durum</th></tr></thead>
+                    <tbody>
+                    @foreach (var e in Model.Exams)
+                    {
+                        var (text, css) = Ui.Status(e.Status);
+                        <tr>
+                            <td><a asp-controller="Exams" asp-action="Details" asp-route-id="@e.Id">@e.Name</a></td>
+                            <td class="small">@Ui.ExamType(e.Type)</td>
+                            <td class="small nowrap">@Ui.Date(e.ExamDate)</td>
+                            <td><span class="badge text-bg-@css">@text</span></td>
+                        </tr>
+                    }
+                    @if (Model.Exams.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-body-secondary">Sınav yok.</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card">
+            <div class="card-header">Öğretim üyeleri</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var i in c.Instructors)
+                {
+                    <li class="list-group-item d-flex align-items-center">
+                        <i class="bi bi-person me-2 text-body-secondary"></i><span class="flex-grow-1">@i.FullName</span>
+                        @if (User.IsAdmin())
+                        {
+                            <form asp-action="RemoveInstructor" asp-route-id="@c.Id" asp-route-userId="@i.UserId" method="post" data-confirm="@i.FullName dersten çıkarılsın mı?">
+                                <button class="btn btn-sm btn-outline-danger" title="Kaldır"><i class="bi bi-x-lg"></i></button>
+                            </form>
+                        }
+                    </li>
+                }
+                @if (c.Instructors.Count == 0)
+                {
+                    <li class="list-group-item text-body-secondary small">Atanmış öğretim üyesi yok.</li>
+                }
+            </ul>
+            @if (User.IsAdmin())
+            {
+                <div class="card-body border-top">
+                    <form asp-action="AddInstructor" asp-route-id="@c.Id" method="post" class="d-flex gap-2">
+                        <select class="form-select form-select-sm" name="userId" required>
+                            <option value="">Öğretim üyesi seçin</option>
+                            @foreach (var u in Model.AssignableInstructors)
+                            {
+                                <option value="@u.Id">@u.FullName (@u.DepartmentName)</option>
+                            }
+                        </select>
+                        <button class="btn btn-sm btn-primary nowrap" type="submit">Ata</button>
+                    </form>
+                </div>
+            }
+        </div>
+    </div>
+</div>

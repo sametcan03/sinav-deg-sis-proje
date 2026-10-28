@@ -12,7 +12,8 @@ hangi sorularda eksik olunduğunu gösteren grafikli bir rapor üretir.
 | İş katmanı | `Sds.Application` | Servisler, DTO'lar, yetki kuralları, arayüzler (`IAppDbContext`, `IAiClient`, ...) |
 | Veri erişimi | `Sds.DataAccess` | EF Core (PostgreSQL), migration'lar, denetim kaydı (audit) |
 | Altyapı | `Sds.Infrastructure` | JWT, BCrypt, belge okuma (PDF/DOCX/TXT), yapay zeka (Claude), PDF rapor (QuestPDF) |
-| Sunum | `Sds.Api` | Controller'lar (ince), kimlik doğrulama, hata yönetimi |
+| Sunum (API) | `Sds.Api` | REST API: controller'lar (ince), JWT kimlik doğrulama, hata yönetimi |
+| Sunum (Web) | `Sds.Web` | ASP.NET Core MVC (Razor Views) arayüzü: çerez oturumu, aynı servisleri doğrudan kullanır |
 
 ## Kurulum
 
@@ -34,8 +35,12 @@ dotnet user-secrets set "Seed:AdminPassword" "GeciciSifre123"
 ```bash
 dotnet tool restore
 dotnet ef database update --project src/Sds.DataAccess --startup-project src/Sds.Api
-dotnet run --project src/Sds.Api   # Swagger: http://localhost:5174/swagger
+dotnet run --project src/Sds.Web   # Arayüz: http://localhost:5180
+dotnet run --project src/Sds.Api   # API (isteğe bağlı), Swagger: http://localhost:5174/swagger
 ```
+
+Web ve API aynı user-secrets'ı kullanır; ayarları bir kez girmeniz yeterlidir. İlk girişte seed ile verilen
+yönetici hesabının geçici şifresini değiştirmeniz istenir.
 
 ### Yapay zeka
 
@@ -51,6 +56,10 @@ dotnet user-secrets set "Ai:Claude:ApiKey" "sk-ant-..."   # console.anthropic.co
 İsteğe bağlı: `Ai:Claude:Model` (varsayılan `claude-opus-5-5`), `Ai:Claude:Effort` (`low`…`max`, varsayılan `high`).
 
 ## Kullanım akışı
+
+Arayüzde (`Sds.Web`) adımlar menülerden yürütülür: **Yönetim** (fakülte, bölüm, kullanıcı, optik şablon, ders
+ve hoca ataması), **Dersler** (kazanımlar, yeni sınav) ve sınav sayfasındaki sekmeler (genel ve sorular, cevap
+anahtarı, optik veri, sonuçlar, kazanım eşleştirme, rapor). API'yi doğrudan kullanmak için uçlar:
 
 1. **Optik şablon** (Admin): `POST /api/optical-templates` — optik okuyucu dosyasındaki alanların konumları.
    `POST /api/optical-templates/{id}/preview` ile örnek satırların nasıl okunacağı denenir.
@@ -70,3 +79,9 @@ dotnet user-secrets set "Ai:Claude:ApiKey" "sk-ant-..."   # console.anthropic.co
 Yapay zeka gerektiren testler (`test-mapping.sh`, `test-report.sh`) gerçek anahtar yerine
 `scripts/fake-claude.py` sahte sunucusunu kullanır; kullanım betiklerin başında yazılıdır.
 Giriş sınırı dakikada 10 olduğu için betikler arasında bir dakika bekleyin.
+
+Arayüz testi gerçek tarayıcıyla bütün akışı dener (`npm i playwright` ve `npx playwright install chromium` gerekir):
+
+```bash
+node scripts/test-web.js admin@ornek.edu.tr <şifre> [ekran-görüntüsü-klasörü]
+```

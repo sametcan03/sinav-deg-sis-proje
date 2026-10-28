@@ -1,0 +1,21 @@
+@model PageHeader
+<div class="page-header d-flex flex-wrap align-items-center gap-2 mb-3">
+    <div class="flex-grow-1">
+        @if (Model.Breadcrumbs.Count > 0)
+        {
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb small mb-1">
+                    @foreach (var (text, url) in Model.Breadcrumbs)
+                    {
+                        <li class="breadcrumb-item"><a href="@url">@text</a></li>
+                    }
+                </ol>
+            </nav>
+        }
+        <h1 class="h4 mb-0">@Model.Title</h1>
+        @if (Model.Subtitle is not null)
+        {
+            <div class="text-body-secondary small">@Model.Subtitle</div>
+        }
+    </div>
+</div>

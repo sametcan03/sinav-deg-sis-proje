@@ -1,0 +1,79 @@
+@model ExamFormViewModel
+@{
+    var mc = Model.Format == nameof(ExamFormat.MultipleChoice);
+}
+<div class="row g-3">
+    <div class="col-md-8">
+        <label class="form-label" for="Name">Sınav adı</label>
+        <input class="form-control" id="Name" name="Name" value="@Model.Name" maxlength="200" required placeholder="Ör. 1. Ara Sınav" />
+        @Html.ValidationMessage("Name", null, new { @class = "invalid-feedback d-block small" })
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="ExamDate">Tarih</label>
+        <input class="form-control" id="ExamDate" name="ExamDate" type="date" value="@Model.ExamDate.ToString("yyyy-MM-dd")" required />
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="Type">Tür</label>
+        <select class="form-select" id="Type" name="Type">
+            @foreach (var t in Enum.GetValues<ExamType>()) { <option value="@t" selected="@(t.ToString() == Model.Type)">@Ui.ExamType(t.ToString())</option> }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="Format">Biçim</label>
+        <select class="form-select" id="Format" name="Format" data-exam-format>
+            @foreach (var f in Enum.GetValues<ExamFormat>()) { <option value="@f" selected="@(f.ToString() == Model.Format)">@Ui.Format(f.ToString())</option> }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="QuestionCount">Soru sayısı</label>
+        <input class="form-control" id="QuestionCount" name="QuestionCount" type="number" min="1" max="200" value="@Model.QuestionCount" required />
+        @Html.ValidationMessage("QuestionCount", null, new { @class = "invalid-feedback d-block small" })
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="MaxScore">Toplam puan</label>
+        <input class="form-control" id="MaxScore" name="MaxScore" type="number" min="0.01" max="1000" step="0.01" value="@Model.MaxScore.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+        @Html.ValidationMessage("MaxScore", null, new { @class = "invalid-feedback d-block small" })
+    </div>
+    <div class="col-md-4" data-mc-only>
+        <label class="form-label" for="OpticalTemplateId">Optik şablon</label>
+        <select class="form-select" id="OpticalTemplateId" name="OpticalTemplateId">
+            <option value="">— Seçilmedi —</option>
+            @foreach (var t in Model.Templates.Where(t => t.IsActive || t.Id == Model.TemplateId))
+            {
+                <option value="@t.Id" selected="@(t.Id == Model.TemplateId)">@t.Name@(t.IsActive ? "" : " (pasif)")</option>
+            }
+        </select>
+    </div>
+    <div class="col-6 col-md-2" data-mc-only>
+        <label class="form-label" for="BookletCount">Kitapçık</label>
+        <select class="form-select" id="BookletCount" name="BookletCount">
+            @for (var n = 1; n <= 6; n++) { <option value="@n" selected="@(n == Model.BookletCount)">@n (A@(n > 1 ? $"–{(char)('A' + n - 1)}" : ""))</option> }
+        </select>
+    </div>
+    <div class="col-md-6 d-flex flex-column justify-content-end gap-1">
+        <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="DistributePointsDynamically" name="DistributePointsDynamically" value="true" checked="@Model.Dynamic" />
+            <input type="hidden" name="DistributePointsDynamically" value="false" /> @* işaretsizse yalnızca bu gönderilir; ilk değer geçerli olduğundan kutudan sonra gelmeli *@
+            <label class="form-check-label" for="DistributePointsDynamically">Puanları sorulara eşit dağıt</label>
+        </div>
+        <div class="form-check form-switch" data-mc-only>
+            <input class="form-check-input" type="checkbox" role="switch" id="AllowMultipleCorrectOptions" name="AllowMultipleCorrectOptions" value="true" checked="@Model.MultipleCorrect" />
+            <input type="hidden" name="AllowMultipleCorrectOptions" value="false" /> @* işaretsizse yalnızca bu gönderilir; ilk değer geçerli olduğundan kutudan sonra gelmeli *@
+            <label class="form-check-label" for="AllowMultipleCorrectOptions">Bir sorunun birden fazla doğru şıkkı olabilir</label>
+        </div>
+    </div>
+</div>
+<script>
+    // Klasik sınavda optik şablon, kitapçık ve çoklu doğru alanları gizlenir.
+    (function () {
+        const select = document.querySelector('[data-exam-format]');
+        const apply = () => document.querySelectorAll('[data-mc-only]').forEach(el => {
+            const mc = select.value === 'MultipleChoice';
+            el.classList.toggle('d-none', !mc);
+            if (!mc) el.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+            if (!mc) el.querySelectorAll('input[type=checkbox]').forEach(c => c.checked = false);
+        });
+        select.addEventListener('change', apply);
+        apply();
+    })();
+</script>

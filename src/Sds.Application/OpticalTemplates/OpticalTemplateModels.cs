@@ -32,7 +32,9 @@ public class OpticalTemplateRequest
     [Range(2, 10)]
     public int OptionCount { get; init; } = 5;
 
+    /// <summary>Boşluk karakteri olabilir; form gönderiminde null'a çevrilmez.</summary>
     [Required(AllowEmptyStrings = true), StringLength(1, MinimumLength = 1)]
+    [DisplayFormat(ConvertEmptyStringToNull = false)]
     public string BlankMarker { get; init; } = " ";
 
     [Required, StringLength(1, MinimumLength = 1)]
