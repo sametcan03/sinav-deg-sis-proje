@@ -6,19 +6,19 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Courses;
 
-public class CourseService(IAppDbContext db, ICurrentUser currentUser)
+public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseScope scope)
 {
     // ---------- Okuma (kapsama tabi) ----------
 
     public async Task<List<CourseDto>> ListAsync(CancellationToken ct)
     {
-        var visible = await VisibleCoursesAsync(ct);
+        var visible = await scope.VisibleCoursesAsync(ct);
         return await ToDtosAsync(visible.OrderBy(c => c.AcademicYear).ThenBy(c => c.Code), ct);
     }
 
     public async Task<CourseDto> GetAsync(Guid id, CancellationToken ct)
     {
-        var visible = await VisibleCoursesAsync(ct);
+        var visible = await scope.VisibleCoursesAsync(ct);
         var dtos = await ToDtosAsync(visible.Where(c => c.Id == id), ct);
         // Görülemeyen ders ile olmayan ders aynı cevabı verir: varlığı sızdırılmaz.
         return dtos.FirstOrDefault() ?? throw new NotFoundException("Ders bulunamadı.");
@@ -120,40 +120,6 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser)
     }
 
     // ---------- Yardımcılar ----------
-
-    /// <summary>İsteği yapanın rolüne göre görebileceği dersler. Tüm okuma yolları buradan geçer.</summary>
-    private async Task<IQueryable<Course>> VisibleCoursesAsync(CancellationToken ct)
-    {
-        var query = db.Courses.AsNoTracking();
-        var roles = currentUser.Roles;
-
-        if (roles.HasFlag(UserRoles.Admin) || roles.HasFlag(UserRoles.Rector))
-            return query;
-        if (currentUser.UserId is not { } userId)
-            return query.Where(_ => false);
-
-        var me = await db.Users.AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => new
-            {
-                u.DepartmentId,
-                FacultyId = u.Department != null ? (Guid?)u.Department.FacultyId : null
-            })
-            .FirstOrDefaultAsync(ct);
-        if (me is null)
-            return query.Where(_ => false);
-
-        var isDean = roles.HasFlag(UserRoles.Dean);
-        var isHead = roles.HasFlag(UserRoles.DepartmentHead);
-        var isInstructor = roles.HasFlag(UserRoles.Instructor);
-        var facultyId = me.FacultyId;
-        var departmentId = me.DepartmentId;
-
-        return query.Where(c =>
-            (isDean && facultyId != null && c.Department.FacultyId == facultyId)
-            || (isHead && departmentId != null && c.DepartmentId == departmentId)
-            || (isInstructor && c.Instructors.Any(i => i.UserId == userId)));
-    }
 
     private async Task<CourseDto> LoadAsync(Guid id, CancellationToken ct) =>
         (await ToDtosAsync(db.Courses.AsNoTracking().Where(c => c.Id == id), ct)).First();

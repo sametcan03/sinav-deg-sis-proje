@@ -10,6 +10,9 @@ public interface IAppDbContext
     DbSet<User> Users { get; }
     DbSet<Course> Courses { get; }
     DbSet<CourseInstructor> CourseInstructors { get; }
+    DbSet<Exam> Exams { get; }
+    DbSet<ExamQuestion> ExamQuestions { get; }
+    DbSet<OpticalTemplate> OpticalTemplates { get; }
     DbSet<AuditLog> AuditLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
