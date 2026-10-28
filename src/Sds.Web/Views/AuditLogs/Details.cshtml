@@ -1,0 +1,54 @@
+@model Sds.Application.Audit.AuditLogDto
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Denetim kaydı";
+    Dictionary<string, string> Fields(JsonElement? json) =>
+        json is { ValueKind: JsonValueKind.Object } j
+            ? j.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.ValueKind == JsonValueKind.String ? p.Value.GetString()! : p.Value.ToString())
+            : new();
+    var oldValues = Fields(Model.OldValues);
+    var newValues = Fields(Model.NewValues);
+    var keys = oldValues.Keys.Union(newValues.Keys).ToList();
+}
+<partial name="_PageHeader" model="@(new PageHeader($"{Ui.Action(Model.Action)} · {Model.EntityType}", Ui.DateTime(Model.OccurredAt)) { Breadcrumbs = [("Denetim kayıtları", Url.Action("Index")!)] })" />
+<div class="row g-3">
+    <div class="col-lg-4">
+        <div class="card">
+            <ul class="list-group list-group-flush small">
+                <li class="list-group-item"><div class="text-body-secondary">Kullanıcı</div>@Model.UserEmail</li>
+                <li class="list-group-item"><div class="text-body-secondary">Kayıt</div><span class="mono">@(Model.EntityId ?? "—")</span>
+                    @if (Model.EntityId is not null) { <div><a asp-action="Index" asp-route-EntityType="@Model.EntityType" asp-route-EntityId="@Model.EntityId">Bu kaydın geçmişi</a></div> }
+                </li>
+                <li class="list-group-item"><div class="text-body-secondary">IP adresi</div><span class="mono">@(Model.IpAddress ?? "—")</span></li>
+                @if (Model.Summary is not null)
+                {
+                    <li class="list-group-item"><div class="text-body-secondary">Özet</div>@Model.Summary</li>
+                }
+            </ul>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card">
+            <div class="card-header">Değişen alanlar</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Alan</th><th>Önceki</th><th>Yeni</th></tr></thead>
+                    <tbody>
+                    @foreach (var k in keys)
+                    {
+                        <tr>
+                            <td class="fw-semibold small">@k</td>
+                            <td class="small text-break">@oldValues.GetValueOrDefault(k, "—")</td>
+                            <td class="small text-break">@newValues.GetValueOrDefault(k, "—")</td>
+                        </tr>
+                    }
+                    @if (keys.Count == 0)
+                    {
+                        <tr><td colspan="3" class="text-body-secondary small">Alan değişikliği kaydedilmemiş.</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,112 @@
+@model OpticalPageViewModel
+@{
+    var e = Model.Exam;
+    ViewData["Title"] = $"{e.Name} · Optik veri";
+    var canUpload = e.CanManage && e.Status == nameof(ExamStatus.Completed);
+    var problems = new[] { nameof(MatchStatus.Unmatched), nameof(MatchStatus.Duplicate) };
+}
+<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "optical"))" />
+<div class="row g-3 mb-3">
+    <div class="col-lg-5">
+        <div class="card h-100">
+            <div class="card-header">Optik dosya yükle</div>
+            <div class="card-body">
+                @if (e.OpticalTemplateId is null)
+                {
+                    <p class="small text-body-secondary mb-0">Önce "Genel" sekmesinden bir optik şablon seçin.</p>
+                }
+                else if (!canUpload)
+                {
+                    <p class="small text-body-secondary mb-0">
+                        @(e.Status == nameof(ExamStatus.Draft) ? "Optik veri yüklemek için önce sınavı tamamlayın." : "Bu sınava optik veri yüklenemez.")
+                    </p>
+                }
+                else
+                {
+                    <form asp-action="Optical" asp-route-id="@e.Id" method="post" enctype="multipart/form-data">
+                        <input class="form-control mb-2" type="file" name="file" accept=".txt,.dat,.csv,text/plain" required />
+                        <div class="form-text mb-2">Şablon: <strong>@e.OpticalTemplateName</strong>. Yeni dosya öncekinin yerini alır; elle yapılan eşleştirmeler sıfırlanır.</div>
+                        <button class="btn btn-primary" type="submit"><i class="bi bi-upload me-1"></i>Yükle ve puanla</button>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+    @if (Model.LastImport is { } r)
+    {
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header">Son yükleme: @r.FileName</div>
+                <div class="card-body">
+                    <div class="row g-2 text-center mb-2">
+                        @foreach (var (label, value, css) in new[] { ("Satır", r.RowCount, "secondary"), ("Eşleşen", r.MatchedCount, "success"), ("Yeni öğrenci", r.NewStudentCount, "info"), ("Tekrar", r.DuplicateCount, "warning"), ("Eşleşmeyen", r.UnmatchedCount, "danger"), ("Puanlanan", r.GradedCount, "primary") })
+                        {
+                            <div class="col-4 col-md-2"><div class="fs-5 fw-semibold text-@css">@value</div><div class="small text-body-secondary">@label</div></div>
+                        }
+                    </div>
+                    @if (r.Warnings.Count > 0)
+                    {
+                        <details>
+                            <summary class="small">@r.Warnings.Count uyarı</summary>
+                            <ul class="small mb-0 mt-1">@foreach (var w in r.Warnings) { <li>@w</li> }</ul>
+                        </details>
+                    }
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <span class="flex-grow-1">Optik kayıtlar (@Model.Records.Count)</span>
+        <div class="btn-group btn-group-sm">
+            <a class="btn btn-outline-secondary @(Model.Filter is null ? "active" : "")" asp-action="Optical" asp-route-id="@e.Id">Tümü</a>
+            @foreach (var s in new[] { MatchStatus.Unmatched, MatchStatus.Duplicate, MatchStatus.AutoMatched, MatchStatus.ManuallyMatched, MatchStatus.Ignored })
+            {
+                <a class="btn btn-outline-secondary @(Model.Filter == s ? "active" : "")" asp-action="Optical" asp-route-id="@e.Id" asp-route-status="@s">@Ui.MatchStatus(s.ToString()).Text</a>
+            }
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Satır</th><th>Okunan no</th><th>Okunan ad</th><th>Kitapçık</th><th>Cevaplar</th><th>Durum</th><th>Öğrenci</th>@if (canUpload){<th>Düzelt</th>}</tr></thead>
+            <tbody>
+            @foreach (var rec in Model.Records)
+            {
+                var (text, css) = Ui.MatchStatus(rec.MatchStatus);
+                <tr class="@(problems.Contains(rec.MatchStatus) ? "table-warning" : "")">
+                    <td>@rec.RowNumber</td>
+                    <td class="mono">@(rec.RawStudentNo.Length == 0 ? "—" : rec.RawStudentNo)</td>
+                    <td class="small">@rec.RawFullName</td>
+                    <td>@(rec.Booklet ?? "—")</td>
+                    <td class="mono small text-nowrap">@rec.Answers</td>
+                    <td><span class="badge text-bg-@css" title="@rec.Note">@text</span></td>
+                    <td class="small">@(rec.StudentNo is null ? "—" : $"{rec.StudentNo} · {rec.StudentName}")</td>
+                    @if (canUpload)
+                    {
+                        <td class="nowrap">
+                            <form asp-action="MatchRecord" asp-route-id="@e.Id" asp-route-recordId="@rec.Id" method="post" class="d-flex gap-1">
+                                <input class="form-control form-control-sm mono" name="StudentNo" placeholder="Öğrenci no" style="width: 120px" maxlength="20" value="@(problems.Contains(rec.MatchStatus) ? "" : rec.StudentNo)" />
+                                <button class="btn btn-sm btn-outline-primary" title="Eşleştir"><i class="bi bi-link-45deg"></i></button>
+                            </form>
+                            @if (rec.MatchStatus != nameof(MatchStatus.Ignored))
+                            {
+                                <form asp-action="MatchRecord" asp-route-id="@e.Id" asp-route-recordId="@rec.Id" method="post" class="mt-1" data-confirm="Satır @rec.RowNumber puanlamadan çıkarılsın mı?">
+                                    <input type="hidden" name="Ignore" value="true" />
+                                    <button class="btn btn-sm btn-link text-danger p-0 small">Puanlamadan çıkar</button>
+                                </form>
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+            @if (Model.Records.Count == 0)
+            {
+                <tr><td colspan="8" class="text-body-secondary">Kayıt yok.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    <div class="card-footer small text-body-secondary">Cevaplarda <span class="mono">-</span> boş, <span class="mono">*</span> çoklu işaret, <span class="mono">?</span> tanınmayan işarettir.</div>
+</div>

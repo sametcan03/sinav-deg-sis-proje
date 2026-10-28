@@ -1,0 +1,111 @@
+using System.Globalization;
+using System.Security.Claims;
+using Sds.Core.Enums;
+using Sds.Web.Security;
+
+namespace Sds.Web.Infrastructure;
+
+/// <summary>Görünümlerde kullanılan Türkçe etiketler ve küçük biçimlendirme yardımcıları.</summary>
+public static class Ui
+{
+    public static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
+
+    public static string Role(string role) => role switch
+    {
+        nameof(UserRoles.Admin) => "Yönetici",
+        nameof(UserRoles.Rector) => "Rektör",
+        nameof(UserRoles.Dean) => "Dekan",
+        nameof(UserRoles.DepartmentHead) => "Bölüm Başkanı",
+        nameof(UserRoles.Instructor) => "Öğretim Üyesi",
+        _ => role
+    };
+
+    public static string Term(string term) => term switch
+    {
+        nameof(Core.Enums.Term.Fall) => "Güz",
+        nameof(Core.Enums.Term.Spring) => "Bahar",
+        nameof(Core.Enums.Term.Summer) => "Yaz",
+        _ => term
+    };
+
+    public static string ExamType(string type) => type switch
+    {
+        nameof(Core.Enums.ExamType.Midterm) => "Vize",
+        nameof(Core.Enums.ExamType.Final) => "Final",
+        nameof(Core.Enums.ExamType.Makeup) => "Bütünleme",
+        _ => type
+    };
+
+    public static string Format(string format) => format switch
+    {
+        nameof(ExamFormat.MultipleChoice) => "Çoktan seçmeli",
+        nameof(ExamFormat.OpenEnded) => "Klasik",
+        _ => format
+    };
+
+    public static (string Text, string Css) Status(string status) => status switch
+    {
+        nameof(ExamStatus.Draft) => ("Taslak", "secondary"),
+        nameof(ExamStatus.Completed) => ("Tamamlandı", "primary"),
+        nameof(ExamStatus.Locked) => ("Kilitli", "warning"),
+        nameof(ExamStatus.Archived) => ("Arşivlendi", "dark"),
+        _ => (status, "light")
+    };
+
+    public static (string Text, string Css) MatchStatus(string status) => status switch
+    {
+        nameof(Core.Enums.MatchStatus.AutoMatched) => ("Eşleşti", "success"),
+        nameof(Core.Enums.MatchStatus.ManuallyMatched) => ("Elle eşleşti", "success"),
+        nameof(Core.Enums.MatchStatus.Unmatched) => ("Eşleşmedi", "danger"),
+        nameof(Core.Enums.MatchStatus.Duplicate) => ("Tekrar", "warning"),
+        nameof(Core.Enums.MatchStatus.Ignored) => ("Çıkarıldı", "secondary"),
+        nameof(Core.Enums.MatchStatus.SuggestedMatch) => ("Önerildi", "info"),
+        _ => (status, "light")
+    };
+
+    public static (string Text, string Css) LinkStatus(string status) => status switch
+    {
+        nameof(Core.Enums.LinkStatus.Approved) => ("Onaylı", "success"),
+        nameof(Core.Enums.LinkStatus.Suggested) => ("Öneri", "info"),
+        nameof(Core.Enums.LinkStatus.Rejected) => ("Reddedildi", "secondary"),
+        _ => (status, "light")
+    };
+
+    /// <summary>Başarı yüzdesine göre renk: &lt;50 kırmızı, 50-70 turuncu, ≥70 yeşil.</summary>
+    public static string RateCss(decimal? rate) => rate switch
+    {
+        null => "secondary",
+        < 50 => "danger",
+        < 70 => "warning",
+        _ => "success"
+    };
+
+    public static string Action(string action) => action switch
+    {
+        "Create" => "Oluşturma",
+        "Update" => "Güncelleme",
+        "Delete" => "Silme",
+        "HardDelete" => "Kalıcı silme",
+        "Login" => "Giriş",
+        "LoginFailed" => "Hatalı giriş",
+        "Lock" => "Kilitleme",
+        "Unlock" => "Kilit açma",
+        "Archive" => "Arşivleme",
+        "Export" => "Dışa aktarma",
+        _ => action
+    };
+
+    public static string N(decimal value) => value.ToString("0.##", Tr);
+    public static string N(decimal? value) => value is { } v ? N(v) : "—";
+    public static string Pct(decimal? value) => value is { } v ? $"%{N(v)}" : "—";
+    public static string Date(DateOnly value) => value.ToString("d MMMM yyyy", Tr);
+    public static string DateTime(DateTime value) => value.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Tr);
+    public static string DateTime(DateTime? value) => value is { } v ? DateTime(v) : "—";
+
+    public static bool IsAdmin(this ClaimsPrincipal user) => user.IsInRole(nameof(UserRoles.Admin));
+
+    public static bool CanViewAudit(this ClaimsPrincipal user) =>
+        user.IsInRole(nameof(UserRoles.Admin)) || user.IsInRole(nameof(UserRoles.Rector)) || user.IsInRole(nameof(UserRoles.Dean));
+
+    public static string DisplayName(this ClaimsPrincipal user) => user.FindFirst(Claims.Name)?.Value ?? user.FindFirst(Claims.Email)?.Value ?? "";
+}

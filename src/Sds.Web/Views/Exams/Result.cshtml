@@ -1,0 +1,35 @@
+@model ResultDetailViewModel
+@{
+    var e = Model.Exam;
+    var r = Model.Detail.Result;
+    ViewData["Title"] = $"{r.StudentName} · {e.Name}";
+}
+<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "results"))" />
+<div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Results" asp-route-id="@e.Id"><i class="bi bi-arrow-left"></i></a>
+    <div>
+        <div class="fw-semibold">@r.StudentName <span class="mono text-body-secondary">@r.StudentNo</span></div>
+        <div class="small text-body-secondary">Kitapçık @(r.Booklet ?? "—") · @r.CorrectCount doğru, @r.WrongCount yanlış, @r.BlankCount boş</div>
+    </div>
+    <div class="ms-auto fs-4 fw-semibold">@Ui.N(r.FinalScore) <span class="fs-6 text-body-secondary">/ @Ui.N(e.MaxScore)</span></div>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead><tr><th>Soru</th><th>Verilen</th><th>Doğru cevap</th><th>Sonuç</th><th class="text-end">Puan</th></tr></thead>
+            <tbody>
+            @foreach (var a in Model.Detail.Answers)
+            {
+                var (text, css) = a.IsCanceled ? ("İptal", "secondary") : a.IsCorrect ? ("Doğru", "success") : a.GivenOption is null ? ("Boş", "light") : ("Yanlış", "danger");
+                <tr>
+                    <td>@a.QuestionNumber</td>
+                    <td class="mono">@(a.GivenOption ?? "—")</td>
+                    <td class="mono">@(a.CorrectOptions.Length == 0 ? "—" : a.CorrectOptions)</td>
+                    <td><span class="badge text-bg-@css @(css == "light" ? "border" : "")">@text</span></td>
+                    <td class="text-end">@Ui.N(a.Score)</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

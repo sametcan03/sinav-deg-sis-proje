@@ -1,0 +1,86 @@
+@model ExamHeaderViewModel
+@{
+    var e = Model.Exam;
+    var (statusText, statusCss) = Ui.Status(e.Status);
+    var draft = e.Status == nameof(ExamStatus.Draft);
+    var completed = e.Status == nameof(ExamStatus.Completed);
+    var locked = e.Status == nameof(ExamStatus.Locked);
+    var mc = e.Format == nameof(ExamFormat.MultipleChoice);
+    var tabs = new List<(string Key, string Action, string Icon, string Text)> { ("details", "Details", "info-circle", "Genel ve sorular") };
+    if (mc)
+    {
+        tabs.Add(("key", "AnswerKey", "key", "Cevap anahtarı"));
+        tabs.Add(("optical", "Optical", "upc-scan", "Optik veri"));
+    }
+    tabs.Add(("results", "Results", "people", "Sonuçlar"));
+    tabs.Add(("mapping", "Mapping", "diagram-2", "Kazanım eşleştirme"));
+    tabs.Add(("report", "Report", "bar-chart", "Rapor"));
+}
+<div class="page-header mb-3">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb small mb-1">
+            <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@e.CourseId">@e.CourseCode · @e.CourseName</a></li>
+        </ol>
+    </nav>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h4 mb-0 me-2">@e.Name</h1>
+        <span class="badge text-bg-@statusCss">@statusText</span>
+        <span class="text-body-secondary small">@Ui.ExamType(e.Type) · @Ui.Format(e.Format) · @Ui.Date(e.ExamDate) · @e.QuestionCount soru · @Ui.N(e.MaxScore) puan</span>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+            @if (e.CanManage && draft)
+            {
+                <form asp-action="Status" asp-route-id="@e.Id" method="post">
+                    <input type="hidden" name="operation" value="complete" />
+                    <button class="btn btn-sm btn-primary" disabled="@(!e.QuestionsReady)" title="@(e.QuestionsReady ? "" : "Önce tüm soru puanlarını girin")"><i class="bi bi-check2-circle me-1"></i>Tamamla</button>
+                </form>
+            }
+            @if (e.CanManage && completed)
+            {
+                <form asp-action="Status" asp-route-id="@e.Id" method="post" data-confirm="Sınav taslağa döndürülsün mü? Sorular yeniden düzenlenebilir hale gelir.">
+                    <input type="hidden" name="operation" value="reopen" />
+                    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise me-1"></i>Taslağa döndür</button>
+                </form>
+                <form asp-action="Status" asp-route-id="@e.Id" method="post" data-confirm="Sınav kilitlensin mi? Kilitli sınavda anahtar, optik veri ve sonuçlar değiştirilemez.">
+                    <input type="hidden" name="operation" value="lock" />
+                    <button class="btn btn-sm btn-warning"><i class="bi bi-lock me-1"></i>Kilitle</button>
+                </form>
+            }
+            @if (locked && User.IsAdmin())
+            {
+                <form asp-action="Status" asp-route-id="@e.Id" method="post" data-confirm="Kilit açılsın mı?">
+                    <input type="hidden" name="operation" value="unlock" />
+                    <button class="btn btn-sm btn-outline-warning"><i class="bi bi-unlock me-1"></i>Kilidi aç</button>
+                </form>
+                <button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="collapse" data-bs-target="#archiveForm"><i class="bi bi-archive me-1"></i>Arşivle</button>
+            }
+            @if (e.CanManage && draft)
+            {
+                <form asp-action="Delete" asp-route-id="@e.Id" method="post" data-confirm="&quot;@e.Name&quot; silinsin mi?">
+                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+            }
+        </div>
+    </div>
+    @if (locked && User.IsAdmin())
+    {
+        <div class="collapse mt-2" id="archiveForm">
+            <form asp-action="Status" asp-route-id="@e.Id" method="post" class="d-flex gap-2" style="max-width: 520px" data-confirm="Arşivleme geri alınamaz. Devam edilsin mi?">
+                <input type="hidden" name="operation" value="archive" />
+                <input class="form-control form-control-sm" name="reference" placeholder="Arşiv referansı (klasör/belge no)" maxlength="500" required />
+                <button class="btn btn-sm btn-dark nowrap">Arşivle</button>
+            </form>
+        </div>
+    }
+    @if (e.ArchiveReference is not null)
+    {
+        <div class="small text-body-secondary mt-1"><i class="bi bi-archive me-1"></i>Arşiv: @e.ArchiveReference (@Ui.DateTime(e.ArchivedAt))</div>
+    }
+</div>
+<ul class="nav nav-tabs mb-3">
+    @foreach (var t in tabs)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(t.Key == Model.ActiveTab ? "active" : "")" asp-action="@t.Action" asp-route-id="@e.Id"><i class="bi bi-@t.Icon me-1"></i>@t.Text</a>
+        </li>
+    }
+</ul>

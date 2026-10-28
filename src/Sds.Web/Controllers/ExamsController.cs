@@ -1,0 +1,349 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Sds.Application.Abstractions;
+using Sds.Application.Common;
+using Sds.Application.Courses;
+using Sds.Application.Exams;
+using Sds.Application.Grading;
+using Sds.Application.Mapping;
+using Sds.Application.OpticalTemplates;
+using Sds.Application.Outcomes;
+using Sds.Application.Reports;
+using Sds.Core.Enums;
+using Sds.Web.Infrastructure;
+using Sds.Web.Models;
+using Sds.Web.Security;
+
+namespace Sds.Web.Controllers;
+
+/// <summary>
+/// Sınav iş akışı: sınav ve sorular, cevap anahtarı, optik veri, sonuçlar, kazanım eşleştirme ve rapor.
+/// Görme ve değiştirme yetkileri servis katmanında uygulanır (Admin ya da derse atanmış öğretim üyesi değiştirir).
+/// </summary>
+public class ExamsController(
+    ExamService exams,
+    CourseService courses,
+    CourseScope scope,
+    OpticalTemplateService templates,
+    AnswerKeyService answerKeys,
+    OpticalImportService opticalImport,
+    ResultService results,
+    ExamPaperService papers,
+    OutcomeMappingService mapping,
+    OutcomeService outcomes,
+    ReportService reports,
+    IReportPdfRenderer pdf,
+    IAiClient ai) : Controller
+{
+    private const string ImportResultKey = "optical-import";
+
+    // ---------- Liste ve oluşturma ----------
+
+    public async Task<IActionResult> Index(ExamStatus? status, CancellationToken ct)
+    {
+        var list = await exams.ListAsync(null, ct);
+        if (status is { } s)
+            list = list.Where(e => e.Status == s.ToString()).ToList();
+        ViewData["Status"] = status;
+        return View(list);
+    }
+
+    public async Task<IActionResult> Create(Guid? courseId, CancellationToken ct) =>
+        View(await FormAsync(null, null, courseId, ct));
+
+    [HttpPost]
+    public async Task<IActionResult> Create(CreateExamRequest request, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return View(await FormAsync(null, request, request.CourseId, ct));
+        var created = await exams.CreateAsync(request, ct);
+        TempData.Flash(FlashKind.Success, "Sınav oluşturuldu." + (created.QuestionsReady
+            ? " Sorular ve puanlar otomatik oluşturuldu."
+            : " Soru puanlarını girmeyi unutmayın."));
+        return RedirectToAction(nameof(Details), new { id = created.Id });
+    }
+
+    // ---------- Genel ----------
+
+    public async Task<IActionResult> Details(Guid id, CancellationToken ct)
+    {
+        var exam = await exams.GetAsync(id, ct);
+        return View(new ExamDetailsViewModel(exam, await FormAsync(exam, null, exam.CourseId, ct)));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Edit(Guid id, ExamRequest request, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return FlashErrors(id);
+        await exams.UpdateAsync(id, request, ct);
+        TempData.Flash(FlashKind.Success, "Sınav bilgileri kaydedildi.");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Questions(Guid id, ExamQuestionsRequest request, CancellationToken ct)
+    {
+        await exams.SetQuestionsAsync(id, request, ct);
+        TempData.Flash(FlashKind.Success, "Sorular kaydedildi.");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Status(Guid id, string operation, string? reference, CancellationToken ct)
+    {
+        string message;
+        switch (operation)
+        {
+            case "complete":
+                await exams.CompleteAsync(id, ct);
+                message = "Sınav tamamlandı.";
+                break;
+            case "reopen":
+                await exams.ReopenAsync(id, ct);
+                message = "Sınav taslağa döndürüldü.";
+                break;
+            case "lock":
+                await exams.LockAsync(id, ct);
+                message = "Sınav kilitlendi; artık değiştirilemez.";
+                break;
+            case "unlock":
+                await exams.UnlockAsync(id, ct);
+                message = "Kilit açıldı.";
+                break;
+            case "archive":
+                if (string.IsNullOrWhiteSpace(reference))
+                    throw new BadRequestException("Arşiv referansı girilmeli.");
+                await exams.ArchiveAsync(id, new ArchiveExamRequest { Reference = reference }, ct);
+                message = "Sınav arşivlendi.";
+                break;
+            default:
+                throw new BadRequestException("Geçersiz işlem.");
+        }
+        TempData.Flash(FlashKind.Success, message);
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        var exam = await exams.GetAsync(id, ct);
+        await exams.DeleteAsync(id, ct);
+        TempData.Flash(FlashKind.Success, $"\"{exam.Name}\" silindi.");
+        return RedirectToAction("Details", "Courses", new { id = exam.CourseId });
+    }
+
+    // ---------- Cevap anahtarı ----------
+
+    public async Task<IActionResult> AnswerKey(Guid id, CancellationToken ct)
+    {
+        var exam = await exams.GetAsync(id, ct);
+        var keys = (await answerKeys.ListAsync(id, ct)).ToDictionary(k => k.Booklet);
+        var optionCount = exam.OpticalTemplateId is { } t ? (await templates.GetAsync(t, ct)).OptionCount : 5;
+        var booklets = Enumerable.Range(0, exam.BookletCount).Select(i => ((char)('A' + i)).ToString()).ToList();
+        return View(new AnswerKeyPageViewModel(exam, booklets, keys, optionCount));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> AnswerKey(Guid id, string booklet, AnswerKeyForm form, CancellationToken ct)
+    {
+        List<int>? order = null;
+        if (!string.IsNullOrWhiteSpace(form.QuestionOrder))
+        {
+            var parts = form.QuestionOrder.Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries);
+            order = parts.Select(p => int.TryParse(p, out var n) ? n : throw new BadRequestException($"Soru sırasında geçersiz değer: {p}")).ToList();
+        }
+        var saved = await answerKeys.SetAsync(id, booklet,
+            new AnswerKeyRequest { Answers = form.Answers.Select(a => a ?? "").ToList(), QuestionOrder = order }, ct);
+        var canceled = saved.Answers.Count(a => a.Length == 0);
+        TempData.Flash(FlashKind.Success, $"{saved.Booklet} kitapçığının cevap anahtarı kaydedildi." +
+            (canceled > 0 ? $" {canceled} soru iptal (boş) olarak işaretli." : ""));
+        return RedirectToAction(nameof(AnswerKey), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteAnswerKey(Guid id, string booklet, CancellationToken ct)
+    {
+        await answerKeys.DeleteAsync(id, booklet, ct);
+        TempData.Flash(FlashKind.Success, $"{booklet} kitapçığının cevap anahtarı silindi.");
+        return RedirectToAction(nameof(AnswerKey), new { id });
+    }
+
+    // ---------- Optik veri ----------
+
+    public async Task<IActionResult> Optical(Guid id, MatchStatus? status, CancellationToken ct)
+    {
+        var exam = await exams.GetAsync(id, ct);
+        var last = TempData[ImportResultKey] is string json ? JsonSerializer.Deserialize<OpticalImportResultDto>(json) : null;
+        return View(new OpticalPageViewModel(exam, await results.ListRecordsAsync(id, status, ct), status, last));
+    }
+
+    [HttpPost]
+    [RequestSizeLimit(OpticalImportService.MaxFileBytes + 64 * 1024)]
+    public async Task<IActionResult> Optical(Guid id, IFormFile? file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+        {
+            TempData.Flash(FlashKind.Error, "Bir optik dosya seçin.");
+            return RedirectToAction(nameof(Optical), new { id });
+        }
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, ct);
+        var result = await opticalImport.ImportAsync(id, file.FileName, file.ContentType, buffer.ToArray(), ct);
+        TempData[ImportResultKey] = JsonSerializer.Serialize(result);
+        TempData.Flash(FlashKind.Success, $"{result.RowCount} satır okundu, {result.GradedCount} öğrenci puanlandı.");
+        return RedirectToAction(nameof(Optical), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> MatchRecord(Guid id, Guid recordId, OpticalRecordMatchRequest request, CancellationToken ct)
+    {
+        var record = await results.MatchRecordAsync(id, recordId, request, ct);
+        TempData.Flash(FlashKind.Success, request.Ignore
+            ? $"Satır {record.RowNumber} puanlamadan çıkarıldı."
+            : $"Satır {record.RowNumber}, {record.StudentNo} ile eşleştirildi ve puanlandı.");
+        return RedirectToAction(nameof(Optical), new { id });
+    }
+
+    // ---------- Sonuçlar ----------
+
+    public async Task<IActionResult> Results(Guid id, CancellationToken ct)
+    {
+        var exam = await exams.GetAsync(id, ct);
+        var report = await reports.BuildAsync(id, ct);
+        return View(new ResultsPageViewModel(exam, await results.ListAsync(id, ct), report.Summary));
+    }
+
+    public async Task<IActionResult> Result(Guid id, Guid resultId, CancellationToken ct) =>
+        View(new ResultDetailViewModel(await exams.GetAsync(id, ct), await results.GetAsync(id, resultId, ct)));
+
+    [HttpPost]
+    public async Task<IActionResult> Regrade(Guid id, CancellationToken ct)
+    {
+        var summary = await results.RegradeAsync(id, ct);
+        TempData.Flash(summary.Warnings.Count == 0 ? FlashKind.Success : FlashKind.Info,
+            $"{summary.GradedCount} öğrenci yeniden puanlandı." +
+            (summary.Warnings.Count > 0 ? "\n" + string.Join("\n", summary.Warnings.Take(10)) : ""));
+        return RedirectToAction(nameof(Results), new { id });
+    }
+
+    // ---------- Kazanım eşleştirme ----------
+
+    public async Task<IActionResult> Mapping(Guid id, CancellationToken ct)
+    {
+        var exam = await exams.GetAsync(id, ct);
+        ExamPaperDto? paper = null;
+        try
+        {
+            paper = await papers.GetAsync(id, ct);
+        }
+        catch (NotFoundException)
+        {
+        }
+        return View(new MappingPageViewModel(exam, await mapping.GetAsync(id, ct), paper, await outcomes.ListAsync(exam.CourseId, ct)));
+    }
+
+    [HttpPost]
+    [RequestSizeLimit(ExamPaperService.MaxFileBytes + 64 * 1024)]
+    public async Task<IActionResult> Paper(Guid id, IFormFile? file, string? text, CancellationToken ct)
+    {
+        if (file is { Length: > 0 })
+        {
+            using var buffer = new MemoryStream();
+            await file.CopyToAsync(buffer, ct);
+            await papers.UploadAsync(id, file.FileName, buffer.ToArray(), ct);
+        }
+        else if (!string.IsNullOrWhiteSpace(text))
+            await papers.SetTextAsync(id, new ExamPaperTextRequest { Text = text }, ct);
+        else
+        {
+            TempData.Flash(FlashKind.Error, "Bir dosya seçin ya da soruların metnini yapıştırın.");
+            return RedirectToAction(nameof(Mapping), new { id });
+        }
+        TempData.Flash(FlashKind.Success, "Sınav kağıdı kaydedildi. Şimdi yapay zekadan eşleştirme önerisi alabilirsiniz.");
+        return RedirectToAction(nameof(Mapping), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeletePaper(Guid id, CancellationToken ct)
+    {
+        await papers.DeleteAsync(id, ct);
+        TempData.Flash(FlashKind.Success, "Sınav kağıdı silindi.");
+        return RedirectToAction(nameof(Mapping), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Suggest(Guid id, bool overwriteTopics, CancellationToken ct)
+    {
+        var result = await mapping.SuggestAsync(id, new SuggestMappingRequest { OverwriteTopics = overwriteTopics }, ct);
+        TempData.Flash(FlashKind.Success,
+            $"Yapay zeka {result.SuggestedCount} eşleştirme önerdi. Önerileri kontrol edip onaylayın.");
+        return RedirectToAction(nameof(Mapping), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> ApproveAll(Guid id, CancellationToken ct)
+    {
+        await mapping.ApproveAllAsync(id, ct);
+        TempData.Flash(FlashKind.Success, "Tüm öneriler onaylandı.");
+        return RedirectToAction(nameof(Mapping), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> QuestionOutcomes(Guid id, int number, List<Guid>? outcomeIds, string? topic, CancellationToken ct)
+    {
+        await mapping.SetQuestionOutcomesAsync(id, number,
+            new QuestionOutcomesRequest { OutcomeIds = outcomeIds ?? [], Topic = topic ?? "" }, ct);
+        TempData.Flash(FlashKind.Success, $"{number}. sorunun kazanımları kaydedildi.");
+        return Redirect(Url.Action(nameof(Mapping), new { id }) + $"#q{number}");
+    }
+
+    // ---------- Rapor ----------
+
+    public async Task<IActionResult> Report(Guid id, CancellationToken ct) =>
+        View(new ReportPageViewModel(await exams.GetAsync(id, ct), await reports.BuildAsync(id, ct), ai.IsConfigured));
+
+    [HttpPost]
+    public async Task<IActionResult> Analysis(Guid id, CancellationToken ct)
+    {
+        await reports.GenerateAnalysisAsync(id, ct);
+        TempData.Flash(FlashKind.Success, "Yapay zeka yorumu oluşturuldu.");
+        return Redirect(Url.Action(nameof(Report), new { id }) + "#analysis");
+    }
+
+    public async Task<IActionResult> ReportPdf(Guid id, CancellationToken ct)
+    {
+        var report = await reports.BuildAsync(id, ct);
+        var fileName = $"{report.Exam.CourseCode}-{report.Exam.Name}-rapor.pdf";
+        return File(pdf.Render(report), "application/pdf", string.Join("_", fileName.Split(Path.GetInvalidFileNameChars())));
+    }
+
+    // ---------- Yardımcılar ----------
+
+    private async Task<ExamFormViewModel> FormAsync(ExamDto? exam, ExamRequest? posted, Guid? courseId, CancellationToken ct)
+    {
+        var all = await courses.ListAsync(ct);
+        var manageable = await scope.ManageableCourseIdsAsync(all.Select(c => c.Id).ToList(), ct);
+        return new ExamFormViewModel(exam, await templates.ListAsync(ct),
+            all.Where(c => manageable.Contains(c.Id)).OrderBy(c => c.Code).ToList(), posted, courseId);
+    }
+
+    private IActionResult FlashErrors(Guid id)
+    {
+        TempData.Flash(FlashKind.Error, string.Join("\n", ModelState
+            .Where(kv => kv.Value!.Errors.Count > 0)
+            .Select(kv => $"{FieldLabel(kv.Key)}: {kv.Value!.Errors[0].ErrorMessage}")));
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private static string FieldLabel(string key) => key switch
+    {
+        nameof(ExamRequest.Name) => "Sınav adı",
+        nameof(ExamRequest.ExamDate) => "Tarih",
+        nameof(ExamRequest.QuestionCount) => "Soru sayısı",
+        nameof(ExamRequest.MaxScore) => "Toplam puan",
+        nameof(ExamRequest.BookletCount) => "Kitapçık sayısı",
+        _ => key
+    };
+}

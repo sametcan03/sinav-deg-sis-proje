@@ -345,7 +345,7 @@ public class ExamService(
                 QuestionsReady(e, stats.GetValueOrDefault(e.Id)),
                 manageable.Contains(e.CourseId) && e.Status != ExamStatus.Archived,
                 questions?[e.Id].OrderBy(q => q.Number)
-                    .Select(q => new ExamQuestionDto(q.Id, q.Number, q.MaxPoints, q.Text))
+                    .Select(q => new ExamQuestionDto(q.Id, q.Number, q.MaxPoints, q.Text, q.Topic))
                     .ToList());
         }).ToList();
     }

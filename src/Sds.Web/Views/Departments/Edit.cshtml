@@ -1,0 +1,25 @@
+@model DepartmentEditViewModel
+@{
+    ViewData["Title"] = "Bölüm düzenle";
+}
+<partial name="_PageHeader" model="@(new PageHeader("Bölüm düzenle") { Breadcrumbs = [("Bölümler", Url.Action("Index")!)] })" />
+<div class="card" style="max-width: 560px">
+    <div class="card-body">
+        <form asp-action="Edit" asp-route-id="@Model.Department.Id" method="post">
+            <label class="form-label" for="FacultyId">Fakülte</label>
+            <select class="form-select mb-2" id="FacultyId" name="FacultyId">
+                @foreach (var f in Model.Faculties)
+                {
+                    <option value="@f.Id" selected="@(f.Id == Model.Department.FacultyId)">@f.Name</option>
+                }
+            </select>
+            <label class="form-label" for="Name">Ad</label>
+            <input class="form-control" id="Name" name="Name" value="@Model.Department.Name" maxlength="200" required />
+            @Html.ValidationMessage("Name", null, new { @class = "invalid-feedback d-block small" })
+            <div class="mt-3 d-flex gap-2">
+                <button class="btn btn-primary" type="submit">Kaydet</button>
+                <a class="btn btn-outline-secondary" asp-action="Index">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>

@@ -1,0 +1,110 @@
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Sds.Application;
+using Sds.Application.Abstractions;
+using Sds.Core.Enums;
+using Sds.DataAccess;
+using Sds.DataAccess.Seeding;
+using Sds.Infrastructure;
+using Sds.Web.Infrastructure;
+using Sds.Web.Security;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil.");
+
+builder.Services.AddDataAccess(connectionString);
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
+
+builder.Services
+    .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(o =>
+    {
+        o.LoginPath = "/Account/Login";
+        o.LogoutPath = "/Account/Logout";
+        o.AccessDeniedPath = "/Account/AccessDenied";
+        o.Cookie.Name = "sds.auth";
+        o.Cookie.HttpOnly = true;
+        o.Cookie.SameSite = SameSiteMode.Lax;
+        o.ExpireTimeSpan = TimeSpan.FromHours(8);
+        o.SlidingExpiration = true;
+    });
+
+static bool PasswordIsCurrent(AuthorizationHandlerContext ctx) =>
+    ctx.User.FindFirst(Claims.PasswordChange)?.Value != "true";
+
+builder.Services.AddAuthorization(o =>
+{
+    var activeUser = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .RequireAssertion(PasswordIsCurrent)
+        .Build();
+
+    o.DefaultPolicy = activeUser;
+    o.FallbackPolicy = activeUser; // hiçbir şey yazılmayan yerler: giriş yapmış + şifresi güncel
+
+    o.AddPolicy(Policies.Authenticated, p => p.RequireAuthenticatedUser());
+    o.AddPolicy(Policies.AdminOnly, p => p
+        .RequireRole(nameof(UserRoles.Admin))
+        .RequireAssertion(PasswordIsCurrent));
+    o.AddPolicy(Policies.CanViewAuditLogs, p => p
+        .RequireRole(nameof(UserRoles.Admin), nameof(UserRoles.Rector), nameof(UserRoles.Dean))
+        .RequireAssertion(PasswordIsCurrent));
+});
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+});
+
+builder.Services.AddControllersWithViews(o =>
+{
+    o.Filters.Add<AppExceptionFilter>();
+    o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    TurkishValidationMessages.Configure(o);
+});
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+
+var app = builder.Build();
+
+// Formlar kültürden bağımsız okunur: tarayıcı sayı kutuları ondalığı her zaman "12.5" gönderir; Türkçe kültürde
+// nokta binlik ayırıcı sayılıp 125 okunurdu. Ekranda gösterim Ui yardımcılarıyla Türkçe biçimlenir.
+app.UseRequestLocalization(new Microsoft.AspNetCore.Builder.RequestLocalizationOptions
+{
+    DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(
+        System.Globalization.CultureInfo.InvariantCulture, System.Globalization.CultureInfo.GetCultureInfo("tr-TR")),
+    SupportedCultures = [System.Globalization.CultureInfo.InvariantCulture],
+    SupportedUICultures = [System.Globalization.CultureInfo.GetCultureInfo("tr-TR")],
+    RequestCultureProviders = []
+});
+
+await DbSeeder.SeedAdminAsync(
+    app.Services,
+    app.Configuration["Seed:AdminEmail"],
+    app.Configuration["Seed:AdminPassword"]);
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler("/Home/Error");
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+app.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
+
+app.UseStaticFiles();
+app.UseRouting();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+
+app.Run();

@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- API ile aynı user-secrets: bağlantı dizesi ve yapay zeka anahtarı bir kez girilir. -->
+    <UserSecretsId>14aca3df-abfb-423a-bd47-d29dcc38c258</UserSecretsId>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Sds.Application\Sds.Application.csproj" />
+    <ProjectReference Include="..\Sds.DataAccess\Sds.DataAccess.csproj" />
+    <ProjectReference Include="..\Sds.Infrastructure\Sds.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

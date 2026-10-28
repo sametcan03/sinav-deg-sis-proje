@@ -1,0 +1,105 @@
+@model OpticalTemplateFormViewModel
+@{
+    var isNew = Model.Template is null;
+    ViewData["Title"] = isNew ? "Yeni optik şablon" : "Şablon düzenle";
+    var pairs = new (string Label, string StartName, int? Start, string EndName, int? End, bool Optional)[]
+    {
+        ("Öğrenci numarası", "StudentNoStart", Model.StudentNoStart, "StudentNoEnd", Model.StudentNoEnd, false),
+        ("Ad soyad", "FullNameStart", Model.FullNameStart, "FullNameEnd", Model.FullNameEnd, false),
+        ("Kitapçık türü", "BookletStart", Model.BookletStart, "BookletEnd", Model.BookletEnd, false),
+        ("Sınav türü (isteğe bağlı)", "ExamTypeStart", Model.ExamTypeStart, "ExamTypeEnd", Model.ExamTypeEnd, true),
+    };
+}
+<partial name="_PageHeader" model="@(new PageHeader((string)ViewData["Title"]!, Model.Template?.Name) { Breadcrumbs = [("Optik şablonlar", Url.Action("Index")!)] })" />
+<form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Template?.Id" method="post">
+    <div class="row g-3">
+        <div class="col-lg-7">
+            <div class="card mb-3">
+                <div class="card-body">
+                    <label class="form-label" for="Name">Şablon adı</label>
+                    <input class="form-control" id="Name" name="Name" value="@Model.Name" maxlength="100" required placeholder="Ör. Fakülte optik okuyucu (2026)" />
+                    @Html.ValidationMessage("Name", null, new { @class = "invalid-feedback d-block small" })
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-header">Alan konumları <span class="fw-normal small text-body-secondary">(satırdaki karakter sırası, 1'den başlar, bitiş dahil)</span></div>
+                <div class="card-body">
+                    @foreach (var p in pairs)
+                    {
+                        <div class="row g-2 align-items-end mb-2">
+                            <div class="col-sm-5 small fw-semibold pb-2">@p.Label</div>
+                            <div class="col-6 col-sm-3">
+                                <label class="form-label small mb-0" for="@p.StartName">Başlangıç</label>
+                                <input class="form-control form-control-sm" id="@p.StartName" name="@p.StartName" type="number" min="1" max="1000" value="@p.Start" required="@(!p.Optional)" />
+                            </div>
+                            <div class="col-6 col-sm-3">
+                                <label class="form-label small mb-0" for="@p.EndName">Bitiş</label>
+                                <input class="form-control form-control-sm" id="@p.EndName" name="@p.EndName" type="number" min="1" max="1000" value="@p.End" required="@(!p.Optional)" />
+                            </div>
+                        </div>
+                    }
+                    <div class="row g-2 align-items-end">
+                        <div class="col-sm-5 small fw-semibold pb-2">Cevaplar</div>
+                        <div class="col-6 col-sm-3">
+                            <label class="form-label small mb-0" for="AnswersStart">Başlangıç</label>
+                            <input class="form-control form-control-sm" id="AnswersStart" name="AnswersStart" type="number" min="1" max="1000" value="@Model.AnswersStart" required />
+                        </div>
+                        <div class="col-6 col-sm-4 small text-body-secondary pb-2">Soru başına bir karakter</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-5">
+            <div class="card mb-3">
+                <div class="card-header">İşaretler</div>
+                <div class="card-body">
+                    <div class="mb-2">
+                        <label class="form-label" for="OptionCount">Şık sayısı</label>
+                        <select class="form-select" id="OptionCount" name="OptionCount">
+                            @for (var n = 2; n <= 10; n++)
+                            {
+                                <option value="@n" selected="@(n == Model.OptionCount)">@n (A–@((char)('A' + n - 1)))</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="BlankMarker">Boş bırakılan soru</label>
+                        <select class="form-select" id="BlankMarker" name="BlankMarker">
+                            @foreach (var (value, text) in OpticalTemplateFormViewModel.BlankMarkers)
+                            {
+                                <option value="@value" selected="@(value == Model.BlankMarker)">@text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="MultipleMarker">Birden fazla işaretli soru</label>
+                        <select class="form-select" id="MultipleMarker" name="MultipleMarker">
+                            @foreach (var (value, text) in OpticalTemplateFormViewModel.MultipleMarkers)
+                            {
+                                <option value="@value" selected="@(value == Model.MultipleMarker)">@text</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="Encoding">Karakter kodlaması</label>
+                        <select class="form-select" id="Encoding" name="Encoding">
+                            @foreach (var e in OpticalTemplateFormViewModel.Encodings)
+                            {
+                                <option value="@e" selected="@(e == Model.Encoding)">@e@(e == "windows-1254" ? " (Türkçe Windows)" : "")</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="form-check form-switch mt-3">
+                        <input class="form-check-input" type="checkbox" role="switch" id="IsActive" name="IsActive" value="true" checked="@Model.IsActive" />
+                        <input type="hidden" name="IsActive" value="false" /> @* işaretsizse yalnızca bu gönderilir; ilk değer geçerli olduğundan kutudan sonra gelmeli *@
+                        <label class="form-check-label" for="IsActive">Aktif (sınavlarda seçilebilir)</label>
+                    </div>
+                </div>
+            </div>
+            <div class="d-flex gap-2">
+                <button class="btn btn-primary" type="submit">@(isNew ? "Oluştur" : "Kaydet")</button>
+                <a class="btn btn-outline-secondary" asp-action="Index">Vazgeç</a>
+            </div>
+        </div>
+    </div>
+</form>

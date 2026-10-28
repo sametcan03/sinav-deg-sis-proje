@@ -1,0 +1,217 @@
+@model ReportPageViewModel
+@using System.Text.Json
+@{
+    var e = Model.Exam;
+    var r = Model.Report;
+    ViewData["Title"] = $"{e.Name} · Rapor";
+    var hasResults = r.Exam.StudentCount > 0;
+    var chartData = JsonSerializer.Serialize(new
+    {
+        outcomes = r.Outcomes.Select(o => new { label = o.Code, description = o.Description, value = o.SuccessRate }),
+        questions = r.Questions.Select(q => new { label = q.Number.ToString(), topic = q.Topic, value = q.Canceled ? (decimal?)null : q.CorrectRate }),
+        histogram = r.ScoreDistribution.Select(b => new { label = $"{Ui.N(b.From)}–{Ui.N(b.To)}", value = b.Count })
+    });
+}
+<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "report"))" />
+
+<div class="d-flex flex-wrap gap-2 mb-3 no-print">
+    <a class="btn btn-sm btn-outline-primary" asp-action="ReportPdf" asp-route-id="@e.Id"><i class="bi bi-file-earmark-pdf me-1"></i>PDF indir</a>
+    <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>Yazdır</button>
+</div>
+
+@foreach (var w in r.Warnings)
+{
+    <div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle me-1"></i>@w</div>
+}
+
+@if (hasResults)
+{
+    <div class="row g-3 mb-3">
+        @foreach (var (label, value) in new[] { ("Öğrenci", r.Exam.StudentCount.ToString()), ("Ortalama", Ui.N(r.Summary.Mean)), ("Medyan", Ui.N(r.Summary.Median)), ("Std. sapma", Ui.N(r.Summary.StdDev)), ("En düşük / en yüksek", $"{Ui.N(r.Summary.Min)} / {Ui.N(r.Summary.Max)}"), ($"Başarı (≥{Ui.N(r.Summary.PassThreshold)})", Ui.Pct(r.Summary.SuccessRate)) })
+        {
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card stat-card h-100"><div class="card-body py-2"><div class="label">@label</div><div class="value fs-5">@value</div></div></div>
+            </div>
+        }
+    </div>
+
+    <div class="card mb-3" id="analysis">
+        <div class="card-header d-flex align-items-center">
+            <span class="flex-grow-1"><i class="bi bi-stars me-1"></i>Yapay zeka değerlendirmesi</span>
+            @if (e.CanManage && Model.AiConfigured)
+            {
+                <form asp-action="Analysis" asp-route-id="@e.Id" method="post" class="no-print" data-loading="Yorum hazırlanıyor…">
+                    <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>@(r.AiAnalysis is null ? "Yorum oluştur" : "Yenile")</button>
+                </form>
+            }
+        </div>
+        <div class="card-body">
+            @if (r.AiAnalysis is { } ai)
+            {
+                <p>@ai.Summary</p>
+                <ul class="mb-3">
+                    @foreach (var f in ai.Findings)
+                    {
+                        <li class="mb-1"><strong>@f.Title:</strong> @f.Detail</li>
+                    }
+                </ul>
+                @if (ai.Recommendations.Count > 0)
+                {
+                    <div class="fw-semibold mb-1">Öneriler</div>
+                    <ul class="mb-2">@foreach (var rec in ai.Recommendations) { <li>@rec</li> }</ul>
+                }
+                <div class="small text-body-secondary">@ai.Model · @Ui.DateTime(ai.CreatedAt) · Yapay zeka yorumudur; öğretim üyesince değerlendirilmelidir.</div>
+            }
+            else
+            {
+                <p class="small text-body-secondary mb-0">
+                    @(Model.AiConfigured
+                        ? "Henüz yorum oluşturulmadı. Yapay zeka, aşağıdaki istatistiklere dayanarak hangi kazanım ve konularda eksik olunduğunu yazar."
+                        : "Yapay zeka yapılandırılmamış; istatistikler aşağıda.")
+                </p>
+            }
+        </div>
+    </div>
+
+    <div class="row g-3 mb-3">
+        <div class="col-xl-6">
+            <div class="card h-100">
+                <div class="card-header">Öğrenme çıktılarına göre başarı</div>
+                <div class="card-body"><div style="position: relative; height: @(Math.Max(160, r.Outcomes.Count * 36))px"><canvas id="outcomeChart"></canvas></div></div>
+            </div>
+        </div>
+        <div class="col-xl-6">
+            <div class="card h-100">
+                <div class="card-header">Puan dağılımı</div>
+                <div class="card-body"><div style="position: relative; height: 240px"><canvas id="histogramChart"></canvas></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">Kazanım analizi</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Kod</th><th>Kazanım</th><th>Sorular</th><th class="text-center">Başarı</th><th class="text-center">%50 altı öğrenci</th><th>Düzey</th><th>En zayıf sorular</th></tr></thead>
+                <tbody>
+                @foreach (var o in r.Outcomes)
+                {
+                    var css = Ui.RateCss(o.SuccessRate);
+                    <tr>
+                        <td class="fw-semibold">@o.Code</td>
+                        <td class="small">@o.Description</td>
+                        <td class="small">@(o.QuestionNumbers.Count == 0 ? "—" : string.Join(", ", o.QuestionNumbers))</td>
+                        <td class="text-center fw-semibold text-@css">@Ui.Pct(o.SuccessRate)</td>
+                        <td class="text-center">@Ui.Pct(o.StudentsBelowThresholdRate)</td>
+                        <td><span class="badge text-bg-@css">@o.Level</span></td>
+                        <td class="small">@string.Join(", ", o.WeakestQuestions.Select(w => $"{w.Number} ({Ui.Pct(w.WrongOrBlankRate)})"))</td>
+                    </tr>
+                }
+                @if (r.Outcomes.Count == 0)
+                {
+                    <tr><td colspan="7" class="text-body-secondary small">Dersin kazanımları girilmemiş.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (r.Topics.Count > 0)
+    {
+        <div class="card mb-3">
+            <div class="card-header">Konulara göre başarı</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Konu</th><th>Sorular</th><th class="text-end">Başarı</th></tr></thead>
+                    <tbody>
+                    @foreach (var t in r.Topics)
+                    {
+                        <tr>
+                            <td>@t.Topic</td>
+                            <td class="small">@string.Join(", ", t.QuestionNumbers)</td>
+                            <td class="text-end fw-semibold text-@Ui.RateCss(t.SuccessRate)">@Ui.Pct(t.SuccessRate)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-header">Soru analizi</div>
+        <div class="card-body"><div style="position: relative; height: 220px"><canvas id="questionChart"></canvas></div></div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>No</th><th>Konu</th><th>Kazanım</th><th class="text-center">Doğru</th><th class="text-center">Yanlış</th><th class="text-center">Boş</th><th>En sık yanlış</th><th class="text-center" title="Üst ve alt %27'lik grupların doğru oranı farkı">Ayırt edicilik</th></tr></thead>
+                <tbody>
+                @foreach (var q in r.Questions)
+                {
+                    <tr class="@(q.Canceled ? "text-body-secondary" : "")">
+                        <td class="fw-semibold">@q.Number</td>
+                        <td class="small">@(q.Canceled ? "İptal edildi" : q.Topic ?? "—")</td>
+                        <td class="small">@(q.OutcomeCodes.Count == 0 ? "—" : string.Join(", ", q.OutcomeCodes))</td>
+                        <td class="text-center text-@(q.Canceled ? "secondary" : Ui.RateCss(q.CorrectRate))">@(q.Canceled ? "—" : Ui.Pct(q.CorrectRate))</td>
+                        <td class="text-center">@(q.Canceled ? "—" : Ui.Pct(q.WrongRate))</td>
+                        <td class="text-center">@(q.Canceled ? "—" : Ui.Pct(q.BlankRate))</td>
+                        <td class="small">@(q.MostCommonWrongOption is { } w ? $"{w} ({Ui.Pct(q.MostCommonWrongRate)})" : "—")</td>
+                        <td class="text-center @(q.Discrimination < 0.2m ? "text-danger" : "")">@Ui.N(q.Discrimination)</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer small text-body-secondary">Ayırt edicilik: 0,30 üstü iyi, 0,20 altı zayıf, negatif değer cevap anahtarının ya da sorunun gözden geçirilmesi gerektiğini gösterir.</div>
+    </div>
+}
+
+@section Scripts {
+    @if (hasResults)
+    {
+        <script src="~/lib/chartjs/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                const data = @Html.Raw(chartData);
+                const rateColor = v => v === null ? '#9e9e9e' : v < 50 ? '#d32f2f' : v < 70 ? '#f57c00' : '#388e3c';
+                const charts = [];
+                const style = () => {
+                    const css = getComputedStyle(document.body);
+                    Chart.defaults.color = css.getPropertyValue('--bs-body-color').trim();
+                    Chart.defaults.borderColor = css.getPropertyValue('--bs-border-color-translucent').trim();
+                };
+                style();
+                charts.push(new Chart(document.getElementById('outcomeChart'), {
+                    type: 'bar',
+                    data: { labels: data.outcomes.map(o => o.label), datasets: [{ data: data.outcomes.map(o => o.value ?? 0), backgroundColor: data.outcomes.map(o => rateColor(o.value)) }] },
+                    options: {
+                        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                        scales: { x: { min: 0, max: 100, ticks: { callback: v => '%' + v } } },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => data.outcomes[i[0].dataIndex].label + ' · ' + data.outcomes[i[0].dataIndex].description, label: i => data.outcomes[i.dataIndex].value === null ? 'Ölçülmedi' : 'Başarı %' + i.raw } } }
+                    }
+                }));
+                charts.push(new Chart(document.getElementById('histogramChart'), {
+                    type: 'bar',
+                    data: { labels: data.histogram.map(b => b.label), datasets: [{ data: data.histogram.map(b => b.value), backgroundColor: '#1976d2' }] },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: i => i.raw + ' öğrenci' } } } }
+                }));
+                charts.push(new Chart(document.getElementById('questionChart'), {
+                    type: 'bar',
+                    data: { labels: data.questions.map(q => q.label), datasets: [{ data: data.questions.map(q => q.value ?? 0), backgroundColor: data.questions.map(q => q.value === null ? '#bdbdbd' : rateColor(q.value)) }] },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        scales: { y: { min: 0, max: 100, ticks: { callback: v => '%' + v } } },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => i[0].label + '. soru' + (data.questions[i[0].dataIndex].topic ? ' · ' + data.questions[i[0].dataIndex].topic : ''), label: i => data.questions[i.dataIndex].value === null ? 'İptal' : 'Doğru %' + i.raw } } }
+                    }
+                }));
+                document.addEventListener('sds:theme', () => { style(); charts.forEach(c => c.update()); });
+            })();
+        </script>
+    }
+    <script>
+        document.querySelectorAll('form[data-loading]').forEach(f => f.addEventListener('submit', () => {
+            const btn = f.querySelector('button[type=submit]');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + f.getAttribute('data-loading');
+        }));
+    </script>
+}
