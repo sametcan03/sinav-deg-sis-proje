@@ -12,6 +12,8 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
 
     public async Task<List<UserDto>> ListAsync(string? search, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var query = db.Users.AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -35,6 +37,8 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
 
     public async Task<UserDto> GetAsync(Guid id, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var user = await db.Users.AsNoTracking().Include(u => u.Department)
             .FirstOrDefaultAsync(u => u.Id == id, ct)
             ?? throw new NotFoundException("Kullanıcı bulunamadı.");
@@ -43,6 +47,8 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
 
     public async Task<CreateUserResult> CreateAsync(CreateUserRequest request, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var email = request.Email.Trim().ToLowerInvariant();
         if (await db.Users.AnyAsync(u => u.Email == email, ct))
             throw new ConflictException("Bu e-posta ile kayıtlı bir kullanıcı var.");
@@ -70,6 +76,8 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
 
     public async Task<UserDto> UpdateAsync(Guid id, UpdateUserRequest request, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
             ?? throw new NotFoundException("Kullanıcı bulunamadı.");
 
@@ -100,6 +108,8 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
 
     public async Task<ResetPasswordResult> ResetPasswordAsync(Guid id, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
             ?? throw new NotFoundException("Kullanıcı bulunamadı.");
 

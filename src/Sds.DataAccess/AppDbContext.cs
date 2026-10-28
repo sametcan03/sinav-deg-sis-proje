@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Sds.Application.Abstractions;
+using Sds.Application.Common;
 using Sds.Core.Entities;
 
 namespace Sds.DataAccess;
@@ -29,6 +31,44 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ScoreAdjustment> ScoreAdjustments => Set<ScoreAdjustment>();
     public DbSet<LearningOutcome> LearningOutcomes => Set<LearningOutcome>();
     public DbSet<QuestionOutcome> QuestionOutcomes => Set<QuestionOutcome>();
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        try
+        {
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch (DbUpdateException ex) when (Translate(ex) is { } appException)
+        {
+            throw appException;
+        }
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException ex) when (Translate(ex) is { } appException)
+        {
+            throw appException;
+        }
+    }
+
+    /// <summary>
+    /// Veritabanı kısıt ihlallerini iş katmanının hata tiplerine çevirir.
+    /// Böylece üst katmanlar PostgreSQL'e özgü hata kodlarını bilmek zorunda kalmaz.
+    /// </summary>
+    private static AppException? Translate(DbUpdateException ex) => ex.InnerException switch
+    {
+        PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } =>
+            new ConflictException("Bu değer zaten kayıtlı."),
+        PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation } =>
+            new ConflictException("Kayıt başka kayıtlarla ilişkili olduğu için işlem yapılamadı."),
+        _ => null
+    };
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

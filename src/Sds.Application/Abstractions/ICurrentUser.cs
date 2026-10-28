@@ -7,6 +7,8 @@ public interface ICurrentUser
 {
     Guid? UserId { get; }
     string? Email { get; }
+    string? FullName { get; }
     UserRoles Roles { get; }
+    bool MustChangePassword { get; }
     string? IpAddress { get; }
 }

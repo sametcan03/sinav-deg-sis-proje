@@ -22,7 +22,6 @@ public static class DependencyInjection
                     CoreEventId.PossibleIncorrectRequiredNavigationWithQueryFilterInteractionWarning)));
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
-        services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IAuditLogWriter, AuditLogWriter>();
 
         return services;

@@ -5,7 +5,7 @@ using Sds.Core.Entities;
 
 namespace Sds.Application.Organization;
 
-public class DepartmentService(IAppDbContext db)
+public class DepartmentService(IAppDbContext db, ICurrentUser currentUser)
 {
     public async Task<List<DepartmentDto>> ListAsync(Guid? facultyId, CancellationToken ct) =>
         await db.Departments.AsNoTracking()
@@ -16,6 +16,8 @@ public class DepartmentService(IAppDbContext db)
 
     public async Task<DepartmentDto> CreateAsync(DepartmentRequest request, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Id == request.FacultyId, ct)
             ?? throw new BadRequestException("Fakülte bulunamadı.");
 
@@ -31,6 +33,8 @@ public class DepartmentService(IAppDbContext db)
 
     public async Task<DepartmentDto> UpdateAsync(Guid id, DepartmentRequest request, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == id, ct)
             ?? throw new NotFoundException("Bölüm bulunamadı.");
         var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Id == request.FacultyId, ct)
@@ -48,6 +52,8 @@ public class DepartmentService(IAppDbContext db)
 
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
+        currentUser.EnsureAdmin();
+
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == id, ct)
             ?? throw new NotFoundException("Bölüm bulunamadı.");
 

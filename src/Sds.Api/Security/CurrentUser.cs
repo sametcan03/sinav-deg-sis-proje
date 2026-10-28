@@ -13,10 +13,14 @@ internal sealed class CurrentUser(IHttpContextAccessor accessor) : ICurrentUser
 
     public string? Email => Principal?.FindFirst("email")?.Value;
 
+    public string? FullName => Principal?.FindFirst("name")?.Value;
+
     public UserRoles Roles =>
         Principal?.FindAll("role").Aggregate(UserRoles.None,
             (acc, claim) => Enum.TryParse<UserRoles>(claim.Value, out var role) ? acc | role : acc)
         ?? UserRoles.None;
+
+    public bool MustChangePassword => Principal?.FindFirst("pwd_change")?.Value == "true";
 
     public string? IpAddress => accessor.HttpContext?.Connection.RemoteIpAddress?.ToString();
 }
