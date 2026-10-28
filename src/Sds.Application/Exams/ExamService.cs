@@ -1,0 +1,366 @@
+using Microsoft.EntityFrameworkCore;
+using Sds.Application.Abstractions;
+using Sds.Application.Common;
+using Sds.Application.Courses;
+using Sds.Core.Entities;
+using Sds.Core.Enums;
+
+namespace Sds.Application.Exams;
+
+/// <summary>
+/// Sınav yönetimi. Okuma ders kapsamına tabidir; değişiklik yalnızca Admin ve derse atanmış öğretim üyesine açıktır.
+/// Durum akışı: Taslak → Tamamlandı → Kilitli → Arşiv. Sınav ve soruları yalnızca Taslak durumunda düzenlenir.
+/// </summary>
+public class ExamService(IAppDbContext db, ICurrentUser currentUser, CourseScope scope)
+{
+    // exam_questions.max_points: numeric(8,4)
+    private const int PointDecimals = 4;
+
+    // ---------- Okuma (kapsama tabi) ----------
+
+    public async Task<List<ExamDto>> ListAsync(Guid? courseId, CancellationToken ct)
+    {
+        var query = await VisibleExamsAsync(ct);
+        if (courseId is { } cid)
+            query = query.Where(e => e.CourseId == cid);
+
+        return await ToDtosAsync(query.OrderByDescending(e => e.ExamDate).ThenBy(e => e.Name), withQuestions: false, ct);
+    }
+
+    public async Task<ExamDto> GetAsync(Guid id, CancellationToken ct)
+    {
+        var query = await VisibleExamsAsync(ct);
+        var dtos = await ToDtosAsync(query.Where(e => e.Id == id), withQuestions: true, ct);
+        // Görülemeyen sınav ile olmayan sınav aynı cevabı verir: varlığı sızdırılmaz.
+        return dtos.FirstOrDefault() ?? throw new NotFoundException("Sınav bulunamadı.");
+    }
+
+    // ---------- Oluşturma / düzenleme (yalnızca Taslak) ----------
+
+    public async Task<ExamDto> CreateAsync(CreateExamRequest request, CancellationToken ct)
+    {
+        var visible = await scope.VisibleCoursesAsync(ct);
+        if (!await visible.AnyAsync(c => c.Id == request.CourseId, ct))
+            throw new BadRequestException("Ders bulunamadı.");
+        if (!await scope.CanManageAsync(request.CourseId, ct))
+            throw new ForbiddenException("Yalnızca derse atanmış öğretim üyesi sınav oluşturabilir.");
+
+        await ValidateAsync(request, ct);
+
+        var exam = new Exam
+        {
+            CourseId = request.CourseId,
+            CreatedByUserId = currentUser.UserId
+                ?? throw new UnauthorizedException(),
+            Status = ExamStatus.Draft
+        };
+        Apply(exam, request);
+        db.Exams.Add(exam);
+        SyncQuestions(exam, []);
+
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(exam.Id, ct);
+    }
+
+    public async Task<ExamDto> UpdateAsync(Guid id, ExamRequest request, CancellationToken ct)
+    {
+        var exam = await GetManageableAsync(id, ct);
+        EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavlar düzenlenebilir.");
+        await ValidateAsync(request, ct);
+
+        Apply(exam, request);
+        var questions = await db.ExamQuestions.Where(q => q.ExamId == id).ToListAsync(ct);
+        SyncQuestions(exam, questions);
+
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
+    }
+
+    /// <summary>Soru listesini bütün olarak kaydeder (1..QuestionCount, her numara bir kez).</summary>
+    public async Task<ExamDto> SetQuestionsAsync(Guid id, ExamQuestionsRequest request, CancellationToken ct)
+    {
+        var exam = await GetManageableAsync(id, ct);
+        EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavların soruları düzenlenebilir.");
+
+        var items = request.Questions;
+        var numbers = items.Select(q => q.Number).ToHashSet();
+        if (items.Count != exam.QuestionCount || numbers.Count != items.Count
+            || numbers.Any(n => n < 1 || n > exam.QuestionCount))
+            throw new BadRequestException(
+                $"Sorular 1'den {exam.QuestionCount}'e kadar numaralanmalı ve her numara bir kez yer almalı.");
+
+        if (!exam.DistributePointsDynamically)
+        {
+            if (items.Any(q => q.MaxPoints is not > 0 || decimal.Round(q.MaxPoints.Value, PointDecimals) != q.MaxPoints))
+                throw new BadRequestException(
+                    $"Her sorunun puanı sıfırdan büyük olmalı (en fazla {PointDecimals} ondalık).");
+            var total = items.Sum(q => q.MaxPoints!.Value);
+            if (total != exam.MaxScore)
+                throw new BadRequestException(
+                    $"Soru puanlarının toplamı ({total}) sınavın toplam puanına ({exam.MaxScore}) eşit olmalı.");
+        }
+
+        var existing = await db.ExamQuestions.Where(q => q.ExamId == id).ToDictionaryAsync(q => q.Number, ct);
+        foreach (var item in items)
+        {
+            if (!existing.TryGetValue(item.Number, out var question))
+            {
+                question = new ExamQuestion { ExamId = id, Number = item.Number };
+                db.ExamQuestions.Add(question);
+                existing[item.Number] = question;
+            }
+            question.Text = string.IsNullOrWhiteSpace(item.Text) ? null : item.Text.Trim();
+            if (!exam.DistributePointsDynamically)
+                question.MaxPoints = item.MaxPoints!.Value;
+        }
+        SyncQuestions(exam, existing.Values.ToList());
+
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
+    }
+
+    /// <summary>Soft delete: yalnızca taslak sınav silinebilir.</summary>
+    public async Task DeleteAsync(Guid id, CancellationToken ct)
+    {
+        var exam = await GetManageableAsync(id, ct);
+        EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavlar silinebilir.");
+
+        exam.IsDeleted = true;
+        exam.DeletedAt = DateTime.UtcNow;
+        exam.DeletedByUserId = currentUser.UserId;
+        await db.SaveChangesAsync(ct);
+    }
+
+    // ---------- Durum geçişleri ----------
+
+    /// <summary>Taslak → Tamamlandı. Sorular eksiksiz ve puan toplamı tutarlı olmalı.</summary>
+    public async Task<ExamDto> CompleteAsync(Guid id, CancellationToken ct)
+    {
+        var exam = await GetManageableAsync(id, ct);
+        EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınav tamamlanabilir.");
+
+        var stats = await QuestionStatsAsync([id], ct);
+        if (!QuestionsReady(exam, stats.GetValueOrDefault(id)))
+            throw new BadRequestException(
+                "Sınav tamamlanamaz: tüm sorular girilmeli ve puan toplamı sınavın toplam puanına eşit olmalı.");
+
+        exam.Status = ExamStatus.Completed;
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
+    }
+
+    /// <summary>Tamamlandı → Taslak (düzeltme için).</summary>
+    public async Task<ExamDto> ReopenAsync(Guid id, CancellationToken ct)
+    {
+        var exam = await GetManageableAsync(id, ct);
+        EnsureStatus(exam, ExamStatus.Completed, "Yalnızca tamamlanmış sınav taslağa döndürülebilir.");
+
+        exam.Status = ExamStatus.Draft;
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
+    }
+
+    /// <summary>Tamamlandı → Kilitli. Kilitli sınavda hiçbir değişiklik yapılamaz.</summary>
+    public async Task<ExamDto> LockAsync(Guid id, CancellationToken ct)
+    {
+        var exam = await GetManageableAsync(id, ct);
+        EnsureStatus(exam, ExamStatus.Completed, "Yalnızca tamamlanmış sınav kilitlenebilir.");
+
+        exam.Status = ExamStatus.Locked;
+        exam.LockedAt = DateTime.UtcNow;
+        exam.LockedByUserId = currentUser.UserId;
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
+    }
+
+    /// <summary>Kilitli → Tamamlandı. Yalnızca Admin.</summary>
+    public async Task<ExamDto> UnlockAsync(Guid id, CancellationToken ct)
+    {
+        currentUser.EnsureAdmin();
+        var exam = await GetManageableAsync(id, ct);
+        EnsureStatus(exam, ExamStatus.Locked, "Yalnızca kilitli sınavın kilidi açılabilir.");
+
+        exam.Status = ExamStatus.Completed;
+        exam.LockedAt = null;
+        exam.LockedByUserId = null;
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
+    }
+
+    /// <summary>Kilitli → Arşiv. Yalnızca Admin; geri alınamaz.</summary>
+    public async Task<ExamDto> ArchiveAsync(Guid id, ArchiveExamRequest request, CancellationToken ct)
+    {
+        currentUser.EnsureAdmin();
+        var exam = await GetManageableAsync(id, ct);
+        EnsureStatus(exam, ExamStatus.Locked, "Yalnızca kilitli sınav arşivlenebilir.");
+
+        exam.Status = ExamStatus.Archived;
+        exam.ArchivedAt = DateTime.UtcNow;
+        exam.ArchiveReference = request.Reference.Trim();
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
+    }
+
+    // ---------- Yardımcılar ----------
+
+    private async Task<IQueryable<Exam>> VisibleExamsAsync(CancellationToken ct)
+    {
+        var visibleCourses = await scope.VisibleCoursesAsync(ct);
+        return db.Exams.AsNoTracking().Where(e => visibleCourses.Any(c => c.Id == e.CourseId));
+    }
+
+    /// <summary>Görünür değilse 404, görünür ama yönetilemiyorsa 403.</summary>
+    private async Task<Exam> GetManageableAsync(Guid id, CancellationToken ct)
+    {
+        // Kapsam sorgusu AsNoTracking; aynı sorguya katılırsa sınav da izlenmez ve değişiklikler kaydedilmez.
+        // Bu yüzden sınav ayrı (izlenen) sorguyla yüklenir, görünürlük ayrıca kontrol edilir.
+        var exam = await db.Exams.FirstOrDefaultAsync(e => e.Id == id, ct);
+        var visibleCourses = await scope.VisibleCoursesAsync(ct);
+        if (exam is null || !await visibleCourses.AnyAsync(c => c.Id == exam.CourseId, ct))
+            throw new NotFoundException("Sınav bulunamadı.");
+
+        if (!await scope.CanManageAsync(exam.CourseId, ct))
+            throw new ForbiddenException("Bu sınavı yalnızca derse atanmış öğretim üyesi değiştirebilir.");
+        return exam;
+    }
+
+    private static void EnsureStatus(Exam exam, ExamStatus expected, string message)
+    {
+        if (exam.Status != expected)
+            throw new ConflictException(message);
+    }
+
+    private async Task ValidateAsync(ExamRequest request, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(request.Type))
+            throw new BadRequestException("Geçersiz sınav türü (Midterm, Final, Makeup).");
+        if (!Enum.IsDefined(request.Format))
+            throw new BadRequestException("Geçersiz sınav biçimi (MultipleChoice, OpenEnded).");
+        if (decimal.Round(request.MaxScore, 2) != request.MaxScore)
+            throw new BadRequestException("Toplam puan en fazla 2 ondalık basamak içerebilir.");
+
+        if (request.Format == ExamFormat.OpenEnded)
+        {
+            if (request.BookletCount != 1)
+                throw new BadRequestException("Klasik sınavda kitapçık sayısı 1 olmalı.");
+            if (request.AllowMultipleCorrectOptions)
+                throw new BadRequestException("Çoklu doğru seçenek yalnızca çoktan seçmeli sınavda kullanılabilir.");
+            if (request.OpticalTemplateId is not null)
+                throw new BadRequestException("Optik şablon yalnızca çoktan seçmeli sınavda kullanılabilir.");
+        }
+
+        if (request.OpticalTemplateId is { } templateId
+            && !await db.OpticalTemplates.AnyAsync(t => t.Id == templateId && t.IsActive, ct))
+            throw new BadRequestException("Optik şablon bulunamadı ya da aktif değil.");
+    }
+
+    private static void Apply(Exam exam, ExamRequest request)
+    {
+        exam.Name = request.Name.Trim();
+        exam.ExamDate = request.ExamDate;
+        exam.Type = request.Type;
+        exam.Format = request.Format;
+        exam.QuestionCount = request.QuestionCount;
+        exam.MaxScore = request.MaxScore;
+        exam.BookletCount = request.BookletCount;
+        exam.DistributePointsDynamically = request.DistributePointsDynamically;
+        exam.AllowMultipleCorrectOptions = request.AllowMultipleCorrectOptions;
+        exam.OpticalTemplateId = request.OpticalTemplateId;
+    }
+
+    /// <summary>
+    /// Soru sayısı dışında kalan soruları siler. Dinamik dağıtımda eksik soruları ekler ve
+    /// puanları eşit dağıtır (yuvarlama farkı son soruya yazılır, toplam her zaman tam tutar).
+    /// </summary>
+    private void SyncQuestions(Exam exam, List<ExamQuestion> questions)
+    {
+        foreach (var extra in questions.Where(q => q.Number > exam.QuestionCount).ToList())
+        {
+            db.ExamQuestions.Remove(extra);
+            questions.Remove(extra);
+        }
+
+        if (!exam.DistributePointsDynamically)
+            return;
+
+        var byNumber = questions.ToDictionary(q => q.Number);
+        var share = decimal.Round(exam.MaxScore / exam.QuestionCount, PointDecimals, MidpointRounding.ToZero);
+        for (var number = 1; number <= exam.QuestionCount; number++)
+        {
+            if (!byNumber.TryGetValue(number, out var question))
+            {
+                question = new ExamQuestion { ExamId = exam.Id, Number = number };
+                db.ExamQuestions.Add(question);
+            }
+            question.MaxPoints = number < exam.QuestionCount
+                ? share
+                : exam.MaxScore - share * (exam.QuestionCount - 1);
+        }
+    }
+
+    private record QuestionStats(int Count, decimal Total, decimal MinPoints, int MaxNumber);
+
+    /// <summary>Numaralar 1..N aralığında ve tekil (unique index) olduğundan sayı + toplam kontrolü yeterlidir.</summary>
+    private static bool QuestionsReady(Exam exam, QuestionStats? stats) =>
+        stats is not null
+        && stats.Count == exam.QuestionCount
+        && stats.MaxNumber <= exam.QuestionCount
+        && stats.MinPoints > 0
+        && stats.Total == exam.MaxScore;
+
+    private async Task<Dictionary<Guid, QuestionStats>> QuestionStatsAsync(List<Guid> examIds, CancellationToken ct) =>
+        await db.ExamQuestions.AsNoTracking()
+            .Where(q => examIds.Contains(q.ExamId))
+            .GroupBy(q => q.ExamId)
+            .Select(g => new
+            {
+                ExamId = g.Key,
+                Stats = new QuestionStats(g.Count(), g.Sum(q => q.MaxPoints), g.Min(q => q.MaxPoints), g.Max(q => q.Number))
+            })
+            .ToDictionaryAsync(x => x.ExamId, x => x.Stats, ct);
+
+    private async Task<ExamDto> LoadAsync(Guid id, CancellationToken ct) =>
+        (await ToDtosAsync(db.Exams.AsNoTracking().Where(e => e.Id == id), withQuestions: true, ct)).First();
+
+    private async Task<List<ExamDto>> ToDtosAsync(IQueryable<Exam> query, bool withQuestions, CancellationToken ct)
+    {
+        var exams = await query
+            .Select(e => new
+            {
+                Exam = e,
+                CourseCode = e.Course.Code,
+                CourseName = e.Course.Name,
+                TemplateName = e.OpticalTemplate != null ? e.OpticalTemplate.Name : null,
+                CreatedByName = e.CreatedByUser.FullName
+            })
+            .ToListAsync(ct);
+
+        var ids = exams.Select(x => x.Exam.Id).ToList();
+        var stats = await QuestionStatsAsync(ids, ct);
+        var questions = withQuestions
+            ? (await db.ExamQuestions.AsNoTracking().Where(q => ids.Contains(q.ExamId)).ToListAsync(ct))
+                .ToLookup(q => q.ExamId)
+            : null;
+
+        var manageable = await scope.ManageableCourseIdsAsync(
+            exams.Select(x => x.Exam.CourseId).Distinct().ToList(), ct);
+
+        return exams.Select(x =>
+        {
+            var e = x.Exam;
+            return new ExamDto(
+                e.Id, e.CourseId, x.CourseCode, x.CourseName,
+                e.Name, e.ExamDate, e.Type.ToString(), e.Format.ToString(), e.Status.ToString(),
+                e.QuestionCount, e.MaxScore, e.BookletCount,
+                e.DistributePointsDynamically, e.AllowMultipleCorrectOptions,
+                e.OpticalTemplateId, x.TemplateName,
+                x.CreatedByName, e.CreatedAt, e.LockedAt,
+                e.ArchivedAt, e.ArchiveReference,
+                QuestionsReady(e, stats.GetValueOrDefault(e.Id)),
+                manageable.Contains(e.CourseId) && e.Status != ExamStatus.Archived,
+                questions?[e.Id].OrderBy(q => q.Number)
+                    .Select(q => new ExamQuestionDto(q.Id, q.Number, q.MaxPoints, q.Text))
+                    .ToList());
+        }).ToList();
+    }
+}

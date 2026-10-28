@@ -77,7 +77,7 @@ internal sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser) : Sa
             {
                 EntityState.Added => AuditActions.Create,
                 EntityState.Deleted => AuditActions.HardDelete,
-                _ => IsSoftDelete(entry) ? AuditActions.Delete : AuditActions.Update
+                _ => IsSoftDelete(entry) ? AuditActions.Delete : ExamStatusAction(entry) ?? AuditActions.Update
             };
 
             var keyValues = entry.Metadata.FindPrimaryKey()!.Properties
@@ -102,6 +102,22 @@ internal sealed class AuditSaveChangesInterceptor(ICurrentUser currentUser) : Sa
 
     private static object? Display(string name, object? value) =>
         SecretProperties.Contains(name) ? "[gizli]" : value is Enum ? value.ToString() : value;
+
+    /// <summary>Sınav durum geçişlerini (kilitleme, kilit açma, arşivleme) ayrı eylem olarak işaretler.</summary>
+    private static string? ExamStatusAction(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry)
+    {
+        if (entry.Entity is not Exam) return null;
+        var status = entry.Property(nameof(Exam.Status));
+        if (!status.IsModified || Equals(status.OriginalValue, status.CurrentValue)) return null;
+
+        return (status.OriginalValue, status.CurrentValue) switch
+        {
+            (_, ExamStatus.Locked) => AuditActions.Lock,
+            (ExamStatus.Locked, ExamStatus.Completed) => AuditActions.Unlock,
+            (_, ExamStatus.Archived) => AuditActions.Archive,
+            _ => null
+        };
+    }
 
     private static bool IsSoftDelete(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry entry)
     {

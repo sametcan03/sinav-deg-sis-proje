@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Sds.Application.Audit;
 using Sds.Application.Auth;
 using Sds.Application.Courses;
+using Sds.Application.Exams;
 using Sds.Application.Organization;
 using Sds.Application.Users;
 
@@ -15,7 +16,9 @@ public static class DependencyInjection
         services.AddScoped<FacultyService>();
         services.AddScoped<DepartmentService>();
         services.AddScoped<UserService>();
+        services.AddScoped<CourseScope>();
         services.AddScoped<CourseService>();
+        services.AddScoped<ExamService>();
         services.AddScoped<AuditLogService>();
         return services;
     }
