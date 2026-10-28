@@ -4,6 +4,7 @@ using Sds.Application.Abstractions;
 using Sds.Infrastructure.Ai;
 using Sds.Infrastructure.Auth;
 using Sds.Infrastructure.Documents;
+using Sds.Infrastructure.Reports;
 
 namespace Sds.Infrastructure;
 
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton<IDocumentTextExtractor, DocumentTextExtractor>();
+        services.AddSingleton<IReportPdfRenderer, QuestPdfReportRenderer>();
 
         // Yapay zeka sağlayıcısı yapılandırmadan seçilir; yeni sağlayıcı için IAiClient uygulaması eklenir.
         var ai = config.GetSection("Ai");

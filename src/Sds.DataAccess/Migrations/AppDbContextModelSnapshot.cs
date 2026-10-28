@@ -424,6 +424,51 @@ namespace Sds.DataAccess.Migrations
                     b.ToTable("exams", (string)null);
                 });
 
+            modelBuilder.Entity("Sds.Core.Entities.ExamAnalysis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AiModel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("ai_model");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("content");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("ExamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exam_analyses");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_exam_analyses_created_by_user_id");
+
+                    b.HasIndex("ExamId", "CreatedAt")
+                        .HasDatabaseName("ix_exam_analyses_exam_id_created_at");
+
+                    b.ToTable("exam_analyses", (string)null);
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.ExamAnswer", b =>
                 {
                     b.Property<Guid>("ExamResultId")
@@ -1284,6 +1329,25 @@ namespace Sds.DataAccess.Migrations
                     b.Navigation("CreatedByUser");
 
                     b.Navigation("OpticalTemplate");
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.ExamAnalysis", b =>
+                {
+                    b.HasOne("Sds.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_exam_analyses_users_created_by_user_id");
+
+                    b.HasOne("Sds.Core.Entities.Exam", "Exam")
+                        .WithMany()
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exam_analyses_exams_exam_id");
+
+                    b.Navigation("Exam");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.ExamAnswer", b =>

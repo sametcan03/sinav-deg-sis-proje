@@ -1,1 +1,72 @@
 # sinav-deg-sis-proje
+
+Sınav değerlendirme sistemi: optik okuyucu verisini cevap anahtarıyla puanlar, soruları dersin öğrenme
+çıktılarıyla (kazanımlarla) yapay zeka yardımıyla eşleştirir ve hangi kazanımda, hangi konuda,
+hangi sorularda eksik olunduğunu gösteren grafikli bir rapor üretir.
+
+## Mimari
+
+| Katman | Proje | İçerik |
+|---|---|---|
+| Çekirdek | `Sds.Core` | Entity'ler ve enum'lar; başka projeye bağımlı değil |
+| İş katmanı | `Sds.Application` | Servisler, DTO'lar, yetki kuralları, arayüzler (`IAppDbContext`, `IAiClient`, ...) |
+| Veri erişimi | `Sds.DataAccess` | EF Core (PostgreSQL), migration'lar, denetim kaydı (audit) |
+| Altyapı | `Sds.Infrastructure` | JWT, BCrypt, belge okuma (PDF/DOCX/TXT), yapay zeka (Claude), PDF rapor (QuestPDF) |
+| Sunum | `Sds.Api` | Controller'lar (ince), kimlik doğrulama, hata yönetimi |
+
+## Kurulum
+
+```bash
+cp .env.example .env   # şifreyi değiştirin
+docker compose up -d   # PostgreSQL: localhost:5433
+```
+
+Gizli ayarlar `appsettings.json`'a yazılmaz; user-secrets ile verilir:
+
+```bash
+cd src/Sds.Api
+dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=sds;Username=sds_user;Password=..."
+dotnet user-secrets set "Jwt:SigningKey" "en-az-32-karakterlik-rastgele-bir-anahtar"
+dotnet user-secrets set "Seed:AdminEmail" "admin@ornek.edu.tr"
+dotnet user-secrets set "Seed:AdminPassword" "GeciciSifre123"
+```
+
+```bash
+dotnet tool restore
+dotnet ef database update --project src/Sds.DataAccess --startup-project src/Sds.Api
+dotnet run --project src/Sds.Api   # Swagger: http://localhost:5174/swagger
+```
+
+### Yapay zeka
+
+Soru–kazanım eşleştirmesi ve rapor yorumu için kullanılır; kapalıyken de sistem çalışır
+(eşleştirme elle yapılır, rapor yorumsuz üretilir). Sağlayıcı `Ai:Provider` ayarıyla seçilir;
+şu an `Claude` desteklenir, başka bir sağlayıcı için `IAiClient` arayüzünün yeni bir uygulaması eklenir.
+
+```bash
+dotnet user-secrets set "Ai:Provider" "Claude"
+dotnet user-secrets set "Ai:Claude:ApiKey" "sk-ant-..."   # console.anthropic.com
+```
+
+İsteğe bağlı: `Ai:Claude:Model` (varsayılan `claude-opus-5-5`), `Ai:Claude:Effort` (`low`…`max`, varsayılan `high`).
+
+## Kullanım akışı
+
+1. **Optik şablon** (Admin): `POST /api/optical-templates` — optik okuyucu dosyasındaki alanların konumları.
+   `POST /api/optical-templates/{id}/preview` ile örnek satırların nasıl okunacağı denenir.
+2. **Kazanımlar**: `POST /api/courses/{id}/outcomes/import` (metin) ya da `.../import-file` (PDF, DOCX, TXT).
+3. **Sınav**: `POST /api/exams` → `PUT /api/exams/{id}/answer-keys/{kitapçık}` → `POST /api/exams/{id}/complete`.
+4. **Optik veri**: `POST /api/exams/{id}/optical-file` — öğrenciler eşleştirilir ve puanlanır.
+   Okunamayan satırlar `PUT /api/exams/{id}/optical-records/{kayıtId}` ile elle eşleştirilir.
+5. **Sınav kağıdı**: `POST /api/exams/{id}/paper` (PDF, DOCX, TXT) ya da `PUT /api/exams/{id}/paper/text`.
+6. **Eşleştirme**: `POST /api/exams/{id}/outcome-mapping/suggest` (yapay zeka önerir) →
+   `PUT /api/exams/{id}/questions/{no}/outcomes` (düzelt) ya da `.../outcome-mapping/approve-all`.
+7. **Rapor**: `GET /api/exams/{id}/report` (JSON), `POST /api/exams/{id}/report/analysis` (yapay zeka yorumu),
+   `GET /api/exams/{id}/report/pdf` (grafikli PDF).
+
+## Testler
+
+`scripts/` altındaki betikler çalışan API'ye karşı uçtan uca test yapar (ör. `bash scripts/test-grading.sh`).
+Yapay zeka gerektiren testler (`test-mapping.sh`, `test-report.sh`) gerçek anahtar yerine
+`scripts/fake-claude.py` sahte sunucusunu kullanır; kullanım betiklerin başında yazılıdır.
+Giriş sınırı dakikada 10 olduğu için betikler arasında bir dakika bekleyin.

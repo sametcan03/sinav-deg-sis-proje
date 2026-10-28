@@ -31,6 +31,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<ScoreAdjustment> ScoreAdjustments => Set<ScoreAdjustment>();
     public DbSet<LearningOutcome> LearningOutcomes => Set<LearningOutcome>();
     public DbSet<QuestionOutcome> QuestionOutcomes => Set<QuestionOutcome>();
+    public DbSet<ExamAnalysis> ExamAnalyses => Set<ExamAnalysis>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
@@ -78,5 +79,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Exam>().HasQueryFilter(e => !e.IsDeleted && !e.Course.IsDeleted);
         modelBuilder.Entity<CourseInstructor>().HasQueryFilter(ci => !ci.Course.IsDeleted);
         modelBuilder.Entity<ExamResult>().HasQueryFilter(r => !r.Exam.IsDeleted && !r.Exam.Course.IsDeleted);
+        modelBuilder.Entity<ExamAnalysis>().HasQueryFilter(a => !a.Exam.IsDeleted && !a.Exam.Course.IsDeleted);
     }
 }
