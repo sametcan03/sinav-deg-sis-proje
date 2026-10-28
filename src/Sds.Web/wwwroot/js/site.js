@@ -11,6 +11,15 @@
         document.getElementById('sidebar')?.classList.toggle('show');
     }));
 
+    // Şifre alanını göster/gizle.
+    document.querySelectorAll('[data-toggle-password]').forEach(btn => btn.addEventListener('click', () => {
+        const input = document.getElementById(btn.getAttribute('data-toggle-password'));
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        btn.querySelector('i').className = show ? 'bi bi-eye-slash' : 'bi bi-eye';
+        btn.title = show ? 'Şifreyi gizle' : 'Şifreyi göster';
+    }));
+
     // data-confirm="..." olan formlar gönderilmeden önce onay ister.
     document.addEventListener('submit', e => {
         const message = e.target.getAttribute('data-confirm');

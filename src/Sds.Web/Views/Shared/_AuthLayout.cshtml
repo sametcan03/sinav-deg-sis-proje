@@ -1,0 +1,55 @@
+@* Giriş ve ilk şifre değiştirme ekranları: menüsüz, tam ekran iki bölmeli düzen. *@
+<!DOCTYPE html>
+<html lang="tr" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@(ViewData["Title"] is string t ? $"{t} · " : "")Sınav Değerlendirme Sistemi</title>
+    <script>
+        (function () {
+            let theme = null;
+            try { theme = localStorage.getItem('sds-theme'); } catch (e) { }
+            if (!theme) theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-bs-theme', theme);
+        })();
+    </script>
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body class="auth-body">
+    <div class="auth">
+        <section class="auth-hero d-none d-lg-flex">
+            <div class="auth-hero-inner">
+                <div class="auth-brand">
+                    <span class="auth-logo"><i class="bi bi-clipboard2-check"></i></span>
+                    <span>Sınav Değerlendirme Sistemi</span>
+                </div>
+                <h1 class="auth-headline">Sınavdan kazanım analizine, tek bir yerde.</h1>
+                <p class="auth-lead">Optik okuma, otomatik puanlama ve öğrenme çıktılarına göre başarı raporları.</p>
+                <ul class="auth-features">
+                    <li><i class="bi bi-upc-scan"></i><div><strong>Optik okuma ve puanlama</strong><span>Kitapçık sırası, iptal soru ve çift işaretleme kurallarıyla.</span></div></li>
+                    <li><i class="bi bi-diagram-3"></i><div><strong>Soru – kazanım eşleştirme</strong><span>Yapay zeka önerir, öğretim üyesi onaylar.</span></div></li>
+                    <li><i class="bi bi-bar-chart-line"></i><div><strong>Analiz raporu</strong><span>Hangi kazanımda ve hangi soruda eksik kalındığını gösterir.</span></div></li>
+                </ul>
+            </div>
+            <div class="auth-hero-footer">© @DateTime.Now.Year Sınav Değerlendirme Sistemi</div>
+        </section>
+        <main class="auth-main">
+            <button class="btn btn-sm btn-outline-secondary auth-theme" type="button" data-toggle-theme title="Açık/koyu tema" aria-label="Tema">
+                <i class="bi bi-circle-half"></i>
+            </button>
+            <div class="auth-panel">
+                <div class="auth-brand auth-brand-compact d-lg-none mb-4">
+                    <span class="auth-logo"><i class="bi bi-clipboard2-check"></i></span>
+                    <span>Sınav Değerlendirme Sistemi</span>
+                </div>
+                @RenderBody()
+            </div>
+        </main>
+    </div>
+    <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
