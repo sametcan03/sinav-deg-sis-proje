@@ -7,6 +7,7 @@ using Sds.Application.Grading;
 using Sds.Application.Mapping;
 using Sds.Application.OpticalTemplates;
 using Sds.Application.Outcomes;
+using Sds.Application.Reports;
 using Sds.Application.Organization;
 using Sds.Application.Users;
 
@@ -31,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<OutcomeService>();
         services.AddScoped<ExamPaperService>();
         services.AddScoped<OutcomeMappingService>();
+        services.AddScoped<ReportService>();
         services.AddScoped<OpticalTemplateService>();
         services.AddScoped<AuditLogService>();
         return services;

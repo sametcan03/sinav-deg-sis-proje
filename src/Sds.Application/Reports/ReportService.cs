@@ -1,0 +1,298 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Sds.Application.Abstractions;
+using Sds.Application.Common;
+using Sds.Application.Exams;
+using Sds.Application.Grading;
+using Sds.Application.Outcomes;
+using Sds.Core.Entities;
+using Sds.Core.Enums;
+
+namespace Sds.Application.Reports;
+
+/// <summary>
+/// Sınav analiz raporu: genel istatistikler, soru, kazanım ve konu bazında başarı; isteğe bağlı yapay zeka yorumu.
+/// </summary>
+public class ReportService(
+    IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading, IAiClient ai)
+{
+    private const decimal PassRatio = 0.5m;
+    private const decimal WeakLevel = 50m;
+    private const decimal GoodLevel = 70m;
+    private const decimal GroupRatio = 0.27m;
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    public async Task<ExamReportDto> BuildAsync(Guid examId, CancellationToken ct)
+    {
+        var exam = await access.GetVisibleAsync(examId, ct);
+        var course = await db.Courses.AsNoTracking().Where(c => c.Id == exam.CourseId)
+            .Select(c => new { c.Code, c.Name }).FirstAsync(ct);
+
+        var questions = await db.ExamQuestions.AsNoTracking()
+            .Where(q => q.ExamId == examId).OrderBy(q => q.Number).ToListAsync(ct);
+        var keys = await grading.LoadKeysAsync(exam, ct);
+        var canceled = GradingService.CanceledQuestions(keys.Values);
+        var points = GradingService.QuestionPoints(exam, questions, canceled);
+
+        var results = (await db.ExamResults.AsNoTracking()
+                .Where(r => r.ExamId == examId)
+                .Select(r => new
+                {
+                    Score = r.FinalScore ?? r.RawScore ?? 0m,
+                    Answers = r.Answers.Select(a => new { a.ExamQuestionId, a.GivenOption, a.Score }).ToList()
+                })
+                .ToListAsync(ct))
+            .Select(r => new StudentRow(r.Score, r.Answers.ToDictionary(a => a.ExamQuestionId, a => (a.GivenOption, a.Score))))
+            .ToList();
+
+        var outcomes = await db.LearningOutcomes.AsNoTracking()
+            .Where(o => o.CourseId == exam.CourseId).OrderBy(o => o.Number).ToListAsync(ct);
+        var links = await db.QuestionOutcomes.AsNoTracking()
+            .Where(l => l.ExamQuestion.ExamId == examId && l.Status != LinkStatus.Rejected)
+            .Select(l => new { l.ExamQuestionId, l.LearningOutcomeId, l.Status })
+            .ToListAsync(ct);
+
+        var codesByQuestion = links.ToLookup(l => l.ExamQuestionId, l => l.LearningOutcomeId);
+        var outcomeCode = outcomes.ToDictionary(o => o.Id, o => OutcomeService.Code(o.Number));
+
+        // ---------- Soru istatistikleri ----------
+        var ranked = results.OrderByDescending(r => r.Score).ToList();
+        var groupSize = results.Count >= 4 ? Math.Max(1, (int)Math.Round(results.Count * GroupRatio)) : 0;
+        var questionStats = questions.Select(q =>
+        {
+            var codes = codesByQuestion[q.Id].Where(outcomeCode.ContainsKey).Select(id => outcomeCode[id])
+                .OrderBy(c => c.Length).ThenBy(c => c).ToList();
+            if (canceled.Contains(q.Number) || results.Count == 0)
+                return new QuestionStatDto(q.Number, q.Topic, q.Text, points[q.Number], canceled.Contains(q.Number),
+                    0, 0, 0, null, 0, null, codes);
+
+            var answers = results.Select(r => r.Answers.GetValueOrDefault(q.Id)).ToList();
+            var correct = answers.Count(a => a.Score > 0);
+            var blank = answers.Count(a => a.GivenOption is null);
+            var wrong = answers.Count - correct - blank;
+            var commonWrong = answers
+                .Where(a => a.Score <= 0 && a.GivenOption is { Length: 1 } g && char.IsLetter(g[0]))
+                .GroupBy(a => a.GivenOption!)
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Key)
+                .FirstOrDefault();
+
+            decimal? discrimination = groupSize == 0 ? null : decimal.Round(
+                (decimal)ranked.Take(groupSize).Count(r => r.Answers.GetValueOrDefault(q.Id).Score > 0) / groupSize
+                - (decimal)ranked.TakeLast(groupSize).Count(r => r.Answers.GetValueOrDefault(q.Id).Score > 0) / groupSize, 2);
+
+            return new QuestionStatDto(q.Number, q.Topic, q.Text, decimal.Round(points[q.Number], 2), false,
+                Pct(correct, answers.Count), Pct(wrong, answers.Count), Pct(blank, answers.Count),
+                commonWrong?.Key, commonWrong is null ? 0 : Pct(commonWrong.Count(), answers.Count),
+                discrimination, codes);
+        }).ToList();
+        var statByNumber = questionStats.ToDictionary(s => s.Number);
+
+        // ---------- Kazanım istatistikleri ----------
+        var outcomeStats = outcomes.Select(o =>
+        {
+            var linked = questions
+                .Where(q => !canceled.Contains(q.Number) && links.Any(l => l.ExamQuestionId == q.Id && l.LearningOutcomeId == o.Id))
+                .ToList();
+            var possible = linked.Sum(q => points[q.Number]);
+            if (linked.Count == 0 || possible == 0 || results.Count == 0)
+                return new OutcomeStatDto(o.Id, o.Number, OutcomeService.Code(o.Number), o.Description,
+                    linked.Select(q => q.Number).ToList(), null, null,
+                    linked.Count == 0 ? "Ölçülmedi" : "Sonuç yok", []);
+
+            var perStudent = results.Select(r => linked.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score) / possible).ToList();
+            var success = decimal.Round(perStudent.Average() * 100, 1);
+            return new OutcomeStatDto(o.Id, o.Number, OutcomeService.Code(o.Number), o.Description,
+                linked.Select(q => q.Number).ToList(),
+                success,
+                Pct(perStudent.Count(s => s < PassRatio), perStudent.Count),
+                success < WeakLevel ? "Yetersiz" : success < GoodLevel ? "Gelişmeli" : "Yeterli",
+                linked.Select(q => statByNumber[q.Number])
+                    .OrderByDescending(s => s.WrongRate + s.BlankRate).ThenBy(s => s.Number)
+                    .Take(3)
+                    .Select(s => new WeakQuestionDto(s.Number, s.Topic, s.WrongRate + s.BlankRate))
+                    .ToList());
+        }).ToList();
+
+        // ---------- Konu istatistikleri ----------
+        List<TopicStatDto> topicStats = results.Count == 0 ? [] : questions
+            .Where(q => !canceled.Contains(q.Number) && !string.IsNullOrWhiteSpace(q.Topic) && points[q.Number] > 0)
+            .GroupBy(q => q.Topic!.Trim(), StringComparer.CurrentCultureIgnoreCase)
+            .Select(g =>
+            {
+                var possible = g.Sum(q => points[q.Number]) * results.Count;
+                var earned = results.Sum(r => g.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score));
+                return new TopicStatDto(g.Key, g.Select(q => q.Number).ToList(), decimal.Round(earned / possible * 100, 1));
+            })
+            .OrderBy(t => t.SuccessRate)
+            .ToList();
+
+        // ---------- Özet ----------
+        var scores = results.Select(r => r.Score).Order().ToList();
+        var threshold = exam.MaxScore * PassRatio;
+        var summary = scores.Count == 0
+            ? new ScoreSummaryDto(0, 0, 0, 0, 0, 0, threshold)
+            : new ScoreSummaryDto(
+                decimal.Round(scores.Average(), 2),
+                decimal.Round(scores.Count % 2 == 1 ? scores[scores.Count / 2] : (scores[scores.Count / 2 - 1] + scores[scores.Count / 2]) / 2, 2),
+                decimal.Round((decimal)Math.Sqrt(scores.Average(s => Math.Pow((double)(s - scores.Average()), 2))), 2),
+                scores[0], scores[^1],
+                Pct(scores.Count(s => s >= threshold), scores.Count),
+                threshold);
+
+        var binWidth = exam.MaxScore / 10;
+        var histogram = Enumerable.Range(0, 10).Select(i =>
+        {
+            var from = binWidth * i;
+            var to = i == 9 ? exam.MaxScore : binWidth * (i + 1);
+            return new HistogramBinDto(decimal.Round(from, 2), decimal.Round(to, 2),
+                scores.Count(s => s >= from && (i == 9 ? s <= to : s < to)));
+        }).ToList();
+
+        // ---------- Uyarılar ----------
+        var warnings = new List<string>();
+        if (results.Count == 0)
+            warnings.Add("Henüz puanlanmış sonuç yok.");
+        if (canceled.Count > 0)
+            warnings.Add($"İptal edilen sorular oranlara katılmadı: {string.Join(", ", canceled.Order())}.");
+        var pending = links.Count(l => l.Status == LinkStatus.Suggested);
+        if (pending > 0)
+            warnings.Add($"{pending} soru–kazanım eşleştirmesi henüz onaylanmadı; rapor bu önerileri de kullanıyor.");
+        var unmapped = questionStats.Where(s => !s.Canceled && s.OutcomeCodes.Count == 0).Select(s => s.Number).ToList();
+        if (unmapped.Count > 0)
+            warnings.Add($"Kazanımla eşleştirilmemiş sorular: {string.Join(", ", unmapped)}.");
+        foreach (var s in questionStats.Where(s => s.Discrimination < 0))
+            warnings.Add($"{s.Number}. sorunun ayırt ediciliği negatif ({s.Discrimination}); cevap anahtarı ya da soru gözden geçirilmeli.");
+
+        var info = new ExamInfoDto(exam.Id, course.Code, course.Name, exam.Name, exam.ExamDate, exam.Type.ToString(),
+            exam.Status.ToString(), exam.QuestionCount, exam.MaxScore, results.Count);
+        return new ExamReportDto(info, summary, histogram, questionStats, outcomeStats, topicStats, warnings,
+            await LatestAnalysisAsync(examId, ct));
+    }
+
+    /// <summary>Rapor istatistiklerinden yapay zeka yorumu üretir ve saklar.</summary>
+    public async Task<ExamReportDto> GenerateAnalysisAsync(Guid examId, CancellationToken ct)
+    {
+        await access.GetManageableAsync(examId, ct);
+        if (!ai.IsConfigured)
+            throw new ServiceUnavailableException("Yapay zeka yapılandırılmamış.");
+        var report = await BuildAsync(examId, ct);
+        if (report.Exam.StudentCount == 0)
+            throw new BadRequestException("Yorum için önce sınav sonuçları olmalı.");
+
+        var stats = JsonSerializer.Serialize(report with { AiAnalysis = null }, Json);
+        AiResponse response;
+        try
+        {
+            response = await ai.CompleteAsync(new AiRequest(AnalysisSystemPrompt, BuildAnalysisPrompt(stats), [], AnalysisSchema), ct);
+        }
+        catch (AiUnavailableException ex)
+        {
+            throw new ServiceUnavailableException(ex.Message);
+        }
+
+        AnalysisContent content;
+        try
+        {
+            content = JsonSerializer.Deserialize<AnalysisContent>(response.Text, Json) ?? throw new JsonException();
+        }
+        catch (JsonException)
+        {
+            throw new ServiceUnavailableException("Yapay zeka yanıtı beklenen biçimde değil; tekrar deneyin.");
+        }
+
+        db.ExamAnalyses.Add(new ExamAnalysis
+        {
+            ExamId = examId,
+            Content = JsonSerializer.Serialize(content, Json),
+            AiModel = $"{ai.ProviderName}:{response.Model}".Truncate(100),
+            CreatedByUserId = currentUser.UserId ?? throw new UnauthorizedException()
+        });
+        await db.SaveChangesAsync(ct);
+        return report with { AiAnalysis = await LatestAnalysisAsync(examId, ct) };
+    }
+
+    private async Task<AiAnalysisDto?> LatestAnalysisAsync(Guid examId, CancellationToken ct)
+    {
+        var latest = await db.ExamAnalyses.AsNoTracking()
+            .Where(a => a.ExamId == examId)
+            .OrderByDescending(a => a.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+        if (latest is null)
+            return null;
+
+        var content = JsonSerializer.Deserialize<AnalysisContent>(latest.Content, Json)!;
+        return new AiAnalysisDto(content.Summary,
+            content.Findings.Select(f => new AiFindingDto(f.Title, f.Detail, f.OutcomeCodes, f.QuestionNumbers)).ToList(),
+            content.Recommendations, latest.AiModel, latest.CreatedAt);
+    }
+
+    private static decimal Pct(int part, int total) => total == 0 ? 0 : decimal.Round(part * 100m / total, 1);
+
+    private record StudentRow(decimal Score, Dictionary<Guid, (string? GivenOption, decimal Score)> Answers);
+
+    // ---------- Yapay zeka isteği ----------
+
+    private record AnalysisContent(string Summary, List<AnalysisFinding> Findings, List<string> Recommendations);
+
+    private record AnalysisFinding(string Title, string Detail, List<string> OutcomeCodes, List<int> QuestionNumbers);
+
+    private const string AnalysisSystemPrompt =
+        """
+        Sen deneyimli bir ölçme ve değerlendirme uzmanısın. Bir üniversite sınavının istatistiklerini
+        öğretim üyesi için yorumluyorsun. Amaç, öğrencilerin hangi öğrenme çıktısında (kazanımda) ve
+        hangi konuda eksik kaldığını, bunun hangi sorulardan anlaşıldığını açıkça göstermek ve
+        öğretim üyesine somut öneriler vermek. Yalnızca verilen istatistiklere dayan; verilerde olmayan
+        bir sayı ya da oran yazma. Tüm metinleri Türkçe ve sade yaz.
+        """;
+
+    private static string BuildAnalysisPrompt(string stats) =>
+        $"""
+        <istatistikler>
+        {stats}
+        </istatistikler>
+
+        Alanların anlamı: oranlar yüzde (0-100); successRate kazanım/konu başarısı; studentsBelowThresholdRate
+        o kazanımda %50'nin altında kalan öğrenci oranı; wrongRate/blankRate soru bazında yanlış/boş oranı;
+        discrimination ayırt edicilik (0.30 üstü iyi, 0.20 altı zayıf, negatif sorunlu); mostCommonWrongOption
+        en çok seçilen yanlış şık.
+
+        Şunları yaz:
+        - summary: sınavın genel durumunu anlatan 2-4 cümle (ortalama, başarı oranı, öne çıkan sorun).
+        - findings: önem sırasına göre 3-6 bulgu. Her bulguda kazanım kodunu, konuyu, öğrenci oranını ve soru
+          numaralarını birlikte ver. Örnek biçim: "ÖÇ2 (Koşullu olasılık hesaplar) kazanımında öğrencilerin
+          %62'si 4, 7 ve 9. soruları yanlış yaptı; en sık seçilen yanlış şık B." Zayıf kazanım ve konuların
+          yanında, ayırt ediciliği düşük ya da negatif sorular ve boş bırakma oranı yüksek sorular da bulgu
+          olabilir. outcomeCodes ve questionNumbers alanlarına bulgunun dayandığı kodları ve soruları yaz.
+        - recommendations: öğretim üyesi için 3-5 somut öneri (hangi konu tekrar edilmeli, hangi soru
+          gözden geçirilmeli vb.).
+        """;
+
+    private static readonly string AnalysisSchema = JsonSerializer.Serialize(new
+    {
+        type = "object",
+        additionalProperties = false,
+        required = new[] { "summary", "findings", "recommendations" },
+        properties = new
+        {
+            summary = new { type = "string" },
+            findings = new
+            {
+                type = "array",
+                items = new
+                {
+                    type = "object",
+                    additionalProperties = false,
+                    required = new[] { "title", "detail", "outcomeCodes", "questionNumbers" },
+                    properties = new
+                    {
+                        title = new { type = "string" },
+                        detail = new { type = "string" },
+                        outcomeCodes = new { type = "array", items = new { type = "string" } },
+                        questionNumbers = new { type = "array", items = new { type = "integer" } }
+                    }
+                }
+            },
+            recommendations = new { type = "array", items = new { type = "string" } }
+        }
+    });
+}

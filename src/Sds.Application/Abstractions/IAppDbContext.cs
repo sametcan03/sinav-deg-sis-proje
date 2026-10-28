@@ -25,6 +25,7 @@ public interface IAppDbContext
     DbSet<ScoreAdjustment> ScoreAdjustments { get; }
     DbSet<LearningOutcome> LearningOutcomes { get; }
     DbSet<QuestionOutcome> QuestionOutcomes { get; }
+    DbSet<ExamAnalysis> ExamAnalyses { get; }
     DbSet<AuditLog> AuditLogs { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
