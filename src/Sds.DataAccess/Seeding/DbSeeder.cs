@@ -12,6 +12,13 @@ namespace Sds.DataAccess.Seeding;
 public static class DbSeeder
 {
     /// <summary>Hiç kullanıcı yoksa, verilen bilgilerle ilk Admin'i oluşturur (geçici şifre, ilk girişte değişmek zorunda).</summary>
+    /// <summary>Bekleyen migration'ları uygular (canlı ortamda açılışta çalışır).</summary>
+    public static async Task MigrateAsync(IServiceProvider services, CancellationToken ct = default)
+    {
+        using var scope = services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync(ct);
+    }
+
     public static async Task SeedAdminAsync(IServiceProvider services, string? email, string? password,
         CancellationToken ct = default)
     {
