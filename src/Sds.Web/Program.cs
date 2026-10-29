@@ -13,8 +13,19 @@ using Sds.Web.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Barındırma platformları (Render vb.) veritabanını DATABASE_URL olarak "postgres://..." biçiminde verir.
 var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? ConnectionStrings.FromDatabaseUrl(builder.Configuration["DATABASE_URL"])
     ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil.");
+
+// TLS'i önündeki vekil sunucu sonlandırır; gerçek şema/IP başlıklardan okunur.
+builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
+                         | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
 
 builder.Services.AddDataAccess(connectionString);
 builder.Services.AddApplication();
@@ -86,6 +97,11 @@ app.UseRequestLocalization(new Microsoft.AspNetCore.Builder.RequestLocalizationO
     SupportedUICultures = [System.Globalization.CultureInfo.GetCultureInfo("tr-TR")],
     RequestCultureProviders = []
 });
+
+app.UseForwardedHeaders();
+
+if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
+    await DbSeeder.MigrateAsync(app.Services);
 
 await DbSeeder.SeedAdminAsync(
     app.Services,

@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: sinav-degerlendirme
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /Account/Login
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sds-db
+          property: connectionString
+      - key: Seed__AdminEmail
+        sync: false
+      - key: Seed__AdminPassword
+        sync: false
+      - key: Ai__Claude__ApiKey
+        sync: false
+
+databases:
+  - name: sds-db
+    plan: free
+    databaseName: sds
+    user: sds_user
