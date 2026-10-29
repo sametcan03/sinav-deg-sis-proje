@@ -1,0 +1,61 @@
+AYRIK MATEMATİK VİZE SINAVI (A KİTAPÇIĞI)
+
+1. p doğru, q yanlış ise (p ∧ ¬q) önermesinin doğruluk değeri nedir?
+A) Doğru  B) Yanlış  C) Belirsiz  D) p'ye bağlı  E) q'ya bağlı
+
+2. ¬(p ∨ q) önermesi aşağıdakilerden hangisine denktir?
+A) ¬p ∨ ¬q  B) p ∧ q  C) ¬p ∧ ¬q  D) p ∨ ¬q  E) ¬p ∨ q
+
+3. p → q önermesinin karşıt tersi (kontrapozitifi) hangisidir?
+A) q → p  B) ¬p → ¬q  C) p → ¬q  D) ¬q → p  E) ¬q → ¬p
+
+4. Her zaman doğru olan önermeye ne ad verilir?
+A) Çelişki  B) Önerme  C) Koşul  D) Niceleyici  E) Totoloji
+
+5. (p ∧ q) → p önermesi için hangisi doğrudur?
+A) Totolojidir  B) Çelişkidir  C) Yalnızca p doğruyken doğrudur  D) Yalnızca q doğruyken doğrudur  E) Hiçbir zaman doğru değildir
+
+6. A = {1, 2, 3}, B = {2, 3, 4} ise A ∩ B kümesi nedir?
+A) {1, 4}  B) {2, 3}  C) {1, 2, 3, 4}  D) {1}  E) ∅
+
+7. A = {1, 2, 3} ise A'nın kuvvet kümesinin eleman sayısı kaçtır?
+A) 3  B) 4  C) 6  D) 9  E) 8
+
+8. A − B kümesi aşağıdakilerden hangisine eşittir?
+A) A ∪ B  B) B − A  C) A ∩ B  D) (A ∪ B)ᶜ  E) A ∩ Bᶜ
+
+9. s(A) = 5, s(B) = 4, s(A ∩ B) = 2 ise s(A ∪ B) kaçtır?
+A) 9  B) 11  C) 6  D) 5  E) 7
+
+10. De Morgan kuralına göre (A ∪ B)ᶜ neye eşittir?
+A) Aᶜ ∪ Bᶜ  B) A ∩ B  C) A ∪ Bᶜ  D) Aᶜ ∩ Bᶜ  E) Aᶜ ∪ B
+
+11. 5 kişi bir sıraya kaç farklı şekilde dizilebilir?
+A) 25  B) 60  C) 24  D) 100  E) 120
+
+12. 8 kişilik bir sınıftan 3 kişilik bir grup kaç farklı şekilde seçilebilir?
+A) 336  B) 24  C) 512  D) 112  E) 56
+
+13. "KALEM" kelimesinin harfleriyle anlamlı ya da anlamsız 3 harfli kaç farklı dizilim yazılabilir?
+A) 10  B) 125  C) 15  D) 60  E) 20
+
+14. 4 farklı mektup 3 farklı posta kutusuna kaç farklı şekilde atılabilir?
+A) 12  B) 64  C) 7  D) 24  E) 81
+
+15. Güvercin yuvası ilkesine göre 13 kişiden en az kaçının doğum ayı aynıdır?
+A) 1  B) 3  C) 13  D) 2  E) 12
+
+16. A = {1, 2, 3} üzerinde R = {(1,1), (2,2), (3,3), (1,2)} bağıntısı için hangisi doğrudur?
+A) Simetriktir  B) Yansıyandır  C) Denklik bağıntısıdır  D) Fonksiyondur  E) Boş bağıntıdır
+
+17. f: ℝ → ℝ, f(x) = 2x + 3 fonksiyonu için hangisi doğrudur?
+A) Birebir ve örtendir  B) Yalnız birebirdir  C) Yalnız örtendir  D) Ne birebir ne örtendir  E) Fonksiyon değildir
+
+18. Yansıyan, simetrik ve geçişken olan bağıntıya ne ad verilir?
+A) Sıralama bağıntısı  B) Fonksiyon  C) Ters bağıntı  D) Boş bağıntı  E) Denklik bağıntısı
+
+19. f(x) = x + 1 ve g(x) = 2x ise (g ∘ f)(2) kaçtır?
+A) 6  B) 5  C) 4  D) 8  E) 3
+
+20. 3 elemanlı bir kümeden 2 elemanlı bir kümeye kaç farklı fonksiyon tanımlanabilir?
+A) 8  B) 6  C) 9  D) 5  E) 3
