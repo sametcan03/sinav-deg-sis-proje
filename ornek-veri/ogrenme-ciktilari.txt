@@ -1,0 +1,4 @@
+1. Önerme mantığını, doğruluk değerlerini ve mantıksal denklikleri kavrar, bileşik önermeleri analiz eder.
+2. Küme kavramını ve küme işlemlerini (birleşim, kesişim, fark, tümleyen) uygular.
+3. Temel sayma ilkelerini, permütasyon ve kombinasyonu problemlerin çözümünde kullanır.
+4. Bağıntı ve fonksiyonların özelliklerini (yansıma, simetri, geçişme, birebirlik) belirler.
