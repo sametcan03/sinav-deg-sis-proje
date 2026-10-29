@@ -7,8 +7,10 @@ using Sds.Core.Enums;
 
 namespace Sds.Web.Models;
 
+/// <param name="Blockers">Sınav türü → henüz açılamama nedeni (ör. final için "önce vize tamamlanmalı").</param>
 public record CourseDetailsViewModel(
-    CourseDto Course, bool CanManage, List<LearningOutcomeDto> Outcomes, List<ExamDto> Exams, List<UserDto> AssignableInstructors);
+    CourseDto Course, bool CanManage, List<LearningOutcomeDto> Outcomes, List<ExamDto> Exams, List<UserDto> AssignableInstructors,
+    Dictionary<string, string>? Blockers = null);
 
 public record CourseFormViewModel(CourseDto? Course, List<DepartmentDto> Departments, CourseRequest? Posted = null)
 {

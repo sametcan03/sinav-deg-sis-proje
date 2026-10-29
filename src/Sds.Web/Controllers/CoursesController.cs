@@ -43,8 +43,13 @@ public class CoursesController(
                 .Where(u => u.IsActive && u.Roles.Contains(nameof(UserRoles.Instructor))
                             && course.Instructors.All(i => i.UserId != u.Id))
                 .ToList();
+        var completed = await exams.CompletedTypesAsync(id, ct);
+        var blockers = Enum.GetValues<ExamType>()
+            .Select(t => (t, ExamService.OrderBlocker(t, completed)))
+            .Where(x => x.Item2 is not null)
+            .ToDictionary(x => x.t.ToString(), x => x.Item2!);
         return View(new CourseDetailsViewModel(course, canManage,
-            await outcomes.ListAsync(id, ct), await exams.ListAsync(id, ct), instructors));
+            await outcomes.ListAsync(id, ct), await exams.ListAsync(id, ct), instructors, blockers));
     }
 
     [Authorize(Policy = Policies.AdminOnly)]
