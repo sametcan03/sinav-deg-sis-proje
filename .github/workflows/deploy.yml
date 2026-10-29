@@ -1,0 +1,48 @@
+name: Yayına al (MonsterASP)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Derle ve yayın paketi oluştur
+        run: dotnet publish src/Sds.Web/Sds.Web.csproj -c Release -o publish
+
+      # Şifreler depoda değil, GitHub Secrets'tan üretim ayar dosyasına yazılır.
+      - name: Üretim ayarlarını yaz
+        shell: pwsh
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
+        run: |
+          $settings = [ordered]@{
+            DATABASE_URL = $env:DATABASE_URL
+            Database     = @{ AutoMigrate = $true }
+            Seed         = @{ AdminEmail = $env:ADMIN_EMAIL; AdminPassword = $env:ADMIN_PASSWORD }
+            Ai           = @{ Claude = @{ ApiKey = $env:CLAUDE_API_KEY } }
+          }
+          $settings | ConvertTo-Json -Depth 5 | Set-Content publish/appsettings.Production.json -Encoding utf8
+
+      - name: WebDeploy ile yükle
+        uses: rasmusbuchholdt/simply-web-deploy@2.1.0
+        with:
+          website-name: ${{ secrets.WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.SERVER_USERNAME }}
+          server-password: ${{ secrets.SERVER_PASSWORD }}
