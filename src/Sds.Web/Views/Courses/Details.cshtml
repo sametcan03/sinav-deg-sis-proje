@@ -29,6 +29,20 @@
     @foreach (var (type, icon) in types)
     {
         var list = examsByType[type].OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.CreatedAt).ToList();
+        string? blocker = null;
+        Model.Blockers?.TryGetValue(type, out blocker);
+        // Sırası gelmemiş ve hiç girilmemiş sınav türü kilitli gösterilir.
+        if (blocker is not null && list.Count == 0)
+        {
+            <div class="col-sm-6 col-lg-3">
+                <div class="type-card locked" title="@blocker" aria-disabled="true">
+                    <span class="icon"><i class="bi bi-lock"></i></span>
+                    <span class="name">@Ui.ExamType(type)</span>
+                    <span class="count px-3 text-center">@blocker</span>
+                </div>
+            </div>
+            continue;
+        }
         <div class="col-sm-6 col-lg-3">
             <button class="type-card" type="button" data-type-card="@type" aria-expanded="false" aria-controls="menu-@type">
                 <span class="icon"><i class="bi bi-@icon"></i></span>
@@ -36,7 +50,7 @@
                 <span class="count">@(list.Count == 0 ? "Sınav girilmedi" : list.Count == 1 ? Ui.Status(list[0].Status).Text : $"{list.Count} sınav")</span>
             </button>
             <div class="type-menu d-none" id="menu-@type">
-                @if (Model.CanManage)
+                @if (Model.CanManage && blocker is null)
                 {
                     <button class="item" type="button" data-bs-toggle="modal" data-bs-target="#new-exam" data-new-exam="@type">
                         <i class="bi bi-plus-lg"></i>Yeni Sınav Girişi

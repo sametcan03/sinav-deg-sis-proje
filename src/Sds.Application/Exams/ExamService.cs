@@ -50,6 +50,7 @@ public class ExamService(
             throw new ForbiddenException("Yalnızca derse atanmış öğretim üyesi sınav oluşturabilir.");
 
         await ValidateAsync(request, currentTemplateId: null, ct);
+        await EnsureOrderAsync(request.CourseId, request.Type, ct);
 
         var exam = new Exam
         {
@@ -225,6 +226,30 @@ public class ExamService(
     }
 
     // ---------- Yardımcılar ----------
+
+    /// <summary>
+    /// Sınav sırası: final ancak vize tamamlandıktan, bütünleme ancak vize ve final tamamlandıktan sonra açılır.
+    /// "Tamamlandı" taslak dışındaki her durumdur (tamamlandı, kilitli, arşiv).
+    /// </summary>
+    public async Task<HashSet<ExamType>> CompletedTypesAsync(Guid courseId, CancellationToken ct) =>
+        (await db.Exams.AsNoTracking()
+            .Where(e => e.CourseId == courseId && e.Status != ExamStatus.Draft)
+            .Select(e => e.Type).Distinct().ToListAsync(ct)).ToHashSet();
+
+    public static string? OrderBlocker(ExamType type, HashSet<ExamType> completed) => type switch
+    {
+        ExamType.Final when !completed.Contains(ExamType.Midterm) =>
+            "Final sınavı, vize sınavı tamamlandıktan sonra girilebilir.",
+        ExamType.Makeup when !completed.Contains(ExamType.Midterm) || !completed.Contains(ExamType.Final) =>
+            "Bütünleme sınavı, vize ve final sınavları tamamlandıktan sonra girilebilir.",
+        _ => null
+    };
+
+    private async Task EnsureOrderAsync(Guid courseId, ExamType type, CancellationToken ct)
+    {
+        if (type != ExamType.Midterm && OrderBlocker(type, await CompletedTypesAsync(courseId, ct)) is { } message)
+            throw new BadRequestException(message, "Type");
+    }
 
     /// <summary>
     /// Sorular (sayı/puan) değiştikten sonra: tamamlanmış sınavda sorular artık eksikse sınav taslağa döner;

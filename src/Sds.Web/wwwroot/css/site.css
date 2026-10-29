@@ -469,3 +469,6 @@ body.app-body { background: var(--app-bg); min-height: 100vh; color: var(--app-t
     .card, .kpi { box-shadow: none; break-inside: avoid; }
     .app-content { padding: 0; max-width: none; }
 }
+
+.type-card.locked { cursor: not-allowed; opacity: .6; background: var(--app-bg); box-shadow: none; }
+.type-card.locked:hover { border-color: var(--app-border); }
