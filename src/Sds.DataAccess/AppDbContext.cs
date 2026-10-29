@@ -82,5 +82,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<ExamResult>().HasQueryFilter(r => !r.Exam.IsDeleted && !r.Exam.Course.IsDeleted);
         modelBuilder.Entity<ExamStudent>().HasQueryFilter(s => !s.Exam.IsDeleted && !s.Exam.Course.IsDeleted);
         modelBuilder.Entity<ExamAnalysis>().HasQueryFilter(a => !a.Exam.IsDeleted && !a.Exam.Course.IsDeleted);
+
+        // Tablo ve sütunların Türkçe adları en sonda uygulanır.
+        TurkishNames.Apply(modelBuilder);
     }
 }

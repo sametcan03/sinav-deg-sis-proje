@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Denetim kayıtları, rol kapsamları (Dekan, Bölüm Başkanı, Rektör) ve audit_logs değiştirilemezliği testi.
+# Denetim kayıtları, rol kapsamları (Dekan, Bölüm Başkanı, Rektör) ve denetim_kayitlari değiştirilemezliği testi.
 # Kullanım: bash scripts/test-audit.sh   (API çalışıyor olmalı)
 # Not: "TEST" adlı örnek kayıtlar ekler. Giriş sınırı dakikada 10: betik 9 giriş yapar,
 #      başka bir test betiğinden sonra bir dakika bekleyin.
@@ -138,15 +138,15 @@ req GET /api/audit-logs "$INST";            check "Öğretim üyesi audit okuyam
 req GET /api/courses "$INST";               check "Atanmamış hoca dersleri listeler" 200
 lacks "Atanmamış hoca hiçbir dersi görmez" "$C1"
 
-echo; echo "== audit_logs değiştirilemezliği (veritabanı seviyesi)"
+echo; echo "== denetim_kayitlari değiştirilemezliği (veritabanı seviyesi)"
 if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^sds-db$'; then
   dbq() { docker exec sds-db psql -U sds_user -d sds -v ON_ERROR_STOP=1 -c "$1" 2>&1; }
-  OUT=$(dbq "update audit_logs set summary='x' where id=(select min(id) from audit_logs)")
-  echo "$OUT" | grep -q "audit_logs tablosu" && pass "UPDATE engellendi" || fail "UPDATE engellenmedi: ${OUT:0:120}"
-  OUT=$(dbq "delete from audit_logs where id=(select min(id) from audit_logs)")
-  echo "$OUT" | grep -q "audit_logs tablosu" && pass "DELETE engellendi" || fail "DELETE engellenmedi: ${OUT:0:120}"
-  OUT=$(dbq "truncate audit_logs")
-  echo "$OUT" | grep -q "audit_logs tablosu" && pass "TRUNCATE engellendi" || fail "TRUNCATE engellenmedi: ${OUT:0:120}"
+  OUT=$(dbq "update denetim_kayitlari set ozet='x' where id=(select min(id) from denetim_kayitlari)")
+  echo "$OUT" | grep -q "denetim_kayitlari tablosu" && pass "UPDATE engellendi" || fail "UPDATE engellenmedi: ${OUT:0:120}"
+  OUT=$(dbq "delete from denetim_kayitlari where id=(select min(id) from denetim_kayitlari)")
+  echo "$OUT" | grep -q "denetim_kayitlari tablosu" && pass "DELETE engellendi" || fail "DELETE engellenmedi: ${OUT:0:120}"
+  OUT=$(dbq "truncate denetim_kayitlari")
+  echo "$OUT" | grep -q "denetim_kayitlari tablosu" && pass "TRUNCATE engellendi" || fail "TRUNCATE engellenmedi: ${OUT:0:120}"
 else
   echo "  (docker 'sds-db' konteyneri bulunamadı, bu bölüm atlandı)"
 fi
