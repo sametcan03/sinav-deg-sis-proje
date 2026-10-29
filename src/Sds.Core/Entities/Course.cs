@@ -10,6 +10,9 @@ public class Course : BaseEntity, ISoftDeletable
     public string AcademicYear { get; set; } = string.Empty;
     public Term Term { get; set; }
 
+    /// <summary>Dönem notunda ara sınavın (vize) yüzde ağırlığı; kalanı final (ya da bütünleme) sınavınındır.</summary>
+    public int MidtermWeight { get; set; } = 40;
+
     public Guid DepartmentId { get; set; }
     public Department Department { get; set; } = null!;
 

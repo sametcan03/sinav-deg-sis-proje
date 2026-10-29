@@ -1,34 +1,86 @@
 @model CourseDetailsViewModel
 @{
     var c = Model.Course;
-    ViewData["Title"] = c.Code;
-}
-<partial name="_PageHeader" model="@(new PageHeader($"{c.Code} · {c.Name}", $"{c.AcademicYear} {Ui.Term(c.Term)} · {c.FacultyName} / {c.DepartmentName}") { Breadcrumbs = [("Dersler", Url.Action("Index")!)] })" />
-
-<div class="d-flex flex-wrap gap-2 mb-3">
-    @if (Model.CanManage)
+    ViewData["Title"] = c.Name;
+    var types = new[]
     {
-        <a class="btn btn-primary btn-sm" asp-controller="Exams" asp-action="Create" asp-route-courseId="@c.Id"><i class="bi bi-plus-lg me-1"></i>Yeni sınav</a>
-    }
+        (Type: "Midterm", Icon: "clipboard2-check"),
+        (Type: "Final", Icon: "journal-check"),
+        (Type: "Makeup", Icon: "arrow-repeat")
+    };
+    var examsByType = Model.Exams.ToLookup(e => e.Type);
+}
+<div class="d-flex flex-wrap align-items-start gap-2">
+    <div class="flex-grow-1">
+        <partial name="_PageHeader" model="@(new PageHeader(c.Name, c.Code) { Badge = $"{c.AcademicYear} {Ui.Term(c.Term)}" })" />
+    </div>
     @if (User.IsAdmin())
     {
-        <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@c.Id"><i class="bi bi-pencil me-1"></i>Dersi düzenle</a>
-        <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline" data-confirm="@c.Code dersi silinsin mi? Sınavları da gizlenir.">
-            <button class="btn btn-outline-danger btn-sm"><i class="bi bi-trash me-1"></i>Sil</button>
-        </form>
+        <div class="page-actions">
+            <a class="btn btn-soft btn-sm" asp-action="Edit" asp-route-id="@c.Id"><i class="bi bi-pencil me-1"></i>Dersi düzenle</a>
+            <form asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline" data-confirm="@c.Code dersi silinsin mi? Sınavları da gizlenir.">
+                <button class="btn btn-soft btn-sm text-danger"><i class="bi bi-trash me-1"></i>Sil</button>
+            </form>
+        </div>
     }
+</div>
+
+<div class="row g-3 mb-4" id="type-cards">
+    @foreach (var (type, icon) in types)
+    {
+        var list = examsByType[type].OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.CreatedAt).ToList();
+        <div class="col-sm-6 col-lg-3">
+            <button class="type-card" type="button" data-type-card="@type" aria-expanded="false" aria-controls="menu-@type">
+                <span class="icon"><i class="bi bi-@icon"></i></span>
+                <span class="name">@Ui.ExamType(type) <i class="bi bi-chevron-down small ms-1"></i></span>
+                <span class="count">@(list.Count == 0 ? "Sınav girilmedi" : list.Count == 1 ? Ui.Status(list[0].Status).Text : $"{list.Count} sınav")</span>
+            </button>
+            <div class="type-menu d-none" id="menu-@type">
+                @if (Model.CanManage)
+                {
+                    <button class="item" type="button" data-bs-toggle="modal" data-bs-target="#new-exam" data-new-exam="@type">
+                        <i class="bi bi-plus-lg"></i>Yeni Sınav Girişi
+                    </button>
+                }
+                @foreach (var e in list)
+                {
+                    var suffix = list.Count > 1 ? e.Name : null;
+                    @if (e.CanManage)
+                    {
+                        <a class="item" asp-controller="Wizard" asp-action="Index" asp-route-id="@e.Id">
+                            <i class="bi bi-pencil-square"></i>Sınavı Düzenle @if (suffix is not null) { <small>@suffix</small> }
+                        </a>
+                    }
+                    <a class="item primary" asp-controller="Exams" asp-action="Report" asp-route-id="@e.Id">
+                        <i class="bi bi-bar-chart"></i>Analiz @if (suffix is not null) { <small class="text-dark">@suffix</small> }
+                    </a>
+                }
+                @if (list.Count == 0 && !Model.CanManage)
+                {
+                    <div class="small text-muted-app p-2">Bu türde sınav yok.</div>
+                }
+            </div>
+        </div>
+    }
+    <div class="col-sm-6 col-lg-3">
+        <a class="type-card text-decoration-none" asp-action="Term" asp-route-id="@c.Id">
+            <span class="icon"><i class="bi bi-bar-chart-line"></i></span>
+            <span class="name">Dönem Değerlendirme</span>
+            <span class="count">Vize %@c.MidtermWeight · Final %@(100 - c.MidtermWeight)</span>
+        </a>
+    </div>
 </div>
 
 <div class="row g-3">
     <div class="col-xl-8">
-        <div class="card mb-3">
+        <div class="card">
             <div class="card-header d-flex align-items-center">
-                <span class="flex-grow-1">Öğrenme çıktıları (kazanımlar)</span>
-                <span class="badge text-bg-light border">@Model.Outcomes.Count</span>
+                <span class="flex-grow-1">Öğrenme çıktıları</span>
+                <span class="pill pill-yellow fs-xs">@Model.Outcomes.Count</span>
             </div>
             <div class="table-responsive">
-                <table class="table table-sm mb-0">
-                    <thead><tr><th style="width:70px">Kod</th><th>Açıklama</th><th class="nowrap">Bağlı soru</th>@if (Model.CanManage){<th></th>}</tr></thead>
+                <table class="table table-app mb-0">
+                    <thead><tr><th style="width:70px">Kod</th><th>Açıklama</th><th class="nowrap text-center">Bağlı soru</th>@if (Model.CanManage){<th></th>}</tr></thead>
                     <tbody>
                     @foreach (var o in Model.Outcomes)
                     {
@@ -39,9 +91,9 @@
                             @if (Model.CanManage)
                             {
                                 <td class="text-end nowrap">
-                                    <a class="btn btn-sm btn-outline-primary" asp-controller="Outcomes" asp-action="Edit" asp-route-courseId="@c.Id" asp-route-id="@o.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                                    <a class="btn btn-sm btn-soft" asp-controller="Outcomes" asp-action="Edit" asp-route-courseId="@c.Id" asp-route-id="@o.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
                                     <form asp-controller="Outcomes" asp-action="Delete" asp-route-courseId="@c.Id" asp-route-id="@o.Id" method="post" class="d-inline" data-confirm="@o.Code silinsin mi?">
-                                        <button class="btn btn-sm btn-outline-danger" title="Sil" disabled="@(o.LinkedQuestionCount > 0)"><i class="bi bi-trash"></i></button>
+                                        <button class="btn btn-sm btn-soft text-danger" title="Sil" disabled="@(o.LinkedQuestionCount > 0)"><i class="bi bi-trash"></i></button>
                                     </form>
                                 </td>
                             }
@@ -49,7 +101,7 @@
                     }
                     @if (Model.Outcomes.Count == 0)
                     {
-                        <tr><td colspan="4" class="text-body-secondary">Kazanım girilmemiş.</td></tr>
+                        <tr><td colspan="4" class="text-muted-app">Öğrenme çıktısı girilmemiş.</td></tr>
                     }
                     </tbody>
                 </table>
@@ -66,14 +118,14 @@
                         <div class="tab-pane fade show active" id="oc-add">
                             <form asp-controller="Outcomes" asp-action="Create" asp-route-courseId="@c.Id" method="post" class="row g-2">
                                 <div class="col-sm-2"><input class="form-control" name="Number" type="number" min="1" max="999" placeholder="No" /></div>
-                                <div class="col-sm-7"><input class="form-control" name="Description" placeholder="Kazanım açıklaması" maxlength="1000" required /></div>
+                                <div class="col-sm-7"><input class="form-control" name="Description" placeholder="Ör: Programlama temel kavramlarını anlama ve uygulama" maxlength="1000" required /></div>
                                 <div class="col-sm-3"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Ekle</button></div>
                             </form>
                         </div>
                         <div class="tab-pane fade" id="oc-text">
                             <form asp-controller="Outcomes" asp-action="Import" asp-route-courseId="@c.Id" method="post">
                                 <textarea class="form-control mb-2" name="Text" rows="6" required
-                                          placeholder="Her satıra bir kazanım:&#10;1. Olasılık kavramını tanımlar.&#10;2. Koşullu olasılık hesaplar."></textarea>
+                                          placeholder="Her satıra bir öğrenme çıktısı:&#10;1. Önerme mantığını kavrar.&#10;2. Küme işlemlerini uygular."></textarea>
                                 <partial name="_OutcomeImportOptions" />
                                 <button class="btn btn-primary" type="submit"><i class="bi bi-box-arrow-in-down me-1"></i>İçe aktar</button>
                             </form>
@@ -90,52 +142,49 @@
                 </div>
             }
         </div>
-
-        <div class="card">
-            <div class="card-header">Sınavlar</div>
-            <div class="table-responsive">
-                <table class="table table-hover table-sm mb-0">
-                    <thead><tr><th>Sınav</th><th>Tür</th><th>Tarih</th><th>Durum</th></tr></thead>
-                    <tbody>
-                    @foreach (var e in Model.Exams)
-                    {
-                        var (text, css) = Ui.Status(e.Status);
-                        <tr>
-                            <td><a asp-controller="Exams" asp-action="Details" asp-route-id="@e.Id">@e.Name</a></td>
-                            <td class="small">@Ui.ExamType(e.Type)</td>
-                            <td class="small nowrap">@Ui.Date(e.ExamDate)</td>
-                            <td><span class="badge text-bg-@css">@text</span></td>
-                        </tr>
-                    }
-                    @if (Model.Exams.Count == 0)
-                    {
-                        <tr><td colspan="4" class="text-body-secondary">Sınav yok.</td></tr>
-                    }
-                    </tbody>
-                </table>
-            </div>
-        </div>
     </div>
 
     <div class="col-xl-4">
+        <div class="card mb-3">
+            <div class="card-header">Tüm sınavlar</div>
+            <div class="list-group list-group-flush">
+                @foreach (var e in Model.Exams.OrderByDescending(e => e.ExamDate))
+                {
+                    var (text, css) = Ui.Status(e.Status);
+                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" asp-controller="Exams" asp-action="Details" asp-route-id="@e.Id">
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-semibold text-truncate">@e.Name</div>
+                            <div class="fs-xs text-muted-app">@Ui.ExamType(e.Type) · @Ui.Format(e.Format) · @Ui.Date(e.ExamDate)</div>
+                        </div>
+                        <span class="badge text-bg-@css">@text</span>
+                    </a>
+                }
+                @if (Model.Exams.Count == 0)
+                {
+                    <div class="list-group-item text-muted-app small">Sınav yok.</div>
+                }
+            </div>
+        </div>
+
         <div class="card">
             <div class="card-header">Öğretim üyeleri</div>
             <ul class="list-group list-group-flush">
                 @foreach (var i in c.Instructors)
                 {
-                    <li class="list-group-item d-flex align-items-center">
-                        <i class="bi bi-person me-2 text-body-secondary"></i><span class="flex-grow-1">@i.FullName</span>
+                    <li class="list-group-item d-flex align-items-center gap-2">
+                        <span class="app-avatar" style="width:28px;height:28px;font-size:.7rem">@Ui.Initials(i.FullName)</span>
+                        <span class="flex-grow-1">@i.FullName</span>
                         @if (User.IsAdmin())
                         {
                             <form asp-action="RemoveInstructor" asp-route-id="@c.Id" asp-route-userId="@i.UserId" method="post" data-confirm="@i.FullName dersten çıkarılsın mı?">
-                                <button class="btn btn-sm btn-outline-danger" title="Kaldır"><i class="bi bi-x-lg"></i></button>
+                                <button class="btn btn-sm btn-soft text-danger" title="Kaldır"><i class="bi bi-x-lg"></i></button>
                             </form>
                         }
                     </li>
                 }
                 @if (c.Instructors.Count == 0)
                 {
-                    <li class="list-group-item text-body-secondary small">Atanmış öğretim üyesi yok.</li>
+                    <li class="list-group-item text-muted-app small">Atanmış öğretim üyesi yok.</li>
                 }
             </ul>
             @if (User.IsAdmin())
@@ -156,3 +205,58 @@
         </div>
     </div>
 </div>
+
+@if (Model.CanManage)
+{
+    <div class="modal fade" id="new-exam" tabindex="-1" aria-labelledby="new-exam-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius:14px">
+                <div class="modal-body p-4">
+                    <div class="d-flex align-items-start mb-3">
+                        <div class="flex-grow-1">
+                            <h2 class="h6 fw-bold mb-1" id="new-exam-title"><span data-new-exam-type>Vize</span> için sınav giriş türü seçin</h2>
+                            <div class="small text-muted-app">Devam etmeden önce hangi sınav türü ile ilerleyeceğinizi belirleyin.</div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    @foreach (var (format, icon, title, desc) in new[]
+                    {
+                        ("MultipleChoice", "ui-radios-grid", "Çoktan Seçmeli", "Optik ve cevap anahtarı odaklı akışla devam edin."),
+                        ("OpenEnded", "pencil-square", "Açık Uçlu", "Açık uçlu değerlendirme akışı için bu seçimi yapın.")
+                    })
+                    {
+                        <form asp-controller="Wizard" asp-action="Start" method="post">
+                            <input type="hidden" name="courseId" value="@c.Id" />
+                            <input type="hidden" name="type" value="Midterm" data-new-exam-input />
+                            <input type="hidden" name="format" value="@format" />
+                            <button class="choice" type="submit">
+                                <i class="bi bi-@icon icon"></i>
+                                <span><span class="title d-block">@title</span><span class="desc">@desc</span></span>
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // Sınav türü kartları: tıklanan kartın menüsü açılır, diğerleri kapanır.
+        document.querySelectorAll('[data-type-card]').forEach(card => card.addEventListener('click', () => {
+            const menu = document.getElementById('menu-' + card.dataset.typeCard);
+            const open = menu.classList.contains('d-none');
+            document.querySelectorAll('.type-menu').forEach(m => m.classList.add('d-none'));
+            document.querySelectorAll('[data-type-card]').forEach(c => { c.classList.remove('open'); c.setAttribute('aria-expanded', 'false'); });
+            if (open) { menu.classList.remove('d-none'); card.classList.add('open'); card.setAttribute('aria-expanded', 'true'); }
+        }));
+        // Yeni sınav penceresi hangi tür için açıldıysa formlara o tür yazılır.
+        const names = { Midterm: 'Vize', Final: 'Final', Makeup: 'Bütünleme' };
+        document.getElementById('new-exam')?.addEventListener('show.bs.modal', e => {
+            const type = e.relatedTarget?.dataset.newExam || 'Midterm';
+            e.target.querySelector('[data-new-exam-type]').textContent = names[type];
+            e.target.querySelectorAll('[data-new-exam-input]').forEach(i => i.value = type);
+        });
+    </script>
+}

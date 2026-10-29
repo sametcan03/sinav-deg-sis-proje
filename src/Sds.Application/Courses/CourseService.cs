@@ -43,6 +43,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             Name = request.Name.Trim(),
             AcademicYear = year,
             Term = request.Term,
+            MidtermWeight = request.MidtermWeight,
             DepartmentId = department.Id
         };
         db.Courses.Add(course);
@@ -67,9 +68,25 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         course.Name = request.Name.Trim();
         course.AcademicYear = year;
         course.Term = request.Term;
+        course.MidtermWeight = request.MidtermWeight;
         course.DepartmentId = department.Id;
         await db.SaveChangesAsync(ct);
         return await LoadAsync(course.Id, ct);
+    }
+
+    /// <summary>Dönem notu ağırlığı: Admin ya da derse atanmış öğretim üyesi değiştirebilir.</summary>
+    public async Task<CourseDto> SetMidtermWeightAsync(Guid id, CourseWeightRequest request, CancellationToken ct)
+    {
+        var visible = await scope.VisibleCoursesAsync(ct);
+        if (!await visible.AnyAsync(c => c.Id == id, ct))
+            throw new NotFoundException("Ders bulunamadı.");
+        if (!await scope.CanManageAsync(id, ct))
+            throw new ForbiddenException("Ağırlığı yalnızca derse atanmış öğretim üyesi değiştirebilir.");
+
+        var course = await db.Courses.FirstAsync(c => c.Id == id, ct);
+        course.MidtermWeight = request.MidtermWeight;
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
     }
 
     /// <summary>Soft delete: satır durur, sorgulardan gizlenir, audit'e "Delete" yazılır.</summary>
@@ -129,7 +146,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         var courses = await query
             .Select(c => new
             {
-                c.Id, c.Code, c.Name, c.AcademicYear, c.Term, c.DepartmentId,
+                c.Id, c.Code, c.Name, c.AcademicYear, c.Term, c.DepartmentId, c.MidtermWeight,
                 DepartmentName = c.Department.Name,
                 FacultyName = c.Department.Faculty.Name
             })
@@ -148,7 +165,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             instructors.Where(i => i.CourseId == c.Id)
                 .OrderBy(i => i.FullName)
                 .Select(i => new CourseInstructorDto(i.UserId, i.FullName))
-                .ToList())).ToList();
+                .ToList(),
+            c.MidtermWeight)).ToList();
     }
 
     private async Task EnsureUniqueAsync(string code, string year, Term term, Guid? excludeId, CancellationToken ct)

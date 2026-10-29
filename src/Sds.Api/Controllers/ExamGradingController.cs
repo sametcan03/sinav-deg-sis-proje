@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Sds.Application.Abstractions;
+using Sds.Application.Exams;
 using Sds.Application.Grading;
 using Sds.Core.Enums;
 
@@ -11,7 +13,8 @@ namespace Sds.Api.Controllers;
 [ApiController]
 [Route("api/exams/{examId:guid}")]
 public class ExamGradingController(
-    AnswerKeyService answerKeys, OpticalImportService opticalImport, ResultService results) : ControllerBase
+    AnswerKeyService answerKeys, OpticalImportService opticalImport, ResultService results,
+    ExamService exams, IExcelExporter excel) : ControllerBase
 {
     // ---------- Cevap anahtarı ----------
 
@@ -64,6 +67,16 @@ public class ExamGradingController(
     [HttpGet("results")]
     public async Task<ActionResult<List<ExamResultDto>>> ListResults(Guid examId, CancellationToken ct) =>
         await results.ListAsync(examId, ct);
+
+    /// <summary>Sınav notları (OGRENCINO, ADSOYAD, SINAVNOTU, ...) Excel dosyası.</summary>
+    [HttpGet("results/excel")]
+    public async Task<IActionResult> ExportResults(Guid examId, CancellationToken ct)
+    {
+        var exam = await exams.GetAsync(examId, ct);
+        var bytes = excel.ExamScores(exam, await results.ListAsync(examId, ct));
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            FormHeader.FileName($"{exam.CourseCode}-{exam.Name}-notlar.xlsx"));
+    }
 
     [HttpGet("results/{resultId:guid}")]
     public async Task<ActionResult<ExamResultDetailDto>> GetResult(Guid examId, Guid resultId, CancellationToken ct) =>

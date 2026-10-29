@@ -171,6 +171,64 @@ public class OutcomeMappingService(
         return await LoadAsync(exam, ct);
     }
 
+    /// <summary>
+    /// Kazanım × soru tablosunu bütün olarak kaydeder: işaretli bağlar onaylanır, işaretsizler kaldırılır
+    /// (yapay zeka önerisiyse reddedilir). Tabloda olmayan sorulara dokunulmaz.
+    /// </summary>
+    public async Task<ExamMappingDto> SetMatrixAsync(Guid examId, Dictionary<int, List<Guid>> matrix, CancellationToken ct)
+    {
+        var exam = await access.GetManageableAsync(examId, ct);
+        EnsureEditable(exam);
+        var questions = await db.ExamQuestions.Where(q => q.ExamId == examId).ToDictionaryAsync(q => q.Number, ct);
+        var outcomeIds = (await db.LearningOutcomes.Where(o => o.CourseId == exam.CourseId).Select(o => o.Id).ToListAsync(ct)).ToHashSet();
+        if (matrix.Values.SelectMany(v => v).Any(id => !outcomeIds.Contains(id)))
+            throw new BadRequestException("Öğrenme çıktılarından biri bu derse ait değil.");
+
+        var questionIds = matrix.Keys.Where(questions.ContainsKey).Select(n => questions[n].Id).ToList();
+        var links = (await db.QuestionOutcomes.Where(l => questionIds.Contains(l.ExamQuestionId)).ToListAsync(ct))
+            .ToLookup(l => l.ExamQuestionId);
+        var now = DateTime.UtcNow;
+        foreach (var (number, wantedList) in matrix)
+        {
+            if (!questions.TryGetValue(number, out var question))
+                continue;
+            var wanted = wantedList.ToHashSet();
+            var existing = links[question.Id].ToList();
+            foreach (var outcomeId in wanted)
+            {
+                var link = existing.FirstOrDefault(l => l.LearningOutcomeId == outcomeId);
+                if (link is null)
+                {
+                    link = new QuestionOutcome { ExamQuestionId = question.Id, LearningOutcomeId = outcomeId, Source = LinkSource.Manual };
+                    db.QuestionOutcomes.Add(link);
+                }
+                if (link.Status != LinkStatus.Approved)
+                    Review(link, LinkStatus.Approved, now);
+            }
+            foreach (var link in existing.Where(l => !wanted.Contains(l.LearningOutcomeId)))
+            {
+                if (link.Source == LinkSource.Ai)
+                {
+                    if (link.Status != LinkStatus.Rejected)
+                        Review(link, LinkStatus.Rejected, now);
+                }
+                else
+                    db.QuestionOutcomes.Remove(link);
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(exam, ct);
+    }
+
+    /// <summary>Sınavın tüm soru–kazanım eşleştirmelerini kaldırır.</summary>
+    public async Task ClearAsync(Guid examId, CancellationToken ct)
+    {
+        var exam = await access.GetManageableAsync(examId, ct);
+        EnsureEditable(exam);
+        db.QuestionOutcomes.RemoveRange(await db.QuestionOutcomes.Where(l => l.ExamQuestion.ExamId == examId).ToListAsync(ct));
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>Bekleyen tüm yapay zeka önerilerini onaylar.</summary>
     public async Task<ExamMappingDto> ApproveAllAsync(Guid examId, CancellationToken ct)
     {

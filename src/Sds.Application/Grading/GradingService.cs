@@ -19,6 +19,8 @@ public record BookletKey(string Booklet, string[] CorrectByPosition, int[] Quest
 ///   çoklu ve tanınmayan işaret yanlış sayılır. Yanlışlar doğruyu götürmez.
 /// - İptal edilen soru (anahtarda boş): dinamik dağıtımda puanı kalan sorulara bölünür; sabit puanlı sınavda herkese tam puan verilir.
 /// - Kitapçık sırası farklıysa cevaplar asıl (A kitapçığı) soru numarasına çevrilerek kaydedilir.
+/// - Sınıf listesinde olup sınava girmeyen öğrenci devamsız (puansız) sonuç alır.
+/// - Düzeltilmiş puan = ham puan + ek puanlar (bonus, proje); 0 ile sınavın toplam puanı arasında tutulur.
 /// </summary>
 public class GradingService(IAppDbContext db)
 {
@@ -57,9 +59,22 @@ public class GradingService(IAppDbContext db)
                 .Select(x => x.q))
             .ToHashSet();
 
-    /// <summary>Sınavın tüm eşleşmiş optik kayıtlarını yeniden puanlar; sonuçları yerinde günceller ve kaydeder.</summary>
+    /// <summary>
+    /// Sınavın sonuçlarını yeniden hesaplar ve kaydeder. Çoktan seçmelide eşleşmiş optik kayıtlar puanlanır;
+    /// açık uçluda yüklenen notlar korunur. Her iki biçimde devamsızlar ve düzeltilmiş puanlar güncellenir.
+    /// </summary>
     public async Task<GradingSummaryDto> GradeAsync(Exam exam, CancellationToken ct)
     {
+        if (exam.Format == ExamFormat.OpenEnded)
+        {
+            var all = await db.ExamResults.Include(r => r.Answers).Where(r => r.ExamId == exam.Id)
+                .ToDictionaryAsync(r => r.StudentId, ct);
+            var present = all.Values.Where(r => r.Attendance == AttendanceStatus.Present).Select(r => r.StudentId).ToHashSet();
+            await FinalizeAsync(exam, all, present, removeStale: false, ct);
+            await db.SaveChangesAsync(ct);
+            return new GradingSummaryDto(present.Count, 0, [], []);
+        }
+
         var warnings = new List<string>();
         var questions = await db.ExamQuestions.AsNoTracking()
             .Where(q => q.ExamId == exam.Id)
@@ -80,32 +95,38 @@ public class GradingService(IAppDbContext db)
             .Include(r => r.Answers)
             .Where(r => r.ExamId == exam.Id)
             .ToDictionaryAsync(r => r.StudentId, ct);
-        var adjustments = await db.ScoreAdjustments.AsNoTracking()
-            .Where(a => a.ExamResult.ExamId == exam.Id)
-            .GroupBy(a => a.ExamResult.StudentId)
-            .Select(g => new { StudentId = g.Key, Total = g.Sum(a => a.Amount) })
-            .ToDictionaryAsync(x => x.StudentId, x => x.Total, ct);
 
         var graded = new HashSet<Guid>();
         var skipped = 0;
-        foreach (var record in keys.Count == 0 ? new List<OpticalRecord>() : records)
+        foreach (var record in records)
         {
-            var booklet = record.Booklet ?? (exam.BookletCount == 1 ? "A" : null);
-            if (booklet is null || !keys.TryGetValue(booklet, out var key))
-            {
-                skipped++;
-                warnings.Add(booklet is null
-                    ? $"Satır {record.RowNumber}: kitapçık okunamadı, puanlanmadı."
-                    : $"Satır {record.RowNumber}: {booklet} kitapçığının cevap anahtarı yok, puanlanmadı.");
-                continue;
-            }
-
             var studentId = record.SuggestedStudentId!.Value;
             if (!results.TryGetValue(studentId, out var result))
             {
                 result = new ExamResult { ExamId = exam.Id, StudentId = studentId };
                 db.ExamResults.Add(result);
                 results[studentId] = result;
+            }
+            graded.Add(studentId);
+
+            // Sınava girmiş ama puanlanamayan öğrenci: sonuç puansız kalır (devamsız sayılmaz).
+            var booklet = record.Booklet ?? (exam.BookletCount == 1 ? "A" : null);
+            if (keys.Count == 0 || booklet is null || !keys.TryGetValue(booklet, out var key))
+            {
+                if (keys.Count > 0)
+                {
+                    skipped++;
+                    warnings.Add(booklet is null
+                        ? $"Satır {record.RowNumber}: kitapçık okunamadı, puanlanmadı."
+                        : $"Satır {record.RowNumber}: {booklet} kitapçığının cevap anahtarı yok, puanlanmadı.");
+                }
+                result.Attendance = AttendanceStatus.Present;
+                result.Booklet = booklet;
+                result.OpticalRecordId = record.Id;
+                result.RawScore = null;
+                result.FinalScore = null;
+                db.ExamAnswers.RemoveRange(result.Answers);
+                continue;
             }
 
             var answers = result.Answers.ToDictionary(a => a.ExamQuestionId);
@@ -137,16 +158,72 @@ public class GradingService(IAppDbContext db)
             result.Booklet = booklet;
             result.OpticalRecordId = record.Id;
             result.RawScore = decimal.Round(total, 2);
-            result.FinalScore = result.RawScore + adjustments.GetValueOrDefault(studentId);
-            graded.Add(studentId);
         }
 
-        // Artık eşleşmiş bir optik kaydı olmayan öğrencilerin sonuçları kaldırılır.
-        foreach (var stale in results.Values.Where(r => !graded.Contains(r.StudentId)))
-            db.ExamResults.Remove(stale);
-
+        await FinalizeAsync(exam, results, graded, removeStale: true, ct);
         await db.SaveChangesAsync(ct);
-        return new GradingSummaryDto(graded.Count, skipped, canceled.Order().ToList(), warnings);
+        return new GradingSummaryDto(keys.Count == 0 ? 0 : graded.Count - skipped, skipped, canceled.Order().ToList(), warnings);
+    }
+
+    /// <summary>Ek puan değiştiğinde yalnızca düzeltilmiş puanları yeniden hesaplar ve kaydeder.</summary>
+    public async Task RecalculateFinalScoresAsync(Exam exam, CancellationToken ct)
+    {
+        var results = await db.ExamResults.Where(r => r.ExamId == exam.Id && r.Attendance == AttendanceStatus.Present)
+            .ToListAsync(ct);
+        await ApplyAdjustmentsAsync(exam, results, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Sınava girmeyenlerin sonuçları: sınıf listesindeyse devamsız yapılır, değilse (çoktan seçmelide) silinir.
+    /// Listede olup sonucu olmayan öğrenciye devamsız sonuç eklenir. Ardından düzeltilmiş puanlar hesaplanır.
+    /// </summary>
+    private async Task FinalizeAsync(
+        Exam exam, Dictionary<Guid, ExamResult> results, HashSet<Guid> attended, bool removeStale, CancellationToken ct)
+    {
+        var roster = (await db.ExamStudents.AsNoTracking().Where(s => s.ExamId == exam.Id).Select(s => s.StudentId)
+            .ToListAsync(ct)).ToHashSet();
+
+        foreach (var result in results.Values.Where(r => !attended.Contains(r.StudentId)).ToList())
+        {
+            if (roster.Contains(result.StudentId))
+            {
+                result.Attendance = AttendanceStatus.Absent;
+                result.Booklet = null;
+                result.OpticalRecordId = null;
+                result.RawScore = null;
+                result.FinalScore = null;
+                db.ExamAnswers.RemoveRange(result.Answers);
+            }
+            else if (removeStale)
+            {
+                db.ExamResults.Remove(result);
+                results.Remove(result.StudentId);
+            }
+        }
+
+        foreach (var studentId in roster.Where(id => !results.ContainsKey(id)))
+        {
+            var absent = new ExamResult { ExamId = exam.Id, StudentId = studentId, Attendance = AttendanceStatus.Absent };
+            db.ExamResults.Add(absent);
+            results[studentId] = absent;
+        }
+
+        await ApplyAdjustmentsAsync(exam, results.Values.Where(r => attended.Contains(r.StudentId)).ToList(), ct);
+    }
+
+    private async Task ApplyAdjustmentsAsync(Exam exam, List<ExamResult> present, CancellationToken ct)
+    {
+        var adjustments = await db.ScoreAdjustments.AsNoTracking()
+            .Where(a => a.ExamResult.ExamId == exam.Id)
+            .GroupBy(a => a.ExamResultId)
+            .Select(g => new { ResultId = g.Key, Total = g.Sum(a => a.Amount) })
+            .ToDictionaryAsync(x => x.ResultId, x => x.Total, ct);
+
+        foreach (var result in present)
+            result.FinalScore = result.RawScore is { } raw
+                ? Math.Clamp(raw + adjustments.GetValueOrDefault(result.Id), 0, exam.MaxScore)
+                : null;
     }
 
     /// <summary>Asıl soru numarasına göre bir sorunun doğru cevap puanı (iptal edilenler dahil).</summary>

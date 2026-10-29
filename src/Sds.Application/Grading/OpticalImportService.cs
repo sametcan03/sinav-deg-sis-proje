@@ -11,14 +11,16 @@ using Sds.Core.Enums;
 namespace Sds.Application.Grading;
 
 /// <summary>
-/// Optik okuyucu dosyasını içe aktarır: satırları şablona göre ayırır, öğrenci numarasına göre eşleştirir
-/// (kayıtlı değilse öğrenciyi oluşturur) ve puanlar. Yeni dosya öncekinin yerini alır.
+/// Optik okuyucu dosyasını içe aktarır: satırları şablona göre ayırır, öğrencilerle eşleştirir ve puanlar.
+/// Sınıf listesi yüklüyse yalnızca listedeki öğrencilerle eşleşir (listede olmayan numara için benzer öğrenci
+/// önerilir); liste yoksa numarası kayıtlı olmayan öğrenci oluşturulur. Yeni dosya öncekinin yerini alır.
 /// </summary>
 public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading)
 {
     public const long MaxFileBytes = 5 * 1024 * 1024;
     private const int MaxRows = 5000;
     private const int MaxWarnings = 50;
+    private const int MaxQuestions = 200;
     private const int StudentNoMaxLength = 20;
 
     static OpticalImportService() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
@@ -29,25 +31,12 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
         var exam = await access.GetManageableAsync(examId, ct);
         if (exam.Format != ExamFormat.MultipleChoice)
             throw new BadRequestException("Optik veri yalnızca çoktan seçmeli sınavlara yüklenir.");
-        if (exam.Status != ExamStatus.Completed)
-            throw new ConflictException("Optik veri yüklemek için sınav tamamlanmış (kilitlenmemiş) olmalı.");
+        ExamRules.EnsureGradable(exam);
         if (exam.OpticalTemplateId is not { } templateId)
             throw new BadRequestException("Sınava önce bir optik şablon seçilmeli.");
-        if (data.Length == 0)
-            throw new BadRequestException("Dosya boş.");
-        if (data.Length > MaxFileBytes)
-            throw new BadRequestException($"Dosya en fazla {MaxFileBytes / 1024 / 1024} MB olabilir.");
 
         var template = await db.OpticalTemplates.AsNoTracking().FirstAsync(t => t.Id == templateId, ct);
-        var lines = Decode(data, template.Encoding)
-            .Split('\n')
-            .Select((text, i) => (Text: text.TrimEnd('\r'), Row: i + 1))
-            .Where(l => l.Text.Trim().Length > 0)
-            .ToList();
-        if (lines.Count == 0)
-            throw new BadRequestException("Dosyada okunacak satır yok.");
-        if (lines.Count > MaxRows)
-            throw new BadRequestException($"Dosya en fazla {MaxRows} satır içerebilir.");
+        var lines = ReadLines(template, data);
 
         // Önceki optik dosya (kayıtlarıyla birlikte) kaldırılır; sonuçlar yeniden puanlamada güncellenir.
         var previous = await db.ExamFiles.Where(f => f.ExamId == examId && f.Kind == FileKind.OpticalData).ToListAsync(ct);
@@ -72,18 +61,11 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
         db.ExamFiles.Add(file);
 
         var warnings = new List<string>();
-        var parsed = lines.Select(l => (l.Row, Line: OpticalLineParser.Parse(template, l.Text, exam.QuestionCount))).ToList();
-        foreach (var (row, line) in parsed)
-            warnings.AddRange(line.Warnings.Select(w => $"Satır {row}: {w}"));
-
-        var numbers = parsed.Select(p => p.Line.StudentNo).Where(IsValidStudentNo).Distinct().ToList();
-        var students = await db.Students.Where(s => numbers.Contains(s.StudentNo)).ToDictionaryAsync(s => s.StudentNo, ct);
-
-        int matched = 0, created = 0, duplicates = 0, unmatched = 0;
-        var seen = new HashSet<string>();
-        foreach (var (row, line) in parsed)
+        foreach (var (row, text) in lines)
         {
-            var record = new OpticalRecord
+            var line = OpticalLineParser.Parse(template, text, exam.QuestionCount);
+            warnings.AddRange(line.Warnings.Select(w => $"Satır {row}: {w}"));
+            db.OpticalRecords.Add(new OpticalRecord
             {
                 ExamId = examId,
                 ExamFileId = file.Id,
@@ -92,55 +74,206 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
                 RawFullName = line.FullName.Truncate(200),
                 Booklet = line.Booklet?.Truncate(5),
                 RawAnswers = line.Answers
-            };
-            db.OpticalRecords.Add(record);
+            });
+        }
+        await db.SaveChangesAsync(ct);
 
-            if (!IsValidStudentNo(line.StudentNo))
+        var match = await MatchAsync(exam, ct);
+        warnings.AddRange(match.Warnings);
+        var summary = await grading.GradeAsync(exam, ct);
+        warnings.AddRange(summary.Warnings);
+
+        return new OpticalImportResultDto(file.Id, file.OriginalFileName, lines.Count, match.Matched, match.Created,
+            match.Duplicates, match.Unmatched, summary.GradedCount,
+            warnings.Count > MaxWarnings
+                ? [.. warnings.Take(MaxWarnings), $"... ve {warnings.Count - MaxWarnings} uyarı daha."]
+                : warnings,
+            match.Suggested);
+    }
+
+    /// <summary>Optik dosyayı ve kayıtlarını kaldırır; sonuçlar yeniden hesaplanır (listedekiler devamsız kalır).</summary>
+    public async Task RemoveAsync(Guid examId, CancellationToken ct)
+    {
+        var exam = await access.GetManageableAsync(examId, ct);
+        ExamRules.EnsureGradable(exam);
+        db.ExamFiles.RemoveRange(await db.ExamFiles.Where(f => f.ExamId == examId && f.Kind == FileKind.OpticalData).ToListAsync(ct));
+        await db.SaveChangesAsync(ct);
+        await grading.GradeAsync(exam, ct);
+    }
+
+    public record MatchSummary(int Matched, int Created, int Duplicates, int Unmatched, int Suggested, List<string> Warnings);
+
+    /// <summary>
+    /// Elle eşleştirilmemiş ve çıkarılmamış kayıtları yeniden eşleştirir (sınıf listesi değiştiğinde de çağrılır).
+    /// Puanlamaz; ardından <see cref="GradingService.GradeAsync"/> çağrılmalı.
+    /// </summary>
+    public async Task<MatchSummary> MatchAsync(Exam exam, CancellationToken ct)
+    {
+        var records = await db.OpticalRecords.Where(r => r.ExamId == exam.Id).OrderBy(r => r.RowNumber).ToListAsync(ct);
+        var roster = await db.ExamStudents.AsNoTracking()
+            .Where(s => s.ExamId == exam.Id)
+            .Select(s => new StudentMatcher.Candidate(s.StudentId, s.Student.StudentNo, s.Student.FullName))
+            .ToListAsync(ct);
+        var useRoster = roster.Count > 0;
+        var rosterByNo = roster.ToDictionary(s => s.StudentNo);
+
+        var taken = records
+            .Where(r => r.MatchStatus == MatchStatus.ManuallyMatched && r.SuggestedStudentId is not null)
+            .Select(r => r.SuggestedStudentId!.Value)
+            .ToHashSet();
+
+        var pending = records.Where(r => r.MatchStatus is not (MatchStatus.ManuallyMatched or MatchStatus.Ignored)).ToList();
+        var numbers = pending.Select(r => r.RawStudentNo.Trim()).Where(IsValidStudentNo).Distinct().ToList();
+        var students = useRoster
+            ? new Dictionary<string, Student>()
+            : await db.Students.Where(s => numbers.Contains(s.StudentNo)).ToDictionaryAsync(s => s.StudentNo, ct);
+
+        int matched = 0, created = 0, duplicates = 0, unmatched = 0, suggested = 0;
+        var warnings = new List<string>();
+        var seen = new HashSet<string>();
+        foreach (var record in pending)
+        {
+            record.SuggestedStudentId = null;
+            record.MatchScore = null;
+            record.Note = null;
+            var no = record.RawStudentNo.Trim();
+
+            if (!IsValidStudentNo(no))
             {
                 record.MatchStatus = MatchStatus.Unmatched;
                 record.Note = "Öğrenci numarası okunamadı; elle eşleştirilmeli.";
                 unmatched++;
-                continue;
             }
-            if (!seen.Add(line.StudentNo))
+            else if (!seen.Add(no))
             {
                 record.MatchStatus = MatchStatus.Duplicate;
                 record.Note = "Bu öğrenci numarası dosyada daha önce geçiyor; ilk satır kullanıldı.";
                 duplicates++;
-                warnings.Add($"Satır {row}: {line.StudentNo} numarası tekrar ediyor.");
-                continue;
+                warnings.Add($"Satır {record.RowNumber}: {no} numarası tekrar ediyor.");
             }
-
-            if (!students.TryGetValue(line.StudentNo, out var student))
+            else if (useRoster)
             {
-                student = new Student
+                if (rosterByNo.TryGetValue(no, out var listed) && taken.Add(listed.StudentId))
                 {
-                    StudentNo = line.StudentNo,
-                    FullName = line.FullName.Length > 0 ? line.FullName.Truncate(200) : "(ad okunamadı)"
-                };
-                db.Students.Add(student);
-                students[line.StudentNo] = student;
-                record.Note = "Yeni öğrenci kaydı oluşturuldu.";
-                created++;
+                    record.MatchStatus = MatchStatus.AutoMatched;
+                    record.SuggestedStudentId = listed.StudentId;
+                    matched++;
+                }
+                else
+                {
+                    record.MatchStatus = MatchStatus.Unmatched;
+                    record.Note = "Numara sınıf listesinde yok.";
+                    unmatched++;
+                }
             }
-            record.MatchStatus = MatchStatus.AutoMatched;
-            record.SuggestedStudentId = student.Id;
-            matched++;
+            else
+            {
+                if (!students.TryGetValue(no, out var student))
+                {
+                    student = new Student
+                    {
+                        StudentNo = no,
+                        FullName = record.RawFullName.Length > 0 ? record.RawFullName : "(ad okunamadı)"
+                    };
+                    db.Students.Add(student);
+                    students[no] = student;
+                    record.Note = "Yeni öğrenci kaydı oluşturuldu.";
+                    created++;
+                }
+                if (taken.Add(student.Id))
+                {
+                    record.MatchStatus = MatchStatus.AutoMatched;
+                    record.SuggestedStudentId = student.Id;
+                    matched++;
+                }
+                else
+                {
+                    record.MatchStatus = MatchStatus.Duplicate;
+                    record.Note = "Bu öğrenci başka bir satırla elle eşleştirilmiş.";
+                    duplicates++;
+                }
+            }
+        }
+
+        // Sınıf listesinde bulunamayan satırlar için numarası ya da adı benzeyen, henüz eşleşmemiş öğrenci önerilir.
+        if (useRoster)
+        {
+            var free = roster.Where(s => !taken.Contains(s.StudentId)).ToList();
+            foreach (var record in pending.Where(r => r.MatchStatus == MatchStatus.Unmatched))
+            {
+                if (StudentMatcher.Suggest(record.RawStudentNo.Trim(), record.RawFullName, free) is not { } hit)
+                    continue;
+                record.MatchStatus = MatchStatus.SuggestedMatch;
+                record.SuggestedStudentId = hit.Student.StudentId;
+                record.MatchScore = Math.Round(hit.Score, 2);
+                record.Note = $"Öneri: {hit.Student.StudentNo} {hit.Student.FullName}";
+                unmatched--;
+                suggested++;
+            }
         }
 
         await db.SaveChangesAsync(ct);
-        var summary = await grading.GradeAsync(exam, ct);
-        warnings.AddRange(summary.Warnings);
+        return new MatchSummary(matched, created, duplicates, unmatched, suggested, warnings);
+    }
 
-        return new OpticalImportResultDto(file.Id, file.OriginalFileName, parsed.Count, matched, created,
-            duplicates, unmatched, summary.GradedCount,
-            warnings.Count > MaxWarnings
-                ? [.. warnings.Take(MaxWarnings), $"... ve {warnings.Count - MaxWarnings} uyarı daha."]
-                : warnings);
+    /// <summary>Soru sayısı değiştiğinde saklanan dosyadan cevapları yeniden okur (eşleştirmeler korunur).</summary>
+    public async Task ReparseAsync(Exam exam, CancellationToken ct)
+    {
+        if (exam.OpticalTemplateId is not { } templateId)
+            return;
+        var file = await db.ExamFiles.AsNoTracking()
+            .Where(f => f.ExamId == exam.Id && f.Kind == FileKind.OpticalData)
+            .Select(f => new { f.Id, f.Content!.Data })
+            .FirstOrDefaultAsync(ct);
+        if (file is null)
+            return;
+
+        var template = await db.OpticalTemplates.AsNoTracking().FirstAsync(t => t.Id == templateId, ct);
+        var lines = ReadLines(template, file.Data).ToDictionary(l => l.Row, l => l.Text);
+        var records = await db.OpticalRecords.Where(r => r.ExamFileId == file.Id).ToListAsync(ct);
+        foreach (var record in records)
+            if (lines.TryGetValue(record.RowNumber, out var text))
+                record.RawAnswers = OpticalLineParser.Parse(template, text, exam.QuestionCount).Answers;
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Dosyadaki işaretli en son cevap konumu: sınav oluşturulurken soru sayısı tahmini için.
+    /// Hiç işaret yoksa null.
+    /// </summary>
+    public static int? InferQuestionCount(OpticalTemplate template, byte[] data)
+    {
+        var last = 0;
+        foreach (var (_, text) in ReadLines(template, data))
+        {
+            var answers = OpticalLineParser.Parse(template, text, MaxQuestions).Answers;
+            var index = answers.TrimEnd(OpticalLineParser.BlankSymbol).Length;
+            last = Math.Max(last, index);
+        }
+        return last == 0 ? null : last;
     }
 
     public static bool IsValidStudentNo(string value) =>
         value.Length is > 0 and <= StudentNoMaxLength && value.All(char.IsLetterOrDigit);
+
+    private static List<(int Row, string Text)> ReadLines(OpticalTemplate template, byte[] data)
+    {
+        if (data.Length == 0)
+            throw new BadRequestException("Dosya boş.");
+        if (data.Length > MaxFileBytes)
+            throw new BadRequestException($"Dosya en fazla {MaxFileBytes / 1024 / 1024} MB olabilir.");
+
+        var lines = Decode(data, template.Encoding)
+            .Split('\n')
+            .Select((text, i) => (Row: i + 1, Text: text.TrimEnd('\r')))
+            .Where(l => l.Text.Trim().Length > 0)
+            .ToList();
+        if (lines.Count == 0)
+            throw new BadRequestException("Dosyada okunacak satır yok.");
+        if (lines.Count > MaxRows)
+            throw new BadRequestException($"Dosya en fazla {MaxRows} satır içerebilir.");
+        return lines;
+    }
 
     private static string Decode(byte[] data, string? encodingName)
     {

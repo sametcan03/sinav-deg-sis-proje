@@ -10,10 +10,12 @@ namespace Sds.Application.Exams;
 
 /// <summary>
 /// Sınav yönetimi. Okuma ders kapsamına tabidir; değişiklik yalnızca Admin ve derse atanmış öğretim üyesine açıktır.
-/// Durum akışı: Taslak → Tamamlandı → Kilitli → Arşiv. Sınav ve soruları yalnızca Taslak durumunda düzenlenir.
+/// Durum akışı: Taslak → Tamamlandı → Kilitli → Arşiv. Taslak ve tamamlanmış sınav düzenlenebilir; değişiklik
+/// sonuçları etkiliyorsa yeniden puanlanır. Kilitli ve arşivlenmiş sınav değiştirilemez.
 /// </summary>
 public class ExamService(
-    IAppDbContext db, ICurrentUser currentUser, CourseScope scope, ExamAccess access, GradingService grading)
+    IAppDbContext db, ICurrentUser currentUser, CourseScope scope, ExamAccess access, GradingService grading,
+    OpticalImportService optical)
 {
     // exam_questions.max_points: numeric(8,4)
     private const int PointDecimals = 4;
@@ -37,7 +39,7 @@ public class ExamService(
         return dtos.FirstOrDefault() ?? throw new NotFoundException("Sınav bulunamadı.");
     }
 
-    // ---------- Oluşturma / düzenleme (yalnızca Taslak) ----------
+    // ---------- Oluşturma / düzenleme ----------
 
     public async Task<ExamDto> CreateAsync(CreateExamRequest request, CancellationToken ct)
     {
@@ -67,14 +69,28 @@ public class ExamService(
     public async Task<ExamDto> UpdateAsync(Guid id, ExamRequest request, CancellationToken ct)
     {
         var exam = await access.GetManageableAsync(id, ct);
-        EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavlar düzenlenebilir.");
+        ExamRules.EnsureGradable(exam);
         await ValidateAsync(request, exam.OpticalTemplateId, ct);
+        if (request.Format != exam.Format && await HasDataAsync(id, ct))
+            throw new BadRequestException("Veri yüklenmiş sınavın biçimi (çoktan seçmeli / açık uçlu) değiştirilemez.");
 
+        var questionCountChanged = request.QuestionCount != exam.QuestionCount;
+        var templateChanged = request.OpticalTemplateId != exam.OpticalTemplateId;
         Apply(exam, request);
         var questions = await db.ExamQuestions.Where(q => q.ExamId == id).ToListAsync(ct);
         SyncQuestions(exam, questions);
 
+        // Cevap anahtarı soru sayısına bağlıdır: sayı değişince anahtarlar silinir; azalan kitapçıkların anahtarı da.
+        var booklets = GradingService.Booklets(exam).ToList();
+        db.AnswerKeys.RemoveRange(await db.AnswerKeys
+            .Where(k => k.ExamId == id && (questionCountChanged || !booklets.Contains(k.Booklet))).ToListAsync(ct));
+        db.BookletQuestionMaps.RemoveRange(await db.BookletQuestionMaps
+            .Where(m => m.ExamId == id && (questionCountChanged || !booklets.Contains(m.Booklet))).ToListAsync(ct));
+
         await db.SaveChangesAsync(ct);
+        if (questionCountChanged || templateChanged)
+            await optical.ReparseAsync(exam, ct);
+        await AfterQuestionsChangedAsync(exam, ct);
         return await LoadAsync(id, ct);
     }
 
@@ -82,7 +98,7 @@ public class ExamService(
     public async Task<ExamDto> SetQuestionsAsync(Guid id, ExamQuestionsRequest request, CancellationToken ct)
     {
         var exam = await access.GetManageableAsync(id, ct);
-        EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavların soruları düzenlenebilir.");
+        ExamRules.EnsureGradable(exam);
 
         var items = request.Questions;
         var numbers = items.Select(q => q.Number).ToHashSet();
@@ -118,14 +134,15 @@ public class ExamService(
         SyncQuestions(exam, existing.Values.ToList());
 
         await db.SaveChangesAsync(ct);
+        await AfterQuestionsChangedAsync(exam, ct);
         return await LoadAsync(id, ct);
     }
 
-    /// <summary>Soft delete: yalnızca taslak sınav silinebilir.</summary>
+    /// <summary>Soft delete: kilitli ya da arşivlenmiş sınav silinemez.</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
         var exam = await access.GetManageableAsync(id, ct);
-        EnsureStatus(exam, ExamStatus.Draft, "Yalnızca taslak sınavlar silinebilir.");
+        ExamRules.EnsureGradable(exam);
 
         exam.IsDeleted = true;
         exam.DeletedAt = DateTime.UtcNow;
@@ -208,6 +225,27 @@ public class ExamService(
     }
 
     // ---------- Yardımcılar ----------
+
+    /// <summary>
+    /// Sorular (sayı/puan) değiştikten sonra: tamamlanmış sınavda sorular artık eksikse sınav taslağa döner;
+    /// sonuç varsa yeniden puanlanır.
+    /// </summary>
+    private async Task AfterQuestionsChangedAsync(Exam exam, CancellationToken ct)
+    {
+        if (exam.Status == ExamStatus.Completed
+            && !QuestionsReady(exam, (await QuestionStatsAsync([exam.Id], ct)).GetValueOrDefault(exam.Id)))
+        {
+            exam.Status = ExamStatus.Draft;
+            await db.SaveChangesAsync(ct);
+        }
+        if (await HasDataAsync(exam.Id, ct))
+            await grading.GradeAsync(exam, ct);
+    }
+
+    private async Task<bool> HasDataAsync(Guid examId, CancellationToken ct) =>
+        await db.OpticalRecords.AnyAsync(r => r.ExamId == examId, ct)
+        || await db.ExamResults.AnyAsync(r => r.ExamId == examId, ct)
+        || await db.ExamStudents.AnyAsync(s => s.ExamId == examId, ct);
 
     private static void EnsureStatus(Exam exam, ExamStatus expected, string message)
     {

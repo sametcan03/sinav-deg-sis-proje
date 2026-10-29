@@ -39,7 +39,7 @@ public static class Ui
     public static string Format(string format) => format switch
     {
         nameof(ExamFormat.MultipleChoice) => "Çoktan seçmeli",
-        nameof(ExamFormat.OpenEnded) => "Klasik",
+        nameof(ExamFormat.OpenEnded) => "Açık uçlu",
         _ => format
     };
 
@@ -106,6 +106,31 @@ public static class Ui
 
     public static bool CanViewAudit(this ClaimsPrincipal user) =>
         user.IsInRole(nameof(UserRoles.Admin)) || user.IsInRole(nameof(UserRoles.Rector)) || user.IsInRole(nameof(UserRoles.Dean));
+
+    private static readonly HashSet<string> TitleWords =
+        ["PROF", "PROF.", "DOÇ", "DOÇ.", "DR", "DR.", "ÖĞR", "ÖĞR.", "ÜYESİ", "GÖR", "GÖR.", "ARŞ", "ARŞ.", "ÖĞRETİM", "UZM", "UZM.", "OKT", "OKT."];
+
+    /// <summary>Ad soyadın baş harfleri (unvanlar atlanır): "Dr. Öğr. Üyesi Sude Deniz" → "SD".</summary>
+    public static string Initials(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => !TitleWords.Contains(w.ToUpper(Tr)) && char.IsLetter(w[0]))
+            .ToList();
+        if (words.Count == 0)
+            return "?";
+        var first = words[0][0].ToString();
+        return (words.Count > 1 ? first + words[^1][0] : first).ToUpper(Tr);
+    }
+
+    /// <summary>Harf notunun rengi: geçer harfler yeşil/mavi, koşullu turuncu, kalan kırmızı.</summary>
+    public static string LetterCss(string? letter) => letter switch
+    {
+        "AA" or "BA" => "letter-a",
+        "BB" or "CB" or "CC" => "letter-b",
+        "DC" or "DD" => "letter-c",
+        null or "" => "letter-none",
+        _ => "letter-f"
+    };
 
     public static string DisplayName(this ClaimsPrincipal user) => user.FindFirst(Claims.Name)?.Value ?? user.FindFirst(Claims.Email)?.Value ?? "";
 }

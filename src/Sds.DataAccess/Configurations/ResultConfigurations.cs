@@ -116,3 +116,25 @@ public class ScoreAdjustmentConfiguration : IEntityTypeConfiguration<ScoreAdjust
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
+
+public class ExamStudentConfiguration : IEntityTypeConfiguration<ExamStudent>
+{
+    public void Configure(EntityTypeBuilder<ExamStudent> builder)
+    {
+        builder.ToTable("exam_students");
+        builder.HasKey(s => s.Id);
+        builder.Property(s => s.Id).ValueGeneratedNever();
+
+        builder.HasIndex(s => new { s.ExamId, s.StudentId }).IsUnique();
+
+        builder.HasOne(s => s.Exam)
+            .WithMany(e => e.Students)
+            .HasForeignKey(s => s.ExamId)
+            .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasOne(s => s.Student)
+            .WithMany()
+            .HasForeignKey(s => s.StudentId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}

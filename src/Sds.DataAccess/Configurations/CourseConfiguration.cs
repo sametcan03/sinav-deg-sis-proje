@@ -8,7 +8,7 @@ public class CourseConfiguration : IEntityTypeConfiguration<Course>
 {
     public void Configure(EntityTypeBuilder<Course> builder)
     {
-        builder.ToTable("courses");
+        builder.ToTable("courses", t => t.HasCheckConstraint("ck_courses_midterm_weight", "midterm_weight BETWEEN 0 AND 100"));
         builder.HasKey(c => c.Id);
         builder.Property(c => c.Id).ValueGeneratedNever();
 

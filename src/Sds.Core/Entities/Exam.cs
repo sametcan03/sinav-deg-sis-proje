@@ -41,4 +41,5 @@ public class Exam : BaseEntity, ISoftDeletable
     public ICollection<ExamQuestion> Questions { get; set; } = new List<ExamQuestion>();
     public ICollection<AnswerKey> AnswerKeys { get; set; } = new List<AnswerKey>();
     public ICollection<ExamResult> Results { get; set; } = new List<ExamResult>();
+    public ICollection<ExamStudent> Students { get; set; } = new List<ExamStudent>();
 }
