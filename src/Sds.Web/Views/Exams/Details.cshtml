@@ -2,15 +2,11 @@
 @{
     var e = Model.Exam;
     ViewData["Title"] = e.Name;
-    var editable = e.CanManage && e.Status == nameof(ExamStatus.Draft);
+    var editable = e.CanManage && (e.Status == nameof(ExamStatus.Draft) || e.Status == nameof(ExamStatus.Completed));
     var questions = e.Questions ?? [];
 }
 <partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "details"))" />
 
-@if (e.CanManage && e.Status == nameof(ExamStatus.Draft) && !e.QuestionsReady)
-{
-    <div class="alert alert-warning small"><i class="bi bi-exclamation-triangle me-1"></i>Sınavı tamamlamak için tüm soruların puanı girilmeli ve toplamı @Ui.N(e.MaxScore) olmalı.</div>
-}
 
 <div class="row g-3">
     <div class="col-xl-5">
@@ -30,72 +26,48 @@
                 <ul class="list-group list-group-flush small">
                     <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Optik şablon</span>@(e.OpticalTemplateName ?? "—")</li>
                     <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Kitapçık</span>@e.BookletCount</li>
-                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Puanlama</span>@(e.DistributePointsDynamically ? "Eşit dağıtım" : "Soru bazında")</li>
-                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Çoklu doğru şık</span>@(e.AllowMultipleCorrectOptions ? "Var" : "Yok")</li>
                     <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Oluşturan</span>@e.CreatedByName</li>
                     <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Kilitlendi</span>@Ui.DateTime(e.LockedAt)</li>
                 </ul>
-                @if (e.CanManage && e.Status == nameof(ExamStatus.Completed))
-                {
-                    <div class="card-footer small text-body-secondary">Bilgileri değiştirmek için sınavı taslağa döndürün.</div>
-                }
             }
         </div>
     </div>
     <div class="col-xl-7">
         <div class="card">
-            <div class="card-header d-flex align-items-center">
+            <div class="card-header d-flex align-items-center gap-2">
                 <span class="flex-grow-1">Sorular</span>
-                @if (e.QuestionsReady) { <span class="badge text-bg-success">Hazır</span> } else { <span class="badge text-bg-warning">Eksik</span> }
+                <span class="small text-muted-app">@e.QuestionCount soru · her biri @Ui.N(questions.FirstOrDefault()?.MaxPoints) puan</span>
             </div>
-            <form asp-action="Questions" asp-route-id="@e.Id" method="post">
-                <div class="table-responsive" style="max-height: 640px">
-                    <table class="table table-sm mb-0">
-                        <thead class="sticky-top"><tr><th style="width:56px">No</th><th style="width:120px">Puan</th><th>Metin</th><th>Konu</th></tr></thead>
-                        <tbody>
-                        @for (var n = 1; n <= e.QuestionCount; n++)
-                        {
-                            var q = questions.FirstOrDefault(x => x.Number == n);
-                            var i = n - 1;
-                            <tr>
-                                <td class="fw-semibold">@n<input type="hidden" name="Questions[@i].Number" value="@n" /></td>
-                                <td>
-                                    @if (editable && !e.DistributePointsDynamically)
-                                    {
-                                        <input class="form-control form-control-sm" name="Questions[@i].MaxPoints" type="number" step="0.0001" min="0.0001"
-                                               value="@q?.MaxPoints.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)" required />
-                                    }
-                                    else
-                                    {
-                                        @Ui.N(q?.MaxPoints)
-                                    }
-                                </td>
-                                <td>
-                                    @if (editable)
-                                    {
-                                        <input class="form-control form-control-sm" name="Questions[@i].Text" value="@q?.Text" maxlength="4000" placeholder="İsteğe bağlı" />
-                                    }
-                                    else
-                                    {
-                                        <span class="small">@(q?.Text ?? "—")</span>
-                                    }
-                                </td>
-                                <td class="small text-body-secondary">@(q?.Topic ?? "—")</td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
+            @if (editable)
+            {
+                <div class="card-body border-bottom">
+                    <form asp-action="Paper" asp-route-id="@e.Id" asp-route-returnUrl="@Url.Action("Details", new { id = e.Id })" method="post" enctype="multipart/form-data" class="d-flex flex-wrap gap-2 align-items-center">
+                        <input class="form-control" style="max-width:360px" type="file" name="file" accept=".pdf,.docx,.txt" required />
+                        <button class="btn btn-primary" type="submit"><i class="bi bi-upload me-1"></i>Sınav kağıdını yükle</button>
+                    </form>
+                    <div class="form-text">PDF, Word (.docx) ya da metin dosyası. "1.", "2)" gibi numaralı sorular okunur ve aşağıya yazılır; şıklar da sorunun metnine eklenir.</div>
                 </div>
-                @if (editable)
-                {
-                    <div class="card-footer d-flex align-items-center gap-2">
-                        <button class="btn btn-primary btn-sm" type="submit">Soruları kaydet</button>
-                        <span class="small text-body-secondary">
-                            @(e.DistributePointsDynamically ? "Puanlar otomatik dağıtılıyor; yalnızca metinler kaydedilir." : $"Puanların toplamı {Ui.N(e.MaxScore)} olmalı.")
-                        </span>
-                    </div>
-                }
-            </form>
+            }
+            <div class="table-responsive" style="max-height: 640px">
+                <table class="table table-app mb-0">
+                    <thead class="sticky-top"><tr><th style="width:56px">No</th><th>Soru</th><th style="width:160px">Konu</th></tr></thead>
+                    <tbody>
+                    @for (var n = 1; n <= e.QuestionCount; n++)
+                    {
+                        var q = questions.FirstOrDefault(x => x.Number == n);
+                        <tr>
+                            <td class="fw-semibold">@n</td>
+                            <td class="small" style="white-space:pre-line">@(string.IsNullOrWhiteSpace(q?.Text) ? "—" : q!.Text)</td>
+                            <td class="small text-muted-app">@(q?.Topic ?? "—")</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            @if (questions.All(q => string.IsNullOrWhiteSpace(q.Text)))
+            {
+                <div class="card-footer small text-muted-app">Soru metinleri henüz yok. Sınav kağıdını yüklediğinizde otomatik doldurulur; puanlama için gerekli değildir.</div>
+            }
         </div>
     </div>
 </div>

@@ -72,7 +72,7 @@ public class ExamService(
         ExamRules.EnsureGradable(exam);
         await ValidateAsync(request, exam.OpticalTemplateId, ct);
         if (request.Format != exam.Format && await HasDataAsync(id, ct))
-            throw new BadRequestException("Veri yüklenmiş sınavın biçimi (çoktan seçmeli / açık uçlu) değiştirilemez.");
+            throw new BadRequestException("Veri yüklenmiş sınavın biçimi (çoktan seçmeli / açık uçlu) değiştirilemez.", "Format");
 
         var questionCountChanged = request.QuestionCount != exam.QuestionCount;
         var templateChanged = request.OpticalTemplateId != exam.OpticalTemplateId;
@@ -261,12 +261,12 @@ public class ExamService(
         if (!Enum.IsDefined(request.Format))
             throw new BadRequestException("Geçersiz sınav biçimi (MultipleChoice, OpenEnded).");
         if (decimal.Round(request.MaxScore, 2) != request.MaxScore)
-            throw new BadRequestException("Toplam puan en fazla 2 ondalık basamak içerebilir.");
+            throw new BadRequestException("Toplam puan en fazla 2 ondalık basamak içerebilir.", "MaxScore");
 
         if (request.Format == ExamFormat.OpenEnded)
         {
             if (request.BookletCount != 1)
-                throw new BadRequestException("Klasik sınavda kitapçık sayısı 1 olmalı.");
+                throw new BadRequestException("Klasik sınavda kitapçık sayısı 1 olmalı.", "BookletCount");
             if (request.AllowMultipleCorrectOptions)
                 throw new BadRequestException("Çoklu doğru seçenek yalnızca çoktan seçmeli sınavda kullanılabilir.");
             if (request.OpticalTemplateId is not null)
@@ -275,7 +275,7 @@ public class ExamService(
 
         if (request.OpticalTemplateId is { } templateId && templateId != currentTemplateId
             && !await db.OpticalTemplates.AnyAsync(t => t.Id == templateId && t.IsActive, ct))
-            throw new BadRequestException("Optik şablon bulunamadı ya da aktif değil.");
+            throw new BadRequestException("Optik şablon bulunamadı ya da aktif değil.", "OpticalTemplateId");
     }
 
     private static void Apply(Exam exam, ExamRequest request)

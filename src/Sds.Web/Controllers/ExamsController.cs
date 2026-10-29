@@ -142,11 +142,11 @@ public class ExamsController(
         var keys = (await answerKeys.ListAsync(id, ct)).ToDictionary(k => k.Booklet);
         var optionCount = exam.OpticalTemplateId is { } t ? (await templates.GetAsync(t, ct)).OptionCount : 5;
         var booklets = Enumerable.Range(0, exam.BookletCount).Select(i => ((char)('A' + i)).ToString()).ToList();
-        return View(new AnswerKeyPageViewModel(exam, booklets, keys, optionCount));
+        return View(new AnswerKeyPageViewModel(exam, booklets, keys, optionCount, await results.ListRecordsAsync(id, null, ct)));
     }
 
     [HttpPost]
-    public async Task<IActionResult> AnswerKey(Guid id, string booklet, AnswerKeyForm form, CancellationToken ct)
+    public async Task<IActionResult> AnswerKey(Guid id, string booklet, AnswerKeyForm form, Guid? opticalRecordId, CancellationToken ct)
     {
         List<int>? order = null;
         if (!string.IsNullOrWhiteSpace(form.QuestionOrder))
@@ -156,6 +156,13 @@ public class ExamsController(
         }
         var saved = await answerKeys.SetAsync(id, booklet,
             new AnswerKeyRequest { Answers = form.Answers.Select(a => a ?? "").ToList(), QuestionOrder = order }, ct);
+        // Anahtar, öğrenci numarası olmayan bir optik satırdan (cevap anahtarı formu) seçildiyse o satır puanlamadan çıkarılır.
+        if (opticalRecordId is { } recordId)
+        {
+            var record = (await results.ListRecordsAsync(id, null, ct)).FirstOrDefault(r => r.Id == recordId);
+            if (record is { StudentId: null } && record.MatchStatus != nameof(MatchStatus.Ignored))
+                await results.MatchRecordAsync(id, recordId, new OpticalRecordMatchRequest { Ignore = true }, ct);
+        }
         var canceled = saved.Answers.Count(a => a.Length == 0);
         TempData.Flash(FlashKind.Success, $"{saved.Booklet} kitapçığının cevap anahtarı kaydedildi." +
             (canceled > 0 ? $" {canceled} soru iptal (boş) olarak işaretli." : ""));
@@ -246,23 +253,27 @@ public class ExamsController(
 
     [HttpPost]
     [RequestSizeLimit(ExamPaperService.MaxFileBytes + 64 * 1024)]
-    public async Task<IActionResult> Paper(Guid id, IFormFile? file, string? text, CancellationToken ct)
+    public async Task<IActionResult> Paper(Guid id, IFormFile? file, string? text, string? returnUrl, CancellationToken ct)
     {
+        var back = Url.IsLocalUrl(returnUrl) ? returnUrl! : Url.Action(nameof(Mapping), new { id })!;
+        ExamPaperDto paper;
         if (file is { Length: > 0 })
         {
             using var buffer = new MemoryStream();
             await file.CopyToAsync(buffer, ct);
-            await papers.UploadAsync(id, file.FileName, buffer.ToArray(), ct);
+            paper = await papers.UploadAsync(id, file.FileName, buffer.ToArray(), ct);
         }
         else if (!string.IsNullOrWhiteSpace(text))
-            await papers.SetTextAsync(id, new ExamPaperTextRequest { Text = text }, ct);
+            paper = await papers.SetTextAsync(id, new ExamPaperTextRequest { Text = text }, ct);
         else
         {
             TempData.Flash(FlashKind.Error, "Bir dosya seçin ya da soruların metnini yapıştırın.");
-            return RedirectToAction(nameof(Mapping), new { id });
+            return Redirect(back);
         }
-        TempData.Flash(FlashKind.Success, "Sınav kağıdı kaydedildi. Şimdi yapay zekadan eşleştirme önerisi alabilirsiniz.");
-        return RedirectToAction(nameof(Mapping), new { id });
+        TempData.Flash(FlashKind.Success, paper.ParsedQuestionCount > 0
+            ? $"Sınav kağıdı kaydedildi; {paper.ParsedQuestionCount} soru okundu."
+            : "Sınav kağıdı kaydedildi, ancak numaralı soru bulunamadı (\"1.\", \"2)\" gibi). Yapay zeka eşleştirmesi yine de kağıdı kullanır.");
+        return Redirect(back);
     }
 
     [HttpPost]
@@ -331,6 +342,7 @@ public class ExamsController(
 
     private IActionResult FlashErrors(Guid id)
     {
+        TempData.FlashFields(ModelState.Where(kv => kv.Value!.Errors.Count > 0).Select(kv => kv.Key));
         TempData.Flash(FlashKind.Error, string.Join("\n", ModelState
             .Where(kv => kv.Value!.Errors.Count > 0)
             .Select(kv => $"{FieldLabel(kv.Key)}: {kv.Value!.Errors[0].ErrorMessage}")));

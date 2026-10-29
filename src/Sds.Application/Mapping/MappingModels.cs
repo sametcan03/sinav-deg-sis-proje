@@ -4,7 +4,7 @@ namespace Sds.Application.Mapping;
 
 public record ExamPaperDto(
     Guid FileId, string FileName, string ContentType, long SizeBytes, DateTime UploadedAt,
-    int TextLength, string TextPreview);
+    int TextLength, string TextPreview, int ParsedQuestionCount = 0);
 
 public class ExamPaperTextRequest
 {

@@ -6,7 +6,11 @@ public abstract class AppException(string message, int statusCode) : Exception(m
     public int StatusCode { get; } = statusCode;
 }
 
-public class BadRequestException(string message) : AppException(message, 400);
+/// <param name="field">Hatalı form alanının adı (ör. "QuestionCount"); arayüz bu alanı temizleyip işaretler.</param>
+public class BadRequestException(string message, string? field = null) : AppException(message, 400)
+{
+    public string? Field { get; } = field;
+}
 public class UnauthorizedException(string message = "Oturum bulunamadı.") : AppException(message, 401);
 public class ForbiddenException(string message = "Bu işlem için yetkiniz yok.") : AppException(message, 403);
 public class NotFoundException(string message = "Kayıt bulunamadı.") : AppException(message, 404);
