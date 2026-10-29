@@ -125,6 +125,17 @@ req GET "/api/courses/$C2" "$ADM"
 check "Silinen ders görünmez" 404
 req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Tekrar","academicYear":"2026-2027","term":"Fall","departmentId":"%s"}' "$C2CODE" "$DEPT")"
 check "Silinmiş dersin kodu tekrar kullanılamaz" 409
+req PUT "/api/users/$U1" "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s"}' "$E2" "$DEPT")"
+check "Başka kullanıcının e-postası verilemez" 409
+E1NEW="yeni.hoca1.$SUF@test.local"
+req PUT "/api/users/$U1" "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s"}' "$E1NEW" "$DEPT")"
+check "E-posta güncellenir" 200
+contains "Yeni e-posta yanıtta" "$E1NEW"
+login "$E1NEW" "$P1B"
+check "Yeni e-postayla giriş" 200
+login "$E1" "$P1B"
+check "Eski e-postayla giriş olmaz" 401
+E1=$E1NEW
 req PUT "/api/users/$U1" "$ADM" "$(printf '{"fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s","isActive":false}' "$DEPT")"
 check "Hoca 1 pasife alınır" 200
 login "$E1" "$P1B"

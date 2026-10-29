@@ -27,6 +27,10 @@ public class CreateUserRequest
 
 public class UpdateUserRequest
 {
+    /// <summary>Boş bırakılırsa e-posta değişmez.</summary>
+    [EmailAddress, StringLength(254)]
+    public string? Email { get; init; }
+
     [Required, StringLength(200)]
     public string FullName { get; init; } = string.Empty;
 
