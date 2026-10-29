@@ -179,7 +179,7 @@ body {
 .auth-submit:hover, .auth-submit:focus { background: #f2c900; color: #000; }
 .auth-submit:active { background: #e6be00 !important; color: #000 !important; }
 
-.auth-link { border: 0; background: none; color: #8a8a8a; padding: 0; }
+.auth-link { border: 0; background: none; color: #8a8a8a; padding: 0; text-decoration: none; }
 .auth-link:hover { color: #333; text-decoration: underline; }
 
 .auth-note { font-size: .85rem; color: #6b6b6b; background: #fafafa; border: 1px solid #eee; border-radius: 8px; padding: .75rem 1rem; margin-top: .75rem; text-align: left; }
@@ -197,6 +197,8 @@ body {
     margin-bottom: 1.25rem;
 }
 .auth-error i { margin-top: .1rem; }
+
+.auth-success-icon { font-size: 3rem; color: #c9a400; }
 
 .auth-footer { text-align: center; font-size: .85rem; color: #8a8a8a; padding: 1rem; }
 

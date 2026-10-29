@@ -79,6 +79,13 @@ anahtarı, optik veri, sonuçlar, kazanım eşleştirme, rapor). API'yi doğruda
 7. **Rapor**: `GET /api/exams/{id}/report` (JSON), `POST /api/exams/{id}/report/analysis` (yapay zeka yorumu),
    `GET /api/exams/{id}/report/pdf` (grafikli PDF).
 
+### Şifremi unuttum
+
+Kullanıcı giriş ekranındaki "Şifremi Unuttum" ile talep gönderir (`POST /api/auth/password-reset-requests`);
+hesabın var olup olmadığı belli edilmez. Yönetici talepleri **Şifre talepleri** menüsünden
+(`GET /api/password-reset-requests`) onaylar ya da reddeder. Onayda yeni bir geçici şifre üretilir ve bir kez
+gösterilir; yönetici bunu kullanıcıya iletir, kullanıcı ilk girişte kendi şifresini belirler.
+
 ## Testler
 
 `scripts/` altındaki betikler çalışan API'ye karşı uçtan uca test yapar (ör. `bash scripts/test-grading.sh`).

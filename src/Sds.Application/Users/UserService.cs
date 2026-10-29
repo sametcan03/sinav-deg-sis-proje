@@ -118,6 +118,17 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
         user.MustChangePassword = true;
         user.FailedLoginCount = 0;
         user.LockedUntil = null;
+
+        // Kullanıcının bekleyen şifre sıfırlama talebi varsa bu işlemle karşılanmış olur.
+        var pending = await db.PasswordResetRequests
+            .Where(r => r.UserId == id && r.Status == ResetRequestStatus.Pending)
+            .ToListAsync(ct);
+        foreach (var request in pending)
+        {
+            request.Status = ResetRequestStatus.Approved;
+            request.ResolvedByUserId = currentUser.UserId;
+            request.ResolvedAt = DateTime.UtcNow;
+        }
         await db.SaveChangesAsync(ct);
 
         return new ResetPasswordResult(temporaryPassword);

@@ -225,6 +225,26 @@ const ok = (cond, label, detail = '') => {
     ok((await page.textContent('main')).includes('yetkiniz yok'), 'Hoca kullanıcı yönetimine giremez');
     await go('/Exams/Details/00000000-0000-0000-0000-000000000001');
     ok((await page.textContent('main')).includes('Sınav bulunamadı'), 'Olmayan sınav: bulunamadı sayfası');
+
+    console.log('\n== Şifremi unuttum');
+    await logout();
+    await page.click('a[href$="/Account/ForgotPassword"]');
+    await page.waitForLoadState('networkidle');
+    await snap('sifremi-unuttum');
+    await page.fill('#Email', `webhoca.${suf}@test.local`);
+    await submit(page.locator('form[action$="/Account/ForgotPassword"]'));
+    ok((await page.textContent('main')).includes('Talebiniz alındı'), 'Şifre sıfırlama talebi gönderildi');
+    await login(adminEmail, adminPassword);
+    ok((await page.locator('a[href="/PasswordResets"] .badge').count()) === 1, 'Yönetici menüsünde bekleyen talep sayısı görünür');
+    await go('/PasswordResets');
+    await snap('sifre-talepleri');
+    const row = page.locator('tr', { hasText: `webhoca.${suf}@test.local` });
+    await submit(row.locator('form[action*="/PasswordResets/Approve/"]'));
+    const resetPassword = await page.inputValue('#tempPassword').catch(() => '');
+    ok(resetPassword.length >= 12, 'Talep onaylandı, yeni geçici şifre gösterildi');
+    await logout();
+    await login(`webhoca.${suf}@test.local`, resetPassword);
+    ok(page.url().includes('/Account/ChangePassword'), 'Yeni geçici şifreyle girişte şifre değiştirme istenir');
   } catch (e) {
     fail++;
     console.log('  HATA  Beklenmeyen hata: ' + e.message);

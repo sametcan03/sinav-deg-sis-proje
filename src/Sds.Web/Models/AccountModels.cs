@@ -25,3 +25,9 @@ public class ChangePasswordViewModel
     [Compare(nameof(NewPassword), ErrorMessage = "Şifreler eşleşmiyor.")]
     public string ConfirmPassword { get; set; } = string.Empty;
 }
+
+public class ForgotPasswordViewModel
+{
+    [Required(ErrorMessage = "E-posta gerekli."), EmailAddress(ErrorMessage = "Geçerli bir e-posta girin."), Display(Name = "E-posta")]
+    public string Email { get; set; } = string.Empty;
+}

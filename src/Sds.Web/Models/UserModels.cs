@@ -20,4 +20,5 @@ public record UserFormViewModel(
     public bool IsActive => Update?.IsActive ?? User?.IsActive ?? true;
 }
 
-public record TemporaryPasswordViewModel(UserDto User, string TemporaryPassword, bool IsNew);
+/// <param name="FromRequest">Şifre sıfırlama talebinin onayından gelindiyse true (dönüş bağlantısı taleplere gider).</param>
+public record TemporaryPasswordViewModel(UserDto User, string TemporaryPassword, bool IsNew, bool FromRequest = false);

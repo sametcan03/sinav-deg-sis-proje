@@ -44,3 +44,18 @@ public class UpdateUserRequest
 public record CreateUserResult(UserDto User, string TemporaryPassword);
 
 public record ResetPasswordResult(string TemporaryPassword);
+
+// ---------- Şifre sıfırlama talepleri ----------
+
+public class PasswordResetSubmitRequest
+{
+    [Required, EmailAddress, StringLength(254)]
+    public string Email { get; init; } = string.Empty;
+}
+
+public record PasswordResetRequestDto(
+    Guid Id, Guid UserId, string UserEmail, string UserFullName, string? DepartmentName,
+    string Status, DateTime CreatedAt, DateTime? ResolvedAt, string? ResolvedByName);
+
+/// <summary>Onaylanan talep: geçici şifre yalnızca bu yanıtta görünür.</summary>
+public record PasswordResetApprovalResult(PasswordResetRequestDto Request, UserDto User, string TemporaryPassword);
