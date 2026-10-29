@@ -1,21 +1,16 @@
 @model PageHeader
-<div class="page-header d-flex flex-wrap align-items-center gap-2 mb-3">
-    <div class="flex-grow-1">
-        @if (Model.Breadcrumbs.Count > 0)
-        {
-            <nav aria-label="breadcrumb">
-                <ol class="breadcrumb small mb-1">
-                    @foreach (var (text, url) in Model.Breadcrumbs)
-                    {
-                        <li class="breadcrumb-item"><a href="@url">@text</a></li>
-                    }
-                </ol>
-            </nav>
-        }
-        <h1 class="h4 mb-0">@Model.Title</h1>
-        @if (Model.Subtitle is not null)
-        {
-            <div class="text-body-secondary small">@Model.Subtitle</div>
-        }
-    </div>
+@{
+    var crumbs = Model.Breadcrumbs.Select(b => (b.Text, (string?)b.Url)).ToList();
+    crumbs.Add((Model.Crumb ?? Model.Title, null));
+    Context.Items[PageHeader.BreadcrumbsKey] = crumbs;
+}
+<div class="page-header">
+    <h1 class="page-title">@Model.Title</h1>
+    @if (Model.Subtitle is not null || Model.Badge is not null)
+    {
+        <div class="page-subtitle">
+            @Model.Subtitle
+            @if (Model.Badge is not null) { <span class="page-badge">@Model.Badge</span> }
+        </div>
+    }
 </div>

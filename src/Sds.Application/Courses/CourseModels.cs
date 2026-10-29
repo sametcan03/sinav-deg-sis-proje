@@ -5,10 +5,11 @@ namespace Sds.Application.Courses;
 
 public record CourseInstructorDto(Guid UserId, string FullName);
 
+/// <param name="MidtermWeight">Dönem notunda vizenin yüzde ağırlığı (kalanı final/bütünleme).</param>
 public record CourseDto(
     Guid Id, string Code, string Name, string AcademicYear, string Term,
     Guid DepartmentId, string DepartmentName, string FacultyName,
-    List<CourseInstructorDto> Instructors);
+    List<CourseInstructorDto> Instructors, int MidtermWeight = 40);
 
 public class CourseRequest
 {
@@ -27,10 +28,21 @@ public class CourseRequest
 
     [Required]
     public Guid DepartmentId { get; init; }
+
+    /// <summary>Dönem notunda vizenin yüzde ağırlığı; kalanı final (ya da bütünleme). Varsayılan 40.</summary>
+    [Range(0, 100)]
+    public int MidtermWeight { get; init; } = 40;
 }
 
 public class AssignInstructorRequest
 {
     [Required]
     public Guid UserId { get; init; }
+}
+
+public class CourseWeightRequest
+{
+    /// <summary>Vizenin yüzde ağırlığı (0-100); final/bütünleme kalan yüzdedir.</summary>
+    [Range(0, 100)]
+    public int MidtermWeight { get; init; } = 40;
 }

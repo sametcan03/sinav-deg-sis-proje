@@ -214,6 +214,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("is_deleted");
 
+                    b.Property<int>("MidtermWeight")
+                        .HasColumnType("integer")
+                        .HasColumnName("midterm_weight");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -243,7 +247,10 @@ namespace Sds.DataAccess.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_courses_code_academic_year_term");
 
-                    b.ToTable("courses", (string)null);
+                    b.ToTable("courses", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_courses_midterm_weight", "midterm_weight BETWEEN 0 AND 100");
+                        });
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.CourseInstructor", b =>
@@ -691,6 +698,41 @@ namespace Sds.DataAccess.Migrations
                         .HasDatabaseName("ix_exam_results_exam_id_student_id");
 
                     b.ToTable("exam_results", (string)null);
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.ExamStudent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("ExamId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("exam_id");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("student_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_exam_students");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_exam_students_student_id");
+
+                    b.HasIndex("ExamId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_exam_students_exam_id_student_id");
+
+                    b.ToTable("exam_students", (string)null);
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.Faculty", b =>
@@ -1443,6 +1485,27 @@ namespace Sds.DataAccess.Migrations
                     b.Navigation("Student");
                 });
 
+            modelBuilder.Entity("Sds.Core.Entities.ExamStudent", b =>
+                {
+                    b.HasOne("Sds.Core.Entities.Exam", "Exam")
+                        .WithMany("Students")
+                        .HasForeignKey("ExamId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_exam_students_exams_exam_id");
+
+                    b.HasOne("Sds.Core.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_exam_students_students_student_id");
+
+                    b.Navigation("Exam");
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.LearningOutcome", b =>
                 {
                     b.HasOne("Sds.Core.Entities.Course", "Course")
@@ -1578,6 +1641,8 @@ namespace Sds.DataAccess.Migrations
                     b.Navigation("Questions");
 
                     b.Navigation("Results");
+
+                    b.Navigation("Students");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.ExamFile", b =>

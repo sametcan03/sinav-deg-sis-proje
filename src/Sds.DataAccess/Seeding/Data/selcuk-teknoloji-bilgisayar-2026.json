@@ -1,5 +1,5 @@
 {
-  "source": "Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü, 2026-2027 akademik personel görev dağılımı (01.09.2026)",
+  "source": "Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü: 2026-2027 akademik personel görev dağılımı (01.09.2026) ve bölüm akademik kadro sayfası",
   "faculties": [
     {
       "name": "Teknoloji Fakültesi",
@@ -8,8 +8,9 @@
           "name": "Bilgisayar Mühendisliği",
           "staff": [
             { "fullName": "Prof. Dr. Fatih Başçiftçi", "email": "fatih.basciftci@selcuk.edu.tr", "roles": ["Instructor", "DepartmentHead"] },
-            { "fullName": "Prof. Dr. Humar Kahramanlı Örnek", "email": "humar.kahramanliornek@selcuk.edu.tr" },
+            { "fullName": "Prof. Dr. Humar Kahramanlı Örnek", "email": "humar.kahramanliornek@selcuk.edu.tr", "roles": ["Instructor", "Dean"] },
             { "fullName": "Prof. Dr. Adem Alpaslan Altun", "email": "ademalpaslan.altun@selcuk.edu.tr" },
+            { "fullName": "Prof. Dr. Şakir Taşdemir", "email": "sakir.tasdemir@selcuk.edu.tr" },
             { "fullName": "Prof. Dr. Nurettin Doğan", "email": "nurettin.dogan@selcuk.edu.tr" },
             { "fullName": "Doç. Dr. Gül Nihal Güğül", "email": "gulnihal.gugul@selcuk.edu.tr" },
             { "fullName": "Doç. Dr. İlkay Çınar", "email": "ilkay.cinar@selcuk.edu.tr" },
@@ -18,6 +19,7 @@
             { "fullName": "Doç. Dr. Murat Köklü", "email": "murat.koklu@selcuk.edu.tr" },
             { "fullName": "Doç. Dr. Adem Gölcük", "email": "adem.golcuk@selcuk.edu.tr" },
             { "fullName": "Doç. Dr. Tahir Sağ", "email": "tahir.sag@selcuk.edu.tr" },
+            { "fullName": "Doç. Dr. Ahmet Cevahir Çınar", "email": "ahmetcevahir.cinar@selcuk.edu.tr" },
             { "fullName": "Dr. Öğr. Üyesi Selahattin Alan", "email": "selahattin.alan@selcuk.edu.tr" },
             { "fullName": "Dr. Öğr. Üyesi Züleyha Yılmaz Acar", "email": "zuleyha.yilmazacar@selcuk.edu.tr" },
             { "fullName": "Dr. Öğr. Üyesi Sema Servi", "email": "sema.servi@selcuk.edu.tr" },

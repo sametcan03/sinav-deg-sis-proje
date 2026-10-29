@@ -14,7 +14,7 @@ namespace Sds.Application.Reports;
 /// Sınav analiz raporu: genel istatistikler, soru, kazanım ve konu bazında başarı; isteğe bağlı yapay zeka yorumu.
 /// </summary>
 public class ReportService(
-    IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading, IAiClient ai)
+    IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading, IAiClient ai, GradingPolicy policy)
 {
     private const decimal PassRatio = 0.5m;
     private const decimal WeakLevel = 50m;
@@ -26,7 +26,9 @@ public class ReportService(
     {
         var exam = await access.GetVisibleAsync(examId, ct);
         var course = await db.Courses.AsNoTracking().Where(c => c.Id == exam.CourseId)
-            .Select(c => new { c.Code, c.Name }).FirstAsync(ct);
+            .Select(c => new { c.Code, c.Name, c.AcademicYear, Department = c.Department.Name, Faculty = c.Department.Faculty.Name })
+            .FirstAsync(ct);
+        var isOpen = exam.Format == ExamFormat.OpenEnded;
 
         var questions = await db.ExamQuestions.AsNoTracking()
             .Where(q => q.ExamId == examId).OrderBy(q => q.Number).ToListAsync(ct);
@@ -34,8 +36,9 @@ public class ReportService(
         var canceled = GradingService.CanceledQuestions(keys.Values);
         var points = GradingService.QuestionPoints(exam, questions, canceled);
 
+        var absentCount = await db.ExamResults.CountAsync(r => r.ExamId == examId && r.Attendance != AttendanceStatus.Present, ct);
         var results = (await db.ExamResults.AsNoTracking()
-                .Where(r => r.ExamId == examId)
+                .Where(r => r.ExamId == examId && r.Attendance == AttendanceStatus.Present && r.RawScore != null)
                 .Select(r => new
                 {
                     Score = r.FinalScore ?? r.RawScore ?? 0m,
@@ -66,6 +69,9 @@ public class ReportService(
                 return new QuestionStatDto(q.Number, q.Topic, q.Text, points[q.Number], canceled.Contains(q.Number),
                     0, 0, 0, null, 0, null, codes);
 
+            if (isOpen)
+                return OpenQuestionStat(q, points[q.Number], results, ranked, groupSize, codes);
+
             var answers = results.Select(r => r.Answers.GetValueOrDefault(q.Id)).ToList();
             var correct = answers.Count(a => a.Score > 0);
             var blank = answers.Count(a => a.GivenOption is null);
@@ -88,18 +94,20 @@ public class ReportService(
         var statByNumber = questionStats.ToDictionary(s => s.Number);
 
         // ---------- Kazanım istatistikleri ----------
+        // Açık uçluda yalnızca soru bazında puanı girilmiş öğrenciler kazanım analizine katılır.
+        var analyzable = isOpen ? results.Where(r => r.Answers.Count > 0).ToList() : results;
         var outcomeStats = outcomes.Select(o =>
         {
             var linked = questions
                 .Where(q => !canceled.Contains(q.Number) && links.Any(l => l.ExamQuestionId == q.Id && l.LearningOutcomeId == o.Id))
                 .ToList();
             var possible = linked.Sum(q => points[q.Number]);
-            if (linked.Count == 0 || possible == 0 || results.Count == 0)
+            if (linked.Count == 0 || possible == 0 || analyzable.Count == 0)
                 return new OutcomeStatDto(o.Id, o.Number, OutcomeService.Code(o.Number), o.Description,
                     linked.Select(q => q.Number).ToList(), null, null,
                     linked.Count == 0 ? "Ölçülmedi" : "Sonuç yok", []);
 
-            var perStudent = results.Select(r => linked.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score) / possible).ToList();
+            var perStudent = analyzable.Select(r => linked.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score) / possible).ToList();
             var success = decimal.Round(perStudent.Average() * 100, 1);
             return new OutcomeStatDto(o.Id, o.Number, OutcomeService.Code(o.Number), o.Description,
                 linked.Select(q => q.Number).ToList(),
@@ -114,13 +122,13 @@ public class ReportService(
         }).ToList();
 
         // ---------- Konu istatistikleri ----------
-        List<TopicStatDto> topicStats = results.Count == 0 ? [] : questions
+        List<TopicStatDto> topicStats = analyzable.Count == 0 ? [] : questions
             .Where(q => !canceled.Contains(q.Number) && !string.IsNullOrWhiteSpace(q.Topic) && points[q.Number] > 0)
             .GroupBy(q => q.Topic!.Trim(), StringComparer.CurrentCultureIgnoreCase)
             .Select(g =>
             {
-                var possible = g.Sum(q => points[q.Number]) * results.Count;
-                var earned = results.Sum(r => g.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score));
+                var possible = g.Sum(q => points[q.Number]) * analyzable.Count;
+                var earned = analyzable.Sum(r => g.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score));
                 return new TopicStatDto(g.Key, g.Select(q => q.Number).ToList(), decimal.Round(earned / possible * 100, 1));
             })
             .OrderBy(t => t.SuccessRate)
@@ -128,7 +136,7 @@ public class ReportService(
 
         // ---------- Özet ----------
         var scores = results.Select(r => r.Score).Order().ToList();
-        var threshold = exam.MaxScore * PassRatio;
+        var threshold = exam.MaxScore * policy.PassingScore / 100;
         var summary = scores.Count == 0
             ? new ScoreSummaryDto(0, 0, 0, 0, 0, 0, threshold)
             : new ScoreSummaryDto(
@@ -148,10 +156,16 @@ public class ReportService(
                 scores.Count(s => s >= from && (i == 9 ? s <= to : s < to)));
         }).ToList();
 
+        var letters = policy.Bands
+            .Select(b => new LetterCountDto(b.Letter, scores.Count(s => policy.Letter(s, exam.MaxScore) == b.Letter)))
+            .ToList();
+
         // ---------- Uyarılar ----------
         var warnings = new List<string>();
         if (results.Count == 0)
             warnings.Add("Henüz puanlanmış sonuç yok.");
+        if (isOpen && results.Count > 0 && results.All(r => r.Answers.Count == 0))
+            warnings.Add("Soru bazında puan girilmediği için soru ve kazanım analizi yapılamadı; not dosyasına S1, S2, ... sütunları ekleyin.");
         if (canceled.Count > 0)
             warnings.Add($"İptal edilen sorular oranlara katılmadı: {string.Join(", ", canceled.Order())}.");
         var pending = links.Count(l => l.Status == LinkStatus.Suggested);
@@ -164,9 +178,40 @@ public class ReportService(
             warnings.Add($"{s.Number}. sorunun ayırt ediciliği negatif ({s.Discrimination}); cevap anahtarı ya da soru gözden geçirilmeli.");
 
         var info = new ExamInfoDto(exam.Id, course.Code, course.Name, exam.Name, exam.ExamDate, exam.Type.ToString(),
-            exam.Status.ToString(), exam.QuestionCount, exam.MaxScore, results.Count);
+            exam.Status.ToString(), exam.QuestionCount, exam.MaxScore, results.Count,
+            exam.Format.ToString(), absentCount, course.AcademicYear, course.Department, course.Faculty);
         return new ExamReportDto(info, summary, histogram, questionStats, outcomeStats, topicStats, warnings,
-            await LatestAnalysisAsync(examId, ct));
+            await LatestAnalysisAsync(examId, ct), letters);
+    }
+
+    public async Task<ExamScoreSheetDto> BuildScoreSheetAsync(Guid examId, CancellationToken ct)
+    {
+        var exam = await access.GetVisibleAsync(examId, ct);
+        var questions = await db.ExamQuestions.AsNoTracking()
+            .Where(q => q.ExamId == examId).OrderBy(q => q.Number).ToListAsync(ct);
+        var canceled = GradingService.CanceledQuestions((await grading.LoadKeysAsync(exam, ct)).Values);
+        var points = GradingService.QuestionPoints(exam, questions, canceled);
+
+        var rows = await db.ExamResults.AsNoTracking()
+            .Where(r => r.ExamId == examId && r.Attendance == AttendanceStatus.Present && r.RawScore != null)
+            .Select(r => new
+            {
+                r.Student.StudentNo, r.Student.FullName, Score = r.FinalScore ?? r.RawScore ?? 0,
+                Answers = r.Answers.Select(a => new { a.ExamQuestionId, a.Score }).ToList()
+            })
+            .ToListAsync(ct);
+
+        return new ExamScoreSheetDto(
+            questions.Select(q => q.Number).ToList(),
+            questions.Select(q => decimal.Round(points[q.Number], 2)).ToList(),
+            rows.OrderByDescending(r => r.Score).ThenBy(r => r.StudentNo)
+                .Select(r =>
+                {
+                    var byQuestion = r.Answers.ToDictionary(a => a.ExamQuestionId, a => a.Score);
+                    return new StudentScoreRowDto(r.StudentNo, r.FullName, r.Score, policy.Letter(r.Score, exam.MaxScore),
+                        questions.Select(q => byQuestion.TryGetValue(q.Id, out var v) ? (decimal?)decimal.Round(v, 2) : null).ToList());
+                })
+                .ToList());
     }
 
     /// <summary>Rapor istatistiklerinden yapay zeka yorumu üretir ve saklar.</summary>
@@ -227,6 +272,23 @@ public class ReportService(
     }
 
     private static decimal Pct(int part, int total) => total == 0 ? 0 : decimal.Round(part * 100m / total, 1);
+
+    /// <summary>Açık uçlu soru: doğru oranı yerine alınan puanın soru puanına oranı kullanılır.</summary>
+    private static QuestionStatDto OpenQuestionStat(
+        ExamQuestion q, decimal points, List<StudentRow> results, List<StudentRow> ranked, int groupSize, List<string> codes)
+    {
+        decimal Ratio(StudentRow r) => points == 0 ? 0 : r.Answers.GetValueOrDefault(q.Id).Score / points;
+        var answered = results.Where(r => r.Answers.ContainsKey(q.Id)).ToList();
+        if (answered.Count == 0)
+            return new QuestionStatDto(q.Number, q.Topic, q.Text, decimal.Round(points, 2), false, 0, 0, 0, null, 0, null, codes);
+
+        var success = decimal.Round(answered.Average(Ratio) * 100, 1);
+        var zero = Pct(answered.Count(r => r.Answers[q.Id].Score <= 0), answered.Count);
+        decimal? discrimination = groupSize == 0 ? null : decimal.Round(
+            ranked.Take(groupSize).Average(Ratio) - ranked.TakeLast(groupSize).Average(Ratio), 2);
+        return new QuestionStatDto(q.Number, q.Topic, q.Text, decimal.Round(points, 2), false,
+            success, 100 - success, zero, null, 0, discrimination, codes);
+    }
 
     private record StudentRow(decimal Score, Dictionary<Guid, (string? GivenOption, decimal Score)> Answers);
 

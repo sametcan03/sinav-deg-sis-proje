@@ -1,4 +1,5 @@
 @inject Sds.Application.Users.PasswordResetRequestService PasswordResets
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
     var mustChange = User.FindFirst(Sds.Web.Security.Claims.PasswordChange)?.Value == "true";
@@ -6,94 +7,141 @@
     string Active(params string[] names) => names.Contains(controller) ? "active" : "";
     // Yönetici menüsündeki bekleyen şifre talebi sayısı.
     var pendingResets = signedIn && !mustChange && User.IsAdmin() ? await PasswordResets.PendingCountAsync(Context.RequestAborted) : 0;
+    var organization = Config["Branding:Organization"] ?? "";
+    var logo = Config["Branding:Logo"];
+    // Sayfanın içerik yolu (_PageHeader doldurur); sayfa gövdesi düzenden önce çizildiği için burada okunabilir.
+    var crumbs = Context.Items[PageHeader.BreadcrumbsKey] as List<(string Text, string? Url)> ?? [];
 }
 <!DOCTYPE html>
 <html lang="tr" data-bs-theme="light">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@(ViewData["Title"] is string t ? $"{t} · " : "")Sınav Değerlendirme Sistemi</title>
+    <title>@(ViewData["Title"] is string t ? $"{t} · " : "")SU SDS</title>
     <script>
         // Tema tercihi sayfa çizilmeden uygulanır (yanıp sönmeyi önler).
         (function () {
             let theme = null;
             try { theme = localStorage.getItem('sds-theme'); } catch (e) { }
-            if (!theme) theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-            document.documentElement.setAttribute('data-bs-theme', theme);
+            document.documentElement.setAttribute('data-bs-theme', theme === 'dark' ? 'dark' : 'light');
         })();
     </script>
+    <link rel="icon" href="@(logo ?? "/favicon.ico")" />
     <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/lib/bootstrap-icons/bootstrap-icons.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     @await RenderSectionAsync("Head", required: false)
 </head>
-<body class="@(signedIn && !mustChange ? "with-sidebar" : "")">
-@if (signedIn && !mustChange)
+<body class="app-body">
+@if (signedIn)
 {
-    <aside class="sidebar d-flex flex-column" id="sidebar">
-        <a class="brand" asp-controller="Home" asp-action="Index">
-            <i class="bi bi-clipboard2-check"></i>
-            <span>Sınav Değerlendirme</span>
-        </a>
-        <nav class="nav flex-column flex-grow-1">
-            <a class="nav-link @Active("Home")" asp-controller="Home" asp-action="Index"><i class="bi bi-speedometer2"></i>Ana sayfa</a>
-            <a class="nav-link @Active("Courses", "Outcomes")" asp-controller="Courses" asp-action="Index"><i class="bi bi-journal-bookmark"></i>Dersler</a>
-            <a class="nav-link @Active("Exams")" asp-controller="Exams" asp-action="Index"><i class="bi bi-file-earmark-text"></i>Sınavlar</a>
-            @if (User.IsAdmin())
-            {
-                <div class="nav-section">Yönetim</div>
-                <a class="nav-link @Active("Faculties")" asp-controller="Faculties" asp-action="Index"><i class="bi bi-building"></i>Fakülteler</a>
-                <a class="nav-link @Active("Departments")" asp-controller="Departments" asp-action="Index"><i class="bi bi-diagram-3"></i>Bölümler</a>
-                <a class="nav-link @Active("Users")" asp-controller="Users" asp-action="Index"><i class="bi bi-people"></i>Kullanıcılar</a>
-                <a class="nav-link @Active("PasswordResets")" asp-controller="PasswordResets" asp-action="Index">
-                    <i class="bi bi-key"></i><span class="flex-grow-1">Şifre talepleri</span>
-                    @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning" title="Bekleyen talep">@pendingResets</span> }
-                </a>
-                <a class="nav-link @Active("OpticalTemplates")" asp-controller="OpticalTemplates" asp-action="Index"><i class="bi bi-upc-scan"></i>Optik şablonlar</a>
-            }
-            @if (User.CanViewAudit())
-            {
-                <a class="nav-link @Active("AuditLogs")" asp-controller="AuditLogs" asp-action="Index"><i class="bi bi-shield-check"></i>Denetim kayıtları</a>
-            }
-        </nav>
-    </aside>
-}
-<div class="main">
-    @if (signedIn)
-    {
-        <header class="topbar d-flex align-items-center gap-2">
+    <header class="app-header">
+        <nav class="navbar navbar-expand-lg app-container py-0">
+            <a class="app-brand" asp-controller="Home" asp-action="Index">
+                @if (!string.IsNullOrEmpty(logo))
+                {
+                    <img src="@logo" alt="" class="app-brand-logo" />
+                }
+                else
+                {
+                    <span class="app-brand-logo app-brand-icon"><i class="bi bi-clipboard2-check"></i></span>
+                }
+                <span class="d-flex flex-column lh-sm">
+                    <span class="app-brand-title">Sınav Değerlendirme Sistemi</span>
+                    <span class="app-brand-sub">@organization</span>
+                </span>
+            </a>
             @if (!mustChange)
             {
-                <button class="btn btn-sm btn-outline-secondary d-lg-none" type="button" data-toggle-sidebar aria-label="Menü">
-                    <i class="bi bi-list"></i>
+                <button class="navbar-toggler border-0 ms-auto" type="button" data-bs-toggle="collapse" data-bs-target="#app-nav" aria-controls="app-nav" aria-expanded="false" aria-label="Menü">
+                    <i class="bi bi-list fs-3"></i>
                 </button>
             }
-            <div class="flex-grow-1"></div>
-            <button class="btn btn-sm btn-outline-secondary" type="button" data-toggle-theme title="Açık/koyu tema" aria-label="Tema">
-                <i class="bi bi-circle-half"></i>
-            </button>
-            <div class="dropdown">
-                <button class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                    <i class="bi bi-person-circle me-1"></i>@User.DisplayName()
-                </button>
-                <ul class="dropdown-menu dropdown-menu-end">
-                    <li><span class="dropdown-item-text small text-body-secondary">@string.Join(", ", User.FindAll(Sds.Web.Security.Claims.Role).Select(r => Ui.Role(r.Value)))</span></li>
-                    <li><hr class="dropdown-divider" /></li>
-                    <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key me-2"></i>Şifre değiştir</a></li>
-                    <li>
-                        <form asp-controller="Account" asp-action="Logout" method="post">
-                            <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Çıkış</button>
-                        </form>
-                    </li>
-                </ul>
+            <div class="collapse navbar-collapse" id="app-nav">
+                @if (!mustChange)
+                {
+                    <ul class="navbar-nav app-nav ms-lg-4 me-auto">
+                        <li class="nav-item"><a class="nav-link @Active("Home", "Courses", "Outcomes", "Wizard")" asp-controller="Home" asp-action="Index">Derslerim</a></li>
+                        <li class="nav-item"><a class="nav-link @Active("Exams")" asp-controller="Exams" asp-action="Index">Sınavlar</a></li>
+                        @if (User.IsAdmin())
+                        {
+                            <li class="nav-item dropdown">
+                                <a class="nav-link dropdown-toggle @Active("Faculties", "Departments", "Users", "PasswordResets", "OpticalTemplates")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Yönetim
+                                    @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning ms-1" title="Bekleyen şifre talebi">@pendingResets</span> }
+                                </a>
+                                <ul class="dropdown-menu">
+                                    <li><a class="dropdown-item" asp-controller="Courses" asp-action="Index"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Faculties" asp-action="Index"><i class="bi bi-building me-2"></i>Fakülteler</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Departments" asp-action="Index"><i class="bi bi-diagram-3 me-2"></i>Bölümler</a></li>
+                                    <li><a class="dropdown-item" asp-controller="Users" asp-action="Index"><i class="bi bi-people me-2"></i>Kullanıcılar</a></li>
+                                    <li>
+                                        <a class="dropdown-item d-flex align-items-center" asp-controller="PasswordResets" asp-action="Index">
+                                            <i class="bi bi-key me-2"></i><span class="flex-grow-1">Şifre talepleri</span>
+                                            @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning ms-2">@pendingResets</span> }
+                                        </a>
+                                    </li>
+                                    <li><a class="dropdown-item" asp-controller="OpticalTemplates" asp-action="Index"><i class="bi bi-upc-scan me-2"></i>Optik şablonlar</a></li>
+                                </ul>
+                            </li>
+                        }
+                        @if (User.CanViewAudit())
+                        {
+                            <li class="nav-item"><a class="nav-link @Active("AuditLogs")" asp-controller="AuditLogs" asp-action="Index">Denetim kayıtları</a></li>
+                        }
+                    </ul>
+                }
+                <div class="d-flex align-items-center gap-2 ms-auto py-2 py-lg-0">
+                    <button class="btn btn-sm btn-link text-body-secondary" type="button" data-toggle-theme title="Açık/koyu tema" aria-label="Tema">
+                        <i class="bi bi-circle-half"></i>
+                    </button>
+                    <div class="dropdown">
+                        <button class="app-user dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
+                            <span class="app-avatar">@Ui.Initials(User.DisplayName())</span>
+                            <span class="app-user-name">@User.DisplayName()</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><span class="dropdown-item-text small text-body-secondary">@string.Join(", ", User.FindAll(Sds.Web.Security.Claims.Role).Select(r => Ui.Role(r.Value)))</span></li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key me-2"></i>Şifre değiştir</a></li>
+                            <li>
+                                <form asp-controller="Account" asp-action="Logout" method="post">
+                                    <button class="dropdown-item" type="submit"><i class="bi bi-box-arrow-right me-2"></i>Çıkış</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
             </div>
-        </header>
+        </nav>
+    </header>
+    @if (!mustChange)
+    {
+        <div class="app-crumbs no-print">
+            <nav class="app-container" aria-label="breadcrumb">
+                <ol class="breadcrumb mb-0">
+                    <li class="breadcrumb-item"><a asp-controller="Home" asp-action="Index">Sınav Değerlendirme Sistemi</a></li>
+                    @foreach (var (text, url) in crumbs)
+                    {
+                        if (url is null)
+                        {
+                            <li class="breadcrumb-item active" aria-current="page">@text</li>
+                        }
+                        else
+                        {
+                            <li class="breadcrumb-item"><a href="@url">@text</a></li>
+                        }
+                    }
+                </ol>
+            </nav>
+        </div>
     }
-    <main class="content">
-        <partial name="_Flash" />
-        @RenderBody()
-    </main>
-</div>
+}
+<main class="app-container app-content">
+    <partial name="_Flash" />
+    @RenderBody()
+</main>
+<div class="toast-container position-fixed top-0 end-0 p-3" id="app-toasts"></div>
 <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
 @await RenderSectionAsync("Scripts", required: false)

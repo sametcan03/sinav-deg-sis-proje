@@ -30,10 +30,14 @@ public static class DependencyInjection
         services.AddScoped<AnswerKeyService>();
         services.AddScoped<OpticalImportService>();
         services.AddScoped<ResultService>();
+        services.AddScoped<ClassListService>();
+        services.AddScoped<AdjustmentService>();
+        services.AddScoped<OpenEndedScoreService>();
         services.AddScoped<OutcomeService>();
         services.AddScoped<ExamPaperService>();
         services.AddScoped<OutcomeMappingService>();
         services.AddScoped<ReportService>();
+        services.AddScoped<TermReportService>();
         services.AddScoped<OpticalTemplateService>();
         services.AddScoped<AuditLogService>();
         return services;

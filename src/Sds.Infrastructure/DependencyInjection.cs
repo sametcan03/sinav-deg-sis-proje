@@ -4,7 +4,9 @@ using Sds.Application.Abstractions;
 using Sds.Infrastructure.Ai;
 using Sds.Infrastructure.Auth;
 using Sds.Infrastructure.Documents;
+using Sds.Application.Grading;
 using Sds.Infrastructure.Reports;
+using Sds.Infrastructure.Spreadsheets;
 
 namespace Sds.Infrastructure;
 
@@ -17,6 +19,9 @@ public static class DependencyInjection
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton<IDocumentTextExtractor, DocumentTextExtractor>();
         services.AddSingleton<IReportPdfRenderer, QuestPdfReportRenderer>();
+        services.AddSingleton<ISpreadsheetReader, ClosedXmlSpreadsheetReader>();
+        services.AddSingleton<IExcelExporter, ClosedXmlExcelExporter>();
+        services.AddSingleton(config.GetSection("Grading").Get<GradingPolicy>() ?? new GradingPolicy());
 
         // Yapay zeka sağlayıcısı yapılandırmadan seçilir; yeni sağlayıcı için IAiClient uygulaması eklenir.
         var ai = config.GetSection("Ai");

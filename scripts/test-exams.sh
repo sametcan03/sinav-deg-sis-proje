@@ -113,8 +113,9 @@ check "Puanlar kaydedilir" 200
 echo; echo "== Durum akışı"
 req POST "/api/exams/$E1/lock" "$H1";     check "Taslak kilitlenemez" 409
 req POST "/api/exams/$E1/complete" "$H1"; check "Tamamla" 200
-req PUT "/api/exams/$E1" "$H1" "$(exam_json "" "Değişmez" 4 100 true MultipleChoice 2)"
-check "Tamamlanmış sınav düzenlenemez" 409
+req PUT "/api/exams/$E1" "$H1" "$(exam_json "" "Tamamlanmış düzenleme" 3 100 true MultipleChoice 2)"
+check "Tamamlanmış sınav düzenlenebilir (soru sayısı aynı)" 200
+contains "Durum tamamlandı olarak kalır" '"status":"Completed"'
 req POST "/api/exams/$E1/reopen" "$H1";   check "Taslağa döndür" 200
 req POST "/api/exams/$E1/complete" "$H1"; check "Tekrar tamamla" 200
 req POST "/api/exams/$E1/lock" "$H1";     check "Kilitle" 200

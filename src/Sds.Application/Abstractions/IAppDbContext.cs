@@ -21,6 +21,7 @@ public interface IAppDbContext
     DbSet<ExamFileContent> ExamFileContents { get; }
     DbSet<OpticalRecord> OpticalRecords { get; }
     DbSet<Student> Students { get; }
+    DbSet<ExamStudent> ExamStudents { get; }
     DbSet<ExamResult> ExamResults { get; }
     DbSet<ExamAnswer> ExamAnswers { get; }
     DbSet<ScoreAdjustment> ScoreAdjustments { get; }

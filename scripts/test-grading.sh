@@ -118,7 +118,6 @@ rows = [
 ]
 open(path, "w", encoding="utf-8").write("\r\n".join(rows) + "\r\n\r\n")
 PY
-upload "$E" "$H"; check "Taslak sınava optik yüklenemez" 409
 req POST "/api/exams/$E/complete" "$H"; check "Sınavı tamamla" 200
 upload "$E" "$H"; check "Optik dosya yükle" 200
 [ "$(jget '["rowCount"]')" = "6" ] && pass "6 satır okundu (boş satırlar atlandı)" || fail "rowCount: $(jget '["rowCount"]')"

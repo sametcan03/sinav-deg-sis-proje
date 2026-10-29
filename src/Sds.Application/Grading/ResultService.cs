@@ -8,7 +8,8 @@ using Sds.Core.Enums;
 namespace Sds.Application.Grading;
 
 /// <summary>Sınav sonuçları ve optik kayıtların (elle) eşleştirilmesi.</summary>
-public class ResultService(IAppDbContext db, ExamAccess access, GradingService grading)
+public class ResultService(
+    IAppDbContext db, ExamAccess access, GradingService grading, OpticalImportService optical, GradingPolicy policy)
 {
     // ---------- Sonuçlar ----------
 
@@ -21,7 +22,8 @@ public class ResultService(IAppDbContext db, ExamAccess access, GradingService g
             .Where(r => r.ExamId == examId)
             .Select(r => new
             {
-                r.Id, r.StudentId, r.Student.StudentNo, r.Student.FullName, r.Booklet, r.RawScore, r.FinalScore,
+                r.Id, r.StudentId, r.Student.StudentNo, r.Student.FullName, r.Booklet, r.RawScore, r.FinalScore, r.Attendance,
+                Adjustment = r.Adjustments.Sum(a => (decimal?)a.Amount) ?? 0,
                 Answers = r.Answers.Select(a => new { a.ExamQuestionId, a.GivenOption, a.Score }).ToList()
             })
             .OrderBy(r => r.StudentNo)
@@ -32,8 +34,11 @@ public class ResultService(IAppDbContext db, ExamAccess access, GradingService g
             var counted = r.Answers.Where(a => !canceledIds.Contains(a.ExamQuestionId)).ToList();
             var correct = counted.Count(a => a.Score > 0);
             var blank = counted.Count(a => a.GivenOption is null);
+            var present = r.Attendance == AttendanceStatus.Present;
             return new ExamResultDto(r.Id, r.StudentId, r.StudentNo, r.FullName, r.Booklet,
-                correct, counted.Count - correct - blank, blank, r.RawScore, r.FinalScore);
+                correct, counted.Count - correct - blank, blank, r.RawScore, r.FinalScore,
+                r.Attendance.ToString(), present ? r.Adjustment : 0,
+                present && r.FinalScore is { } score ? policy.Letter(score, exam.MaxScore) : null);
         }).ToList();
     }
 
@@ -64,7 +69,7 @@ public class ResultService(IAppDbContext db, ExamAccess access, GradingService g
     public async Task<GradingSummaryDto> RegradeAsync(Guid examId, CancellationToken ct)
     {
         var exam = await access.GetManageableAsync(examId, ct);
-        EnsureGradable(exam);
+        ExamRules.EnsureGradable(exam);
         return await grading.GradeAsync(exam, ct);
     }
 
@@ -91,7 +96,7 @@ public class ResultService(IAppDbContext db, ExamAccess access, GradingService g
     public async Task<OpticalRecordDto> MatchRecordAsync(Guid examId, Guid recordId, OpticalRecordMatchRequest request, CancellationToken ct)
     {
         var exam = await access.GetManageableAsync(examId, ct);
-        EnsureGradable(exam);
+        ExamRules.EnsureGradable(exam);
         var record = await db.OpticalRecords.FirstOrDefaultAsync(r => r.Id == recordId && r.ExamId == examId, ct)
             ?? throw new NotFoundException("Optik kayıt bulunamadı.");
 
@@ -121,6 +126,11 @@ public class ResultService(IAppDbContext db, ExamAccess access, GradingService g
             if (taken)
                 throw new ConflictException("Bu öğrenci sınavda başka bir optik kayıtla zaten eşleşmiş.");
 
+            // Sınıf listesi kullanılıyorsa listede olmayan öğrenci listeye eklenir (sınava başka şubeden girmiş olabilir).
+            var hasRoster = await db.ExamStudents.AnyAsync(x => x.ExamId == examId, ct);
+            if (hasRoster && !await db.ExamStudents.AnyAsync(x => x.ExamId == examId && x.StudentId == student.Id, ct))
+                db.ExamStudents.Add(new ExamStudent { ExamId = examId, StudentId = student.Id });
+
             record.MatchStatus = MatchStatus.ManuallyMatched;
             record.SuggestedStudentId = student.Id;
             record.Note = "Elle eşleştirildi.";
@@ -131,10 +141,20 @@ public class ResultService(IAppDbContext db, ExamAccess access, GradingService g
         return (await ListRecordsAsync(examId, null, ct)).First(r => r.Id == recordId);
     }
 
-    private static void EnsureGradable(Exam exam)
+    /// <summary>Elle yapılan eşleştirmeyi ya da puanlamadan çıkarmayı geri alır; kayıt yeniden otomatik eşleştirilir.</summary>
+    public async Task<OpticalRecordDto> ResetRecordAsync(Guid examId, Guid recordId, CancellationToken ct)
     {
-        if (exam.Status != ExamStatus.Completed)
-            throw new ConflictException("Puanlama yalnızca tamamlanmış (kilitlenmemiş) sınavda yapılabilir.");
+        var exam = await access.GetManageableAsync(examId, ct);
+        ExamRules.EnsureGradable(exam);
+        var record = await db.OpticalRecords.FirstOrDefaultAsync(r => r.Id == recordId && r.ExamId == examId, ct)
+            ?? throw new NotFoundException("Optik kayıt bulunamadı.");
+
+        record.MatchStatus = MatchStatus.Unmatched;
+        record.SuggestedStudentId = null;
+        await db.SaveChangesAsync(ct);
+        await optical.MatchAsync(exam, ct);
+        await grading.GradeAsync(exam, ct);
+        return (await ListRecordsAsync(examId, null, ct)).First(r => r.Id == recordId);
     }
 
     private async Task<HashSet<Guid>> CanceledQuestionIdsAsync(Exam exam, CancellationToken ct)

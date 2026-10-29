@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<AnswerKeyItem> AnswerKeyItems => Set<AnswerKeyItem>();
     public DbSet<BookletQuestionMap> BookletQuestionMaps => Set<BookletQuestionMap>();
     public DbSet<OpticalRecord> OpticalRecords => Set<OpticalRecord>();
+    public DbSet<ExamStudent> ExamStudents => Set<ExamStudent>();
     public DbSet<ExamResult> ExamResults => Set<ExamResult>();
     public DbSet<ExamAnswer> ExamAnswers => Set<ExamAnswer>();
     public DbSet<ScoreAdjustment> ScoreAdjustments => Set<ScoreAdjustment>();
@@ -79,6 +80,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Exam>().HasQueryFilter(e => !e.IsDeleted && !e.Course.IsDeleted);
         modelBuilder.Entity<CourseInstructor>().HasQueryFilter(ci => !ci.Course.IsDeleted);
         modelBuilder.Entity<ExamResult>().HasQueryFilter(r => !r.Exam.IsDeleted && !r.Exam.Course.IsDeleted);
+        modelBuilder.Entity<ExamStudent>().HasQueryFilter(s => !s.Exam.IsDeleted && !s.Exam.Course.IsDeleted);
         modelBuilder.Entity<ExamAnalysis>().HasQueryFilter(a => !a.Exam.IsDeleted && !a.Exam.Course.IsDeleted);
     }
 }

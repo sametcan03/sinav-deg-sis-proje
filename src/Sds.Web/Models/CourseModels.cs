@@ -17,6 +17,7 @@ public record CourseFormViewModel(CourseDto? Course, List<DepartmentDto> Departm
     public string AcademicYear => Posted?.AcademicYear ?? Course?.AcademicYear ?? DefaultYear();
     public string Term => Posted?.Term.ToString() ?? Course?.Term ?? nameof(Core.Enums.Term.Fall);
     public Guid? DepartmentId => Posted?.DepartmentId ?? Course?.DepartmentId;
+    public int MidtermWeight => Posted?.MidtermWeight ?? Course?.MidtermWeight ?? 40;
 
     private static string DefaultYear()
     {

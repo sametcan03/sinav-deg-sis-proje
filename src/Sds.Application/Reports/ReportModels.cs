@@ -1,7 +1,8 @@
 namespace Sds.Application.Reports;
 
 /// <summary>
-/// Sınav analiz raporu. Yüzdeler 0-100 arasıdır. İptal edilen sorular oranlara katılmaz.
+/// Sınav analiz raporu. Yüzdeler 0-100 arasıdır. İptal edilen sorular ve sınava girmeyenler oranlara katılmaz.
+/// Açık uçlu sınavda soru "doğru oranı", alınan puanın soru puanına oranıdır.
 /// Kazanım eşleştirmesi olarak reddedilmemiş (onaylı + bekleyen) eşleştirmeler kullanılır.
 /// </summary>
 public record ExamReportDto(
@@ -12,11 +13,18 @@ public record ExamReportDto(
     List<OutcomeStatDto> Outcomes,
     List<TopicStatDto> Topics,
     List<string> Warnings,
-    AiAnalysisDto? AiAnalysis);
+    AiAnalysisDto? AiAnalysis,
+    List<LetterCountDto>? LetterDistribution = null);
 
+public record LetterCountDto(string Letter, int Count);
+
+/// <param name="StudentCount">Sınava giren (puanlanan) öğrenci sayısı.</param>
+/// <param name="AbsentCount">Sınıf listesinde olup sınava girmeyen öğrenci sayısı.</param>
 public record ExamInfoDto(
     Guid Id, string CourseCode, string CourseName, string Name, DateOnly ExamDate, string Type, string Status,
-    int QuestionCount, decimal MaxScore, int StudentCount);
+    int QuestionCount, decimal MaxScore, int StudentCount,
+    string Format = "MultipleChoice", int AbsentCount = 0, string? AcademicYear = null,
+    string? DepartmentName = null, string? FacultyName = null);
 
 public record ScoreSummaryDto(
     decimal Mean, decimal Median, decimal StdDev, decimal Min, decimal Max,
@@ -47,3 +55,9 @@ public record AiAnalysisDto(
     string Summary, List<AiFindingDto> Findings, List<string> Recommendations, string Model, DateTime CreatedAt);
 
 public record AiFindingDto(string Title, string Detail, List<string> OutcomeCodes, List<int> QuestionNumbers);
+
+/// <summary>Öğrenci × soru puan tablosu (Excel analiz formunun "Liste" sayfası). Sınava girmeyenler dahil değildir.</summary>
+public record ExamScoreSheetDto(List<int> QuestionNumbers, List<decimal> QuestionMaxPoints, List<StudentScoreRowDto> Students);
+
+/// <param name="QuestionScores">Soru sırasına göre alınan puan; soru bazında puan yoksa null.</param>
+public record StudentScoreRowDto(string StudentNo, string FullName, decimal Score, string Letter, List<decimal?> QuestionScores);
