@@ -3,12 +3,13 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Sds.Api.Security;
 using Sds.Application.Auth;
+using Sds.Application.Users;
 
 namespace Sds.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuthService auth) : ControllerBase
+public class AuthController(AuthService auth, PasswordResetRequestService resets) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -23,6 +24,19 @@ public class AuthController(AuthService auth) : ControllerBase
                 new { message = "Çok fazla hatalı deneme. Lütfen daha sonra tekrar deneyin." }),
             _ => Unauthorized(new { message = "E-posta veya şifre hatalı." })
         };
+    }
+
+    /// <summary>
+    /// "Şifremi unuttum": yöneticiye şifre sıfırlama talebi iletir. Hesabın var olup olmadığı sızdırılmaz;
+    /// yanıt her durumda 202'dir.
+    /// </summary>
+    [HttpPost("password-reset-requests")]
+    [AllowAnonymous]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> RequestPasswordReset(PasswordResetSubmitRequest request, CancellationToken ct)
+    {
+        await resets.SubmitAsync(request, ct);
+        return Accepted(new { message = "Bu e-posta kayıtlıysa talebiniz yöneticiye iletildi." });
     }
 
     [HttpPost("change-password")]

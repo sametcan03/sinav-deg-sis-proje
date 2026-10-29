@@ -1,8 +1,11 @@
+@inject Sds.Application.Users.PasswordResetRequestService PasswordResets
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
     var mustChange = User.FindFirst(Sds.Web.Security.Claims.PasswordChange)?.Value == "true";
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     string Active(params string[] names) => names.Contains(controller) ? "active" : "";
+    // Yönetici menüsündeki bekleyen şifre talebi sayısı.
+    var pendingResets = signedIn && !mustChange && User.IsAdmin() ? await PasswordResets.PendingCountAsync(Context.RequestAborted) : 0;
 }
 <!DOCTYPE html>
 <html lang="tr" data-bs-theme="light">
@@ -42,6 +45,10 @@
                 <a class="nav-link @Active("Faculties")" asp-controller="Faculties" asp-action="Index"><i class="bi bi-building"></i>Fakülteler</a>
                 <a class="nav-link @Active("Departments")" asp-controller="Departments" asp-action="Index"><i class="bi bi-diagram-3"></i>Bölümler</a>
                 <a class="nav-link @Active("Users")" asp-controller="Users" asp-action="Index"><i class="bi bi-people"></i>Kullanıcılar</a>
+                <a class="nav-link @Active("PasswordResets")" asp-controller="PasswordResets" asp-action="Index">
+                    <i class="bi bi-key"></i><span class="flex-grow-1">Şifre talepleri</span>
+                    @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning" title="Bekleyen talep">@pendingResets</span> }
+                </a>
                 <a class="nav-link @Active("OpticalTemplates")" asp-controller="OpticalTemplates" asp-action="Index"><i class="bi bi-upc-scan"></i>Optik şablonlar</a>
             }
             @if (User.CanViewAudit())

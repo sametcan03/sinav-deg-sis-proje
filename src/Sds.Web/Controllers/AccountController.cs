@@ -5,13 +5,14 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Sds.Application.Auth;
+using Sds.Application.Users;
 using Sds.Web.Infrastructure;
 using Sds.Web.Models;
 using Sds.Web.Security;
 
 namespace Sds.Web.Controllers;
 
-public class AccountController(AuthService auth) : Controller
+public class AccountController(AuthService auth, PasswordResetRequestService resets) : Controller
 {
     [HttpGet, AllowAnonymous]
     public IActionResult Login(string? returnUrl) =>
@@ -38,6 +39,19 @@ public class AccountController(AuthService auth) : Controller
         if (response.MustChangePassword)
             return RedirectToAction(nameof(ChangePassword));
         return Url.IsLocalUrl(model.ReturnUrl) ? Redirect(model.ReturnUrl) : RedirectToAction("Index", "Home");
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
+
+    /// <summary>Yöneticiye şifre sıfırlama talebi iletir; hesabın var olup olmadığı belli edilmez.</summary>
+    [HttpPost, AllowAnonymous, EnableRateLimiting("login")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+        await resets.SubmitAsync(new PasswordResetSubmitRequest { Email = model.Email }, ct);
+        return View("ForgotPasswordSent", model);
     }
 
     [HttpGet, Authorize(Policy = Policies.Authenticated)]
