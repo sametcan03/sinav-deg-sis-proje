@@ -86,6 +86,7 @@ public class OutcomesController(OutcomeService outcomes, CourseService courses) 
         return BackToCourse(courseId);
     }
 
-    private RedirectToActionResult BackToCourse(Guid courseId) =>
-        RedirectToAction("Details", "Courses", new { id = courseId });
+    /// <summary>Formda "returnUrl" varsa (ör. sınav sihirbazı) oraya, yoksa ders sayfasına döner.</summary>
+    private IActionResult BackToCourse(Guid courseId) =>
+        this.ReturnOr(RedirectToAction("Details", "Courses", new { id = courseId }));
 }

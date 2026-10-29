@@ -1,3 +1,6 @@
+using Sds.Application.Common;
+using Sds.Application.Abstractions;
+using Sds.Application.Reports;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sds.Application.Courses;
@@ -45,6 +48,31 @@ public class CoursesController(
     }
 
     [Authorize(Policy = Policies.AdminOnly)]
+    // ---------- Dönem değerlendirmesi ----------
+
+    public async Task<IActionResult> Term(Guid id, CancellationToken ct) =>
+        View(new TermPageViewModel(
+            await services.GetRequiredService<TermReportService>().BuildAsync(id, ct),
+            await scope.CanManageAsync(id, ct)));
+
+    [HttpPost]
+    public async Task<IActionResult> Weights(Guid id, int midtermWeight, CancellationToken ct)
+    {
+        if (midtermWeight is < 0 or > 100)
+            throw new BadRequestException("Vize ağırlığı 0 ile 100 arasında olmalı.", "midtermWeight");
+        await courses.SetMidtermWeightAsync(id, new CourseWeightRequest { MidtermWeight = midtermWeight }, ct);
+        TempData.Flash(FlashKind.Success, $"Sınav ağırlığı: vize %{midtermWeight}, final %{100 - midtermWeight}.");
+        return RedirectToAction(nameof(Term), new { id });
+    }
+
+    public async Task<IActionResult> TermExcel(Guid id, CancellationToken ct)
+    {
+        var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);
+        var forms = services.GetRequiredService<ExcelForms>();
+        var bytes = services.GetRequiredService<IExcelExporter>().TermAnalysis(forms.Header(), report);
+        return File(bytes, ExcelForms.ContentType, ExcelForms.FileName($"{report.Course.Code}_Donem_Analizi.xlsx"));
+    }
+
     public async Task<IActionResult> Create(CancellationToken ct) =>
         View("Form", new CourseFormViewModel(null, await departments.ListAsync(null, ct)));
 

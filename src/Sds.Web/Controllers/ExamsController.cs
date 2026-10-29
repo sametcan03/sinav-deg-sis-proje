@@ -34,7 +34,9 @@ public class ExamsController(
     OutcomeService outcomes,
     ReportService reports,
     IReportPdfRenderer pdf,
-    IAiClient ai) : Controller
+    IAiClient ai,
+    IExcelExporter excel,
+    ExcelForms forms) : Controller
 {
     private const string ImportResultKey = "optical-import";
 
@@ -166,7 +168,7 @@ public class ExamsController(
         var canceled = saved.Answers.Count(a => a.Length == 0);
         TempData.Flash(FlashKind.Success, $"{saved.Booklet} kitapçığının cevap anahtarı kaydedildi." +
             (canceled > 0 ? $" {canceled} soru iptal (boş) olarak işaretli." : ""));
-        return RedirectToAction(nameof(AnswerKey), new { id });
+        return this.ReturnOr(RedirectToAction(nameof(AnswerKey), new { id }));
     }
 
     [HttpPost]
@@ -174,7 +176,7 @@ public class ExamsController(
     {
         await answerKeys.DeleteAsync(id, booklet, ct);
         TempData.Flash(FlashKind.Success, $"{booklet} kitapçığının cevap anahtarı silindi.");
-        return RedirectToAction(nameof(AnswerKey), new { id });
+        return this.ReturnOr(RedirectToAction(nameof(AnswerKey), new { id }));
     }
 
     // ---------- Optik veri ----------
@@ -193,14 +195,14 @@ public class ExamsController(
         if (file is null || file.Length == 0)
         {
             TempData.Flash(FlashKind.Error, "Bir optik dosya seçin.");
-            return RedirectToAction(nameof(Optical), new { id });
+            return this.ReturnOr(RedirectToAction(nameof(Optical), new { id }));
         }
         using var buffer = new MemoryStream();
         await file.CopyToAsync(buffer, ct);
         var result = await opticalImport.ImportAsync(id, file.FileName, file.ContentType, buffer.ToArray(), ct);
         TempData[ImportResultKey] = JsonSerializer.Serialize(result);
         TempData.Flash(FlashKind.Success, $"{result.RowCount} satır okundu, {result.GradedCount} öğrenci puanlandı.");
-        return RedirectToAction(nameof(Optical), new { id });
+        return this.ReturnOr(RedirectToAction(nameof(Optical), new { id }));
     }
 
     [HttpPost]
@@ -210,7 +212,7 @@ public class ExamsController(
         TempData.Flash(FlashKind.Success, request.Ignore
             ? $"Satır {record.RowNumber} puanlamadan çıkarıldı."
             : $"Satır {record.RowNumber}, {record.StudentNo} ile eşleştirildi ve puanlandı.");
-        return RedirectToAction(nameof(Optical), new { id });
+        return this.ReturnOr(RedirectToAction(nameof(Optical), new { id }));
     }
 
     // ---------- Sonuçlar ----------
@@ -281,7 +283,7 @@ public class ExamsController(
     {
         await papers.DeleteAsync(id, ct);
         TempData.Flash(FlashKind.Success, "Sınav kağıdı silindi.");
-        return RedirectToAction(nameof(Mapping), new { id });
+        return this.ReturnOr(RedirectToAction(nameof(Mapping), new { id }));
     }
 
     [HttpPost]
@@ -290,7 +292,7 @@ public class ExamsController(
         var result = await mapping.SuggestAsync(id, new SuggestMappingRequest { OverwriteTopics = overwriteTopics }, ct);
         TempData.Flash(FlashKind.Success,
             $"Yapay zeka {result.SuggestedCount} eşleştirme önerdi. Önerileri kontrol edip onaylayın.");
-        return RedirectToAction(nameof(Mapping), new { id });
+        return this.ReturnOr(RedirectToAction(nameof(Mapping), new { id }));
     }
 
     [HttpPost]
@@ -298,7 +300,7 @@ public class ExamsController(
     {
         await mapping.ApproveAllAsync(id, ct);
         TempData.Flash(FlashKind.Success, "Tüm öneriler onaylandı.");
-        return RedirectToAction(nameof(Mapping), new { id });
+        return this.ReturnOr(RedirectToAction(nameof(Mapping), new { id }));
     }
 
     [HttpPost]
@@ -321,6 +323,14 @@ public class ExamsController(
         await reports.GenerateAnalysisAsync(id, ct);
         TempData.Flash(FlashKind.Success, "Yapay zeka yorumu oluşturuldu.");
         return Redirect(Url.Action(nameof(Report), new { id }) + "#analysis");
+    }
+
+    /// <summary>Sınav Başarısı Analiz ve Değerlendirme Formu (Excel).</summary>
+    public async Task<IActionResult> ReportExcel(Guid id, CancellationToken ct)
+    {
+        var report = await reports.BuildAsync(id, ct);
+        var bytes = excel.ExamAnalysis(forms.Header(), report, await reports.BuildScoreSheetAsync(id, ct));
+        return File(bytes, ExcelForms.ContentType, ExcelForms.FileName($"{report.Exam.CourseCode}-{report.Exam.Name}-analiz.xlsx"));
     }
 
     public async Task<IActionResult> ReportPdf(Guid id, CancellationToken ct)

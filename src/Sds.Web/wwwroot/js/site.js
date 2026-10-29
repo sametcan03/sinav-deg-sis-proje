@@ -73,3 +73,68 @@
         }));
     });
 })();
+
+// Sayfa etkileşimleri: dosya seçince gönderme, arama, tablo sıralama, tümünü seçme.
+(function () {
+    // data-autosubmit: içindeki dosya seçilince form gönderilir.
+    document.querySelectorAll('form[data-autosubmit] input[type=file]').forEach(input =>
+        input.addEventListener('change', () => { if (input.files.length) input.form.requestSubmit ? input.form.requestSubmit() : input.form.submit(); }));
+
+    // Dosya seçilince etikette dosya adı gösterilir.
+    document.querySelectorAll('label input[type=file]').forEach(input => input.addEventListener('change', () => {
+        const target = input.closest('label').querySelector('[data-file-name]');
+        if (target && input.files.length) target.textContent = input.files[0].name;
+    }));
+
+    // data-filter="seçici": yazılan metni içermeyen öğeler gizlenir (data-filter-text ya da metin).
+    document.querySelectorAll('input[data-filter]').forEach(input => input.addEventListener('input', () => {
+        const q = input.value.toLocaleLowerCase('tr');
+        document.querySelectorAll(input.dataset.filter).forEach(el => {
+            const text = (el.dataset.filterText || el.textContent).toLocaleLowerCase('tr');
+            el.classList.toggle('d-none', q.length > 0 && !text.includes(q));
+        });
+    }));
+
+    // Seçilebilir satırlar: satıra tıklamak içindeki radyo düğmesini seçer.
+    document.querySelectorAll('[data-pick-row]').forEach(row => row.addEventListener('click', e => {
+        const radio = row.querySelector('input[type=radio]');
+        if (!radio || radio.disabled) return;
+        if (e.target !== radio) radio.checked = true;
+        row.closest('table').querySelectorAll('[data-pick-row]').forEach(r => r.classList.toggle('selected', r.querySelector('input')?.checked));
+    }));
+
+    // Sıralanabilir tablolar: başlığa tıklayınca artan/azalan sıralar.
+    document.querySelectorAll('table[data-sortable]').forEach(table => {
+        table.querySelectorAll('th[data-sort]').forEach((th, _, all) => th.addEventListener('click', () => {
+            const index = Array.from(th.parentNode.children).indexOf(th);
+            const asc = th.dataset.dir !== 'asc';
+            all.forEach(h => delete h.dataset.dir);
+            th.dataset.dir = asc ? 'asc' : 'desc';
+            const tbody = table.tBodies[0];
+            const value = row => {
+                const cell = row.children[index];
+                return th.dataset.sort === 'num' ? parseFloat(cell.dataset.value ?? cell.textContent.replace(',', '.')) || -1 : cell.textContent.trim();
+            };
+            Array.from(tbody.rows).sort((a, b) => {
+                const x = value(a), y = value(b);
+                const r = typeof x === 'number' ? x - y : x.localeCompare(y, 'tr');
+                return asc ? r : -r;
+            }).forEach(r => tbody.appendChild(r));
+        }));
+    });
+
+    // Tümünü seç ve seçim sayısı.
+    document.querySelectorAll('[data-check-all]').forEach(all => all.addEventListener('change', () => {
+        all.closest('table').querySelectorAll('tbody tr:not(.d-none) input[type=checkbox]:not(:disabled)').forEach(c => c.checked = all.checked);
+    }));
+    document.getElementById('bonus-modal')?.addEventListener('show.bs.modal', () => {
+        const n = document.querySelectorAll('input[name=studentIds]:checked').length;
+        const el = document.querySelector('[data-selected-count]');
+        if (el) el.textContent = n > 0 ? `${n} seçili öğrenciye eklenecek.` : 'Seçim yok: sınava giren tüm öğrencilere eklenecek.';
+    });
+
+    // data-confirm-click: düğmeye özel onay (aynı formda farklı işlem için).
+    document.querySelectorAll('[data-confirm-click]').forEach(btn => btn.addEventListener('click', e => {
+        if (!confirm(btn.dataset.confirmClick)) e.preventDefault();
+    }));
+})();

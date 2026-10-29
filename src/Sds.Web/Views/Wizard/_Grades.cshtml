@@ -1,0 +1,157 @@
+@model WizardViewModel
+@{
+    var e = Model.Exam;
+    var mc = Model.IsMultipleChoice;
+    var showLetter = e.Type is nameof(ExamType.Final) or nameof(ExamType.Makeup);
+    var rows = Model.Results.OrderBy(r => r.StudentNo).ToList();
+    var present = rows.Where(r => r.Attendance == nameof(AttendanceStatus.Present) && r.RawScore is not null).ToList();
+    var s = Model.Summary;
+    var editScores = !mc && Model.Editable;
+}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <h2 class="card-title-sm mb-0 flex-grow-1">Not Düzenleme</h2>
+    @if (Model.Editable && rows.Count > 0)
+    {
+        <button class="btn btn-soft btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#project-modal"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Proje Notları Yükle</button>
+        <button class="btn btn-soft btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#bonus-modal">Bonus Ekle</button>
+    }
+</div>
+
+@if (rows.Count == 0)
+{
+    <div class="empty-panel">Henüz sonuç yok. @(mc ? "Optik dosyayı yükleyip cevap anahtarını girin." : "Not dosyasını yükleyin.")</div>
+}
+else
+{
+    <input class="form-control mb-3" type="search" placeholder="Öğrenci ara (numara veya isim)..." data-filter="[data-grade-row]" aria-label="Öğrenci ara" />
+    <form asp-action="SaveScores" asp-route-id="@e.Id" method="post" id="scores-form"></form>
+    <div class="table-scroll">
+        <table class="table table-app mb-0" data-sortable>
+            <thead>
+                <tr>
+                    <th style="width:36px"><input class="form-check-input" type="checkbox" data-check-all aria-label="Tümünü seç" /></th>
+                    <th data-sort="text">Öğrenci No</th>
+                    <th data-sort="text">Ad Soyad</th>
+                    <th data-sort="num" class="text-center">Ham Puan</th>
+                    <th class="text-center">Eklemeler</th>
+                    <th data-sort="num" class="text-center">Düzeltilmiş Puan</th>
+                    @if (showLetter) { <th data-sort="text" class="text-center">Harf Notu</th> }
+                </tr>
+            </thead>
+            <tbody>
+            @foreach (var r in rows)
+            {
+                var absent = r.Attendance != nameof(AttendanceStatus.Present);
+                var adds = Model.Adjustments.Where(a => a.StudentId == r.StudentId).ToList();
+                Model.TermLetters.TryGetValue(r.StudentId, out var termLetter);
+                <tr data-grade-row data-filter-text="@r.StudentNo @r.StudentName" class="@(absent ? "is-absent" : "")">
+                    <td><input class="form-check-input" type="checkbox" name="studentIds" value="@r.StudentId" form="bonus-form" disabled="@absent" aria-label="Seç" /></td>
+                    <td class="mono">@r.StudentNo</td>
+                    <td class="fw-semibold">@r.StudentName</td>
+                    <td class="text-center" data-value="@(r.RawScore ?? -1)">
+                        @if (editScores)
+                        {
+                            <input class="form-control form-control-sm text-center mx-auto" style="max-width:84px" name="scores[@r.StudentId]" form="scores-form"
+                                   value="@r.RawScore?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" placeholder="G" inputmode="decimal" />
+                        }
+                        else
+                        {
+                            <span class="pill">@(absent ? "G" : Ui.N(r.RawScore))</span>
+                        }
+                    </td>
+                    <td class="text-center" title="@string.Join("\n", adds.Select(a => $"{Ui.N(a.Amount)} · {a.Reason}"))">
+                        @if (r.AdjustmentTotal != 0) { <span class="pill pill-blue">@(r.AdjustmentTotal > 0 ? "+" : "")@Ui.N(r.AdjustmentTotal)</span> } else { <span class="text-muted-app">-</span> }
+                    </td>
+                    <td class="text-center" data-value="@(r.FinalScore ?? -1)"><span class="pill pill-yellow">@(absent ? "G" : Ui.N(r.FinalScore))</span></td>
+                    @if (showLetter)
+                    {
+                        var letter = absent ? null : termLetter;
+                        <td class="text-center"><span class="letter @Ui.LetterCss(letter)">@(letter ?? "—")</span></td>
+                    }
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+    @if (editScores)
+    {
+        <div class="d-flex align-items-center gap-2 mt-2">
+            <button class="btn btn-primary btn-sm" type="submit" form="scores-form">Notları Kaydet</button>
+            <span class="small text-muted-app">Boş bırakılan not "girmedi" sayılır.</span>
+        </div>
+    }
+    @if (showLetter)
+    {
+        <div class="form-text mt-2">Harf notu dönem notuna göredir: vize %@Model.Course.MidtermWeight + @Ui.ExamType(e.Type).ToLower(Ui.Tr) %@(100 - Model.Course.MidtermWeight).</div>
+    }
+
+    <h3 class="card-title-sm mt-4 mb-2">Özet İstatistikler</h3>
+    <div class="stats-box">
+        <div class="row g-3">
+            <div class="col-6 col-md-2"><div class="label">Toplam / Giren</div><div class="value">@rows.Count <small>/ @present.Count</small></div></div>
+            <div class="col-6 col-md-2"><div class="label">Ortalama Puan</div><div class="value">@Ui.N(s?.Mean)</div></div>
+            <div class="col-6 col-md-2"><div class="label">Medyan</div><div class="value">@Ui.N(s?.Median)</div></div>
+            <div class="col-6 col-md-2"><div class="label">Std. Sapma</div><div class="value">@Ui.N(s?.StdDev)</div></div>
+            <div class="col-6 col-md-2"><div class="label">En Yüksek Puan</div><div class="value">@Ui.N(s?.Max)</div></div>
+            <div class="col-6 col-md-2"><div class="label">En Düşük Puan</div><div class="value">@Ui.N(s?.Min)</div></div>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <a class="btn btn-soft btn-sm" asp-action="ExportScores" asp-route-id="@e.Id"><i class="bi bi-download me-1"></i>Excel'e Aktar</a>
+        @if (Model.Editable)
+        {
+            <form asp-controller="Exams" asp-action="Delete" asp-route-id="@e.Id" method="post" data-confirm="&quot;@e.Name&quot; ve bütün verisi silinsin mi?">
+                <button class="btn btn-soft-danger btn-sm" type="submit"><i class="bi bi-trash me-1"></i>Sınavı Sil</button>
+            </form>
+            @if (Model.Adjustments.Count > 0)
+            {
+                <form asp-action="ClearAdjustments" asp-route-id="@e.Id" method="post" data-confirm="Tüm ek puanlar (bonus ve proje) kaldırılsın mı?">
+                    <button class="btn-link-muted ms-2" type="submit">Ek puanları kaldır</button>
+                </form>
+            }
+        }
+    </div>
+}
+
+@if (Model.Editable)
+{
+    <div class="modal fade" id="bonus-modal" tabindex="-1" aria-labelledby="bonus-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" asp-action="Bonus" asp-route-id="@e.Id" method="post" id="bonus-form" style="border-radius:14px">
+                <div class="modal-body p-4">
+                    <h2 class="h6 fw-bold mb-1" id="bonus-title">Bonus Ekle</h2>
+                    <p class="small text-muted-app">Tabloda seçtiğiniz öğrencilere; hiç seçim yoksa sınava giren herkese eklenir. Düzeltilmiş puan @Ui.N(e.MaxScore)'ü geçmez.</p>
+                    <label class="form-label" for="bonus-amount">Puan</label>
+                    <input class="form-control mb-2" id="bonus-amount" name="amount" type="number" step="0.5" min="-100" max="100" required placeholder="Ör. 5" />
+                    <label class="form-label" for="bonus-reason">Açıklama</label>
+                    <input class="form-control" id="bonus-reason" name="reason" maxlength="500" placeholder="Ör. Hatalı soru telafisi" />
+                    <div class="small mt-2" data-selected-count></div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button class="btn btn-soft" type="button" data-bs-dismiss="modal">İptal</button>
+                    <button class="btn btn-primary" type="submit">Bonus Ekle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <div class="modal fade" id="project-modal" tabindex="-1" aria-labelledby="project-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" asp-action="ProjectScores" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" style="border-radius:14px">
+                <div class="modal-body p-4">
+                    <h2 class="h6 fw-bold mb-1" id="project-title">Proje Notları Yükleme</h2>
+                    <p class="small text-muted-app">Proje notlarını Excel (.xlsx) dosyası ile toplu olarak sisteme ekleyin. Puanlar öğrencinin sınav puanına ek puan olarak eklenir.</p>
+                    <div class="note note-warning mb-3"><i class="bi bi-info-circle"></i><span>Dosyada <strong>OGRENCINO</strong> ve <strong>PROJENOTU</strong> sütunları olmalı. Sistem öğrenci numaralarını eşleştirerek mevcut notlara ekler; önceki proje notlarının yerini alır.</span></div>
+                    <table class="table table-sm small mb-3"><thead><tr><th>OGRENCINO</th><th>ADSOYAD</th><th>PROJENOTU</th></tr></thead><tbody><tr><td>203301010</td><td>AHMET YILMAZ</td><td>5</td></tr><tr><td>203301011</td><td>AYŞE KAYA</td><td>3</td></tr></tbody></table>
+                    <label class="drop drop-zone mb-0" style="min-height:110px">
+                        <i class="bi bi-upload"></i><strong>Dosya Seçmek İçin Tıklayın</strong><span class="small" data-file-name>Sadece .xlsx dosyası</span>
+                        <input type="file" name="file" accept=".xlsx,.csv" required hidden />
+                    </label>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button class="btn btn-soft" type="button" data-bs-dismiss="modal">İptal</button>
+                    <button class="btn btn-primary" type="submit">Notları Yükle</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

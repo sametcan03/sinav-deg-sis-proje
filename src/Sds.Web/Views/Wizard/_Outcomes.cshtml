@@ -1,0 +1,166 @@
+@model WizardViewModel
+@{
+    var e = Model.Exam;
+    var map = Model.Mapping!;
+    var returnUrl = Model.Url(5);
+    var questions = map.Questions;
+    var linkStatus = questions.SelectMany(q => q.Outcomes.Select(o => (q.Number, o.OutcomeId, o.Status)))
+        .ToDictionary(x => (x.Number, x.OutcomeId), x => x.Status);
+    var keys = Model.Keys?.Keys ?? new Dictionary<string, Sds.Application.Grading.AnswerKeyDto>();
+}
+@if (Model.IsMultipleChoice && e.BookletCount > 1)
+{
+    <div class="inner-card mb-3">
+        <div class="d-flex align-items-center mb-2">
+            <div class="flex-grow-1"><span class="fw-semibold"><i class="bi bi-book me-1"></i>Kitapçık Soru Eşleştirme</span> <span class="fs-xs text-muted-app">(B ve sonraki kitapçıkların her sorusunun A'daki numarası)</span></div>
+        </div>
+        @foreach (var booklet in Enumerable.Range(1, e.BookletCount - 1).Select(i => ((char)('A' + i)).ToString()))
+        {
+            keys.TryGetValue(booklet, out var key);
+            if (key is null)
+            {
+                <div class="note note-warning mb-2"><i class="bi bi-exclamation-circle"></i><span>@booklet kitapçığının cevap anahtarı girilmedi; önce <a href="@Model.Url(2)">2. adımda</a> girin.</span></div>
+                continue;
+            }
+            <form asp-action="SaveOrder" asp-route-id="@e.Id" method="post" class="mb-2">
+                <input type="hidden" name="booklet" value="@booklet" />
+                <div class="table-responsive">
+                    <table class="table table-sm map-grid mb-1">
+                        <thead><tr><th class="text-warning">A Kitapçık</th>@for (var i = 1; i <= e.QuestionCount; i++) { <th>@i</th> }</tr></thead>
+                        <tbody>
+                            <tr>
+                                <td class="fw-semibold">@booklet Kitapçık</td>
+                                @for (var i = 0; i < e.QuestionCount; i++)
+                                {
+                                    var current = i < key.QuestionOrder.Count ? key.QuestionOrder[i] : i + 1;
+                                    <td>
+                                        <select class="form-select form-select-sm @(current != i + 1 ? "filled" : "")" name="order" aria-label="@booklet kitapçığı @(i + 1). soru" disabled="@(!Model.Editable)">
+                                            @for (var n = 1; n <= e.QuestionCount; n++) { <option value="@n" selected="@(n == current)">@n</option> }
+                                        </select>
+                                    </td>
+                                }
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="fs-xs text-muted-app flex-grow-1">Üst satır A kitapçığındaki soru numarası değil, @booklet kitapçığındaki sıradır; her hücreye o sorunun A'daki numarasını seçin.</span>
+                    @if (Model.Editable) { <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-save me-1"></i>Kaydet</button> }
+                </div>
+            </form>
+        }
+    </div>
+}
+
+@if (Model.Editable)
+{
+    <div class="inner-card mb-3">
+        <div class="fw-semibold mb-2">Yeni Öğrenme Çıktısı Ekle</div>
+        <form asp-controller="Outcomes" asp-action="Create" asp-route-courseId="@e.CourseId" method="post" id="outcome-add">
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+            <label class="form-label" for="oc-desc">Çıktı Açıklaması</label>
+            <textarea class="form-control mb-2" id="oc-desc" name="Description" rows="2" maxlength="1000" required placeholder="Ör: Programlama temel kavramlarını anlama ve uygulama"></textarea>
+        </form>
+        <div class="d-flex flex-wrap gap-2">
+            <button class="btn btn-primary btn-sm" type="submit" form="outcome-add">Öğrenme Çıktısı Ekle</button>
+            <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#outcomes-modal">Öğrenme Çıktılarını Getir</button>
+        </div>
+    </div>
+
+    <div class="inner-card mb-3">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+            <div class="flex-grow-1">
+                <div class="fw-semibold">Sınav Kağıdı ve Yapay Zeka Önerisi</div>
+                <div class="fs-xs text-muted-app">
+                    @if (Model.Paper is { } p) { <span><i class="bi bi-file-earmark-text me-1"></i>@p.FileName yüklü.</span> }
+                    else { <span>Sınav kağıdını yüklerseniz sorular okunur ve yapay zeka hangi sorunun hangi çıktıyı ölçtüğünü önerebilir.</span> }
+                </div>
+            </div>
+            <form asp-controller="Exams" asp-action="Paper" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" data-autosubmit>
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <label class="btn btn-soft btn-sm mb-0"><i class="bi bi-upload me-1"></i>@(Model.Paper is null ? "Kağıt yükle" : "Kağıdı değiştir")<input type="file" name="file" accept=".pdf,.docx,.txt" hidden /></label>
+            </form>
+            @if (map.AiConfigured && Model.Paper is not null && Model.Outcomes.Count > 0)
+            {
+                <form asp-controller="Exams" asp-action="Suggest" asp-route-id="@e.Id" method="post">
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+                    <button class="btn btn-orange btn-sm" type="submit"><i class="bi bi-stars me-1"></i>Yapay zeka ile öner</button>
+                </form>
+            }
+        </div>
+    </div>
+}
+
+@if (Model.Outcomes.Count == 0)
+{
+    <div class="note note-warning"><i class="bi bi-exclamation-circle"></i><span>Analiz için en az bir öğrenme çıktısı eklemelisiniz.</span></div>
+}
+else
+{
+    <form asp-action="SaveMatrix" asp-route-id="@e.Id" method="post">
+        <div class="inner-card">
+            <div class="fw-semibold mb-1">Öğrenme Çıktıları - Soru İlişkilendirmesi</div>
+            @if (map.SuggestedCount > 0)
+            {
+                <div class="fs-xs text-muted-app mb-2"><span class="matrix d-inline-block"><input class="form-check-input suggested" type="checkbox" checked disabled /></span> kesikli çerçeveli kutular yapay zeka önerisidir; kaydettiğinizde onaylanır.</div>
+            }
+            <div class="table-responsive">
+                <table class="table table-sm matrix mb-0">
+                    <thead><tr><th>Öğrenme Çıktısı</th>@foreach (var q in questions) { <th title="@q.Text">@q.Number</th> }</tr></thead>
+                    <tbody>
+                    @foreach (var o in Model.Outcomes)
+                    {
+                        <tr>
+                            <td><span class="fw-semibold text-body me-1">@o.Code</span>@o.Description</td>
+                            @foreach (var q in questions)
+                            {
+                                linkStatus.TryGetValue((q.Number, o.Id), out var status);
+                                var on = status is nameof(LinkStatus.Approved) or nameof(LinkStatus.Suggested);
+                                <td><input class="form-check-input @(status == nameof(LinkStatus.Suggested) ? "suggested" : "")" type="checkbox" name="links" value="@q.Number:@o.Id" checked="@on" disabled="@(!Model.Editable)" aria-label="@o.Code – soru @q.Number" /></td>
+                            }
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @if (Model.Editable)
+        {
+            <div class="d-flex flex-column gap-2 mt-3">
+                <button class="btn btn-soft align-self-start" type="submit" name="finish" value="false">Kaydet</button>
+                <button class="btn btn-primary btn-lg-wide" type="submit" name="finish" value="true">Kaydet ve Analizi Gör</button>
+            </div>
+        }
+        else
+        {
+            <a class="btn btn-primary btn-lg-wide mt-3" asp-controller="Exams" asp-action="Report" asp-route-id="@e.Id">Analizi Gör</a>
+        }
+    </form>
+}
+
+@if (Model.Editable)
+{
+    <div class="modal fade" id="outcomes-modal" tabindex="-1" aria-labelledby="outcomes-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <form class="modal-content" asp-controller="Outcomes" asp-action="ImportFile" asp-route-courseId="@e.CourseId" method="post" enctype="multipart/form-data" style="border-radius:14px">
+                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                <div class="modal-body p-4">
+                    <h2 class="h6 fw-bold mb-1" id="outcomes-title">Öğrenme Çıktılarını Getir</h2>
+                    <p class="small text-muted-app">Dersin öğrenme çıktılarını PDF, Word (.docx) ya da metin dosyasından aktarın (Bologna ders bilgi paketi gibi). "1.", "ÖÇ1:" gibi numaralı satırlar tanınır.</p>
+                    <label class="drop drop-zone mb-2" style="min-height:110px">
+                        <i class="bi bi-upload"></i><strong>Dosya Seçmek İçin Tıklayın</strong><span class="small" data-file-name>PDF, DOCX ya da TXT</span>
+                        <input type="file" name="file" accept=".pdf,.docx,.txt" required hidden />
+                    </label>
+                    <div class="form-check">
+                        <input class="form-check-input" type="checkbox" id="oc-replace" name="replace" value="true" />
+                        <label class="form-check-label small" for="oc-replace">Mevcut öğrenme çıktılarını sil, yerine bunları koy</label>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button class="btn btn-soft" type="button" data-bs-dismiss="modal">İptal</button>
+                    <button class="btn btn-primary" type="submit">Getir</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}

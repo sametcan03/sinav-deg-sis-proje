@@ -71,6 +71,7 @@ builder.Services.AddControllersWithViews(o =>
     TurkishValidationMessages.Configure(o);
 });
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddSingleton<Sds.Web.Infrastructure.ExcelForms>();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 
 var app = builder.Build();

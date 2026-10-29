@@ -253,6 +253,33 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
         return last == 0 ? null : last;
     }
 
+    /// <summary>Yüklü optik dosyanın bilgisi; yoksa null.</summary>
+    public async Task<ClassListFileDto?> GetFileAsync(Guid examId, CancellationToken ct)
+    {
+        await access.GetVisibleAsync(examId, ct);
+        return await db.ExamFiles.AsNoTracking()
+            .Where(f => f.ExamId == examId && f.Kind == FileKind.OpticalData)
+            .Select(f => new ClassListFileDto(f.Id, f.OriginalFileName, f.SizeBytes, f.CreatedAt))
+            .FirstOrDefaultAsync(ct);
+    }
+
+    /// <summary>
+    /// Dosyaya bakarak sınav ayarlarını tahmin eder: işaretli en son cevap konumu (soru sayısı) ve
+    /// satırlarda geçen en büyük kitapçık harfi (kitapçık sayısı).
+    /// </summary>
+    public async Task<(int? QuestionCount, int BookletCount)> InspectAsync(Guid templateId, byte[] data, CancellationToken ct)
+    {
+        var template = await db.OpticalTemplates.AsNoTracking().FirstOrDefaultAsync(t => t.Id == templateId, ct)
+            ?? throw new BadRequestException("Optik şablon bulunamadı.", "OpticalTemplateId");
+        var booklets = ReadLines(template, data)
+            .Select(l => OpticalLineParser.Parse(template, l.Text, 1).Booklet)
+            .Where(b => b is { Length: 1 } && b[0] is >= 'A' and <= 'F')
+            .Select(b => b![0] - 'A' + 1)
+            .DefaultIfEmpty(1)
+            .Max();
+        return (InferQuestionCount(template, data), booklets);
+    }
+
     public static bool IsValidStudentNo(string value) =>
         value.Length is > 0 and <= StudentNoMaxLength && value.All(char.IsLetterOrDigit);
 
