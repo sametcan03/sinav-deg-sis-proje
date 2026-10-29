@@ -90,6 +90,7 @@ await DbSeeder.SeedAdminAsync(
     app.Services,
     app.Configuration["Seed:AdminEmail"],
     app.Configuration["Seed:AdminPassword"]);
+await DbSeeder.SeedOrganizationAsync(app.Services, app.Configuration["Seed:OrganizationFile"]);
 
 if (!app.Environment.IsDevelopment())
 {

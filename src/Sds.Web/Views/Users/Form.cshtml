@@ -9,14 +9,15 @@
         <div class="card">
             <div class="card-body">
                 <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.User?.Id" method="post">
-                    @if (isNew)
-                    {
-                        <div class="mb-3">
-                            <label class="form-label" for="Email">E-posta</label>
-                            <input class="form-control" id="Email" name="Email" type="email" value="@Model.Email" maxlength="254" required />
-                            @Html.ValidationMessage("Email", null, new { @class = "invalid-feedback d-block small" })
-                        </div>
-                    }
+                    <div class="mb-3">
+                        <label class="form-label" for="Email">E-posta</label>
+                        <input class="form-control" id="Email" name="Email" type="email" value="@Model.Email" maxlength="254" required />
+                        @Html.ValidationMessage("Email", null, new { @class = "invalid-feedback d-block small" })
+                        @if (!isNew)
+                        {
+                            <div class="form-text">Kullanıcı giriş yaparken bu adresi kullanır.</div>
+                        }
+                    </div>
                     <div class="row g-3 mb-3">
                         <div class="col-md-8">
                             <label class="form-label" for="FullName">Ad soyad</label>

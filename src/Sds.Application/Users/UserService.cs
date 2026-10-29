@@ -96,6 +96,14 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
                 throw new BadRequestException("Sistemde en az bir aktif Admin kalmalı.");
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Email))
+        {
+            var email = request.Email.Trim().ToLowerInvariant();
+            if (email != user.Email && await db.Users.AnyAsync(u => u.Email == email && u.Id != user.Id, ct))
+                throw new ConflictException("Bu e-posta ile kayıtlı bir kullanıcı var.");
+            user.Email = email;
+        }
+
         user.FullName = request.FullName.Trim();
         user.StaffNumber = request.StaffNumber?.Trim() ?? string.Empty;
         user.Roles = roles;

@@ -48,6 +48,26 @@ Giriş ekranındaki logo, kurum adı ve e-posta örneği `src/Sds.Web/appsetting
 bölümünden okunur. Logoyu değiştirmek için dosyayı `src/Sds.Web/wwwroot/img/logo.png` olarak koyun
 (kare, en az 256 px önerilir).
 
+### Kurum verisi (fakülte, bölüm, öğretim elemanları)
+
+`Seed:OrganizationFile` ayarı bir JSON dosyası gösteriyorsa uygulama açılırken oradaki fakülte, bölüm ve
+öğretim elemanlarından eksik olanları ekler. Geliştirme ortamında (`appsettings.Development.json`)
+Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü'nün 2026-2027 görev dağılımından
+alınan 21 öğretim elemanı yüklenir: `src/Sds.DataAccess/Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json`.
+Üretimde ayar kapalıdır; açmak için:
+
+```bash
+dotnet user-secrets set "Seed:OrganizationFile" "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json"
+```
+
+- Her dosya bir kez uygulanır (denetim kaydına işlenir). Kişi aynı e-postayla ya da bölümde aynı ad soyadla
+  zaten kayıtlıysa atlanır; sonradan arayüzde yapılan düzeltmeler yeniden başlatmada geri alınmaz.
+- Görev dağılımında e-posta yoktur; dosyadaki adresler `ad.soyad@selcuk.edu.tr` biçiminde **tahmindir**.
+  Yönetici bunları **Kullanıcılar → Düzenle** ekranından gerçek adreslerle değiştirmelidir.
+- Bölüm başkanına `DepartmentHead`, diğerlerine `Instructor` rolü verilir. Hesaplar bilinmeyen bir şifreyle
+  açılır: yönetici **Şifreyi sıfırla** ile geçici şifre verir ya da kişi **Şifremi Unuttum** ile talep gönderir.
+- Dersler ve hoca–ders atamaları görev dağılımında olmadığı için **Yönetim → Dersler** ekranından girilir.
+
 ### Yapay zeka
 
 Soru–kazanım eşleştirmesi ve rapor yorumu için kullanılır; kapalıyken de sistem çalışır

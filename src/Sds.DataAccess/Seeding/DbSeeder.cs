@@ -1,5 +1,8 @@
+using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Sds.Application.Abstractions;
 using Sds.Core.Entities;
 using Sds.Core.Enums;
@@ -40,4 +43,123 @@ public static class DbSeeder
         });
         await db.SaveChangesAsync(ct);
     }
+
+    /// <summary>
+    /// Kurum verisi dosyasındaki fakülte, bölüm ve öğretim elemanlarından eksik olanları ekler; var olanlara dokunmaz.
+    /// Her dosya bir kez uygulanır (audit_logs'a işlenir); sonraki düzeltmeler (ör. e-posta) arayüzden yapılır ve
+    /// yeniden başlatmada geri alınmaz. Kişi, aynı e-posta ya da bölümde aynı ad soyadla kayıtlıysa atlanır.
+    /// Hesaplar tahmin edilemeyen bir şifreyle açılır: yönetici "Şifreyi sıfırla" ile geçici şifre verir
+    /// ya da kişi "Şifremi Unuttum" ile talep gönderir.
+    /// </summary>
+    public static async Task SeedOrganizationAsync(IServiceProvider services, string? file, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(file)) return;
+
+        var path = ResolvePath(file)
+            ?? throw new FileNotFoundException($"Kurum verisi dosyası bulunamadı (Seed:OrganizationFile): {file}");
+        await using var stream = File.OpenRead(path);
+        var data = await JsonSerializer.DeserializeAsync<OrganizationSeed>(stream,
+                       new JsonSerializerOptions(JsonSerializerDefaults.Web), ct)
+                   ?? throw new InvalidDataException($"Kurum verisi dosyası boş: {path}");
+
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DbSeeder));
+
+        var fileName = Path.GetFileName(path);
+        if (await db.AuditLogs.AnyAsync(l => l.EntityType == OrganizationSeedEntity && l.EntityId == fileName, ct)) return;
+
+        var emails = (await db.Users.Select(u => u.Email).ToListAsync(ct)).ToHashSet();
+        int faculties = 0, departments = 0, users = 0;
+
+        foreach (var f in data.Faculties)
+        {
+            var faculty = await db.Faculties.Include(x => x.Departments)
+                .FirstOrDefaultAsync(x => x.Name == f.Name.Trim(), ct);
+            if (faculty is null)
+            {
+                faculty = new Faculty { Name = f.Name.Trim() };
+                db.Faculties.Add(faculty);
+                faculties++;
+            }
+
+            foreach (var d in f.Departments)
+            {
+                var department = faculty.Departments.FirstOrDefault(x => x.Name == d.Name.Trim());
+                if (department is null)
+                {
+                    department = new Department { Faculty = faculty, Name = d.Name.Trim() };
+                    db.Departments.Add(department);
+                    departments++;
+                }
+
+                var names = db.Entry(department).State == EntityState.Added
+                    ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    : (await db.Users.Where(u => u.DepartmentId == department.Id).Select(u => u.FullName).ToListAsync(ct))
+                        .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var s in d.Staff)
+                {
+                    var email = s.Email.Trim().ToLowerInvariant();
+                    if (emails.Contains(email) || !names.Add(s.FullName.Trim())) continue;
+                    emails.Add(email);
+
+                    db.Users.Add(new User
+                    {
+                        Email = email,
+                        FullName = s.FullName.Trim(),
+                        StaffNumber = s.StaffNumber?.Trim() ?? string.Empty,
+                        Roles = ParseRoles(s.Roles, email),
+                        Department = department,
+                        PasswordHash = hasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                        IsActive = true,
+                        MustChangePassword = true
+                    });
+                    users++;
+                }
+            }
+        }
+
+        var summary = $"Kurum verisi yüklendi: {faculties} fakülte, {departments} bölüm, {users} kullanıcı eklendi.";
+        db.AuditLogs.Add(new AuditLog
+        {
+            OccurredAt = DateTime.UtcNow,
+            UserEmail = "system",
+            Action = AuditActions.Create,
+            EntityType = OrganizationSeedEntity,
+            EntityId = fileName,
+            Summary = summary
+        });
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("{Summary} ({File})", summary, fileName);
+    }
+
+    private const string OrganizationSeedEntity = "OrganizationSeed";
+
+    private static string? ResolvePath(string file)
+    {
+        if (Path.IsPathRooted(file)) return File.Exists(file) ? file : null;
+        return new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() }
+            .Select(dir => Path.Combine(dir, file))
+            .FirstOrDefault(File.Exists);
+    }
+
+    private static UserRoles ParseRoles(string[]? names, string email)
+    {
+        if (names is null || names.Length == 0) return UserRoles.Instructor;
+        var roles = UserRoles.None;
+        foreach (var name in names)
+        {
+            if (!Enum.TryParse<UserRoles>(name, ignoreCase: true, out var role) || role == UserRoles.None || !Enum.IsDefined(role))
+                throw new InvalidDataException($"Kurum verisinde geçersiz rol ({email}): {name}");
+            roles |= role;
+        }
+        return roles;
+    }
+
+    private sealed record OrganizationSeed(List<FacultySeed> Faculties);
+    private sealed record FacultySeed(string Name, List<DepartmentSeed> Departments);
+    private sealed record DepartmentSeed(string Name, List<StaffSeed> Staff);
+    private sealed record StaffSeed(string FullName, string Email, string? StaffNumber, string[]? Roles);
 }

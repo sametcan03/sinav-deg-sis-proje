@@ -1,0 +1,36 @@
+{
+  "source": "Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü, 2026-2027 akademik personel görev dağılımı (01.09.2026)",
+  "faculties": [
+    {
+      "name": "Teknoloji Fakültesi",
+      "departments": [
+        {
+          "name": "Bilgisayar Mühendisliği",
+          "staff": [
+            { "fullName": "Prof. Dr. Fatih Başçiftçi", "email": "fatih.basciftci@selcuk.edu.tr", "roles": ["Instructor", "DepartmentHead"] },
+            { "fullName": "Prof. Dr. Humar Kahramanlı Örnek", "email": "humar.kahramanliornek@selcuk.edu.tr" },
+            { "fullName": "Prof. Dr. Adem Alpaslan Altun", "email": "ademalpaslan.altun@selcuk.edu.tr" },
+            { "fullName": "Prof. Dr. Nurettin Doğan", "email": "nurettin.dogan@selcuk.edu.tr" },
+            { "fullName": "Doç. Dr. Gül Nihal Güğül", "email": "gulnihal.gugul@selcuk.edu.tr" },
+            { "fullName": "Doç. Dr. İlkay Çınar", "email": "ilkay.cinar@selcuk.edu.tr" },
+            { "fullName": "Doç. Dr. Onur İnan", "email": "onur.inan@selcuk.edu.tr" },
+            { "fullName": "Doç. Dr. İlker Ali Özkan", "email": "ilkerali.ozkan@selcuk.edu.tr" },
+            { "fullName": "Doç. Dr. Murat Köklü", "email": "murat.koklu@selcuk.edu.tr" },
+            { "fullName": "Doç. Dr. Adem Gölcük", "email": "adem.golcuk@selcuk.edu.tr" },
+            { "fullName": "Doç. Dr. Tahir Sağ", "email": "tahir.sag@selcuk.edu.tr" },
+            { "fullName": "Dr. Öğr. Üyesi Selahattin Alan", "email": "selahattin.alan@selcuk.edu.tr" },
+            { "fullName": "Dr. Öğr. Üyesi Züleyha Yılmaz Acar", "email": "zuleyha.yilmazacar@selcuk.edu.tr" },
+            { "fullName": "Dr. Öğr. Üyesi Sema Servi", "email": "sema.servi@selcuk.edu.tr" },
+            { "fullName": "Dr. Öğr. Üyesi Ali Çetinkaya", "email": "ali.cetinkaya@selcuk.edu.tr" },
+            { "fullName": "Öğr. Gör. Mustafa Gökmen", "email": "mustafa.gokmen@selcuk.edu.tr" },
+            { "fullName": "Arş. Gör. Dr. Musa Doğan", "email": "musa.dogan@selcuk.edu.tr" },
+            { "fullName": "Arş. Gör. Burak Tezcan", "email": "burak.tezcan@selcuk.edu.tr" },
+            { "fullName": "Arş. Gör. Yusuf Eryeşil", "email": "yusuf.eryesil@selcuk.edu.tr" },
+            { "fullName": "Arş. Gör. Gülnihal Uykun", "email": "gulnihal.uykun@selcuk.edu.tr" },
+            { "fullName": "Arş. Gör. Ahmet Erharman", "email": "ahmet.erharman@selcuk.edu.tr" }
+          ]
+        }
+      ]
+    }
+  ]
+}

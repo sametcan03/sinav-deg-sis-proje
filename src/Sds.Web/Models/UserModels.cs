@@ -12,7 +12,7 @@ public record UserFormViewModel(
     public static readonly UserRoles[] AllRoles =
         [UserRoles.Instructor, UserRoles.DepartmentHead, UserRoles.Dean, UserRoles.Rector, UserRoles.Admin];
 
-    public string Email => Create?.Email ?? User?.Email ?? "";
+    public string Email => Update?.Email ?? Create?.Email ?? User?.Email ?? "";
     public string FullName => Update?.FullName ?? Create?.FullName ?? User?.FullName ?? "";
     public string? StaffNumber => Update?.StaffNumber ?? Create?.StaffNumber ?? User?.StaffNumber;
     public string[] Roles => Update?.Roles ?? Create?.Roles ?? User?.Roles ?? [nameof(UserRoles.Instructor)];
