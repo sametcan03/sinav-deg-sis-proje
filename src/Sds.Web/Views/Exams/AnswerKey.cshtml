@@ -3,65 +3,118 @@
     var e = Model.Exam;
     ViewData["Title"] = $"{e.Name} · Cevap anahtarı";
     var editable = e.CanManage && (e.Status == nameof(ExamStatus.Draft) || e.Status == nameof(ExamStatus.Completed));
-    var lastOption = (char)('A' + Model.OptionCount - 1);
+    var options = Enumerable.Range(0, Model.OptionCount).Select(i => ((char)('A' + i)).ToString()).ToList();
+    var points = e.Questions?.FirstOrDefault()?.MaxPoints;
+    // Öğrenci numarası olmayan satırlar (ör. "A KİTAPÇIĞI" diye doldurulmuş cevap anahtarı formu) listenin başına gelir.
+    var records = Model.Records
+        .OrderBy(r => r.StudentId is null ? 0 : 1).ThenBy(r => r.RowNumber)
+        .ToList();
 }
 <partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "key"))" />
-<p class="small text-body-secondary">
-    Her kutuya o sıradaki sorunun doğru şıkkını yazın (A–@lastOption@(e.AllowMultipleCorrectOptions ? "; birden fazla doğru şık için ör. AC" : "")).
-    Boş bırakılan soru <strong>iptal</strong> sayılır@(e.DistributePointsDynamically ? " ve puanı diğer sorulara dağıtılır" : " ve herkese tam puan verilir").
-    @if (e.Status == nameof(ExamStatus.Completed)) { <span>Optik veri yüklüyse anahtar kaydedilince sonuçlar otomatik yeniden hesaplanır.</span> }
+
+@if (records.Count == 0)
+{
+    <div class="note note-info mb-3">
+        <i class="bi bi-info-circle"></i>
+        <span>Cevap anahtarını optik okuyucu çıktısından seçebilmek için önce <a asp-action="Optical" asp-route-id="@e.Id">Optik veri</a> sekmesinden dosyayı yükleyin. İsterseniz şıklara tıklayarak elle de girebilirsiniz.</span>
+    </div>
+}
+<p class="small text-muted-app">
+    Doğru şıkka tıklayın; seçili şıkka tekrar tıklamak soruyu <strong>iptal</strong> eder ve puanı diğer sorulara dağıtılır.
+    Optik veri yüklüyse anahtar kaydedilince sonuçlar otomatik hesaplanır.
 </p>
+
 <div class="row g-3">
     @foreach (var booklet in Model.Booklets)
     {
         Model.Keys.TryGetValue(booklet, out var key);
         var isA = booklet == "A";
-        var identity = key is null || key.QuestionOrder.SequenceEqual(Enumerable.Range(1, key.QuestionOrder.Count));
-        <div class="col-xxl-6">
-            <div class="card h-100">
-                <div class="card-header d-flex align-items-center">
-                    <span class="flex-grow-1">@booklet kitapçığı</span>
-                    @if (key is null) { <span class="badge text-bg-warning">Girilmedi</span> }
-                    else { <span class="badge text-bg-success">Kayıtlı</span> }
+        var answers = Enumerable.Range(0, e.QuestionCount).Select(i => key is not null && i < key.Answers.Count ? key.Answers[i] : "").ToList();
+        var bookletRecords = records.Where(r => r.StudentId is null || r.Booklet is null || r.Booklet == booklet).ToList();
+        <div class="col-xl-6">
+            <div class="booklet h-100" data-booklet="@booklet">
+                <div class="d-flex align-items-center mb-3">
+                    <h2 class="h6 fw-bold mb-0 flex-grow-1">Kitapçık @booklet</h2>
+                    @if (key is null) { <span class="badge text-bg-warning">Girilmedi</span> } else { <span class="badge text-bg-success">Kayıtlı</span> }
                 </div>
-                <div class="card-body">
-                    <form asp-action="AnswerKey" asp-route-id="@e.Id" asp-route-booklet="@booklet" method="post">
-                        <div class="answer-grid mb-3">
-                            @for (var i = 0; i < e.QuestionCount; i++)
-                            {
-                                var value = key is not null && i < key.Answers.Count ? key.Answers[i] : "";
-                                var questionNo = key is not null && i < key.QuestionOrder.Count ? key.QuestionOrder[i] : i + 1;
-                                <div>
-                                    <label for="k-@booklet-@i">@(i + 1)@(!isA && !identity ? $" → {questionNo}" : "")</label>
-                                    <input class="form-control form-control-sm mono" id="k-@booklet-@i" name="Answers[@i]" value="@value"
-                                           maxlength="@(e.AllowMultipleCorrectOptions ? Model.OptionCount : 1)" pattern="[A-@(lastOption)a-@(char.ToLower(lastOption))]*"
-                                           data-autonext @(e.AllowMultipleCorrectOptions ? "data-multi" : "") placeholder="iptal" disabled="@(!editable)" autocomplete="off" />
-                                </div>
-                            }
-                        </div>
-                        @if (!isA)
-                        {
-                            <div class="mb-3">
-                                <label class="form-label small" for="order-@booklet">Soru sırası (isteğe bağlı)</label>
-                                <input class="form-control form-control-sm mono" id="order-@booklet" name="QuestionOrder" disabled="@(!editable)"
-                                       value="@(key is not null && !identity ? string.Join(",", key.QuestionOrder) : "")"
-                                       placeholder="Bu kitapçıktaki 1., 2., ... sorunun A kitapçığındaki numarası; ör. 5,4,3,2,1" />
-                                <div class="form-text">Boş bırakılırsa sorular A kitapçığıyla aynı sıradadır.</div>
-                            </div>
-                        }
-                        @if (editable)
-                        {
-                            <button class="btn btn-primary btn-sm" type="submit">@booklet anahtarını kaydet</button>
-                        }
-                    </form>
-                    @if (editable && key is not null)
+                <form asp-action="AnswerKey" asp-route-id="@e.Id" asp-route-booklet="@booklet" method="post">
+                    @if (editable && bookletRecords.Count > 0)
                     {
-                        <form asp-action="DeleteAnswerKey" asp-route-id="@e.Id" asp-route-booklet="@booklet" method="post" class="d-inline" data-confirm="@booklet kitapçığının anahtarı silinsin mi?">
-                            <button class="btn btn-outline-danger btn-sm mt-2" type="submit">Anahtarı sil</button>
-                        </form>
+                        <div class="optic-pick">
+                            <label class="form-label mb-1" for="pick-@booklet">Optikten seç</label>
+                            <select class="form-select form-select-sm" id="pick-@booklet" name="opticalRecordId" data-key-pick>
+                                <option value="">Satır seçin...</option>
+                                @foreach (var r in bookletRecords)
+                                {
+                                    var label = r.StudentId is null
+                                        ? $"{(string.IsNullOrWhiteSpace(r.RawFullName) ? "(adsız satır)" : r.RawFullName)} ({(r.Booklet ?? "?")} kitapçık · satır {r.RowNumber})"
+                                        : $"{r.StudentNo} – {r.StudentName} ({r.Booklet ?? "?"} kitapçık)";
+                                    <option value="@r.Id" data-answers="@r.Answers">@label</option>
+                                }
+                            </select>
+                            <div class="form-text">Cevap anahtarı formunu ya da tam puan alan bir öğrencinin satırını seçin; şıklar otomatik işaretlenir, sonra düzeltebilirsiniz.</div>
+                        </div>
                     }
-                </div>
+                    <div class="small fw-semibold mb-2">Sorular (@e.QuestionCount)</div>
+                    @for (var i = 0; i < e.QuestionCount; i++)
+                    {
+                        var questionNo = !isA && key is not null && i < key.QuestionOrder.Count ? key.QuestionOrder[i] : i + 1;
+                        <div class="q-card">
+                            <div class="q-head">
+                                <span>Soru @(i + 1)@(!isA && questionNo != i + 1 ? $" (A'da {questionNo})" : "")</span>
+                                <span class="points">Puan @Ui.N(points)</span>
+                            </div>
+                            <input type="hidden" name="Answers[@i]" value="@answers[i]" data-answer />
+                            <div class="opts">
+                                @foreach (var o in options)
+                                {
+                                    <button type="button" class="opt @(answers[i] == o ? "on" : "")" data-opt="@o" disabled="@(!editable)">@o</button>
+                                }
+                            </div>
+                        </div>
+                    }
+                    @if (!isA)
+                    {
+                        <input type="hidden" name="QuestionOrder" value="@(key is not null ? string.Join(",", key.QuestionOrder) : "")" />
+                        <div class="form-text mb-2">Bu kitapçığın soru sırası A'dan farklıysa Kazanım eşleştirme adımında belirtilir.</div>
+                    }
+                    @if (editable)
+                    {
+                        <button class="btn btn-primary btn-lg-wide mt-2" type="submit">Kitapçığı Kaydet</button>
+                    }
+                </form>
+                @if (editable && key is not null)
+                {
+                    <form asp-action="DeleteAnswerKey" asp-route-id="@e.Id" asp-route-booklet="@booklet" method="post" class="mt-2" data-confirm="@booklet kitapçığının anahtarı silinsin mi?">
+                        <button class="btn-link-muted" type="submit"><i class="bi bi-trash me-1"></i>Anahtarı sil</button>
+                    </form>
+                }
             </div>
         </div>
     }
 </div>
+
+@section Scripts {
+    <script>
+        // Şık düğmeleri: tıklanan şık seçilir, seçili şıkka tekrar tıklamak soruyu iptal eder (boş).
+        document.querySelectorAll('.q-card').forEach(card => {
+            const input = card.querySelector('[data-answer]');
+            card.querySelectorAll('[data-opt]').forEach(btn => btn.addEventListener('click', () => {
+                const value = input.value === btn.dataset.opt ? '' : btn.dataset.opt;
+                input.value = value;
+                card.querySelectorAll('[data-opt]').forEach(b => b.classList.toggle('on', b.dataset.opt === value));
+            }));
+        });
+        // Optikten seç: satırdaki cevaplar şıklara yazılır ('-' boş, '*' çoklu, '?' tanınmayan → işaretsiz bırakılır).
+        document.querySelectorAll('[data-key-pick]').forEach(select => select.addEventListener('change', () => {
+            const answers = select.selectedOptions[0]?.dataset.answers;
+            if (!answers) return;
+            select.closest('form').querySelectorAll('.q-card').forEach((card, i) => {
+                const c = answers[i] || '-';
+                const value = /[A-Z]/.test(c) ? c : '';
+                card.querySelector('[data-answer]').value = value;
+                card.querySelectorAll('[data-opt]').forEach(b => b.classList.toggle('on', b.dataset.opt === value));
+            });
+        }));
+    </script>
+}

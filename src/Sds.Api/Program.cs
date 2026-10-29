@@ -98,6 +98,7 @@ await DbSeeder.SeedAdminAsync(
     app.Configuration["Seed:AdminEmail"],
     app.Configuration["Seed:AdminPassword"]);
 await DbSeeder.SeedOrganizationAsync(app.Services, app.Configuration["Seed:OrganizationFile"]);
+await DbSeeder.SeedDefaultTemplateAsync(app.Services);
 
 app.UseExceptionHandler();
 

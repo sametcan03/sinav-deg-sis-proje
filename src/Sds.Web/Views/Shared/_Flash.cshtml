@@ -1,11 +1,12 @@
 @{
     var flash = TempData.ReadFlash();
+    var fields = TempData.ReadFlashFields();
 }
 @if (flash is { } f)
 {
     var css = f.Kind switch { FlashKind.Success => "success", FlashKind.Error => "danger", _ => "info" };
     var icon = f.Kind switch { FlashKind.Success => "check-circle", FlashKind.Error => "exclamation-triangle", _ => "info-circle" };
-    <div class="alert alert-@css alert-dismissible fade show d-flex align-items-start gap-2" role="alert" data-flash="@f.Kind">
+    <div class="alert alert-@css alert-dismissible fade show d-flex align-items-start gap-2" role="alert" data-flash="@f.Kind" data-flash-fields="@fields">
         <i class="bi bi-@icon mt-1"></i>
         <div class="flex-grow-1" style="white-space: pre-line">@f.Message</div>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>

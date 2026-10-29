@@ -110,8 +110,15 @@ public class ExamPaperService(IAppDbContext db, ICurrentUser currentUser, ExamAc
             Content = new ExamFileContent { Data = data }
         };
         db.ExamFiles.Add(file);
+
+        // Soru metinleri kağıttan alınır; soru sayısının dışında kalanlar yok sayılır.
+        var parsed = QuestionTextParser.Parse(text);
+        var questions = await db.ExamQuestions.Where(q => q.ExamId == exam.Id).ToListAsync(ct);
+        foreach (var q in questions)
+            if (parsed.TryGetValue(q.Number, out var questionText))
+                q.Text = questionText;
         await db.SaveChangesAsync(ct);
-        return ToDto(file, text);
+        return ToDto(file, text) with { ParsedQuestionCount = parsed.Count };
     }
 
     private static ExamPaperDto ToDto(ExamFile file, string text) =>

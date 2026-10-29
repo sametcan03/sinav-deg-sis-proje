@@ -45,6 +45,30 @@ public static class DbSeeder
     }
 
     /// <summary>
+    /// Hiç optik şablon yoksa standart bir şablon ekler (öğrenci no 1-12, ad soyad 13-30, kitapçık 31,
+    /// cevaplar 32. karakterden itibaren, 5 şık). Yönetici bunu düzenleyebilir ya da yenisini ekleyebilir.
+    /// </summary>
+    public static async Task SeedDefaultTemplateAsync(IServiceProvider services, CancellationToken ct = default)
+    {
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        if (await db.OpticalTemplates.AnyAsync(ct))
+            return;
+        db.OpticalTemplates.Add(new OpticalTemplate
+        {
+            Name = "Standart Optik Form",
+            StudentNoStart = 1, StudentNoEnd = 12,
+            FullNameStart = 13, FullNameEnd = 30,
+            BookletStart = 31, BookletEnd = 31,
+            AnswersStart = 32, OptionCount = 5,
+            BlankMarker = " ", MultipleMarker = "*",
+            Encoding = "UTF-8",
+            IsActive = true
+        });
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
     /// Kurum verisi dosyasındaki fakülte, bölüm ve öğretim elemanlarından eksik olanları ekler; var olanlara dokunmaz.
     /// Her dosya bir kez uygulanır (audit_logs'a işlenir); sonraki düzeltmeler (ör. e-posta) arayüzden yapılır ve
     /// yeniden başlatmada geri alınmaz. Kişi, aynı e-posta ya da bölümde aynı ad soyadla kayıtlıysa atlanır.

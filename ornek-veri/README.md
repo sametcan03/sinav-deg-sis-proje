@@ -21,7 +21,7 @@ Sunum ve deneme için hazırlanmış, birbiriyle tutarlı örnek veri. Öğrenci
 
 ## Sunumda adım adım
 
-**1. Optik şablon** (Yönetim → Optik şablonlar → Yeni). Dosyanın biçimi:
+**1. Optik şablon:** kurulumda "Standart Optik Form" adıyla otomatik eklenir ve yeni sınavda hazır seçili gelir. Biçimi (Yönetim → Optik şablonlar):
 
 | Alan | Başlangıç | Bitiş |
 |---|---|---|
@@ -36,12 +36,11 @@ Seçenek sayısı 5, boş işareti boşluk, çoklu işaret `*`, kodlama UTF-8. K
 
 **3. Öğrenme çıktıları:** ders sayfasında "Dosyadan aktar" ile `ogrenme-ciktilari.txt`.
 
-**4. Sınav:** Vize, 20 soru, 100 puan, 2 kitapçık, puanlar dinamik, 1. adımdaki şablon.
+**4. Sınav:** Vize, 20 soru, 100 puan, 2 kitapçık. Ardından sınav sayfasında `sinav-kagidi-vize.txt`'i yükleyin; 20 sorunun metni otomatik okunur.
 
-**5. Cevap anahtarı:** `cevap-anahtari.txt`'teki A ve B anahtarlarını girin. B için soru sırasını da yazın:
-`13,2,8,3,17,18,9,12,20,14,5,7,19,6,11,16,1,15,4,10`. Sonra sınavı "Tamamla".
+**5. Optik dosya:** `optik-ayrik-matematik-vize.txt`'i yükleyin. 8. satırı `203301017` numarasıyla elle eşleştirin.
 
-**6. Optik dosya:** `optik-ayrik-matematik-vize.txt`'i yükleyin. 35 öğrenci otomatik eşleşir ve puanlanır. 8. satırı `203301017` numarasıyla elle eşleştirin.
+**6. Cevap anahtarı:** her kitapçıkta "Optikten seç" listesinden bir satır seçince şıklar otomatik işaretlenir; `cevap-anahtari.txt`'e göre düzeltip kaydedin. Kaydedince öğrenciler puanlanır. Sonra sınavı "Tamamla".
 
 **7. Kazanım eşleştirme:** `sinav-kagidi-vize.txt`'i sınav kağıdı olarak yükleyip yapay zekadan öneri alın (yapay zeka anahtarı tanımlıysa). Ya da elle bağlayın: 1–5 → ÖÇ1, 6–10 → ÖÇ2, 11–15 → ÖÇ3, 16–20 → ÖÇ4.
 
