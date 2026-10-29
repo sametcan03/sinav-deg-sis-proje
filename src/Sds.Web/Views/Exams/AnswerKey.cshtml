@@ -3,16 +3,10 @@
     var e = Model.Exam;
     ViewData["Title"] = $"{e.Name} · Cevap anahtarı";
     var editable = e.CanManage && (e.Status == nameof(ExamStatus.Draft) || e.Status == nameof(ExamStatus.Completed));
-    var options = Enumerable.Range(0, Model.OptionCount).Select(i => ((char)('A' + i)).ToString()).ToList();
-    var points = e.Questions?.FirstOrDefault()?.MaxPoints;
-    // Öğrenci numarası olmayan satırlar (ör. "A KİTAPÇIĞI" diye doldurulmuş cevap anahtarı formu) listenin başına gelir.
-    var records = Model.Records
-        .OrderBy(r => r.StudentId is null ? 0 : 1).ThenBy(r => r.RowNumber)
-        .ToList();
 }
 <partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "key"))" />
 
-@if (records.Count == 0)
+@if (Model.Records.Count == 0)
 {
     <div class="note note-info mb-3">
         <i class="bi bi-info-circle"></i>
@@ -24,97 +18,4 @@
     Optik veri yüklüyse anahtar kaydedilince sonuçlar otomatik hesaplanır.
 </p>
 
-<div class="row g-3">
-    @foreach (var booklet in Model.Booklets)
-    {
-        Model.Keys.TryGetValue(booklet, out var key);
-        var isA = booklet == "A";
-        var answers = Enumerable.Range(0, e.QuestionCount).Select(i => key is not null && i < key.Answers.Count ? key.Answers[i] : "").ToList();
-        var bookletRecords = records.Where(r => r.StudentId is null || r.Booklet is null || r.Booklet == booklet).ToList();
-        <div class="col-xl-6">
-            <div class="booklet h-100" data-booklet="@booklet">
-                <div class="d-flex align-items-center mb-3">
-                    <h2 class="h6 fw-bold mb-0 flex-grow-1">Kitapçık @booklet</h2>
-                    @if (key is null) { <span class="badge text-bg-warning">Girilmedi</span> } else { <span class="badge text-bg-success">Kayıtlı</span> }
-                </div>
-                <form asp-action="AnswerKey" asp-route-id="@e.Id" asp-route-booklet="@booklet" method="post">
-                    @if (editable && bookletRecords.Count > 0)
-                    {
-                        <div class="optic-pick">
-                            <label class="form-label mb-1" for="pick-@booklet">Optikten seç</label>
-                            <select class="form-select form-select-sm" id="pick-@booklet" name="opticalRecordId" data-key-pick>
-                                <option value="">Satır seçin...</option>
-                                @foreach (var r in bookletRecords)
-                                {
-                                    var label = r.StudentId is null
-                                        ? $"{(string.IsNullOrWhiteSpace(r.RawFullName) ? "(adsız satır)" : r.RawFullName)} ({(r.Booklet ?? "?")} kitapçık · satır {r.RowNumber})"
-                                        : $"{r.StudentNo} – {r.StudentName} ({r.Booklet ?? "?"} kitapçık)";
-                                    <option value="@r.Id" data-answers="@r.Answers">@label</option>
-                                }
-                            </select>
-                            <div class="form-text">Cevap anahtarı formunu ya da tam puan alan bir öğrencinin satırını seçin; şıklar otomatik işaretlenir, sonra düzeltebilirsiniz.</div>
-                        </div>
-                    }
-                    <div class="small fw-semibold mb-2">Sorular (@e.QuestionCount)</div>
-                    @for (var i = 0; i < e.QuestionCount; i++)
-                    {
-                        var questionNo = !isA && key is not null && i < key.QuestionOrder.Count ? key.QuestionOrder[i] : i + 1;
-                        <div class="q-card">
-                            <div class="q-head">
-                                <span>Soru @(i + 1)@(!isA && questionNo != i + 1 ? $" (A'da {questionNo})" : "")</span>
-                                <span class="points">Puan @Ui.N(points)</span>
-                            </div>
-                            <input type="hidden" name="Answers[@i]" value="@answers[i]" data-answer />
-                            <div class="opts">
-                                @foreach (var o in options)
-                                {
-                                    <button type="button" class="opt @(answers[i] == o ? "on" : "")" data-opt="@o" disabled="@(!editable)">@o</button>
-                                }
-                            </div>
-                        </div>
-                    }
-                    @if (!isA)
-                    {
-                        <input type="hidden" name="QuestionOrder" value="@(key is not null ? string.Join(",", key.QuestionOrder) : "")" />
-                        <div class="form-text mb-2">Bu kitapçığın soru sırası A'dan farklıysa Kazanım eşleştirme adımında belirtilir.</div>
-                    }
-                    @if (editable)
-                    {
-                        <button class="btn btn-primary btn-lg-wide mt-2" type="submit">Kitapçığı Kaydet</button>
-                    }
-                </form>
-                @if (editable && key is not null)
-                {
-                    <form asp-action="DeleteAnswerKey" asp-route-id="@e.Id" asp-route-booklet="@booklet" method="post" class="mt-2" data-confirm="@booklet kitapçığının anahtarı silinsin mi?">
-                        <button class="btn-link-muted" type="submit"><i class="bi bi-trash me-1"></i>Anahtarı sil</button>
-                    </form>
-                }
-            </div>
-        </div>
-    }
-</div>
-
-@section Scripts {
-    <script>
-        // Şık düğmeleri: tıklanan şık seçilir, seçili şıkka tekrar tıklamak soruyu iptal eder (boş).
-        document.querySelectorAll('.q-card').forEach(card => {
-            const input = card.querySelector('[data-answer]');
-            card.querySelectorAll('[data-opt]').forEach(btn => btn.addEventListener('click', () => {
-                const value = input.value === btn.dataset.opt ? '' : btn.dataset.opt;
-                input.value = value;
-                card.querySelectorAll('[data-opt]').forEach(b => b.classList.toggle('on', b.dataset.opt === value));
-            }));
-        });
-        // Optikten seç: satırdaki cevaplar şıklara yazılır ('-' boş, '*' çoklu, '?' tanınmayan → işaretsiz bırakılır).
-        document.querySelectorAll('[data-key-pick]').forEach(select => select.addEventListener('change', () => {
-            const answers = select.selectedOptions[0]?.dataset.answers;
-            if (!answers) return;
-            select.closest('form').querySelectorAll('.q-card').forEach((card, i) => {
-                const c = answers[i] || '-';
-                const value = /[A-Z]/.test(c) ? c : '';
-                card.querySelector('[data-answer]').value = value;
-                card.querySelectorAll('[data-opt]').forEach(b => b.classList.toggle('on', b.dataset.opt === value));
-            });
-        }));
-    </script>
-}
+<partial name="_BookletKeys" model="Model" />

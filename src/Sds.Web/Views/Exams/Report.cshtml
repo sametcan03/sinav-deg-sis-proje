@@ -15,7 +15,9 @@
 <partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "report"))" />
 
 <div class="d-flex flex-wrap gap-2 mb-3 no-print">
-    <a class="btn btn-sm btn-outline-primary" asp-action="ReportPdf" asp-route-id="@e.Id"><i class="bi bi-file-earmark-pdf me-1"></i>PDF indir</a>
+    <a class="btn btn-sm btn-primary" asp-action="ReportExcel" asp-route-id="@e.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel İndir</a>
+    <a class="btn btn-sm btn-soft" asp-action="ReportPdf" asp-route-id="@e.Id"><i class="bi bi-file-earmark-pdf me-1"></i>PDF indir</a>
+    <a class="btn btn-sm btn-soft" asp-controller="Courses" asp-action="Term" asp-route-id="@e.CourseId"><i class="bi bi-bar-chart-line me-1"></i>Dönem analizi</a>
     <button class="btn btn-sm btn-outline-secondary" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>Yazdır</button>
 </div>
 

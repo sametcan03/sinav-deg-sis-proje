@@ -1,0 +1,62 @@
+@model WizardViewModel
+@{
+    var e = Model.Exam;
+    var mc = Model.IsMultipleChoice;
+    ViewData["Title"] = $"{e.Name} · {Model.Steps[Model.Step - 1].Title}";
+    var stepView = (mc ? "_Mc" : "_Oe") + Model.Step;
+}
+<partial name="_PageHeader" model="@(new PageHeader(e.Name, $"{e.CourseCode} — {e.CourseName} · {Ui.ExamType(e.Type)} · {Ui.Format(e.Format)}")
+{
+    Breadcrumbs = [(e.CourseName, Url.Action("Details", "Courses", new { id = e.CourseId })!), (Ui.ExamType(e.Type), Url.Action("Details", "Courses", new { id = e.CourseId })!)],
+    Crumb = e.Status == nameof(ExamStatus.Draft) ? "Yeni Sınav Girişi" : "Sınavı Düzenle"
+})" />
+
+<nav class="stepper" aria-label="Adımlar">
+    @foreach (var s in Model.Steps)
+    {
+        if (s.Number > 1)
+        {
+            <span class="bar @(Model.Steps[s.Number - 2].Done ? "done" : "")"></span>
+        }
+        var css = s.Number == Model.Step ? "current" : s.Done ? "done" : "";
+        <a class="step @css" href="@Model.Url(s.Number)" aria-current="@(s.Number == Model.Step ? "step" : null)">
+            <span class="dot">@(s.Done && s.Number != Model.Step ? Html.Raw("<i class=\"bi bi-check-lg\"></i>") : s.Number)</span>
+            <span class="label">@s.Title</span>
+        </a>
+    }
+</nav>
+
+@if (!Model.Editable)
+{
+    <div class="note note-info mb-3"><i class="bi bi-lock"></i><span>Bu sınav @Ui.Status(e.Status).Text.ToLower(Ui.Tr); değişiklik yapılamaz.</span></div>
+}
+
+<div class="card">
+    <div class="card-body p-4">
+        <partial name="@stepView" model="Model" />
+    </div>
+</div>
+
+<div class="wizard-footer">
+    @if (Model.Editable)
+    {
+        <form asp-action="Reset" asp-route-id="@e.Id" method="post" data-confirm="Bu adımda girilen veriler silinsin mi?">
+            <input type="hidden" name="step" value="@Model.Step" />
+            <button class="btn-link-muted" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>Sıfırla</button>
+        </form>
+    }
+    else
+    {
+        <span></span>
+    }
+    <div class="d-flex gap-2">
+        @if (Model.Step > 1)
+        {
+            <a class="btn btn-soft" href="@Model.Url(Model.Step - 1)"><i class="bi bi-chevron-left me-1"></i>Geri</a>
+        }
+        @if (Model.Step < 5)
+        {
+            <a class="btn btn-primary" href="@Model.Url(Model.Step + 1)">İleri<i class="bi bi-chevron-right ms-1"></i></a>
+        }
+    </div>
+</div>

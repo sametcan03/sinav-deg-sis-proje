@@ -1,0 +1,233 @@
+@model TermPageViewModel
+@using System.Text.Json
+@{
+    var r = Model.Report;
+    var c = r.Course;
+    var s = r.Summary;
+    ViewData["Title"] = $"{c.Name} · Dönem Analiz Raporu";
+    var midterm = r.Exams.FirstOrDefault(e => e.Type == "Midterm");
+    var final = r.Exams.FirstOrDefault(e => e.Type == "Final");
+    var makeup = r.Exams.FirstOrDefault(e => e.Type == "Makeup");
+    var failRate = s.StudentCount == 0 ? 0 : 100 - s.SuccessRate;
+    var chart = JsonSerializer.Serialize(new
+    {
+        letters = r.LetterDistribution.Select(l => l.Letter),
+        letterCounts = r.LetterDistribution.Select(l => l.Count),
+        bins = r.WeightedDistribution.Select(b => $"{b.From:0}-{b.To:0}"),
+        binCounts = r.WeightedDistribution.Select(b => b.Count)
+    });
+}
+<div class="d-flex flex-wrap align-items-start gap-2">
+    <div class="flex-grow-1">
+        <partial name="_PageHeader" model="@(new PageHeader("Dönem Analiz Raporu", $"{c.Code} — {c.Name}") { Badge = c.AcademicYear, Breadcrumbs = [(c.Name, Url.Action("Details", new { id = c.Id })!)] })" />
+    </div>
+    <div class="page-actions no-print">
+        @foreach (var e in r.Exams)
+        {
+            <a class="btn btn-soft btn-sm" asp-controller="Exams" asp-action="Report" asp-route-id="@e.Id"><i class="bi bi-bar-chart me-1"></i>@Ui.ExamType(e.Type)</a>
+        }
+        <button class="btn btn-soft btn-sm" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>Yazdır</button>
+        <a class="btn btn-primary btn-sm" asp-action="TermExcel" asp-route-id="@c.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel İndir</a>
+    </div>
+</div>
+
+@foreach (var w in r.Warnings)
+{
+    <div class="note note-warning mb-2"><i class="bi bi-exclamation-circle"></i><span>@w</span></div>
+}
+
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Toplam Öğrenci</div><div class="kpi-value">@s.StudentCount</div></div><span class="kpi-icon blue"><i class="bi bi-people"></i></span></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Ağırlıklı Ort.</div><div class="kpi-value">@Ui.N(s.WeightedMean)</div></div><span class="kpi-icon purple"><i class="bi bi-graph-up-arrow"></i></span></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Başarı Oranı</div><div class="kpi-value">%@Ui.N(s.SuccessRate)</div></div><span class="kpi-icon green"><i class="bi bi-check2-circle"></i></span></div></div>
+    <div class="col-6 col-lg-3">
+        <div class="kpi">
+            <div class="kpi-body"><div class="kpi-label">Sınav Ağırlığı</div><div class="kpi-value">Vize %@c.MidtermWeight · Final %@c.FinalWeight</div></div>
+            @if (Model.CanManage)
+            {
+                <button class="kpi-icon yellow border-0 no-print" type="button" data-bs-toggle="modal" data-bs-target="#weight-modal" title="Ağırlığı değiştir"><i class="bi bi-pencil"></i></button>
+            }
+            else
+            {
+                <span class="kpi-icon yellow"><i class="bi bi-award"></i></span>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="card-title-sm">Sınav Ortalamaları Karşılaştırması</div>
+                <div class="card-hint mb-3">Ham ortalama puanlar (@s.StudentCount öğrenci)</div>
+                @foreach (var (label, value, count, color) in new[]
+                {
+                    ($"Vize ({midterm?.StudentCount ?? 0} öğrenci)", midterm?.Mean, midterm?.StudentCount, "#2f80ed"),
+                    ($"Final ({final?.StudentCount ?? 0} öğrenci)", final?.Mean, final?.StudentCount, "#7c3aed"),
+                    ($"Bütünleme ({makeup?.StudentCount ?? 0} öğrenci)", makeup?.Mean, makeup?.StudentCount, "#f59e0b"),
+                    ($"Ağırlıklı Ortalama ({s.StudentCount} öğrenci)", (decimal?)s.WeightedMean, (int?)s.StudentCount, "#16a34a")
+                })
+                {
+                    if (count is null) { continue; }
+                    <div class="compare-row">
+                        <div class="head"><span>@label</span><strong>@Ui.N(value)</strong></div>
+                        <div class="track"><div class="fill" style="width:@((value ?? 0).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%;background:@color"></div></div>
+                    </div>
+                }
+                <div class="kpi-label mt-4 mb-2">Ağırlıklı Ortalama Detayları</div>
+                <div class="mini-stats">
+                    <div><div class="label">Min</div><div class="value">@Ui.N(s.WeightedMin)</div></div>
+                    <div><div class="label">Maks</div><div class="value">@Ui.N(s.WeightedMax)</div></div>
+                    <div><div class="label">Medyan</div><div class="value">@Ui.N(s.WeightedMedian)</div></div>
+                    <div><div class="label">Std Sap.</div><div class="value">@Ui.N(s.WeightedStdDev)</div></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100">
+            <div class="card-body">
+                <div class="card-title-sm mb-3">Dönem Başarı Özeti</div>
+                <div class="d-flex justify-content-around flex-wrap gap-3 mb-3">
+                    <div class="ring-stat"><span class="ring" style="--p:@s.SuccessRate.ToString("0", System.Globalization.CultureInfo.InvariantCulture);--c:#16a34a"><span>%@Ui.N(decimal.Round(s.SuccessRate))</span></span>Başarı Oranı<span class="who text-success">@s.PassedCount öğrenci</span></div>
+                    <div class="ring-stat"><span class="ring" style="--p:@failRate.ToString("0", System.Globalization.CultureInfo.InvariantCulture);--c:#e5383b"><span>%@Ui.N(decimal.Round(failRate))</span></span>Başarısız<span class="who text-danger">@s.FailedCount öğrenci</span></div>
+                    <div class="ring-stat"><span class="ring" style="--p:100;--c:#2f80ed"><span>@s.StudentCount</span></span>Toplam<span class="who text-primary">öğrenci</span></div>
+                </div>
+                @foreach (var e in r.Exams)
+                {
+                    <div class="border-top pt-2 mt-2 small">
+                        <div class="d-flex"><strong class="flex-grow-1">@Ui.ExamType(e.Type)</strong><span class="text-muted-app">@e.StudentCount giren · @e.AbsentCount girmeyen</span></div>
+                        <div class="text-muted-app">Ort. @Ui.N(e.Mean) · Min @Ui.N(e.Min) · Maks @Ui.N(e.Max) · Med. @Ui.N(e.Median) · Std. @Ui.N(e.StdDev) · Geçme %@Ui.N(e.PassRate)</div>
+                    </div>
+                }
+                <div class="form-text mt-2">Final ya da bütünleme puanı @Ui.N(s.MinFinalScore)'nin altında olan öğrenci, ağırlıklı notundan bağımsız olarak FF alır.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-3">
+    <div class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <div class="card-title-sm">Harf Notu Dağılımı</div>
+            <div class="card-hint mb-2">Bir bara tıklayarak öğrenci listesini filtreleyin</div>
+            <div style="position:relative;height:240px"><canvas id="letterChart"></canvas></div>
+        </div></div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card h-100"><div class="card-body">
+            <div class="card-title-sm">Ağırlıklı Puan Dağılımı</div>
+            <div class="card-hint mb-2">Öğrencilerin ağırlıklı ortalama puan aralıklarına göre frekansı</div>
+            <div style="position:relative;height:240px"><canvas id="weightedChart"></canvas></div>
+        </div></div>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+            <div class="card-title-sm flex-grow-1 mb-0">Öğrenci Notları <span class="text-muted-app fw-normal small" id="letter-filter-label"></span></div>
+            <input class="form-control form-control-sm no-print" style="max-width:260px" type="search" placeholder="Öğrenci ara..." data-filter="[data-term-row]" aria-label="Öğrenci ara" />
+        </div>
+        <div class="table-scroll">
+            <table class="table table-app mb-0" data-sortable>
+                <thead><tr>
+                    <th data-sort="text">Öğrenci No</th><th data-sort="text">Ad Soyad</th>
+                    <th data-sort="num" class="text-center">Vize</th><th data-sort="num" class="text-center">Final</th>
+                    @if (makeup is not null) { <th data-sort="num" class="text-center">Bütünleme</th> }
+                    <th data-sort="num" class="text-center">Ağırlıklı</th><th data-sort="text" class="text-center">Harf</th><th>Durum</th>
+                </tr></thead>
+                <tbody>
+                @foreach (var st in r.Students)
+                {
+                    <tr data-term-row data-letter="@st.Letter" data-filter-text="@st.StudentNo @st.FullName">
+                        <td class="mono">@st.StudentNo</td>
+                        <td class="fw-semibold">@st.FullName</td>
+                        <td class="text-center" data-value="@(st.Midterm ?? -1)">@(st.Midterm is null ? "G" : Ui.N(st.Midterm))</td>
+                        <td class="text-center" data-value="@(st.Final ?? -1)">@(st.Final is null ? "G" : Ui.N(st.Final))</td>
+                        @if (makeup is not null) { <td class="text-center" data-value="@(st.Makeup ?? -1)">@(st.Makeup is null ? "—" : Ui.N(st.Makeup))</td> }
+                        <td class="text-center" data-value="@st.Weighted"><span class="pill pill-yellow">@Ui.N(st.Weighted)</span></td>
+                        <td class="text-center"><span class="letter @Ui.LetterCss(st.Letter)">@st.Letter</span></td>
+                        <td class="small">@(st.Passed ? "Başarılı" : "Başarısız")@if (st.Note is not null) { <div class="fs-xs text-muted-app">@st.Note</div> }</td>
+                    </tr>
+                }
+                @if (r.Students.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-muted-app">Henüz sonuç yok.</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@if (r.Outcomes.Count > 0)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="card-title-sm mb-3">Öğrenme Çıktıları</div>
+            <div class="table-responsive">
+                <table class="table table-app mb-0">
+                    <thead><tr><th>Sınav</th><th>Kod</th><th>Öğrenme Çıktısı</th><th class="text-center">Başarı</th><th>Düzey</th></tr></thead>
+                    <tbody>
+                    @foreach (var o in r.Outcomes)
+                    {
+                        <tr>
+                            <td>@Ui.ExamType(o.ExamType)</td><td class="fw-semibold">@o.Code</td><td>@o.Description</td>
+                            <td class="text-center text-@Ui.RateCss(o.SuccessRate) fw-semibold">@Ui.Pct(o.SuccessRate)</td>
+                            <td><span class="badge text-bg-@Ui.RateCss(o.SuccessRate)">@o.Level</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+@if (Model.CanManage)
+{
+    <div class="modal fade" id="weight-modal" tabindex="-1" aria-labelledby="weight-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <form class="modal-content" asp-action="Weights" asp-route-id="@c.Id" method="post" style="border-radius:14px">
+                <div class="modal-body p-4">
+                    <h2 class="h6 fw-bold mb-3" id="weight-title">Sınav Ağırlığı</h2>
+                    <label class="form-label" for="midtermWeight">Vize ağırlığı (%)</label>
+                    <input class="form-control" id="midtermWeight" name="midtermWeight" type="number" min="0" max="100" value="@c.MidtermWeight" required />
+                    <div class="form-text">Final (ya da bütünleme) kalan yüzdedir.</div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button class="btn btn-soft" type="button" data-bs-dismiss="modal">İptal</button>
+                    <button class="btn btn-primary" type="submit">Kaydet</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            const data = @Html.Raw(chart);
+            const colors = { AA: '#16a34a', BA: '#22c55e', BB: '#2f80ed', CB: '#60a5fa', CC: '#93c5fd', DC: '#f59e0b', DD: '#fbbf24', FD: '#f87171', FF: '#e5383b' };
+            const grid = { color: 'rgba(127,127,127,.15)' };
+            const letterChart = new Chart(document.getElementById('letterChart'), {
+                type: 'bar',
+                data: { labels: data.letters, datasets: [{ data: data.letterCounts, backgroundColor: data.letters.map(l => colors[l] || '#9ca3af'), borderRadius: 4 }] },
+                options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid }, x: { grid: { display: false } } },
+                    onClick: (_, items) => {
+                        const letter = items.length ? data.letters[items[0].index] : null;
+                        document.querySelectorAll('[data-term-row]').forEach(r => r.classList.toggle('d-none', !!letter && r.dataset.letter !== letter));
+                        document.getElementById('letter-filter-label').textContent = letter ? `· yalnızca ${letter} (tümü için boş alana tıklayın)` : '';
+                    } }
+            });
+            new Chart(document.getElementById('weightedChart'), {
+                type: 'bar',
+                data: { labels: data.bins, datasets: [{ data: data.binCounts, backgroundColor: '#2f80ed', borderRadius: 4 }] },
+                options: { maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 }, grid }, x: { grid: { display: false } } } }
+            });
+        })();
+    </script>
+}
