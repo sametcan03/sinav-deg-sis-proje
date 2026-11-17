@@ -38,7 +38,8 @@ public class ExamsController(
     IExcelExporter excel,
     ExcelForms forms,
     ScoreGridService grid,
-    AnswerKeyParseService parser) : Controller
+    AnswerKeyParseService parser,
+    Sds.Application.Improvements.ImprovementService improvements) : Controller
 {
     private const string ImportResultKey = "optical-import";
 
@@ -387,7 +388,32 @@ public class ExamsController(
     // ---------- Rapor ----------
 
     public async Task<IActionResult> Report(Guid id, CancellationToken ct) =>
-        View(new ReportPageViewModel(await exams.GetAsync(id, ct), await reports.BuildAsync(id, ct), ai.IsConfigured));
+        View(new ReportPageViewModel(await exams.GetAsync(id, ct), await reports.BuildAsync(id, ct), ai.IsConfigured,
+            await improvements.ListAsync(id, ct)));
+
+    /// <summary>İyileştirme önerisine karar (6.1).</summary>
+    [HttpPost]
+    public async Task<IActionResult> Improvement(Guid id, Guid actionId, string decision, string? text, string? note, CancellationToken ct)
+    {
+        await improvements.DecideAsync(id, actionId, new Sds.Application.Improvements.ImprovementDecisionRequest
+            { Decision = decision, Text = text, Note = note }, ct);
+        TempData.Flash(FlashKind.Success, decision switch { "Accept" => "Öneri kabul edildi.", "Edit" => "Öneri düzenlenerek kabul edildi.", _ => "Öneri reddedildi." });
+        return Redirect(Url.Action(nameof(Report), new { id }) + "#improvements");
+    }
+
+    /// <summary>Öğretim elemanının kendi değerlendirmesi (6.1).</summary>
+    [HttpPost]
+    public async Task<IActionResult> OwnEvaluation(Guid id, string text, string? rationale, int? outcomeNumber, string? questions, CancellationToken ct)
+    {
+        await improvements.AddOwnAsync(id, new Sds.Application.Improvements.OwnEvaluationRequest
+        {
+            Text = text ?? "", Rationale = rationale, OutcomeNumber = outcomeNumber,
+            QuestionNumbers = (questions ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(x => int.TryParse(x, out var n) ? n : throw new BadRequestException($"Geçersiz soru numarası: {x}")).ToList()
+        }, ct);
+        TempData.Flash(FlashKind.Success, "Değerlendirmeniz kaydedildi.");
+        return Redirect(Url.Action(nameof(Report), new { id }) + "#improvements");
+    }
 
     [HttpPost]
     public async Task<IActionResult> Analysis(Guid id, CancellationToken ct)

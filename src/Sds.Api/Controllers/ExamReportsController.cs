@@ -8,7 +8,8 @@ namespace Sds.Api.Controllers;
 [ApiController]
 [Route("api/exams/{examId:guid}/report")]
 public class ExamReportsController(
-    ReportService reports, IReportPdfRenderer pdf, IExcelExporter excel, IConfiguration config) : ControllerBase
+    ReportService reports, IReportPdfRenderer pdf, IExcelExporter excel, IConfiguration config,
+    Sds.Application.Improvements.ImprovementService improvements) : ControllerBase
 {
     private const string ExcelType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
@@ -20,6 +21,23 @@ public class ExamReportsController(
     [HttpGet("students")]
     public async Task<ActionResult<StudentAnalysisDto>> Students(Guid examId, bool anonymize, CancellationToken ct) =>
         await reports.BuildStudentAnalysisAsync(examId, anonymize, ct);
+
+    /// <summary>İyileştirme önerileri ve öğretim elemanının değerlendirmeleri (6.1); her öneri doğrulama sonucuyla.</summary>
+    [HttpGet("improvements")]
+    public async Task<ActionResult<List<Sds.Application.Improvements.ImprovementDto>>> Improvements(Guid examId, CancellationToken ct) =>
+        await improvements.ListAsync(examId, ct);
+
+    /// <summary>Öneriye karar: Accept, Edit (yeni metinle) ya da Reject.</summary>
+    [HttpPost("improvements/{id:guid}/decision")]
+    public async Task<ActionResult<Sds.Application.Improvements.ImprovementDto>> Decide(Guid examId, Guid id,
+        Sds.Application.Improvements.ImprovementDecisionRequest request, CancellationToken ct) =>
+        await improvements.DecideAsync(examId, id, request, ct);
+
+    /// <summary>Öğretim elemanının kendi değerlendirmesi / önlemi.</summary>
+    [HttpPost("improvements")]
+    public async Task<ActionResult<Sds.Application.Improvements.ImprovementDto>> AddOwn(Guid examId,
+        Sds.Application.Improvements.OwnEvaluationRequest request, CancellationToken ct) =>
+        await improvements.AddOwnAsync(examId, request, ct);
 
     /// <summary>Grafikli PDF rapor.</summary>
     [HttpGet("pdf")]

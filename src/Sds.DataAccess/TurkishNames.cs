@@ -32,6 +32,7 @@ internal static partial class TurkishNames
         ["exam_answers"] = "snv_cevaplar",
         ["score_adjustments"] = "snv_ek_puanlar",
         ["score_changes"] = "snv_puan_degisiklikleri",
+        ["improvement_actions"] = "snv_iyilestirme_onerileri",
         ["version_snapshots"] = "surum_kayitlari",
         ["exam_analyses"] = "snv_analizler",
         ["question_outcomes"] = "snv_soru_ciktilari",
@@ -134,6 +135,15 @@ internal static partial class TurkishNames
         {
             ["exam_result_id"] = "sonuc_id", ["exam_question_id"] = "soru_id",
             ["given_option"] = "verilen_cevap", ["score"] = "puan"
+        },
+        ["improvement_actions"] = new()
+        {
+            ["exam_id"] = "sinav_id", ["course_id"] = "ders_id", ["source"] = "kaynak", ["status"] = "durum", ["text"] = "metin",
+            ["original_text"] = "ozgun_metin", ["rationale"] = "gerekce", ["outcome_number"] = "cikti_no",
+            ["question_numbers"] = "soru_nolari", ["cited_rate"] = "belirtilen_oran", ["baseline_rate"] = "olculen_oran",
+            ["consistent"] = "tutarli", ["verification_note"] = "dogrulama_notu", ["decision_note"] = "karar_notu",
+            ["decided_by_user_id"] = "karar_veren_kullanici_id", ["decided_at"] = "karar_zamani", ["ai_model"] = "yz_modeli",
+            ["created_by_user_id"] = "olusturan_kullanici_id"
         },
         ["score_changes"] = new()
         {

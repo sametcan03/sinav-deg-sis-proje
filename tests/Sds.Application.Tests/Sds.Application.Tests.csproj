@@ -22,6 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Sds.Application\Sds.Application.csproj" />
     <ProjectReference Include="..\..\src\Sds.DataAccess\Sds.DataAccess.csproj" />
+    <ProjectReference Include="..\..\src\Sds.Infrastructure\Sds.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

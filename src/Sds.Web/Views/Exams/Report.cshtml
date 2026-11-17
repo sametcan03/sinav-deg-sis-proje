@@ -83,6 +83,68 @@
         </div>
     </div>
 
+    @if (Model.Improvements is { } imps)
+    {
+        var canDecide = e.CanManage && e.Status != nameof(ExamStatus.Archived);
+        <div class="card mb-3" id="improvements">
+            <div class="card-header">İyileştirme önerileri ve değerlendirme</div>
+            <div class="list-group list-group-flush">
+                @foreach (var a in imps)
+                {
+                    var (badge, css) = a.Status switch
+                    {
+                        "Accepted" => ("Kabul edildi", "success"), "Edited" => ("Düzenlenerek kabul", "success"),
+                        "Rejected" => ("Reddedildi", "secondary"), "Own" => ("Öğretim elemanı değerlendirmesi", "primary"),
+                        _ => ("Karar bekliyor", "warning")
+                    };
+                    <div class="list-group-item" data-improvement="@a.Status">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <span class="badge text-bg-@css">@badge</span>
+                            @if (a.Source == "Ai")
+                            {
+                                <span class="badge @(a.Consistent ? "text-bg-light" : "text-bg-danger")">@(a.Consistent ? "Sayılarla tutarlı" : "Sayılarla tutarsız")</span>
+                            }
+                            <strong class="flex-grow-1">@a.Text</strong>
+                        </div>
+                        <div class="small text-body-secondary mt-1">
+                            Dayanak: @(a.OutcomeCode ?? "—")@(a.QuestionNumbers.Count > 0 ? $" · sorular {string.Join(", ", a.QuestionNumbers)}" : "")
+                            @(a.CitedRate is { } cr ? $" · belirtilen %{Ui.N(cr)}" : "")@(a.BaselineRate is { } br ? $" · ölçülen %{Ui.N(br)}" : "")
+                            @(a.Rationale is { Length: > 0 } why ? $" · {why}" : "")
+                        </div>
+                        @if (a.VerificationNote is not null) { <div class="small text-danger">@a.VerificationNote</div> }
+                        @if (a.OriginalText is not null) { <div class="small text-body-secondary">Yapay zekânın önerisi: @a.OriginalText</div> }
+                        @if (a.DecidedBy is not null) { <div class="small text-body-secondary">@a.DecidedBy · @Ui.DateTime(a.DecidedAt)@(a.DecisionNote is { } dn ? $" · {dn}" : "")</div> }
+                        @if (canDecide && a.Status == "Proposed")
+                        {
+                            <form asp-action="Improvement" asp-route-id="@e.Id" method="post" class="d-flex flex-wrap gap-2 mt-2 no-print">
+                                <input type="hidden" name="actionId" value="@a.Id" />
+                                <input class="form-control form-control-sm" style="max-width:420px" name="text" placeholder="Düzenlenmiş öneri (Düzenle için)" aria-label="Düzenlenmiş öneri" />
+                                <input class="form-control form-control-sm" style="max-width:240px" name="note" placeholder="Not (isteğe bağlı)" aria-label="Karar notu" />
+                                <button class="btn btn-sm btn-outline-success" name="decision" value="Accept" disabled="@(!a.Consistent)">Kabul</button>
+                                <button class="btn btn-sm btn-outline-primary" name="decision" value="Edit">Düzenle</button>
+                                <button class="btn btn-sm btn-outline-secondary" name="decision" value="Reject">Reddet</button>
+                            </form>
+                        }
+                    </div>
+                }
+                @if (imps.Count == 0)
+                {
+                    <div class="list-group-item small text-body-secondary">Henüz öneri yok. Yapay zekâ yorumu oluşturunca gerekçeli öneriler burada karar bekler; kendi değerlendirmenizi de yazabilirsiniz.</div>
+                }
+            </div>
+            @if (canDecide)
+            {
+                <form asp-action="OwnEvaluation" asp-route-id="@e.Id" method="post" class="card-footer row g-2 no-print" id="own-evaluation">
+                    <div class="col-md-5"><input class="form-control form-control-sm" name="text" required minlength="5" placeholder="Kendi değerlendirmeniz / önleminiz" aria-label="Kendi değerlendirmeniz" /></div>
+                    <div class="col-md-3"><input class="form-control form-control-sm" name="rationale" placeholder="Gerekçe" aria-label="Gerekçe" /></div>
+                    <div class="col-md-1"><input class="form-control form-control-sm" name="outcomeNumber" type="number" min="1" placeholder="ÖÇ" aria-label="Çıktı numarası" /></div>
+                    <div class="col-md-2"><input class="form-control form-control-sm" name="questions" placeholder="Sorular: 3,5" aria-label="Sorular" /></div>
+                    <div class="col-md-1"><button class="btn btn-sm btn-primary w-100" type="submit">Ekle</button></div>
+                </form>
+            }
+        </div>
+    }
+
     <div class="row g-3 mb-3">
         <div class="col-xl-6">
             <div class="card h-100">

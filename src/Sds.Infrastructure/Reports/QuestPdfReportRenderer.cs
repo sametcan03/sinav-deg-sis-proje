@@ -39,9 +39,15 @@ internal sealed class QuestPdfReportRenderer : IReportPdfRenderer
             {
                 col.Spacing(12);
                 Summary(col.Item(), report.Summary);
+                if (report.Reliability is { } rel)
+                    col.Item().Text($"Güvenirlik ({rel.Method}): " + (rel.Coefficient is { } c ? $"{N(c)} — {rel.Interpretation}" : rel.Interpretation)
+                        + $" ({rel.ItemCount} soru, {rel.StudentCount} öğrenci)").FontSize(9);
                 if (report.AiAnalysis is { } ai)
                     Analysis(col.Item(), ai);
                 Outcomes(col.Item(), report.Outcomes);
+                if (report.OutcomeTotals is { MappedPoints: > 0 } totals)
+                    col.Item().Text($"Çıktılara dağıtılan puan {N(totals.AttributedPoints)} / eşleştirilen puan {N(totals.MappedPoints)} " +
+                        $"(her soru bir kez sayılır) • Genel çıktı başarısı " + (totals.OverallSuccess is { } os ? $"%{N(os)}" : "—")).FontSize(9);
                 if (report.Topics.Count > 0)
                     Topics(col.Item(), report.Topics);
                 Questions(col.Item(), report.Questions);

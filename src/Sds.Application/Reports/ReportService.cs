@@ -336,7 +336,7 @@ public class ReportService(
     /// <summary>Rapor istatistiklerinden yapay zeka yorumu üretir ve saklar.</summary>
     public async Task<ExamReportDto> GenerateAnalysisAsync(Guid examId, CancellationToken ct)
     {
-        await access.GetManageableAsync(examId, ct);
+        var managed = await access.GetManageableAsync(examId, ct);
         if (!ai.IsConfigured)
             throw new ServiceUnavailableException("Yapay zeka yapılandırılmamış.");
         var report = await BuildAsync(examId, ct);
@@ -365,13 +365,17 @@ public class ReportService(
             throw new ServiceUnavailableException("Yapay zeka yanıtı beklenen biçimde değil; tekrar deneyin.");
         }
 
+        var model = $"{ai.ProviderName}:{response.Model}".Truncate(100);
+        var userId = currentUser.UserId ?? throw new UnauthorizedException();
         db.ExamAnalyses.Add(new ExamAnalysis
         {
             ExamId = examId,
             Content = JsonSerializer.Serialize(content, Json),
-            AiModel = $"{ai.ProviderName}:{response.Model}".Truncate(100),
-            CreatedByUserId = currentUser.UserId ?? throw new UnauthorizedException()
+            AiModel = model,
+            CreatedByUserId = userId
         });
+        // 6.1: yapılandırılmış öneriler sayısal analizle doğrulanıp karar bekleyen öneri olarak kaydedilir.
+        await Improvements.ImprovementService.ReplaceAiSuggestionsAsync(db, managed, report, content.Suggestions ?? [], model, userId, ct);
         await db.SaveChangesAsync(ct);
         return report with { AiAnalysis = await LatestAnalysisAsync(examId, ct) };
     }
@@ -452,7 +456,8 @@ public class ReportService(
 
     // ---------- Yapay zeka isteği ----------
 
-    private record AnalysisContent(string Summary, List<AnalysisFinding> Findings, List<string> Recommendations);
+    private record AnalysisContent(string Summary, List<AnalysisFinding> Findings, List<string> Recommendations,
+        List<Improvements.AiSuggestion>? Suggestions = null);
 
     private record AnalysisFinding(string Title, string Detail, List<string> OutcomeCodes, List<int> QuestionNumbers);
 
@@ -485,13 +490,17 @@ public class ReportService(
           olabilir. outcomeCodes ve questionNumbers alanlarına bulgunun dayandığı kodları ve soruları yaz.
         - recommendations: öğretim üyesi için 3-5 somut öneri (hangi konu tekrar edilmeli, hangi soru
           gözden geçirilmeli vb.).
+        - suggestions: recommendations'daki her öneri için gerekçeli kayıt: action (öneri metni), rationale (hangi
+          sayıya dayandığı), outcomeCode (ilgili çıktı kodu, yoksa boş), questionNumbers (ilgili sorular), citedRate
+          (dayandığın oran: outcomeCode verdiysen o çıktının successRate değeri, yoksa ilk sorunun correctRate değeri;
+          istatistiklerdeki değeri aynen yaz).
         """;
 
     private static readonly string AnalysisSchema = JsonSerializer.Serialize(new
     {
         type = "object",
         additionalProperties = false,
-        required = new[] { "summary", "findings", "recommendations" },
+        required = new[] { "summary", "findings", "recommendations", "suggestions" },
         properties = new
         {
             summary = new { type = "string" },
@@ -512,7 +521,25 @@ public class ReportService(
                     }
                 }
             },
-            recommendations = new { type = "array", items = new { type = "string" } }
+            recommendations = new { type = "array", items = new { type = "string" } },
+            suggestions = new
+            {
+                type = "array",
+                items = new
+                {
+                    type = "object",
+                    additionalProperties = false,
+                    required = new[] { "action", "rationale", "outcomeCode", "questionNumbers", "citedRate" },
+                    properties = new
+                    {
+                        action = new { type = "string" },
+                        rationale = new { type = "string" },
+                        outcomeCode = new { type = "string" },
+                        questionNumbers = new { type = "array", items = new { type = "integer" } },
+                        citedRate = new { type = "number" }
+                    }
+                }
+            }
         }
     });
 }
