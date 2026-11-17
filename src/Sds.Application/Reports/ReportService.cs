@@ -14,17 +14,16 @@ namespace Sds.Application.Reports;
 /// Sınav analiz raporu: genel istatistikler, soru, kazanım ve konu bazında başarı; isteğe bağlı yapay zeka yorumu.
 /// </summary>
 public class ReportService(
-    IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading, IAiClient ai, GradingPolicy policy)
+    IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading, IAiClient ai, GradingRulesService rules)
 {
     private const decimal PassRatio = 0.5m;
-    private const decimal WeakLevel = 50m;
-    private const decimal GoodLevel = 70m;
     private const decimal GroupRatio = 0.27m;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<ExamReportDto> BuildAsync(Guid examId, CancellationToken ct)
     {
         var exam = await access.GetVisibleAsync(examId, ct);
+        var policy = await rules.ForCourseAsync(exam.CourseId, ct); // dersin döneminin not kuralları sürümü
         var course = await db.Courses.AsNoTracking().Where(c => c.Id == exam.CourseId)
             .Select(c => new { c.Code, c.Name, AcademicYear = c.AcademicTerm.Year, Department = c.Department.Name, Faculty = c.Department.Faculty.Name })
             .FirstAsync(ct);
@@ -113,7 +112,7 @@ public class ReportService(
                 linked.Select(q => q.Number).ToList(),
                 success,
                 Pct(perStudent.Count(s => s < PassRatio), perStudent.Count),
-                success < WeakLevel ? "Yetersiz" : success < GoodLevel ? "Gelişmeli" : "Yeterli",
+                policy.OutcomeLevel(success),
                 linked.Select(q => statByNumber[q.Number])
                     .OrderByDescending(s => s.WrongRate + s.BlankRate).ThenBy(s => s.Number)
                     .Take(3)
@@ -187,6 +186,7 @@ public class ReportService(
     public async Task<ExamScoreSheetDto> BuildScoreSheetAsync(Guid examId, CancellationToken ct)
     {
         var exam = await access.GetVisibleAsync(examId, ct);
+        var policy = await rules.ForCourseAsync(exam.CourseId, ct);
         var questions = await db.ExamQuestions.AsNoTracking()
             .Where(q => q.ExamId == examId).OrderBy(q => q.Number).ToListAsync(ct);
         var canceled = GradingService.CanceledQuestions((await grading.LoadKeysAsync(exam, ct)).Values);

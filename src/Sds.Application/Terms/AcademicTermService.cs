@@ -12,7 +12,7 @@ namespace Sds.Application.Terms;
 /// Durum akışı: Açık ⇄ Kapalı → Arşiv. Arşiv geri alınmaz. Kapalı ve arşivdeki dönemin dersleri ve sınavları
 /// değiştirilemez (bkz. <see cref="Courses.CourseScope.EnsureTermOpenAsync"/>).
 /// </summary>
-public class AcademicTermService(IAppDbContext db, OrgScope org)
+public class AcademicTermService(IAppDbContext db, OrgScope org, Grading.GradingRulesService rules)
 {
     /// <summary>İsteği yapanın fakültesinin dönemleri.</summary>
     public async Task<List<AcademicTermDto>> ListAsync(CancellationToken ct)
@@ -47,7 +47,9 @@ public class AcademicTermService(IAppDbContext db, OrgScope org)
         if (await db.AcademicTerms.AnyAsync(t => t.FacultyId == facultyId && t.Year == year && t.Season == request.Season, ct))
             throw new ConflictException("Bu akademik yıl ve dönem fakültede zaten açılmış.");
 
-        var term = new AcademicTerm { FacultyId = facultyId, Year = year, Season = request.Season };
+        // Yeni dönem fakültenin en son not kuralları sürümüyle açılır.
+        var latestRules = await rules.LatestForFacultyAsync(facultyId, ct);
+        var term = new AcademicTerm { FacultyId = facultyId, Year = year, Season = request.Season, GradingRuleSetId = latestRules.Id };
         db.AcademicTerms.Add(term);
         await db.SaveChangesAsync(ct);
         return await GetAsync(term.Id, ct);

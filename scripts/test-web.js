@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Web arayüzü uçtan uca testi (gerçek tarayıcı ile), yönergedeki rollerle:
-//   Dekanlık Yönetimi → bölüm, dönem, bölüm başkanı, optik şablon
+//   Dekanlık Yönetimi → bölüm, dönem, not kuralları, bölüm başkanı, optik şablon
 //   Bölüm Başkanlığı  → öğretim elemanı hesabı, ders, atama
 //   Öğretim Elemanı   → yardımcı atama/kaldırma, öğrenme çıktıları, vize sihirbazı (ornek-veri/ dosyalarıyla), rapor, dönem analizi
 //   Şifremi unuttum   → bölüm başkanı talebi onaylar
@@ -112,6 +112,17 @@ const ok = (cond, label, detail = '') => {
       ok((await flash()).includes('açıldı'), 'Açık dönem yoktu, dönem açıldı');
     } else ok(true, 'Fakültede açık dönem var');
     await snap('donemler');
+
+    // Not kuralları: sayfa ve doğrulama (yayımlama yapılmaz; açık dönemlerin kuralı değişmesin)
+    await go('/GradingRules');
+    ok((await main()).includes('Sürüm 1') || (await main()).includes('Sürüm '), 'Not kuralları sürümleri listelenir');
+    ok((await page.locator('#bands tbody tr').count()) >= 9, 'Harf aralıkları formda');
+    await page.fill('#OutcomeWeakThreshold', '80');
+    await page.fill('#OutcomeGoodThreshold', '70');
+    await page.fill('#Note', 'Web testi (hatalı eşik)');
+    await submit(page.locator('form[action$="/GradingRules/Publish"]'));
+    ok((await page.textContent('body')).includes('eşiğinden küçük olmalı'), 'Hatalı eşik reddedilir, sürüm yayımlanmaz');
+    await snap('not-kurallari');
 
     const headEmail = `webbb.${suf}@test.local`;
     const headTemp = await createUser(headEmail, 'Web Bölüm Başkanı', department, ['Instructor', 'DepartmentHead']);
@@ -264,7 +275,7 @@ const ok = (cond, label, detail = '') => {
     ok(pdf.ok() && (await pdf.body()).subarray(0, 4).toString() === '%PDF', 'PDF rapor indirildi');
 
     await go(courseUrl.replace('/Details/', '/Term/'));
-    ok((await main()).includes('Vize %40'), 'Dönem analizi açıldı');
+    ok(/Vize %\d+/.test(await main()), 'Dönem analizi açıldı (ağırlık dönemin not kurallarından)');
     const termExcel = await page.request.get(BASE + courseUrl.replace('/Details/', '/TermExcel/'));
     ok(termExcel.ok(), 'Dönem analizi Excel indirildi');
 

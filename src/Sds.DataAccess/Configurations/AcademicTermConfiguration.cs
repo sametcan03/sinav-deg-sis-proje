@@ -18,6 +18,11 @@ public class AcademicTermConfiguration : IEntityTypeConfiguration<AcademicTerm>
 
         builder.HasIndex(t => new { t.FacultyId, t.Year, t.Season }).IsUnique();
 
+        builder.HasOne(t => t.GradingRuleSet)
+            .WithMany()
+            .HasForeignKey(t => t.GradingRuleSetId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasOne(t => t.Faculty)
             .WithMany()
             .HasForeignKey(t => t.FacultyId)

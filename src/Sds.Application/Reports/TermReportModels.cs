@@ -11,7 +11,8 @@ public record TermReportDto(
     List<LetterCountDto> LetterDistribution,
     List<HistogramBinDto> WeightedDistribution,
     List<TermOutcomeDto> Outcomes,
-    List<string> Warnings);
+    List<string> Warnings,
+    int RulesVersion = 0);
 
 public record TermCourseDto(
     Guid Id, string Code, string Name, string AcademicYear, string Term, string DepartmentName, string FacultyName,

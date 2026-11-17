@@ -101,7 +101,7 @@
                         <div class="text-muted-app">Ort. @Ui.N(e.Mean) · Min @Ui.N(e.Min) · Maks @Ui.N(e.Max) · Med. @Ui.N(e.Median) · Std. @Ui.N(e.StdDev) · Geçme %@Ui.N(e.PassRate)</div>
                     </div>
                 }
-                <div class="form-text mt-2">Final ya da bütünleme puanı @Ui.N(s.MinFinalScore)'nin altında olan öğrenci, ağırlıklı notundan bağımsız olarak FF alır.</div>
+                <div class="form-text mt-2">Final ya da bütünleme puanı @Ui.N(s.MinFinalScore)'nin altında olan öğrenci, ağırlıklı notundan bağımsız olarak FF alır.@if (Model.Report.RulesVersion > 0) { <span> Dönemin not kuralları: sürüm @Model.Report.RulesVersion.</span> }</div>
             </div>
         </div>
     </div>

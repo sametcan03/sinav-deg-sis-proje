@@ -10,11 +10,15 @@ namespace Sds.Application.Tests;
 public class AcademicTermTests
 {
     private readonly TestOrg _org = new();
-    private AcademicTermService Terms => new(_org.Db, _org.Org);
+    private AcademicTermService Terms => new(_org.Db, _org.Org, _org.Rules);
 
     private AcademicTerm Term(TermStatus status, Faculty? faculty = null, Term season = Core.Enums.Term.Spring)
     {
-        var term = new AcademicTerm { FacultyId = (faculty ?? _org.Tech).Id, Year = "2026-2027", Season = season, Status = status };
+        var term = new AcademicTerm
+        {
+            FacultyId = (faculty ?? _org.Tech).Id, Year = "2026-2027", Season = season, Status = status,
+            GradingRuleSetId = (faculty ?? _org.Tech) == _org.Eng ? _org.EngRules.Id : _org.TechRules.Id
+        };
         _org.Db.AcademicTerms.Add(term);
         _org.Db.SaveChanges();
         return term;

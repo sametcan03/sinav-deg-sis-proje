@@ -24,7 +24,8 @@ public record CourseFormViewModel(
     public string Name => Posted?.Name ?? Course?.Name ?? "";
     public Guid? AcademicTermId => Posted?.AcademicTermId ?? Course?.AcademicTermId ?? Terms.FirstOrDefault()?.Id;
     public Guid? DepartmentId => Posted?.DepartmentId ?? Course?.DepartmentId;
-    public int MidtermWeight => Posted?.MidtermWeight ?? Course?.MidtermWeight ?? 40;
+    /// <summary>Yeni derste boş: dönemin not kurallarındaki varsayılan kullanılır.</summary>
+    public int? MidtermWeight => Posted?.MidtermWeight ?? Course?.MidtermWeight;
 }
 
 public record OutcomeEditViewModel(Guid CourseId, string CourseTitle, LearningOutcomeDto Outcome);

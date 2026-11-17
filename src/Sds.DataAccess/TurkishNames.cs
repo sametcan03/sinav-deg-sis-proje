@@ -20,6 +20,7 @@ internal static partial class TurkishNames
         ["users"] = "kullanicilar",
         ["password_reset_requests"] = "kul_sifre_talepleri",
         ["academic_terms"] = "akademik_donemler",
+        ["grading_rule_sets"] = "not_kurallari",
         ["courses"] = "dersler",
         ["course_instructors"] = "drs_ogretim_uyeleri",
         ["learning_outcomes"] = "drs_ogrenme_ciktilari",
@@ -76,9 +77,18 @@ internal static partial class TurkishNames
             ["code"] = "kod", ["name"] = "ad", ["academic_term_id"] = "akademik_donem_id",
             ["department_id"] = "bolum_id", ["midterm_weight"] = "vize_agirligi"
         },
+        ["grading_rule_sets"] = new()
+        {
+            ["faculty_id"] = "fakulte_id", ["version"] = "surum", ["effective_from_term_id"] = "yururluk_donem_id",
+            ["note"] = "gerekce", ["created_by_user_id"] = "olusturan_kullanici_id", ["letter_grades"] = "harf_araliklari",
+            ["passing_letter"] = "gecer_harf", ["passing_score"] = "sinav_gecme_puani", ["min_final_score"] = "final_alt_siniri",
+            ["default_midterm_weight"] = "varsayilan_vize_agirligi", ["outcome_weak_threshold"] = "oc_yetersiz_esigi",
+            ["outcome_good_threshold"] = "oc_yeterli_esigi"
+        },
         ["academic_terms"] = new()
         {
             ["faculty_id"] = "fakulte_id", ["year"] = "akademik_yil", ["season"] = "donem", ["status"] = "durum",
+            ["grading_rule_set_id"] = "not_kurali_id",
             ["closed_at"] = "kapanma_zamani", ["archived_at"] = "arsivlenme_zamani"
         },
         ["course_instructors"] = new() { ["course_id"] = "ders_id", ["user_id"] = "kullanici_id", ["role"] = "gorev" },

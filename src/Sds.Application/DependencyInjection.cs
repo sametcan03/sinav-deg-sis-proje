@@ -30,6 +30,7 @@ public static class DependencyInjection
         services.AddScoped<ExamAccess>();
         services.AddScoped<ExamService>();
         services.AddScoped<GradingService>();
+        services.AddScoped<GradingRulesService>();
         services.AddScoped<AnswerKeyService>();
         services.AddScoped<OpticalImportService>();
         services.AddScoped<ResultService>();

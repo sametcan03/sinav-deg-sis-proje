@@ -6,7 +6,7 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Courses;
 
-public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseScope scope, OrgScope org)
+public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseScope scope, OrgScope org, Grading.GradingRulesService rules)
 {
     // ---------- Okuma (kapsama tabi) ----------
 
@@ -42,7 +42,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             Code = code,
             Name = request.Name.Trim(),
             AcademicTermId = request.AcademicTermId,
-            MidtermWeight = request.MidtermWeight,
+            MidtermWeight = request.MidtermWeight ?? await DefaultMidtermWeightAsync(request.AcademicTermId, ct),
             DepartmentId = department.Id
         };
         db.Courses.Add(course);
@@ -66,7 +66,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         course.Code = code;
         course.Name = request.Name.Trim();
         course.AcademicTermId = request.AcademicTermId;
-        course.MidtermWeight = request.MidtermWeight;
+        course.MidtermWeight = request.MidtermWeight ?? course.MidtermWeight;
         course.DepartmentId = department.Id;
         await db.SaveChangesAsync(ct);
         return await LoadAsync(course.Id, ct);
@@ -196,6 +196,13 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
     }
 
     // ---------- Yardımcılar ----------
+
+    /// <summary>Dönemin not kuralları sürümündeki varsayılan vize ağırlığı.</summary>
+    private async Task<int> DefaultMidtermWeightAsync(Guid termId, CancellationToken ct)
+    {
+        var set = await db.AcademicTerms.AsNoTracking().Where(t => t.Id == termId).Select(t => t.GradingRuleSet).FirstOrDefaultAsync(ct);
+        return set?.DefaultMidtermWeight ?? 40;
+    }
 
     /// <summary>Görünmüyorsa 404, dönem açık değilse 409, bölüm başkanı değilse 403. Dönen ders izlenir.</summary>
     private async Task<Course> LoadVisibleForAdministrationAsync(Guid id, CancellationToken ct)
