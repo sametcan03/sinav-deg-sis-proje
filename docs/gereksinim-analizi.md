@@ -1,0 +1,171 @@
+# Gereksinim Analizi ve Yapılacaklar
+
+Kaynak: **"Sınav Başarısı Analiz ve Değerlendirme Sistemi — Yazılım Geliştirme ve Sistem Gereksinimleri Yönergesi"**
+(özgün belge: `docs/gereksinim-yonergesi.docx`). Bu belge, yönergeyi 17 Kasım 2026 itibarıyla koddaki durumla
+karşılaştırır ve işleri **yapılacak sırayla** listeler. İşler bu sırayla, birer birer yapılır; her iş bitince
+burada işaretlenir.
+
+Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
+
+---
+
+## 1. Karşılaştırma
+
+### Roller ve yönetim (yönerge §2, Aşama 1–2)
+| Gereksinim | Durum | Not |
+| --- | --- | --- |
+| Ders/bölüm bazında erişim kontrolü | ✓ | `CourseService.VisibleCoursesAsync`, test betikleri |
+| Dekanlık: akademik yıl ve güz/bahar dönemi açar, kapatır, arşivler | ✗ | Dönem, `Course` üzerinde düz metin (`AcademicYear`, `Term`) |
+| Dekanlık: harf notu aralıkları ve varsayılan sınav ağırlıkları | ✗ | `GradingPolicy` varsayılanları + ayar dosyası; ekran yok |
+| Dekanlık: optik form şablonu | ✓ | Optik şablonlar + satır önizlemesi |
+| Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ◐ | Denetim kayıtları var; bölüm/fakülte raporu yok |
+| Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama, hesap/şifre sıfırlama | ✗ | Şu an yalnız Admin; Bölüm Başkanı salt okunur |
+| Bölüm Başkanlığı: değerlendirmelerin tamamlanmasını izleme | ✗ | |
+| Yardımcı öğretim elemanı (öğretim elemanı atar/kaldırır; başkasını atayamaz, ayar değiştiremez) | ✗ | `CourseInstructor` üzerinde görev bilgisi yok |
+| Bologna'dan ders ve öğrenme çıktısı aktarma; eski/yeni karşılaştırma ve onay | ◐ | Dosyadan çıktı aktarma var; Bologna, fark ekranı, yarıyıl/kredi/AKTS yok |
+| Merkezi kural değişikliklerinin yürürlük tarihi ve dönemle sürümlenmesi | ✗ | |
+
+### Sınav süreci (§3, Aşama 3–4)
+| Gereksinim | Durum | Not |
+| --- | --- | --- |
+| Optik (.txt) ve öğrenci listesi (.xlsx) yükleme | ✓ | |
+| Eşleştirme: numara + kitapçık, boş/çift işaret, şüpheli eşleşme onaysız birleşmez | ✓ | Öneri + elle eşleştirme |
+| Yeni optik şablonun kod değişikliği olmadan tanımlanması | ✓ | |
+| İptal soru, çoklu doğru şık, farklı kitapçık, proje ve bonus puan | ✓ | |
+| Not değişikliğinde eski/yeni değer, kullanıcı, tarih, gerekçe | ✓ | `score_adjustments` + denetim kaydı |
+| Sınav türü: **karma** | ✗ | Yalnız çoktan seçmeli ve açık uçlu |
+| Bileşenler: proje, ödev, uygulama, kısa sınav | ✗ | Yalnız vize/final/bütünleme |
+| Dersin değerlendirme planı (ağırlıklar, bütünlemenin finalin yerine geçmesi) | ◐ | Yalnız `Course.MidtermWeight` |
+| Soru dosyası (PDF/Word) yükleme | ✓ | Soru metinleri okunuyor |
+| Yapay zekânın soru dosyasından cevap anahtarı ayrıştırması (numara, metin, şık, cevap, puan) + onay; okunamayan kısmı uydurmaması | ✗ | |
+| Açık uçlu: öğrenciye soru soru puan girişi | ◐ | Excel ile yükleme var; ekrandan giriş yok |
+
+### Yapay zekâ (§4)
+| Gereksinim | Durum | Not |
+| --- | --- | --- |
+| Soru–çıktı eşleştirme önerisi; kabul/düzenle/sil | ✓ | |
+| Birincil/ikincil ilişki, kısa gerekçe | ◐ | Gerekçe var; birincil/ikincil yok |
+| Çok çıktılı soruda puan dağılımı, çift sayım olmaması | ✗ | |
+| Gerekçeli iyileştirme önerileri; öğretim elemanının kabul/düzenleme/kendi değerlendirmesi | ◐ | Öneri üretiliyor; kabul/düzenleme kaydı yok |
+| Model ve sürümünün kaydı | ✓ | `AiModel` |
+| Yapay zekâya kimliksizleştirilmiş veri gönderilmesi | ◐ | Kişisel alan gönderilmiyor; bunu güvenceye alan test yok |
+
+### Analizler ve raporlar (§5)
+| Gereksinim | Durum | Not |
+| --- | --- | --- |
+| Sınıf geneli: ortalama, medyan, std, min/maks, katılım, geçme oranı, harf dağılımı | ✓ | |
+| Soru bazlı: doğru/yanlış/boş oranı, güçlük, ayırt edicilik | ✓ | |
+| Soru bazlı: şık tercihlerinin tam dağılımı | ◐ | Yalnız en çok seçilen yanlış şık |
+| Soru bazlı: açık uçlu puan dağılımı | ✗ | |
+| Öğrenme çıktısı: soru sayısı, puan, başarı, "Ölçülmedi" | ✓ | |
+| Öğrenme çıktısı: ayarlanabilir başarı eşikleri, hesabın gösterilmesi | ◐ | Eşikler (50/70) kodda |
+| Öğrenci bazlı: cevaplar, puanlar, çıktı başarısı | ◐ | Çıktı başarısı öğrenci bazında yok |
+| Yüksek/orta/düşük başarıdan örnek kâğıtlar; toplu raporda kimlik gizleme | ✗ | |
+| Dönem sonu birleşik sonuç (tek final, proje ağırlıklı dersler dâhil) | ◐ | Vize/final/bütünleme ile |
+| Önceki dönemlerle karşılaştırma, değişen çıktıların belirtilmesi | ✗ | |
+| PDF ve Excel | ✓ | |
+| Word | ✗ | |
+| Bölüm ve fakülte raporları | ✗ | |
+| Rapor üst bilgisi: yıl, dönem, bölüm, ders, öğretim elemanı, sınav türü, tarih | ✓ | `FormHeader` |
+| Raporla ekranın aynı değerleri vermesi | ◐ | Aynı servis kullanılıyor; test yok |
+| MÜDEK: kararlaştırılan önlemler ve sonraki dönem etkileri | ✗ | |
+| Soru bankası ve tekrar kullanılan sorunun geçmiş başarısı | ✗ | |
+
+### Güvenlik ve veri bütünlüğü (§6)
+| Gereksinim | Durum | Not |
+| --- | --- | --- |
+| Şifreler hash'li; tahmin edilebilir varsayılan şifre yok | ✓ | |
+| Kritik işlem ve not değişikliklerinin denetim kaydı | ✓ | Yardımcı ataması yok (rol yok) |
+| Çıktılar, cevap anahtarı, optik şablon ve not kurallarının sürümlenmesi; arşivdeki dönemin etkilenmemesi | ✗ | En büyük yapısal eksik |
+| Yedekleme, veri kurtarma, işlem geri alma | ✗ | |
+| KVKK ve kurum bilgi güvenliği | ◐ | Yayın (Render, Neon, MonsterASP) yurt dışı bulutta: gerçek veri kullanılmadan önce BİDB onayı gerekir |
+| Çok fakülteli kullanıma uygunluk | ✓ | |
+
+### Kabul kriterleri (§8)
+| # | Kriter | Durum |
+| --- | --- | --- |
+| 1 | Öğretim elemanı başka derse, bölüm başkanı başka bölüme erişemez | ✓ (betik) |
+| 2 | Yardımcı öğretim elemanı atanır ve yetkisi kaldırılır | ✗ |
+| 3 | Bologna değişiklikleri eski kayıtları bozmaz | ✗ |
+| 4 | Kitapçıklar doğru puanlanır; boş, çift, hatalı numaralı kayıtlar yönetilir | ✓ (`GradingServiceTests`) |
+| 5 | Yapay zekânın yanlış ayrıştırdığı cevap anahtarı düzeltilebilir | ✗ |
+| 6 | Bir soru birden fazla çıktıyla ilişkilendirilebilir | ✓ (puan dağılımı yok) |
+| 7 | Not düzeltmeleri istatistiğe yansır; arşivdeki dönem yeni ayarlardan etkilenmez | ◐ |
+| 8 | Yapay zekâ önerileri sayısal analizlerle tutarlı | ◐ |
+| 9 | İndirilen raporlar ekranla aynı | ◐ |
+
+Birim testleri `tests/Sds.Application.Tests` altında (1.1); her push'ta GitHub Actions'ta çalışır ve yayın testler
+geçmeden yapılmaz. Kabul kriterleri testle kanıtlanmalı.
+
+---
+
+## 2. Yapılacaklar (sırayla)
+
+Her iş: önce veri modeli + servis + **test**, sonra ekran. Bir iş bitmeden sonrakine geçilmez.
+Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapılıp bitince birleştirilir.
+
+### Aşama 1 — Temel yapı (kritik)
+- [x] **1.1 Test altyapısı ve mevcut kuralların testleri.** Puanlama (yukarı yuvarlama, iptal soru, çoklu doğru,
+      kitapçık), harf notu, dönem notu, eşleştirme kuralları. Sonraki her değişiklik bu testlerle korunur.
+      *Yapıldı:* `tests/Sds.Application.Tests` (xUnit + EF Core InMemory), 64 test: harf notu ve yuvarlama, dönem notu
+      (`TermGrade`, `TermReportService`'ten ayrıldı), soru puanları ve iptal, kitapçık sırası, optik satır ayrıştırma,
+      öğrenci eşleştirme, `GradingService` uçtan uca puanlama ve ek puan. CI: `.github/workflows/test.yml`.
+- [ ] **1.2 Akademik dönem.** `AcademicTerm` (yıl, güz/bahar/yaz, durum: açık/kapalı/arşiv). Dersler döneme bağlanır;
+      Dekanlık dönemi açar, kapatır, arşivler. Kapalı ve arşivdeki dönemde veri değişmez.
+- [ ] **1.3 Rol düzeni.** Dekanlık Yönetimi, Bölüm Başkanlığı (kendi bölümünde ders tanımlama, öğretim elemanı atama,
+      hesap ve şifre sıfırlama), Öğretim Elemanı. Mevcut Admin, Rektör ve Dekan rollerinin bu düzene nasıl
+      karşılık geleceği karara bağlanır (açık soru 2).
+- [ ] **1.4 Yardımcı öğretim elemanı.** Ders atamasında görev: Sorumlu / Yardımcı. Sorumlu, yardımcı atar ve kaldırır;
+      yardımcı aynı sınav işlemlerini yapar ama atama ve ayar değiştiremez. Denetim kaydına yazılır. (Kabul 2)
+- [ ] **1.5 Sürümlenen not kuralları ve Dekanlık ayar ekranı.** Harf aralıkları, geçme notu, final/bütünleme alt sınırı,
+      varsayılan ağırlıklar, çıktı başarı eşikleri; yürürlük dönemiyle sürümlenir. Sınav kesinleşince kullanılan
+      kural sürümü sınava bağlanır; arşivdeki dönem yeni kurallardan etkilenmez. (Kabul 7)
+
+### Aşama 2 — Bologna ve dersler (kritik)
+- [ ] **2.1 Ders bilgileri.** Yarıyıl, kredi, AKTS alanları.
+- [ ] **2.2 Bologna'dan aktarım.** Ders ve öğrenme çıktılarının aktarılması (kaynak: açık soru 1), eski/yeni karşılaştırma
+      ekranı, onayla uygulama.
+- [ ] **2.3 Öğrenme çıktısı sürümleri.** Değişen çıktı yeni sürüm olur; eski sınavlar eski sürüme bağlı kalır. (Kabul 3)
+
+### Aşama 3 — Sınav ve puanlama (kritik)
+- [ ] **3.1 Sınav bileşenleri.** Ara sınav, final, bütünleme, proje, ödev, uygulama, kısa sınav.
+- [ ] **3.2 Dersin değerlendirme planı.** Bileşen ağırlıkları; bütünlemenin finalin yerine geçmesi; tek finalli ve proje
+      ağırlıklı dersler. Dönem notu bu plana göre hesaplanır.
+- [ ] **3.3 Karma sınav türü.** Aynı sınavda çoktan seçmeli ve açık uçlu sorular.
+- [ ] **3.4 Açık uçlu puanların ekrandan girilmesi.** Öğrenci × soru tablosu; sonradan değişiklikte gerekçe.
+- [ ] **3.5 Cevap anahtarı ve optik şablon sürümleri.** Değişiklikler sürüm olarak saklanır.
+
+### Aşama 4 — Yapay zekâ ile ayrıştırma ve eşleştirme (kritik)
+- [ ] **4.1 Soru dosyasından cevap anahtarı ayrıştırma.** Numara, metin, şıklar, cevap, puan. Okunamayan kısım boş
+      bırakılıp bildirilir. Anahtar öğretim elemanı onaylamadan kesinleşmez; yanlış ayrıştırma düzeltilebilir. (Kabul 5)
+- [ ] **4.2 Birincil/ikincil çıktı ilişkisi ve puan dağılımı.** Çok çıktılı soruda puan paylaşımı açıkça tanımlanır, genel
+      başarıda çift sayım olmaz. (Kabul 6)
+- [ ] **4.3 Kimliksizleştirme güvencesi.** Yapay zekâya giden verinin kişisel alan içermediğini doğrulayan test.
+
+### Aşama 5 — Analizler (kritik)
+- [ ] **5.1 Soru analizi eksikleri.** Şık tercihlerinin tam dağılımı, açık uçlu puan dağılımı, KR-20 güvenirlik.
+- [ ] **5.2 Öğrenme çıktısı ayrıntısı.** Ayarlanabilir eşikler, başarının hangi sorulardan nasıl hesaplandığının gösterimi,
+      öğrenci bazında çıktı başarısı.
+- [ ] **5.3 Örnek kâğıtlar ve kimlik gizleme.** Yüksek/orta/düşük başarıdan örnekler; toplu raporlarda öğrenci kimliği gizli.
+- [ ] **5.4 Önceki dönemlerle karşılaştırma.** Değişen çıktı tanımları belirtilerek.
+
+### Aşama 6 — Değerlendirme ve iyileştirme raporları (kritik)
+- [ ] **6.1 İyileştirme önerisi akışı.** Her öneri ilgili soru, oran ve çıktıyla gerekçeli; öğretim elemanı kabul eder,
+      düzenler ya da kendi değerlendirmesini yazar. (Kabul 8)
+- [ ] **6.2 Rapor–ekran tutarlılığı testleri.** (Kabul 9)
+
+### Aşama 7 — Karşılaştırma, arşiv, entegrasyon, ek raporlar (yüksek)
+- [ ] **7.1 Word raporları.**
+- [ ] **7.2 Bölüm ve fakülte raporları**, değerlendirmelerin tamamlanma takibi.
+- [ ] **7.3 MÜDEK önlem kaydı** ve sonraki dönemdeki etkisi.
+- [ ] **7.4 Soru bankası** ve tekrar kullanılan soruların geçmiş başarısı.
+- [ ] **7.5 Yedekleme, veri kurtarma, işlem geri alma.**
+- [ ] **7.6 Yayın ve KVKK.** Ayrı ve kısıtlı veritabanı kullanıcısı, kurum içi barındırma ya da BİDB onayı.
+
+---
+
+## 3. Açık sorular
+1. **Bologna:** Veri nasıl alınacak? (API, Excel ya da sayfa çıktısı.) Bilinmiyorsa önce dosyadan aktarım yapılır.
+2. **Roller:** Yönergede Rektör ve teknik "Admin" yok. Admin → "Dekanlık Yönetimi" mi olsun, ayrıca teknik yönetici
+   kalsın mı? Rektör rolü kalsın mı?
+3. **Yayın:** Render / Neon / MonsterASP yalnız sentetik veriyle mi kullanılacak?

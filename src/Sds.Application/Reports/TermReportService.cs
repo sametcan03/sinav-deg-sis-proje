@@ -64,23 +64,7 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingPolic
                 var mid = midterms.GetValueOrDefault(s.StudentId);
                 var fin = finals.GetValueOrDefault(s.StudentId);
                 var mak = makeups.GetValueOrDefault(s.StudentId);
-                var (used, final) = mak is not null ? ("Makeup", mak) : fin is not null ? ("Final", fin) : ((string?)null, (decimal?)null);
-                var weighted = decimal.Round(((mid ?? 0) * midWeight + (final ?? 0) * (100 - midWeight)) / 100, 2);
-
-                string letter;
-                string? note = null;
-                if (final is null)
-                {
-                    letter = policy.Bands[^1].Letter;
-                    note = "Final ya da bütünleme sınavına girmedi.";
-                }
-                else if (final < policy.MinFinalScore)
-                {
-                    letter = policy.Bands[^1].Letter;
-                    note = $"Final/bütünleme puanı {policy.MinFinalScore:0.##} altında.";
-                }
-                else
-                    letter = policy.Letter(weighted);
+                var (used, _, weighted, letter, note) = TermGrade.Compute(mid, fin, mak, midWeight, policy);
 
                 return new TermStudentDto(s.StudentId, s.StudentNo, s.FullName,
                     mid, mid is { } m ? policy.Letter(m) : null,
