@@ -19,6 +19,7 @@ internal static partial class TurkishNames
         ["departments"] = "bolumler",
         ["users"] = "kullanicilar",
         ["password_reset_requests"] = "kul_sifre_talepleri",
+        ["academic_terms"] = "akademik_donemler",
         ["courses"] = "dersler",
         ["course_instructors"] = "drs_ogretim_uyeleri",
         ["learning_outcomes"] = "drs_ogrenme_ciktilari",
@@ -72,8 +73,13 @@ internal static partial class TurkishNames
         },
         ["courses"] = new()
         {
-            ["code"] = "kod", ["name"] = "ad", ["academic_year"] = "akademik_yil", ["term"] = "donem",
+            ["code"] = "kod", ["name"] = "ad", ["academic_term_id"] = "akademik_donem_id",
             ["department_id"] = "bolum_id", ["midterm_weight"] = "vize_agirligi"
+        },
+        ["academic_terms"] = new()
+        {
+            ["year"] = "akademik_yil", ["season"] = "donem", ["status"] = "durum",
+            ["closed_at"] = "kapanma_zamani", ["archived_at"] = "arsivlenme_zamani"
         },
         ["course_instructors"] = new() { ["course_id"] = "ders_id", ["user_id"] = "kullanici_id" },
         ["learning_outcomes"] = new()

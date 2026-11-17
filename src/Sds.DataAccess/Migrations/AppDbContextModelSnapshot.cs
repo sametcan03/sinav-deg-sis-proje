@@ -22,6 +22,56 @@ namespace Sds.DataAccess.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Sds.Core.Entities.AcademicTerm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("arsivlenme_zamani");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kapanma_zamani");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("olusturma_zamani");
+
+                    b.Property<string>("Season")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("donem");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("durum");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("guncelleme_zamani");
+
+                    b.Property<string>("Year")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("character varying(9)")
+                        .HasColumnName("akademik_yil");
+
+                    b.HasKey("Id")
+                        .HasName("pk_akademik_donemler");
+
+                    b.HasIndex("Year", "Season")
+                        .IsUnique()
+                        .HasDatabaseName("ix_akademik_donemler_akademik_yil_donem");
+
+                    b.ToTable("akademik_donemler", (string)null);
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.AnswerKey", b =>
                 {
                     b.Property<Guid>("Id")
@@ -182,11 +232,9 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<string>("AcademicYear")
-                        .IsRequired()
-                        .HasMaxLength(9)
-                        .HasColumnType("character varying(9)")
-                        .HasColumnName("akademik_yil");
+                    b.Property<Guid>("AcademicTermId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("akademik_donem_id");
 
                     b.Property<string>("Code")
                         .IsRequired()
@@ -224,12 +272,6 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("character varying(200)")
                         .HasColumnName("ad");
 
-                    b.Property<string>("Term")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("donem");
-
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("guncelleme_zamani");
@@ -237,15 +279,18 @@ namespace Sds.DataAccess.Migrations
                     b.HasKey("Id")
                         .HasName("pk_dersler");
 
+                    b.HasIndex("AcademicTermId")
+                        .HasDatabaseName("ix_dersler_akademik_donem_id");
+
                     b.HasIndex("DeletedByUserId")
                         .HasDatabaseName("ix_dersler_silen_kullanici_id");
 
                     b.HasIndex("DepartmentId")
                         .HasDatabaseName("ix_dersler_bolum_id");
 
-                    b.HasIndex("Code", "AcademicYear", "Term")
+                    b.HasIndex("Code", "AcademicTermId")
                         .IsUnique()
-                        .HasDatabaseName("ix_dersler_kod_akademik_yil_donem");
+                        .HasDatabaseName("ix_dersler_kod_akademik_donem_id");
 
                     b.ToTable("dersler", null, t =>
                         {
@@ -1283,6 +1328,13 @@ namespace Sds.DataAccess.Migrations
 
             modelBuilder.Entity("Sds.Core.Entities.Course", b =>
                 {
+                    b.HasOne("Sds.Core.Entities.AcademicTerm", "AcademicTerm")
+                        .WithMany("Courses")
+                        .HasForeignKey("AcademicTermId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dersler_akademik_donemler_akademik_donem_id");
+
                     b.HasOne("Sds.Core.Entities.User", null)
                         .WithMany()
                         .HasForeignKey("DeletedByUserId")
@@ -1295,6 +1347,8 @@ namespace Sds.DataAccess.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_dersler_bolumler_bolum_id");
+
+                    b.Navigation("AcademicTerm");
 
                     b.Navigation("Department");
                 });
@@ -1618,6 +1672,11 @@ namespace Sds.DataAccess.Migrations
                         .HasConstraintName("fk_kullanicilar_bolumler_bolum_id");
 
                     b.Navigation("Department");
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.AcademicTerm", b =>
+                {
+                    b.Navigation("Courses");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.AnswerKey", b =>

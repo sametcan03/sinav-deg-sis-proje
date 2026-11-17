@@ -14,10 +14,13 @@ public class CourseConfiguration : IEntityTypeConfiguration<Course>
 
         builder.Property(c => c.Code).IsRequired().HasMaxLength(20);
         builder.Property(c => c.Name).IsRequired().HasMaxLength(200);
-        builder.Property(c => c.AcademicYear).IsRequired().HasMaxLength(9);
-        builder.Property(c => c.Term).HasConversion<string>().HasMaxLength(20);
 
-        builder.HasIndex(c => new { c.Code, c.AcademicYear, c.Term }).IsUnique();
+        builder.HasIndex(c => new { c.Code, c.AcademicTermId }).IsUnique();
+
+        builder.HasOne(c => c.AcademicTerm)
+            .WithMany(t => t.Courses)
+            .HasForeignKey(c => c.AcademicTermId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(c => c.Department)
             .WithMany()

@@ -26,7 +26,7 @@ public class ReportService(
     {
         var exam = await access.GetVisibleAsync(examId, ct);
         var course = await db.Courses.AsNoTracking().Where(c => c.Id == exam.CourseId)
-            .Select(c => new { c.Code, c.Name, c.AcademicYear, Department = c.Department.Name, Faculty = c.Department.Faculty.Name })
+            .Select(c => new { c.Code, c.Name, AcademicYear = c.AcademicTerm.Year, Department = c.Department.Name, Faculty = c.Department.Faculty.Name })
             .FirstAsync(ct);
         var isOpen = exam.Format == ExamFormat.OpenEnded;
 

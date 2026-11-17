@@ -13,7 +13,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
     public async Task<List<CourseDto>> ListAsync(CancellationToken ct)
     {
         var visible = await scope.VisibleCoursesAsync(ct);
-        return await ToDtosAsync(visible.OrderBy(c => c.AcademicYear).ThenBy(c => c.Code), ct);
+        return await ToDtosAsync(visible
+            .OrderByDescending(c => c.AcademicTerm.Year).ThenByDescending(c => c.AcademicTerm.Season).ThenBy(c => c.Code), ct);
     }
 
     public async Task<CourseDto> GetAsync(Guid id, CancellationToken ct)
@@ -34,15 +35,14 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             ?? throw new BadRequestException("Bölüm bulunamadı.");
 
         var code = request.Code.Trim().ToUpperInvariant();
-        var year = request.AcademicYear.Trim();
-        await EnsureUniqueAsync(code, year, request.Term, null, ct);
+        await EnsureOpenTermAsync(request.AcademicTermId, ct);
+        await EnsureUniqueAsync(code, request.AcademicTermId, null, ct);
 
         var course = new Course
         {
             Code = code,
             Name = request.Name.Trim(),
-            AcademicYear = year,
-            Term = request.Term,
+            AcademicTermId = request.AcademicTermId,
             MidtermWeight = request.MidtermWeight,
             DepartmentId = department.Id
         };
@@ -57,17 +57,18 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
 
         var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException("Ders bulunamadı.");
+        await scope.EnsureTermOpenAsync(id, ct);
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == request.DepartmentId, ct)
             ?? throw new BadRequestException("Bölüm bulunamadı.");
 
         var code = request.Code.Trim().ToUpperInvariant();
-        var year = request.AcademicYear.Trim();
-        await EnsureUniqueAsync(code, year, request.Term, id, ct);
+        if (request.AcademicTermId != course.AcademicTermId)
+            await EnsureOpenTermAsync(request.AcademicTermId, ct);
+        await EnsureUniqueAsync(code, request.AcademicTermId, id, ct);
 
         course.Code = code;
         course.Name = request.Name.Trim();
-        course.AcademicYear = year;
-        course.Term = request.Term;
+        course.AcademicTermId = request.AcademicTermId;
         course.MidtermWeight = request.MidtermWeight;
         course.DepartmentId = department.Id;
         await db.SaveChangesAsync(ct);
@@ -80,6 +81,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         var visible = await scope.VisibleCoursesAsync(ct);
         if (!await visible.AnyAsync(c => c.Id == id, ct))
             throw new NotFoundException("Ders bulunamadı.");
+        await scope.EnsureTermOpenAsync(id, ct);
         if (!await scope.CanManageAsync(id, ct))
             throw new ForbiddenException("Ağırlığı yalnızca derse atanmış öğretim üyesi değiştirebilir.");
 
@@ -96,6 +98,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
 
         var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == id, ct)
             ?? throw new NotFoundException("Ders bulunamadı.");
+        await scope.EnsureTermOpenAsync(id, ct);
 
         course.IsDeleted = true;
         course.DeletedAt = DateTime.UtcNow;
@@ -109,6 +112,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
 
         if (!await db.Courses.AnyAsync(c => c.Id == courseId, ct))
             throw new NotFoundException("Ders bulunamadı.");
+        await scope.EnsureTermOpenAsync(courseId, ct);
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
             ?? throw new BadRequestException("Kullanıcı bulunamadı.");
@@ -126,6 +130,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
     public async Task<CourseDto> RemoveInstructorAsync(Guid courseId, Guid userId, CancellationToken ct)
     {
         currentUser.EnsureAdmin();
+        await scope.EnsureTermOpenAsync(courseId, ct);
 
         var link = await db.CourseInstructors
             .FirstOrDefaultAsync(ci => ci.CourseId == courseId && ci.UserId == userId, ct)
@@ -146,7 +151,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         var courses = await query
             .Select(c => new
             {
-                c.Id, c.Code, c.Name, c.AcademicYear, c.Term, c.DepartmentId, c.MidtermWeight,
+                c.Id, c.Code, c.Name, c.AcademicTermId, c.AcademicTerm.Year, c.AcademicTerm.Season, TermStatus = c.AcademicTerm.Status,
+                c.DepartmentId, c.MidtermWeight,
                 DepartmentName = c.Department.Name,
                 FacultyName = c.Department.Faculty.Name
             })
@@ -160,21 +166,29 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             .ToListAsync(ct);
 
         return courses.Select(c => new CourseDto(
-            c.Id, c.Code, c.Name, c.AcademicYear, c.Term.ToString(),
+            c.Id, c.Code, c.Name, c.Year, c.Season.ToString(),
             c.DepartmentId, c.DepartmentName, c.FacultyName,
             instructors.Where(i => i.CourseId == c.Id)
                 .OrderBy(i => i.FullName)
                 .Select(i => new CourseInstructorDto(i.UserId, i.FullName))
                 .ToList(),
-            c.MidtermWeight)).ToList();
+            c.MidtermWeight, c.AcademicTermId, c.TermStatus.ToString())).ToList();
     }
 
-    private async Task EnsureUniqueAsync(string code, string year, Term term, Guid? excludeId, CancellationToken ct)
+    private async Task EnsureUniqueAsync(string code, Guid termId, Guid? excludeId, CancellationToken ct)
     {
         // Silinmiş (soft delete) dersler de benzersizlik indeksine dahildir.
         var exists = await db.Courses.IgnoreQueryFilters().AnyAsync(
-            c => c.Code == code && c.AcademicYear == year && c.Term == term && c.Id != excludeId, ct);
+            c => c.Code == code && c.AcademicTermId == termId && c.Id != excludeId, ct);
         if (exists)
-            throw new ConflictException("Bu kod, yıl ve dönemde bir ders zaten var (silinmiş olabilir).");
+            throw new ConflictException("Bu kod ve dönemde bir ders zaten var (silinmiş olabilir).");
+    }
+
+    private async Task EnsureOpenTermAsync(Guid termId, CancellationToken ct)
+    {
+        var status = await db.AcademicTerms.Where(t => t.Id == termId).Select(t => (TermStatus?)t.Status).FirstOrDefaultAsync(ct)
+            ?? throw new BadRequestException("Dönem bulunamadı.", nameof(CourseRequest.AcademicTermId));
+        if (status != TermStatus.Open)
+            throw new BadRequestException("Ders yalnızca açık döneme eklenebilir.", nameof(CourseRequest.AcademicTermId));
     }
 }

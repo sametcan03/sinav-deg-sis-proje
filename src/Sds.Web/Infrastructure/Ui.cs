@@ -28,6 +28,21 @@ public static class Ui
         _ => term
     };
 
+    public static string TermStatus(string status) => status switch
+    {
+        nameof(Core.Enums.TermStatus.Open) => "Açık",
+        nameof(Core.Enums.TermStatus.Closed) => "Kapalı",
+        nameof(Core.Enums.TermStatus.Archived) => "Arşiv",
+        _ => status
+    };
+
+    public static string TermStatusBadge(string status) => status switch
+    {
+        nameof(Core.Enums.TermStatus.Open) => "text-bg-success",
+        nameof(Core.Enums.TermStatus.Closed) => "text-bg-warning",
+        _ => "text-bg-secondary"
+    };
+
     public static string ExamType(string type) => type switch
     {
         nameof(Core.Enums.ExamType.Midterm) => "Vize",
@@ -103,6 +118,9 @@ public static class Ui
     public static string DateTime(DateTime? value) => value is { } v ? DateTime(v) : "—";
 
     public static bool IsAdmin(this ClaimsPrincipal user) => user.IsInRole(nameof(UserRoles.Admin));
+
+    public static bool CanManageTerms(this ClaimsPrincipal user) =>
+        user.IsInRole(nameof(UserRoles.Admin)) || user.IsInRole(nameof(UserRoles.Dean));
 
     public static bool CanViewAudit(this ClaimsPrincipal user) =>
         user.IsInRole(nameof(UserRoles.Admin)) || user.IsInRole(nameof(UserRoles.Rector)) || user.IsInRole(nameof(UserRoles.Dean));

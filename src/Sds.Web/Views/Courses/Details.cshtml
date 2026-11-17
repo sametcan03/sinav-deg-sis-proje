@@ -14,7 +14,7 @@
     <div class="flex-grow-1">
         <partial name="_PageHeader" model="@(new PageHeader(c.Name, c.Code) { Badge = $"{c.AcademicYear} {Ui.Term(c.Term)}" })" />
     </div>
-    @if (User.IsAdmin())
+    @if (User.IsAdmin() && c.TermStatus == "Open")
     {
         <div class="page-actions">
             <a class="btn btn-soft btn-sm" asp-action="Edit" asp-route-id="@c.Id"><i class="bi bi-pencil me-1"></i>Dersi düzenle</a>
@@ -24,6 +24,16 @@
         </div>
     }
 </div>
+@if (c.TermStatus != "Open")
+{
+    <div class="alert alert-secondary d-flex align-items-center gap-2" role="status">
+        <i class="bi bi-@(c.TermStatus == "Archived" ? "archive" : "lock")"></i>
+        <span>
+            @c.AcademicYear @Ui.Term(c.Term) dönemi <b>@Ui.TermStatus(c.TermStatus).ToLowerInvariant()</b>:
+            kayıtlar ve raporlar görüntülenebilir, değişiklik yapılamaz.
+        </span>
+    </div>
+}
 
 <div class="row g-3 mb-4" id="type-cards">
     @foreach (var (type, icon) in types)
@@ -188,7 +198,7 @@
                     <li class="list-group-item d-flex align-items-center gap-2">
                         <span class="app-avatar" style="width:28px;height:28px;font-size:.7rem">@Ui.Initials(i.FullName)</span>
                         <span class="flex-grow-1">@i.FullName</span>
-                        @if (User.IsAdmin())
+                        @if (User.IsAdmin() && c.TermStatus == "Open")
                         {
                             <form asp-action="RemoveInstructor" asp-route-id="@c.Id" asp-route-userId="@i.UserId" method="post" data-confirm="@i.FullName dersten çıkarılsın mı?">
                                 <button class="btn btn-sm btn-soft text-danger" title="Kaldır"><i class="bi bi-x-lg"></i></button>
@@ -201,7 +211,7 @@
                     <li class="list-group-item text-muted-app small">Atanmış öğretim üyesi yok.</li>
                 }
             </ul>
-            @if (User.IsAdmin())
+            @if (User.IsAdmin() && c.TermStatus == "Open")
             {
                 <div class="card-body border-top">
                     <form asp-action="AddInstructor" asp-route-id="@c.Id" method="post" class="d-flex gap-2">

@@ -21,7 +21,7 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingPolic
         var course = await visible.Where(c => c.Id == courseId)
                 .Select(c => new
                 {
-                    c.Id, c.Code, c.Name, c.AcademicYear, c.Term, c.MidtermWeight,
+                    c.Id, c.Code, c.Name, AcademicYear = c.AcademicTerm.Year, Term = c.AcademicTerm.Season, c.MidtermWeight,
                     Department = c.Department.Name, Faculty = c.Department.Faculty.Name
                 })
                 .FirstOrDefaultAsync(ct)

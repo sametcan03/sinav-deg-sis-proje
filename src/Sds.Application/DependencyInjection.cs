@@ -24,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<PasswordResetRequestService>();
         services.AddScoped<CourseScope>();
         services.AddScoped<CourseService>();
+        services.AddScoped<Terms.AcademicTermService>();
         services.AddScoped<ExamAccess>();
         services.AddScoped<ExamService>();
         services.AddScoped<GradingService>();

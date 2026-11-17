@@ -85,6 +85,10 @@
                                 </ul>
                             </li>
                         }
+                        @if (User.CanManageTerms())
+                        {
+                            <li class="nav-item"><a class="nav-link @Active("Terms")" asp-controller="Terms" asp-action="Index">Dönemler</a></li>
+                        }
                         @if (User.CanViewAudit())
                         {
                             <li class="nav-item"><a class="nav-link @Active("AuditLogs")" asp-controller="AuditLogs" asp-action="Index">Denetim kayıtları</a></li>

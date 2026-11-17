@@ -46,6 +46,7 @@ public class ExamService(
         var visible = await scope.VisibleCoursesAsync(ct);
         if (!await visible.AnyAsync(c => c.Id == request.CourseId, ct))
             throw new BadRequestException("Ders bulunamadı.");
+        await scope.EnsureTermOpenAsync(request.CourseId, ct);
         if (!await scope.CanManageAsync(request.CourseId, ct))
             throw new ForbiddenException("Yalnızca derse atanmış öğretim üyesi sınav oluşturabilir.");
 

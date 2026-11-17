@@ -6,4 +6,6 @@ public static class Policies
     public const string Authenticated = "Authenticated";
     public const string AdminOnly = "AdminOnly";
     public const string CanViewAuditLogs = "CanViewAuditLogs";
+    /// <summary>Akademik dönemleri açma, kapatma, arşivleme: Dekanlık (Admin ve Dekan).</summary>
+    public const string CanManageTerms = "CanManageTerms";
 }
