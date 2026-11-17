@@ -19,7 +19,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Dekanlık: harf notu aralıkları ve varsayılan sınav ağırlıkları | ✗ | `GradingPolicy` varsayılanları + ayar dosyası; ekran yok |
 | Dekanlık: optik form şablonu | ✓ | Optik şablonlar + satır önizlemesi |
 | Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ◐ | Denetim kayıtları var; bölüm/fakülte raporu yok |
-| Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama, hesap/şifre sıfırlama | ✗ | Şu an yalnız Admin; Bölüm Başkanı salt okunur |
+| Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama, hesap/şifre sıfırlama | ✓ | 1.3 |
 | Bölüm Başkanlığı: değerlendirmelerin tamamlanmasını izleme | ✗ | |
 | Yardımcı öğretim elemanı (öğretim elemanı atar/kaldırır; başkasını atayamaz, ayar değiştiremez) | ✗ | `CourseInstructor` üzerinde görev bilgisi yok |
 | Bologna'dan ders ve öğrenme çıktısı aktarma; eski/yeni karşılaştırma ve onay | ◐ | Dosyadan çıktı aktarma var; Bologna, fark ekranı, yarıyıl/kredi/AKTS yok |
@@ -84,7 +84,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 ### Kabul kriterleri (§8)
 | # | Kriter | Durum |
 | --- | --- | --- |
-| 1 | Öğretim elemanı başka derse, bölüm başkanı başka bölüme erişemez | ✓ (betik) |
+| 1 | Öğretim elemanı başka derse, bölüm başkanı başka bölüme erişemez | ✓ (`RoleTests`, betik) |
 | 2 | Yardımcı öğretim elemanı atanır ve yetkisi kaldırılır | ✗ |
 | 3 | Bologna değişiklikleri eski kayıtları bozmaz | ✗ |
 | 4 | Kitapçıklar doğru puanlanır; boş, çift, hatalı numaralı kayıtlar yönetilir | ✓ (`GradingServiceTests`) |
@@ -119,9 +119,16 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       dönemin dersi kimse için "yönetilebilir" sayılmaz, ders yalnızca açık döneme eklenir. Okuma ve raporlar serbest.
       Web: "Dönemler" sayfası, ders formunda dönem seçimi, kapalı/arşiv dersinde uyarı. API: `/api/terms`.
       Testler: `AcademicTermTests` (25), `scripts/test-terms.sh`.
-- [ ] **1.3 Rol düzeni.** Dekanlık Yönetimi, Bölüm Başkanlığı (kendi bölümünde ders tanımlama, öğretim elemanı atama,
+- [x] **1.3 Rol düzeni.** Dekanlık Yönetimi, Bölüm Başkanlığı (kendi bölümünde ders tanımlama, öğretim elemanı atama,
       hesap ve şifre sıfırlama), Öğretim Elemanı. Mevcut Admin, Rektör ve Dekan rollerinin bu düzene nasıl
       karşılık geleceği karara bağlanır (açık soru 2).
+      *Yapıldı (karar: yönergeye birebir):* Admin ve Rektör kalktı; bu hesaplar Dekanlık Yönetimi oldu (giriş kaybı
+      yok). Her kullanıcı bir bölüme bağlı; Dekanlık kapsamı bölümünün fakültesi. Dönemler fakülteye bağlandı
+      (çok fakülteli kullanım). Yetkiler: Dekanlık → dönem, bölüm, bölüm başkanı, hesaplar, optik şablon, denetim,
+      sınav kilidi açma/arşiv; Bölüm Başkanlığı → ders tanımı, öğretim elemanı ataması (fakülteden), bölümündeki
+      öğretim elemanı hesapları; Öğretim Elemanı → atandığı dersin içeriği. Dekanlık ders içeriğini değiştirmez.
+      Yönergede fakülte tanımlayan rol olmadığından fakülteler kurulumda oluşur. Kapsam tek yerde: `OrgScope`,
+      `CourseScope`. Migration `RolDuzeni` (geri alma denendi). Testler: `RoleTests` (kabul 1), betikler uyarlandı.
 - [ ] **1.4 Yardımcı öğretim elemanı.** Ders atamasında görev: Sorumlu / Yardımcı. Sorumlu, yardımcı atar ve kaldırır;
       yardımcı aynı sınav işlemlerini yapar ama atama ve ayar değiştiremez. Denetim kaydına yazılır. (Kabul 2)
 - [ ] **1.5 Sürümlenen not kuralları ve Dekanlık ayar ekranı.** Harf aralıkları, geçme notu, final/bütünleme alt sınırı,
@@ -173,6 +180,5 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 
 ## 3. Açık sorular
 1. **Bologna:** Veri nasıl alınacak? (API, Excel ya da sayfa çıktısı.) Bilinmiyorsa önce dosyadan aktarım yapılır.
-2. **Roller:** Yönergede Rektör ve teknik "Admin" yok. Admin → "Dekanlık Yönetimi" mi olsun, ayrıca teknik yönetici
-   kalsın mı? Rektör rolü kalsın mı?
+2. ~~**Roller**~~ — Karar: yönergeye birebir; Admin ve Rektör yok (1.3).
 3. **Yayın:** Render / Neon / MonsterASP yalnız sentetik veriyle mi kullanılacak?

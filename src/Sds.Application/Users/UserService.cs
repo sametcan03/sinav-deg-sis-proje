@@ -6,15 +6,20 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Users;
 
-public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser currentUser)
+/// <summary>
+/// Kullanıcı hesapları (kurumsal kimlik servisi yokken sistemin kendi arayüzünden; yönerge §2).
+/// Dekanlık Yönetimi kendi fakültesindeki hesapları her rolle yönetir ve bölüm başkanı atar.
+/// Bölüm Başkanlığı kendi bölümünde yalnızca öğretim elemanı hesaplarını açar, düzenler ve şifrelerini sıfırlar.
+/// Her kullanıcı bir bölüme bağlıdır.
+/// </summary>
+public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser currentUser, OrgScope org)
 {
-    private const UserRoles DepartmentRoles = UserRoles.Instructor | UserRoles.DepartmentHead | UserRoles.Dean;
+    /// <summary>Bölüm Başkanlığının verebileceği ve yönetebileceği roller.</summary>
+    private const UserRoles HeadGrantable = UserRoles.Instructor;
 
     public async Task<List<UserDto>> ListAsync(string? search, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
-        var query = db.Users.AsNoTracking();
+        var query = await ManageableUsersAsync(ct);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.Trim().ToLower();
@@ -37,33 +42,30 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
 
     public async Task<UserDto> GetAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
-        var user = await db.Users.AsNoTracking().Include(u => u.Department)
-            .FirstOrDefaultAsync(u => u.Id == id, ct)
+        var query = await ManageableUsersAsync(ct);
+        var user = await query.Include(u => u.Department).FirstOrDefaultAsync(u => u.Id == id, ct)
             ?? throw new NotFoundException("Kullanıcı bulunamadı.");
         return Map(user, user.Department?.Name);
     }
 
     public async Task<CreateUserResult> CreateAsync(CreateUserRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
+        var roles = RoleParser.Parse(request.Roles);
+        var department = await ResolveDepartmentAsync(request.DepartmentId, ct);
+        await EnsureCanAssignAsync(department, roles, ct);
 
         var email = request.Email.Trim().ToLowerInvariant();
         if (await db.Users.AnyAsync(u => u.Email == email, ct))
             throw new ConflictException("Bu e-posta ile kayıtlı bir kullanıcı var.");
 
-        var roles = RoleParser.Parse(request.Roles);
-        var department = await ResolveDepartmentAsync(roles, request.DepartmentId, ct);
         var temporaryPassword = TemporaryPassword.Generate();
-
         var user = new User
         {
             Email = email,
             FullName = request.FullName.Trim(),
             StaffNumber = request.StaffNumber?.Trim() ?? string.Empty,
             Roles = roles,
-            DepartmentId = department?.Id,
+            DepartmentId = department.Id,
             PasswordHash = hasher.Hash(temporaryPassword),
             IsActive = true,
             MustChangePassword = true
@@ -71,29 +73,28 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
 
-        return new CreateUserResult(Map(user, department?.Name), temporaryPassword);
+        return new CreateUserResult(Map(user, department.Name), temporaryPassword);
     }
 
     public async Task<UserDto> UpdateAsync(Guid id, UpdateUserRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
-            ?? throw new NotFoundException("Kullanıcı bulunamadı.");
+        var user = await LoadManageableAsync(id, ct);
 
         var roles = RoleParser.Parse(request.Roles);
-        var department = await ResolveDepartmentAsync(roles, request.DepartmentId, ct);
+        var department = await ResolveDepartmentAsync(request.DepartmentId, ct);
+        await EnsureCanAssignAsync(department, roles, ct);
 
-        var losesAdmin = user.Roles.HasFlag(UserRoles.Admin) && (!roles.HasFlag(UserRoles.Admin) || !request.IsActive);
-        if (losesAdmin)
+        var losesDean = user.Roles.HasFlag(UserRoles.Dean) && (!roles.HasFlag(UserRoles.Dean) || !request.IsActive);
+        if (losesDean)
         {
             if (user.Id == currentUser.UserId)
-                throw new BadRequestException("Kendi Admin yetkinizi kaldıramaz ya da hesabınızı pasife alamazsınız.");
+                throw new BadRequestException("Kendi Dekanlık yetkinizi kaldıramaz ya da hesabınızı pasife alamazsınız.");
 
-            var otherActiveAdmin = await db.Users.AnyAsync(
-                u => u.Id != user.Id && u.IsActive && (u.Roles & UserRoles.Admin) != 0, ct);
-            if (!otherActiveAdmin)
-                throw new BadRequestException("Sistemde en az bir aktif Admin kalmalı.");
+            var facultyId = await org.FacultyOfDepartmentAsync(user.DepartmentId!.Value, ct);
+            var otherDean = await db.Users.AnyAsync(u => u.Id != user.Id && u.IsActive
+                && (u.Roles & UserRoles.Dean) != 0 && u.Department!.FacultyId == facultyId, ct);
+            if (!otherDean)
+                throw new BadRequestException("Fakültede en az bir aktif Dekanlık Yönetimi hesabı kalmalı.");
         }
 
         if (!string.IsNullOrWhiteSpace(request.Email))
@@ -107,19 +108,16 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
         user.FullName = request.FullName.Trim();
         user.StaffNumber = request.StaffNumber?.Trim() ?? string.Empty;
         user.Roles = roles;
-        user.DepartmentId = department?.Id;
+        user.DepartmentId = department.Id;
         user.IsActive = request.IsActive;
         await db.SaveChangesAsync(ct);
 
-        return Map(user, department?.Name);
+        return Map(user, department.Name);
     }
 
     public async Task<ResetPasswordResult> ResetPasswordAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id, ct)
-            ?? throw new NotFoundException("Kullanıcı bulunamadı.");
+        var user = await LoadManageableAsync(id, ct);
 
         var temporaryPassword = TemporaryPassword.Generate();
         user.PasswordHash = hasher.Hash(temporaryPassword);
@@ -142,17 +140,70 @@ public class UserService(IAppDbContext db, IPasswordHasher hasher, ICurrentUser 
         return new ResetPasswordResult(temporaryPassword);
     }
 
-    private async Task<Department?> ResolveDepartmentAsync(UserRoles roles, Guid? departmentId, CancellationToken ct)
+    /// <summary>Hesap formunda seçilebilecek bölümler: Dekanlık fakültesindekileri, Bölüm Başkanlığı kendi bölümünü.</summary>
+    public async Task<List<Organization.DepartmentDto>> AssignableDepartmentsAsync(CancellationToken ct)
+    {
+        var me = await org.MeAsync(ct);
+        var deanFaculty = org.IsDean ? me.FacultyId : null;
+        var headDepartment = org.IsDepartmentHead ? me.DepartmentId : null;
+        return await db.Departments.AsNoTracking()
+            .Where(d => (deanFaculty != null && d.FacultyId == deanFaculty) || (headDepartment != null && d.Id == headDepartment))
+            .OrderBy(d => d.Name)
+            .Select(d => new Organization.DepartmentDto(d.Id, d.FacultyId, d.Faculty.Name, d.Name))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>Verilebilecek roller: Dekanlık hepsini, Bölüm Başkanlığı yalnızca öğretim elemanını.</summary>
+    public UserRoles[] AssignableRoles() => org.IsDean
+        ? [UserRoles.Instructor, UserRoles.DepartmentHead, UserRoles.Dean]
+        : org.IsDepartmentHead ? [UserRoles.Instructor] : [];
+
+    /// <summary>
+    /// İsteği yapanın yönetebildiği hesaplar: Dekanlık fakültesindeki herkesi, Bölüm Başkanlığı bölümündeki
+    /// yalnızca öğretim elemanı hesaplarını (başka yetkisi olmayanları). İkisi birden varsa birleşim.
+    /// </summary>
+    public async Task<IQueryable<User>> ManageableUsersAsync(CancellationToken ct)
+    {
+        var me = await org.MeAsync(ct);
+        var deanFaculty = org.IsDean ? me.FacultyId : null;
+        var headDepartment = org.IsDepartmentHead ? me.DepartmentId : null;
+        if (deanFaculty is null && headDepartment is null)
+            throw new ForbiddenException("Hesapları Dekanlık Yönetimi ve Bölüm Başkanlığı yönetir.");
+
+        return db.Users.AsNoTracking().Where(u =>
+            (deanFaculty != null && u.Department != null && u.Department.FacultyId == deanFaculty)
+            || (headDepartment != null && u.DepartmentId == headDepartment && (u.Roles & ~HeadGrantable) == 0));
+    }
+
+    /// <summary>Kapsam dışındaki hesap 404 (varlığı sızdırılmaz). Dönen kullanıcı izlenir.</summary>
+    private async Task<User> LoadManageableAsync(Guid id, CancellationToken ct)
+    {
+        var manageable = await ManageableUsersAsync(ct);
+        if (!await manageable.AnyAsync(u => u.Id == id, ct))
+            throw new NotFoundException("Kullanıcı bulunamadı.");
+        return await db.Users.FirstAsync(u => u.Id == id, ct);
+    }
+
+    /// <summary>Hesabın bölümü ve rolleri isteği yapanın yetkisinde mi.</summary>
+    private async Task EnsureCanAssignAsync(Department department, UserRoles roles, CancellationToken ct)
+    {
+        if (await org.IsDeanOfAsync(department.FacultyId, ct))
+            return;
+        if (await org.IsHeadOfAsync(department.Id, ct))
+        {
+            if ((roles & ~HeadGrantable) != 0)
+                throw new ForbiddenException("Bölüm Başkanlığı yalnızca öğretim elemanı hesabı açabilir; bölüm başkanını Dekanlık atar.");
+            return;
+        }
+        throw new ForbiddenException("Bu bölümde hesap yönetme yetkiniz yok.");
+    }
+
+    private async Task<Department> ResolveDepartmentAsync(Guid? departmentId, CancellationToken ct)
     {
         if (departmentId is null)
-        {
-            if ((roles & DepartmentRoles) != 0)
-                throw new BadRequestException("Bu rol için bölüm seçilmeli.");
-            return null;
-        }
-
+            throw new BadRequestException("Bölüm seçilmeli.", nameof(CreateUserRequest.DepartmentId));
         return await db.Departments.FirstOrDefaultAsync(d => d.Id == departmentId, ct)
-            ?? throw new BadRequestException("Bölüm bulunamadı.");
+            ?? throw new BadRequestException("Bölüm bulunamadı.", nameof(CreateUserRequest.DepartmentId));
     }
 
     private static UserDto Map(User u, string? departmentName) =>

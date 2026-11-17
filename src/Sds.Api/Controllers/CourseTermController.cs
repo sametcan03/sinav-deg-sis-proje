@@ -24,7 +24,7 @@ public class CourseTermController(TermReportService terms, CourseService courses
             FormHeader.FileName($"{report.Course.Code}-donem-analizi.xlsx"));
     }
 
-    /// <summary>Vize ağırlığı (Admin ya da derse atanmış öğretim üyesi).</summary>
+    /// <summary>Vize ağırlığı (derse atanmış öğretim elemanı).</summary>
     [HttpPut("weights")]
     public async Task<ActionResult<CourseDto>> SetWeights(Guid courseId, CourseWeightRequest request, CancellationToken ct) =>
         await courses.SetMidtermWeightAsync(courseId, request, ct);

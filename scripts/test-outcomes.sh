@@ -96,14 +96,15 @@ ADM=$TOKEN
 if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit 1; fi
 
 echo; echo "== Hazırlık"
-req POST /api/faculties "$ADM" "$(J name "TEST Kazanım Fakülte $SUF")"; check "Fakülte" 201; F=$(jget '["id"]')
+my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Kazanım Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 [ -n "$TERM_ID" ] || open_term
-req POST /api/courses "$ADM" "$(printf '{"code":"K%s","name":"Kazanım Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
+[ -n "$BB" ] || make_head "$D"
+req POST /api/courses "$BB" "$(printf '{"code":"K%s","name":"Kazanım Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
 new_user "khoca1.$SUF@test.local" "Kazanım Hoca 1" '["Instructor"]' "$D"; PW1=$LASTPW; H1ID=$(jget '["user"]["id"]')
 new_user "khoca2.$SUF@test.local" "Kazanım Hoca 2" '["Instructor"]' "$D"; PW2=$LASTPW
-req POST "/api/courses/$C/instructors" "$ADM" "$(J userId "$H1ID")"; check "Hoca 1 derse atanır" 200
+req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$H1ID")"; check "Hoca 1 derse atanır" 200
 O="/api/courses/$C/outcomes"
 
 echo; echo "== Tek tek ekleme"
@@ -146,7 +147,7 @@ activate "khoca2.$SUF@test.local" "$PW2"; H2=$TOKEN
 req GET "$O" "$H2"; check "Atanmamış hoca dersin kazanımlarını göremez" 404
 req POST "$O" "$H2" "$(J description "Yetkisiz kazanım")"; check "Atanmamış hoca kazanım ekleyemez" 404
 req GET "$O" "$ADM"; check "Admin listeler" 200
-req POST "$O" "$ADM" "$(J description "Admin kazanımı")"; check "Admin ekleyebilir" 201
+req POST "$O" "$ADM" "$(J description "Dekanlık kazanımı")"; check "Dekanlık ders içeriğini değiştirmez" 403
 
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"

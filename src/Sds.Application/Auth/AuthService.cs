@@ -107,12 +107,15 @@ public class AuthService(
     }
 
     /// <summary>Token'daki bilgilerle oturumdaki kullanıcı (veritabanına gitmez).</summary>
-    public MeResponse GetCurrentUser()
+    public async Task<MeResponse> GetCurrentUserAsync(CancellationToken ct)
     {
         if (currentUser.UserId is not { } id)
             throw new UnauthorizedException();
 
+        var org = await db.Users.AsNoTracking().Where(u => u.Id == id)
+            .Select(u => new { u.DepartmentId, FacultyId = u.Department != null ? (Guid?)u.Department.FacultyId : null })
+            .FirstOrDefaultAsync(ct);
         return new MeResponse(id, currentUser.Email, currentUser.FullName,
-            currentUser.Roles.ToNames(), currentUser.MustChangePassword);
+            currentUser.Roles.ToNames(), currentUser.MustChangePassword, org?.DepartmentId, org?.FacultyId);
     }
 }

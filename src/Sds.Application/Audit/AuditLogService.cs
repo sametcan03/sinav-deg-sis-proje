@@ -12,7 +12,7 @@ public class AuditLogService(IAppDbContext db, ICurrentUser currentUser)
 {
     public async Task<PagedResult<AuditLogDto>> ListAsync(AuditLogQuery filter, CancellationToken ct)
     {
-        currentUser.EnsureAnyRole(UserRoles.Admin | UserRoles.Rector | UserRoles.Dean);
+        currentUser.EnsureAnyRole(UserRoles.Dean);
 
         var page = Math.Clamp(filter.Page, 1, 1_000_000);
         var size = Math.Clamp(filter.PageSize, 1, 100);
@@ -61,7 +61,7 @@ public class AuditLogService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<AuditLogDto> GetAsync(long id, CancellationToken ct)
     {
-        currentUser.EnsureAnyRole(UserRoles.Admin | UserRoles.Rector | UserRoles.Dean);
+        currentUser.EnsureAnyRole(UserRoles.Dean);
 
         var row = await db.AuditLogs.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct)
             ?? throw new NotFoundException("Kayıt bulunamadı.");

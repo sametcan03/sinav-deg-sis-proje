@@ -54,5 +54,5 @@ public class AuthController(AuthService auth, PasswordResetRequestService resets
 
     [HttpGet("me")]
     [Authorize(Policy = Policies.Authenticated)]
-    public ActionResult<MeResponse> Me() => auth.GetCurrentUser();
+    public async Task<ActionResult<MeResponse>> Me(CancellationToken ct) => await auth.GetCurrentUserAsync(ct);
 }

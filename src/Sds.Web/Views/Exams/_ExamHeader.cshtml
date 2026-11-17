@@ -45,7 +45,7 @@
                     <button class="btn btn-sm btn-warning"><i class="bi bi-lock me-1"></i>Kilitle</button>
                 </form>
             }
-            @if (locked && User.IsAdmin())
+            @if (locked && User.IsDean())
             {
                 <form asp-action="Status" asp-route-id="@e.Id" method="post" data-confirm="Kilit açılsın mı?">
                     <input type="hidden" name="operation" value="unlock" />
@@ -61,7 +61,7 @@
             }
         </div>
     </div>
-    @if (locked && User.IsAdmin())
+    @if (locked && User.IsDean())
     {
         <div class="collapse mt-2" id="archiveForm">
             <form asp-action="Status" asp-route-id="@e.Id" method="post" class="d-flex gap-2" style="max-width: 520px" data-confirm="Arşivleme geri alınamaz. Devam edilsin mi?">

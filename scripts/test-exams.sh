@@ -66,15 +66,16 @@ ADM=$TOKEN
 if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit 1; fi
 
 echo; echo "== Hazırlık: fakülte, bölüm, ders, 2 hoca, 1 dekan"
-req POST /api/faculties "$ADM" "$(J name "TEST Sınav Fakülte $SUF")"; check "Fakülte" 201; F=$(jget '["id"]')
+my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Sınav Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 [ -n "$TERM_ID" ] || open_term
-req POST /api/courses "$ADM" "$(printf '{"code":"S%s","name":"Sınav Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
+[ -n "$BB" ] || make_head "$D"
+req POST /api/courses "$BB" "$(printf '{"code":"S%s","name":"Sınav Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
 new_user "shoca1.$SUF@test.local" "Sinav Hoca 1" '["Instructor"]' "$D"; PW1=$LASTPW; H1ID=$(jget '["user"]["id"]')
 new_user "shoca2.$SUF@test.local" "Sinav Hoca 2" '["Instructor"]' "$D"; PW2=$LASTPW
 new_user "sdekan.$SUF@test.local" "Sinav Dekan"  '["Dean"]'       "$D"; PWD=$LASTPW
-req POST "/api/courses/$C/instructors" "$ADM" "$(J userId "$H1ID")"; check "Hoca 1 derse atanır" 200
+req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$H1ID")"; check "Hoca 1 derse atanır" 200
 
 echo; echo "== Hoca 1: dinamik puanlı sınav"
 activate "shoca1.$SUF@test.local" "$PW1"; H1=$TOKEN
@@ -142,16 +143,19 @@ req POST /api/exams "$DEAN" "$(exam_json "$C" "Dekan" 1 100 true MultipleChoice 
 check "Dekan sınav açamaz (salt okunur)" 403
 req POST "/api/exams/$E2/complete" "$DEAN"; check "Dekan durumu değiştiremez" 403
 
-echo; echo "== Admin: kilit açma, arşiv, silme"
-req POST "/api/exams/$E1/unlock" "$ADM";  check "Admin kilidi açar" 200
+echo; echo "== Dekanlık: kilit açma ve arşiv; hoca: silme"
+req POST "/api/exams/$E1/unlock" "$BB";   check "Bölüm başkanı kilidi açamaz" 403
+req POST "/api/exams/$E1/unlock" "$ADM";  check "Dekanlık kilidi açar" 200
 [ "$(jget '["status"]')" = "Completed" ] && pass "Durum Tamamlandı" || fail "Durum Completed olmalı"
-req POST "/api/exams/$E1/lock" "$ADM";    check "Admin tekrar kilitler" 200
+req POST "/api/exams/$E1/lock" "$ADM";    check "Dekanlık sınav içeriğine dokunmaz (kilitleyemez)" 403
+req POST "/api/exams/$E1/lock" "$H1";     check "Hoca tekrar kilitler" 200
 req POST "/api/exams/$E1/archive" "$ADM" '{"reference":""}'; check "Referanssız arşiv reddedilir" 400
 req POST "/api/exams/$E1/archive" "$ADM" "$(J reference "ARŞ-$SUF")"; check "Arşivle" 200
 [ "$(jget '["status"]')" = "Archived" ] && pass "Durum Arşiv" || fail "Durum Archived olmalı"
 req POST "/api/exams/$E1/unlock" "$ADM";  check "Arşivlenmiş sınavın kilidi açılamaz" 409
 
-req DELETE "/api/exams/$E2" "$ADM";       check "Taslak sınav silinir" 204
+req DELETE "/api/exams/$E2" "$ADM";       check "Dekanlık sınav silemez" 403
+req DELETE "/api/exams/$E2" "$H1";        check "Taslak sınav silinir" 204
 req GET "/api/exams/$E2" "$ADM";          check "Silinen sınav görünmez" 404
 
 echo; echo "== Denetim kayıtları"

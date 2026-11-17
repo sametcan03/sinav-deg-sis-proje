@@ -4,7 +4,7 @@ using Sds.Core.Enums;
 
 namespace Sds.Api.Controllers;
 
-/// <summary>Derse ait öğrenme çıktıları. Okuma: dersi görebilen herkes. Değişiklik: Admin ya da derse atanmış öğretim üyesi.</summary>
+/// <summary>Derse ait öğrenme çıktıları. Okuma: dersi görebilen herkes. Değişiklik: derse atanmış öğretim elemanı.</summary>
 [ApiController]
 [Route("api/courses/{courseId:guid}/outcomes")]
 public class OutcomesController(OutcomeService outcomes) : ControllerBase

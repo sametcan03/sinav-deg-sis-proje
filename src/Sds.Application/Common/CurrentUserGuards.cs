@@ -9,8 +9,6 @@ namespace Sds.Application.Common;
 /// </summary>
 public static class CurrentUserGuards
 {
-    public static void EnsureAdmin(this ICurrentUser user) => user.EnsureAnyRole(UserRoles.Admin);
-
     public static void EnsureAnyRole(this ICurrentUser user, UserRoles allowed)
     {
         if ((user.Roles & allowed) == 0)

@@ -8,7 +8,7 @@ using Sds.Web.Security;
 namespace Sds.Web.Controllers;
 
 /// <summary>Akademik dönemler: Dekanlık açar, kapatır, yeniden açar, arşivler.</summary>
-[Authorize(Policy = Policies.CanManageTerms)]
+[Authorize(Policy = Policies.Dean)]
 public class TermsController(AcademicTermService terms) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken ct) => View(await terms.ListAsync(ct));

@@ -31,7 +31,7 @@
                     </div>
                     <div class="mb-3">
                         <div class="form-label">Roller</div>
-                        @foreach (var role in UserFormViewModel.AllRoles)
+                        @foreach (var role in Model.AssignableRoles)
                         {
                             var id = $"role-{role}";
                             <div class="form-check form-check-inline">
@@ -44,8 +44,7 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label" for="DepartmentId">Bölüm</label>
-                        <select class="form-select" id="DepartmentId" name="DepartmentId">
-                            <option value="">— Yok —</option>
+                        <select class="form-select" id="DepartmentId" name="DepartmentId" required>
                             @foreach (var d in Model.Departments)
                             {
                                 <option value="@d.Id" selected="@(d.Id == Model.DepartmentId)">@d.FacultyName / @d.Name</option>

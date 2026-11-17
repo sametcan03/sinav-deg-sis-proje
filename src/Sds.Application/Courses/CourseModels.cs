@@ -4,6 +4,9 @@ namespace Sds.Application.Courses;
 
 public record CourseInstructorDto(Guid UserId, string FullName);
 
+/// <summary>Derse atanabilecek öğretim elemanı (dersin fakültesinden, aktif).</summary>
+public record InstructorCandidateDto(Guid Id, string FullName, string? DepartmentName);
+
 /// <param name="MidtermWeight">Dönem notunda vizenin yüzde ağırlığı (kalanı final/bütünleme).</param>
 /// <param name="Term">Fall, Spring, Summer</param>
 /// <param name="TermStatus">Dersin döneminin durumu: Open, Closed, Archived. Yalnızca açık dönemde değişiklik yapılır.</param>

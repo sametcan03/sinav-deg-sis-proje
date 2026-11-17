@@ -7,7 +7,7 @@ using Sds.Core.Enums;
 namespace Sds.Application.OpticalTemplates;
 
 /// <summary>
-/// Optik okuyucu şablonları. Yönetim yalnızca Admin'e açıktır; diğer kullanıcılar
+/// Optik okuyucu şablonları. Yönetim Dekanlık Yönetimindedir (yönerge §2); diğer kullanıcılar
 /// sınavda seçebilmek için yalnızca aktif şablonları görür.
 /// </summary>
 public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
@@ -37,11 +37,11 @@ public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
         }).ToList();
     }
 
-    // ---------- Yönetim (yalnızca Admin) ----------
+    // ---------- Yönetim (Dekanlık Yönetimi) ----------
 
     public async Task<OpticalTemplateDto> CreateAsync(OpticalTemplateRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
+        currentUser.EnsureAnyRole(UserRoles.Dean);
         var name = request.Name.Trim();
         await EnsureUniqueNameAsync(name, null, ct);
         Validate(request);
@@ -55,7 +55,7 @@ public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<OpticalTemplateDto> UpdateAsync(Guid id, OpticalTemplateRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
+        currentUser.EnsureAnyRole(UserRoles.Dean);
         var template = await db.OpticalTemplates.FirstOrDefaultAsync(t => t.Id == id, ct)
             ?? throw new NotFoundException("Optik şablon bulunamadı.");
 
@@ -79,7 +79,7 @@ public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
     /// <summary>Hiçbir sınavda (silinmişler dahil) kullanılmayan şablon silinir; kullanılıyorsa pasife alınmalı.</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
+        currentUser.EnsureAnyRole(UserRoles.Dean);
         var template = await db.OpticalTemplates.FirstOrDefaultAsync(t => t.Id == id, ct)
             ?? throw new NotFoundException("Optik şablon bulunamadı.");
 
@@ -95,7 +95,7 @@ public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
     private IQueryable<OpticalTemplate> VisibleTemplates()
     {
         var query = db.OpticalTemplates.AsNoTracking();
-        return currentUser.Roles.HasFlag(UserRoles.Admin) ? query : query.Where(t => t.IsActive);
+        return currentUser.Roles.HasFlag(UserRoles.Dean) ? query : query.Where(t => t.IsActive);
     }
 
     private IQueryable<OpticalTemplateDto> ToDtos(IQueryable<OpticalTemplate> query) =>

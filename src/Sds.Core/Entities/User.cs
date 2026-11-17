@@ -13,14 +13,13 @@ public class User : BaseEntity
     public bool IsActive { get; set; } = true;
     public bool MustChangePassword { get; set; } = true;
 
+    /// <summary>Her kullanıcı bir bölüme bağlıdır; fakültesi bölümünden gelir (Dekanlık kapsamı da buradan).</summary>
     public Guid? DepartmentId { get; set; }
     public Department? Department { get; set; }
 
     public DateTime? LastLoginAt { get; set; }
     public int FailedLoginCount { get; set; }
     public DateTime? LockedUntil { get; set; }
-
-    public bool IsAdmin => Roles.HasFlag(UserRoles.Admin);
 
     public ICollection<CourseInstructor> CourseAssignments { get; set; } = new List<CourseInstructor>();
 }

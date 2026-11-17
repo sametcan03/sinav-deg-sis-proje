@@ -5,8 +5,8 @@
     var mustChange = User.FindFirst(Sds.Web.Security.Claims.PasswordChange)?.Value == "true";
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     string Active(params string[] names) => names.Contains(controller) ? "active" : "";
-    // Yönetici menüsündeki bekleyen şifre talebi sayısı.
-    var pendingResets = signedIn && !mustChange && User.IsAdmin() ? await PasswordResets.PendingCountAsync(Context.RequestAborted) : 0;
+    // Yönetim menüsündeki bekleyen şifre talebi sayısı (yönetebildiği hesaplar için).
+    var pendingResets = signedIn && !mustChange && User.IsAccountManager() ? await PasswordResets.PendingCountAsync(Context.RequestAborted) : 0;
     var organization = Config["Branding:Organization"] ?? "";
     var logo = Config["Branding:Logo"];
     // Sayfanın içerik yolu (_PageHeader doldurur); sayfa gövdesi düzenden önce çizildiği için burada okunabilir.
@@ -63,17 +63,21 @@
                     <ul class="navbar-nav app-nav ms-lg-4 me-auto">
                         <li class="nav-item"><a class="nav-link @Active("Home", "Courses", "Outcomes", "Wizard")" asp-controller="Home" asp-action="Index">Derslerim</a></li>
                         <li class="nav-item"><a class="nav-link @Active("Exams")" asp-controller="Exams" asp-action="Index">Sınavlar</a></li>
-                        @if (User.IsAdmin())
+                        @if (User.IsAccountManager())
                         {
                             <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle @Active("Faculties", "Departments", "Users", "PasswordResets", "OpticalTemplates")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <a class="nav-link dropdown-toggle @Active("Faculties", "Departments", "Users", "PasswordResets", "OpticalTemplates", "Terms")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     Yönetim
                                     @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning ms-1" title="Bekleyen şifre talebi">@pendingResets</span> }
                                 </a>
                                 <ul class="dropdown-menu">
                                     <li><a class="dropdown-item" asp-controller="Courses" asp-action="Index"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Faculties" asp-action="Index"><i class="bi bi-building me-2"></i>Fakülteler</a></li>
-                                    <li><a class="dropdown-item" asp-controller="Departments" asp-action="Index"><i class="bi bi-diagram-3 me-2"></i>Bölümler</a></li>
+                                    @if (User.IsDean())
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Terms" asp-action="Index"><i class="bi bi-calendar3 me-2"></i>Dönemler</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Faculties" asp-action="Index"><i class="bi bi-building me-2"></i>Fakülte</a></li>
+                                        <li><a class="dropdown-item" asp-controller="Departments" asp-action="Index"><i class="bi bi-diagram-3 me-2"></i>Bölümler</a></li>
+                                    }
                                     <li><a class="dropdown-item" asp-controller="Users" asp-action="Index"><i class="bi bi-people me-2"></i>Kullanıcılar</a></li>
                                     <li>
                                         <a class="dropdown-item d-flex align-items-center" asp-controller="PasswordResets" asp-action="Index">
@@ -81,15 +85,14 @@
                                             @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning ms-2">@pendingResets</span> }
                                         </a>
                                     </li>
-                                    <li><a class="dropdown-item" asp-controller="OpticalTemplates" asp-action="Index"><i class="bi bi-upc-scan me-2"></i>Optik şablonlar</a></li>
+                                    @if (User.IsDean())
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="OpticalTemplates" asp-action="Index"><i class="bi bi-upc-scan me-2"></i>Optik şablonlar</a></li>
+                                    }
                                 </ul>
                             </li>
                         }
-                        @if (User.CanManageTerms())
-                        {
-                            <li class="nav-item"><a class="nav-link @Active("Terms")" asp-controller="Terms" asp-action="Index">Dönemler</a></li>
-                        }
-                        @if (User.CanViewAudit())
+                        @if (User.IsDean())
                         {
                             <li class="nav-item"><a class="nav-link @Active("AuditLogs")" asp-controller="AuditLogs" asp-action="Index">Denetim kayıtları</a></li>
                         }

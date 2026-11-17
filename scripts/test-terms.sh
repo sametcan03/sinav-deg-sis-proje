@@ -77,19 +77,22 @@ req POST /api/terms "$ADM" "{\"year\":\"$YEAR\",\"season\":\"Spring\"}"; check "
 req DELETE "/api/terms/$TBOS" "$ADM"; check "Dersi olmayan dönem silinir" 204
 
 echo; echo "== Hazırlık: fakülte, bölüm, ders, hoca, dekan"
-req POST /api/faculties "$ADM" "$(J name "TEST Dönem Fakülte $SUF")"; check "Fakülte" 201; F=$(jget '["id"]')
+my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Dönem Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
-req POST /api/courses "$ADM" "{\"code\":\"D$SUF\",\"name\":\"Dönem Test Dersi\",\"academicTermId\":\"$T\",\"departmentId\":\"$D\"}"
+make_head "$D"
+req POST /api/courses "$ADM" "{\"code\":\"Y$SUF\",\"name\":\"x\",\"academicTermId\":\"$T\",\"departmentId\":\"$D\"}"; check "Dekanlık ders tanımlamaz" 403
+req POST /api/courses "$BB" "{\"code\":\"D$SUF\",\"name\":\"Dönem Test Dersi\",\"academicTermId\":\"$T\",\"departmentId\":\"$D\"}"
 check "Ders açık döneme eklenir" 201; C=$(jget '["id"]')
 contains "Ders yanıtında dönem yılı" "\"academicYear\":\"$YEAR\""
 contains "Ders yanıtında dönem durumu" '"termStatus":"Open"'
 new_user "dhoca.$SUF@test.local" "Donem Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
 new_user "ddekan.$SUF@test.local" "Donem Dekan" '["Dean"]' "$D"; PWDK=$LASTPW
-req POST "/api/courses/$C/instructors" "$ADM" "$(J userId "$HID")"; check "Hoca derse atanır" 200
+req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Bölüm başkanı hocayı derse atar" 200
 
 echo; echo "== Hoca: açık dönemde sınav"
 activate "dhoca.$SUF@test.local" "$PWH"; H=$TOKEN
 req POST /api/terms "$H" "{\"year\":\"$YEAR\",\"season\":\"Summer\"}"; check "Hoca dönem açamaz" 403
+req POST /api/terms "$BB" "{\"year\":\"$YEAR\",\"season\":\"Summer\"}"; check "Bölüm başkanı dönem açamaz" 403
 req POST /api/exams "$H" "$(exam_json "$C" "Vize" 3 100 true MultipleChoice 1)"; check "Sınav oluştur" 201; E=$(jget '["id"]')
 
 echo; echo "== Dekan dönemi kapatır"
@@ -102,13 +105,13 @@ req PUT "/api/exams/$E" "$H" "$(exam_json "" "Vize (değişti)" 3 100 true Multi
 contains "Neden: dönem kapalı" "kapalı"
 req POST /api/exams "$H" "$(exam_json "$C" "Final" 3 100 true MultipleChoice 1 | sed 's/Midterm/Final/')"; check "Yeni sınav açılamaz" 409
 req PUT "/api/courses/$C/weights" "$H" '{"midtermWeight":50}'; check "Ağırlık değişmez" 409
-req POST "/api/courses/$C/instructors" "$ADM" "$(J userId "$HID")"; check "Admin de hoca atayamaz" 409
-req POST /api/courses "$ADM" "{\"code\":\"X$SUF\",\"name\":\"x\",\"academicTermId\":\"$T\",\"departmentId\":\"$D\"}"; check "Kapalı döneme ders eklenemez" 400
+req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Bölüm başkanı da hoca atayamaz" 409
+req POST /api/courses "$BB" "{\"code\":\"X$SUF\",\"name\":\"x\",\"academicTermId\":\"$T\",\"departmentId\":\"$D\"}"; check "Kapalı döneme ders eklenemez" 400
 req GET "/api/exams/$E" "$H"; check "Sınav görüntülenir" 200
 contains "Sınav yönetilemez görünür" '"canManage":false'
 
 echo; echo "== Yeniden açma"
-req POST "/api/terms/$T/reopen" "$ADM"; check "Admin yeniden açar" 200
+req POST "/api/terms/$T/reopen" "$ADM"; check "Dekanlık yeniden açar" 200
 req PUT "/api/exams/$E" "$H" "$(exam_json "" "Vize" 3 100 true MultipleChoice 1)"; check "Sınav yeniden güncellenebilir" 200
 
 echo; echo "== Arşiv"
@@ -118,7 +121,7 @@ req POST "/api/terms/$T/archive" "$ADM"; check "Arşivle" 200
 req POST "/api/terms/$T/reopen" "$ADM"; check "Arşiv geri açılamaz" 409
 req PUT "/api/exams/$E" "$H" "$(exam_json "" "Vize" 3 100 true MultipleChoice 1)"; check "Arşivde sınav güncellenemez" 409
 contains "Neden: arşiv" "arşivlendi"
-req DELETE "/api/courses/$C" "$ADM"; check "Arşivde ders silinemez" 409
+req DELETE "/api/courses/$C" "$BB"; check "Arşivde ders silinemez" 409
 req DELETE "/api/terms/$T" "$ADM"; check "Dersi olan dönem silinemez" 409
 req GET /api/terms "$H"; check "Dönem listesi herkese açık" 200
 

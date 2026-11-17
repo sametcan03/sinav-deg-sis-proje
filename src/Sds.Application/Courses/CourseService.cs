@@ -6,7 +6,7 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Courses;
 
-public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseScope scope)
+public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseScope scope, OrgScope org)
 {
     // ---------- Okuma (kapsama tabi) ----------
 
@@ -25,17 +25,16 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         return dtos.FirstOrDefault() ?? throw new NotFoundException("Ders bulunamadı.");
     }
 
-    // ---------- Yönetim (yalnızca Admin; controller politikasına ek olarak burada da kontrol edilir) ----------
+    // ---------- Yönetim: dersin bölümünün Bölüm Başkanlığı (yönerge §2) ----------
 
     public async Task<CourseDto> CreateAsync(CourseRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == request.DepartmentId, ct)
-            ?? throw new BadRequestException("Bölüm bulunamadı.");
+            ?? throw new BadRequestException("Bölüm bulunamadı.", nameof(CourseRequest.DepartmentId));
+        await org.EnsureHeadOfAsync(department.Id, ct, "Ders yalnızca kendi bölümünün Bölüm Başkanlığınca tanımlanır.");
 
         var code = request.Code.Trim().ToUpperInvariant();
-        await EnsureOpenTermAsync(request.AcademicTermId, ct);
+        await EnsureOpenTermAsync(request.AcademicTermId, department.FacultyId, ct);
         await EnsureUniqueAsync(code, request.AcademicTermId, null, ct);
 
         var course = new Course
@@ -53,17 +52,15 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
 
     public async Task<CourseDto> UpdateAsync(Guid id, CourseRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
-        var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == id, ct)
-            ?? throw new NotFoundException("Ders bulunamadı.");
-        await scope.EnsureTermOpenAsync(id, ct);
+        var course = await LoadVisibleForAdministrationAsync(id, ct);
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == request.DepartmentId, ct)
-            ?? throw new BadRequestException("Bölüm bulunamadı.");
+            ?? throw new BadRequestException("Bölüm bulunamadı.", nameof(CourseRequest.DepartmentId));
+        if (department.Id != course.DepartmentId)
+            await org.EnsureHeadOfAsync(department.Id, ct, "Ders yalnızca kendi bölümünüze taşınabilir.");
 
         var code = request.Code.Trim().ToUpperInvariant();
         if (request.AcademicTermId != course.AcademicTermId)
-            await EnsureOpenTermAsync(request.AcademicTermId, ct);
+            await EnsureOpenTermAsync(request.AcademicTermId, department.FacultyId, ct);
         await EnsureUniqueAsync(code, request.AcademicTermId, id, ct);
 
         course.Code = code;
@@ -75,7 +72,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         return await LoadAsync(course.Id, ct);
     }
 
-    /// <summary>Dönem notu ağırlığı: Admin ya da derse atanmış öğretim üyesi değiştirebilir.</summary>
+    /// <summary>Dönem notu ağırlığı: derse atanmış öğretim elemanı değiştirebilir.</summary>
     public async Task<CourseDto> SetMidtermWeightAsync(Guid id, CourseWeightRequest request, CancellationToken ct)
     {
         var visible = await scope.VisibleCoursesAsync(ct);
@@ -83,7 +80,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             throw new NotFoundException("Ders bulunamadı.");
         await scope.EnsureTermOpenAsync(id, ct);
         if (!await scope.CanManageAsync(id, ct))
-            throw new ForbiddenException("Ağırlığı yalnızca derse atanmış öğretim üyesi değiştirebilir.");
+            throw new ForbiddenException("Ağırlığı yalnızca derse atanmış öğretim elemanı değiştirebilir.");
 
         var course = await db.Courses.FirstAsync(c => c.Id == id, ct);
         course.MidtermWeight = request.MidtermWeight;
@@ -94,11 +91,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
     /// <summary>Soft delete: satır durur, sorgulardan gizlenir, audit'e "Delete" yazılır.</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
-        var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == id, ct)
-            ?? throw new NotFoundException("Ders bulunamadı.");
-        await scope.EnsureTermOpenAsync(id, ct);
+        var course = await LoadVisibleForAdministrationAsync(id, ct);
 
         course.IsDeleted = true;
         course.DeletedAt = DateTime.UtcNow;
@@ -106,21 +99,23 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>Derse öğretim elemanı atar: bölümün Bölüm Başkanlığı, fakültedeki aktif öğretim elemanlarından.</summary>
     public async Task<CourseDto> AddInstructorAsync(Guid courseId, Guid userId, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
+        var course = await LoadVisibleForAdministrationAsync(courseId, ct);
+        var courseFaculty = await org.FacultyOfDepartmentAsync(course.DepartmentId, ct);
 
-        if (!await db.Courses.AnyAsync(c => c.Id == courseId, ct))
-            throw new NotFoundException("Ders bulunamadı.");
-        await scope.EnsureTermOpenAsync(courseId, ct);
-
-        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId, ct)
-            ?? throw new BadRequestException("Kullanıcı bulunamadı.");
+        var user = await db.Users.Where(u => u.Id == userId)
+                       .Select(u => new { u.IsActive, u.Roles, FacultyId = u.Department != null ? (Guid?)u.Department.FacultyId : null })
+                       .FirstOrDefaultAsync(ct)
+                   ?? throw new BadRequestException("Kullanıcı bulunamadı.");
         if (!user.IsActive || !user.Roles.HasFlag(UserRoles.Instructor))
-            throw new BadRequestException("Kullanıcı aktif bir öğretim üyesi olmalı.");
+            throw new BadRequestException("Kullanıcı aktif bir öğretim elemanı olmalı.");
+        if (user.FacultyId != courseFaculty)
+            throw new BadRequestException("Derse yalnızca aynı fakültedeki öğretim elemanları atanabilir.");
 
         if (await db.CourseInstructors.AnyAsync(ci => ci.CourseId == courseId && ci.UserId == userId, ct))
-            throw new ConflictException("Bu öğretim üyesi derse zaten atanmış.");
+            throw new ConflictException("Bu öğretim elemanı derse zaten atanmış.");
 
         db.CourseInstructors.Add(new CourseInstructor { CourseId = courseId, UserId = userId });
         await db.SaveChangesAsync(ct);
@@ -129,8 +124,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
 
     public async Task<CourseDto> RemoveInstructorAsync(Guid courseId, Guid userId, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-        await scope.EnsureTermOpenAsync(courseId, ct);
+        await LoadVisibleForAdministrationAsync(courseId, ct);
 
         var link = await db.CourseInstructors
             .FirstOrDefaultAsync(ci => ci.CourseId == courseId && ci.UserId == userId, ct)
@@ -141,7 +135,45 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         return await LoadAsync(courseId, ct);
     }
 
+    /// <summary>Ders formunda seçilebilecek bölümler: isteği yapanın Bölüm Başkanı olduğu bölüm.</summary>
+    public async Task<List<Organization.DepartmentDto>> DefinableDepartmentsAsync(CancellationToken ct)
+    {
+        var me = await org.MeAsync(ct);
+        if (!org.IsDepartmentHead || me.DepartmentId is not { } departmentId)
+            return [];
+        return await db.Departments.AsNoTracking().Where(d => d.Id == departmentId)
+            .Select(d => new Organization.DepartmentDto(d.Id, d.FacultyId, d.Faculty.Name, d.Name))
+            .ToListAsync(ct);
+    }
+
+    /// <summary>Bölüm Başkanlığının derse atayabileceği öğretim elemanları; yetkisi yoksa boş liste.</summary>
+    public async Task<List<InstructorCandidateDto>> AssignableInstructorsAsync(Guid courseId, CancellationToken ct)
+    {
+        if (!await scope.CanAdministerAsync(courseId, ct))
+            return [];
+        var facultyId = await db.Courses.Where(c => c.Id == courseId).Select(c => c.Department.FacultyId).FirstAsync(ct);
+        return await db.Users.AsNoTracking()
+            .Where(u => u.IsActive && (u.Roles & UserRoles.Instructor) != 0
+                        && u.Department != null && u.Department.FacultyId == facultyId
+                        && !db.CourseInstructors.Any(ci => ci.CourseId == courseId && ci.UserId == u.Id))
+            .OrderBy(u => u.FullName)
+            .Select(u => new InstructorCandidateDto(u.Id, u.FullName, u.Department!.Name))
+            .ToListAsync(ct);
+    }
+
     // ---------- Yardımcılar ----------
+
+    /// <summary>Görünmüyorsa 404, dönem açık değilse 409, bölüm başkanı değilse 403. Dönen ders izlenir.</summary>
+    private async Task<Course> LoadVisibleForAdministrationAsync(Guid id, CancellationToken ct)
+    {
+        var course = await db.Courses.FirstOrDefaultAsync(c => c.Id == id, ct);
+        var visible = await scope.VisibleCoursesAsync(ct);
+        if (course is null || !await visible.AnyAsync(c => c.Id == id, ct))
+            throw new NotFoundException("Ders bulunamadı.");
+        await scope.EnsureTermOpenAsync(id, ct);
+        await org.EnsureHeadOfAsync(course.DepartmentId, ct, "Dersi yalnızca bölümün Bölüm Başkanlığı değiştirebilir.");
+        return course;
+    }
 
     private async Task<CourseDto> LoadAsync(Guid id, CancellationToken ct) =>
         (await ToDtosAsync(db.Courses.AsNoTracking().Where(c => c.Id == id), ct)).First();
@@ -184,11 +216,12 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             throw new ConflictException("Bu kod ve dönemde bir ders zaten var (silinmiş olabilir).");
     }
 
-    private async Task EnsureOpenTermAsync(Guid termId, CancellationToken ct)
+    private async Task EnsureOpenTermAsync(Guid termId, Guid facultyId, CancellationToken ct)
     {
-        var status = await db.AcademicTerms.Where(t => t.Id == termId).Select(t => (TermStatus?)t.Status).FirstOrDefaultAsync(ct)
-            ?? throw new BadRequestException("Dönem bulunamadı.", nameof(CourseRequest.AcademicTermId));
-        if (status != TermStatus.Open)
+        var term = await db.AcademicTerms.Where(t => t.Id == termId).Select(t => new { t.Status, t.FacultyId }).FirstOrDefaultAsync(ct);
+        if (term is null || term.FacultyId != facultyId)
+            throw new BadRequestException("Dönem bulunamadı ya da bölümün fakültesine ait değil.", nameof(CourseRequest.AcademicTermId));
+        if (term.Status != TermStatus.Open)
             throw new BadRequestException("Ders yalnızca açık döneme eklenebilir.", nameof(CourseRequest.AcademicTermId));
     }
 }

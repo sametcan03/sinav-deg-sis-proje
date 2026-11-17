@@ -40,6 +40,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("olusturma_zamani");
 
+                    b.Property<Guid>("FacultyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fakulte_id");
+
                     b.Property<string>("Season")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -65,9 +69,9 @@ namespace Sds.DataAccess.Migrations
                     b.HasKey("Id")
                         .HasName("pk_akademik_donemler");
 
-                    b.HasIndex("Year", "Season")
+                    b.HasIndex("FacultyId", "Year", "Season")
                         .IsUnique()
-                        .HasDatabaseName("ix_akademik_donemler_akademik_yil_donem");
+                        .HasDatabaseName("ix_akademik_donemler_fakulte_id_akademik_yil_donem");
 
                     b.ToTable("akademik_donemler", (string)null);
                 });
@@ -1290,6 +1294,18 @@ namespace Sds.DataAccess.Migrations
                         .HasDatabaseName("ix_kullanicilar_eposta");
 
                     b.ToTable("kullanicilar", (string)null);
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.AcademicTerm", b =>
+                {
+                    b.HasOne("Sds.Core.Entities.Faculty", "Faculty")
+                        .WithMany()
+                        .HasForeignKey("FacultyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_akademik_donemler_fakulteler_fakulte_id");
+
+                    b.Navigation("Faculty");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.AnswerKey", b =>

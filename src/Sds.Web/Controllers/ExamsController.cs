@@ -19,7 +19,7 @@ namespace Sds.Web.Controllers;
 
 /// <summary>
 /// Sınav iş akışı: sınav ve sorular, cevap anahtarı, optik veri, sonuçlar, kazanım eşleştirme ve rapor.
-/// Görme ve değiştirme yetkileri servis katmanında uygulanır (Admin ya da derse atanmış öğretim üyesi değiştirir).
+/// Görme ve değiştirme yetkileri servis katmanında uygulanır (derse atanmış öğretim elemanı değiştirir).
 /// </summary>
 public class ExamsController(
     ExamService exams,

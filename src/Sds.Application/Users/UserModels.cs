@@ -18,7 +18,7 @@ public class CreateUserRequest
     [StringLength(50)]
     public string? StaffNumber { get; init; }
 
-    /// <summary>Instructor, DepartmentHead, Dean, Rector, Admin</summary>
+    /// <summary>Instructor (Öğretim Elemanı), DepartmentHead (Bölüm Başkanlığı), Dean (Dekanlık Yönetimi)</summary>
     [Required, MinLength(1)]
     public string[] Roles { get; init; } = [];
 

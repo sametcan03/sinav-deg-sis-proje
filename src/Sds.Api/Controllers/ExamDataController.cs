@@ -6,7 +6,7 @@ namespace Sds.Api.Controllers;
 
 /// <summary>
 /// Sınıf listesi, açık uçlu sınav notları ve ek puanlar. Okuma: sınavı görebilen herkes.
-/// Değişiklik: Admin ya da derse atanmış öğretim üyesi (servis katmanında kontrol edilir).
+/// Değişiklik: derse atanmış öğretim elemanı (servis katmanında kontrol edilir).
 /// </summary>
 [ApiController]
 [Route("api/exams/{examId:guid}")]

@@ -25,6 +25,7 @@ mask() { echo "${BODY:0:160}" | sed -E 's/"(temporaryPassword|accessToken)": ?"[
 check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: beklenen $2, gelen $STATUS $(mask)"; fi; }
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
+. "$(dirname "$0")/lib-term.sh"
 login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
@@ -64,7 +65,7 @@ ADM=$TOKEN
 if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit 1; fi
 
 echo; echo "== Hazırlık"
-req POST /api/faculties "$ADM" "$(J name "TEST Şifre Fakülte $SUF")"; check "Fakülte" 201; F=$(jget '["id"]')
+my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Şifre Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 U1="sifre1.$SUF@test.local"; U2="sifre2.$SUF@test.local"
 new_user "$U1" "Şifre Hoca 1" '["Instructor"]' "$D"; U1ID=$(jget '["user"]["id"]')

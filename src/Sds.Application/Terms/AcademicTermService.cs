@@ -7,18 +7,19 @@ using Sds.Core.Enums;
 namespace Sds.Application.Terms;
 
 /// <summary>
-/// Akademik dönemler. Dekanlık (şimdilik Admin ve Dekan) dönem açar, kapatır, yeniden açar ve arşivler.
+/// Akademik dönemler fakülteye bağlıdır. Fakültenin Dekanlık Yönetimi dönem açar, kapatır, yeniden açar ve arşivler;
+/// fakültedeki herkes dönemleri görür.
 /// Durum akışı: Açık ⇄ Kapalı → Arşiv. Arşiv geri alınmaz. Kapalı ve arşivdeki dönemin dersleri ve sınavları
 /// değiştirilemez (bkz. <see cref="Courses.CourseScope.EnsureTermOpenAsync"/>).
 /// </summary>
-public class AcademicTermService(IAppDbContext db, ICurrentUser currentUser)
+public class AcademicTermService(IAppDbContext db, OrgScope org)
 {
-    public const UserRoles Managers = UserRoles.Admin | UserRoles.Dean;
-
-    public bool CanManage => (currentUser.Roles & Managers) != 0;
-
-    public async Task<List<AcademicTermDto>> ListAsync(CancellationToken ct) =>
-        (await db.AcademicTerms.AsNoTracking()
+    /// <summary>İsteği yapanın fakültesinin dönemleri.</summary>
+    public async Task<List<AcademicTermDto>> ListAsync(CancellationToken ct)
+    {
+        var facultyId = (await org.MeAsync(ct)).FacultyId;
+        return (await db.AcademicTerms.AsNoTracking()
+            .Where(t => t.FacultyId == facultyId)
             .Select(t => new
             {
                 t.Id, t.Year, t.Season, t.Status, CourseCount = t.Courses.Count(c => !c.IsDeleted),
@@ -29,23 +30,24 @@ public class AcademicTermService(IAppDbContext db, ICurrentUser currentUser)
         .Select(t => new AcademicTermDto(t.Id, t.Year, t.Season.ToString(), t.Status.ToString(), t.CourseCount,
             t.CreatedAt, t.ClosedAt, t.ArchivedAt))
         .ToList();
+    }
 
     public async Task<AcademicTermDto> GetAsync(Guid id, CancellationToken ct) =>
         (await ListAsync(ct)).FirstOrDefault(t => t.Id == id) ?? throw new NotFoundException("Dönem bulunamadı.");
 
     public async Task<AcademicTermDto> CreateAsync(AcademicTermRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAnyRole(Managers);
+        var facultyId = await org.RequireDeanFacultyAsync(ct);
 
         var year = request.Year.Trim();
         if (!IsValidYear(year))
             throw new BadRequestException("Akademik yıl art arda iki yıl olmalı (ör. 2026-2027).", nameof(request.Year));
         if (!Enum.IsDefined(request.Season))
             throw new BadRequestException("Dönem Güz, Bahar ya da Yaz olmalı.", nameof(request.Season));
-        if (await db.AcademicTerms.AnyAsync(t => t.Year == year && t.Season == request.Season, ct))
-            throw new ConflictException("Bu akademik yıl ve dönem zaten açılmış.");
+        if (await db.AcademicTerms.AnyAsync(t => t.FacultyId == facultyId && t.Year == year && t.Season == request.Season, ct))
+            throw new ConflictException("Bu akademik yıl ve dönem fakültede zaten açılmış.");
 
-        var term = new AcademicTerm { Year = year, Season = request.Season };
+        var term = new AcademicTerm { FacultyId = facultyId, Year = year, Season = request.Season };
         db.AcademicTerms.Add(term);
         await db.SaveChangesAsync(ct);
         return await GetAsync(term.Id, ct);
@@ -63,10 +65,7 @@ public class AcademicTermService(IAppDbContext db, ICurrentUser currentUser)
     /// <summary>Yalnızca hiç dersi olmayan (yanlış açılmış) dönem silinir.</summary>
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAnyRole(Managers);
-
-        var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == id, ct)
-            ?? throw new NotFoundException("Dönem bulunamadı.");
+        var term = await LoadManageableAsync(id, ct);
         if (await db.Courses.IgnoreQueryFilters().AnyAsync(c => c.AcademicTermId == id, ct))
             throw new ConflictException("Dersi olan dönem silinemez; kapatılıp arşivlenebilir.");
 
@@ -77,10 +76,7 @@ public class AcademicTermService(IAppDbContext db, ICurrentUser currentUser)
     private async Task<AcademicTermDto> TransitionAsync(
         Guid id, TermStatus from, TermStatus to, string error, CancellationToken ct)
     {
-        currentUser.EnsureAnyRole(Managers);
-
-        var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == id, ct)
-            ?? throw new NotFoundException("Dönem bulunamadı.");
+        var term = await LoadManageableAsync(id, ct);
         if (term.Status != from)
             throw new ConflictException(error);
 
@@ -93,6 +89,16 @@ public class AcademicTermService(IAppDbContext db, ICurrentUser currentUser)
         }
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
+    }
+
+    /// <summary>Başka fakültenin dönemi 404; Dekanlık değilse 403.</summary>
+    private async Task<AcademicTerm> LoadManageableAsync(Guid id, CancellationToken ct)
+    {
+        var term = await db.AcademicTerms.FirstOrDefaultAsync(t => t.Id == id, ct);
+        if (term is null || term.FacultyId != (await org.MeAsync(ct)).FacultyId)
+            throw new NotFoundException("Dönem bulunamadı.");
+        await org.EnsureDeanOfAsync(term.FacultyId, ct, "Dönemleri yalnızca fakültenin Dekanlık Yönetimi yönetir.");
+        return term;
     }
 
     /// <summary>"2026-2027": ikinci yıl birinciden bir fazla.</summary>

@@ -39,8 +39,22 @@ dotnet run --project src/Sds.Web   # Arayüz: http://localhost:5180
 dotnet run --project src/Sds.Api   # API (isteğe bağlı), Swagger: http://localhost:5174/swagger
 ```
 
-Web ve API aynı user-secrets'ı kullanır; ayarları bir kez girmeniz yeterlidir. İlk girişte seed ile verilen
-yönetici hesabının geçici şifresini değiştirmeniz istenir.
+Web ve API aynı user-secrets'ı kullanır; ayarları bir kez girmeniz yeterlidir. Seed ile verilen hesap fakültenin
+ilk **Dekanlık Yönetimi** hesabıdır; ilk girişte geçici şifresini değiştirmeniz istenir. Fakülte ve bölüm yoksa
+`Seed:FacultyName` / `Seed:DepartmentName` adlarıyla (varsayılan "Teknoloji Fakültesi / Bilgisayar Mühendisliği")
+oluşturulur.
+
+### Roller
+
+Roller yönergeye göredir (`docs/gereksinim-yonergesi.docx` §2); teknik bir yönetici rolü yoktur.
+
+| Rol | Kapsam | Yapabilecekleri |
+| --- | --- | --- |
+| Dekanlık Yönetimi | Kendi fakültesi | Dönem açar/kapatır/arşivler, bölüm tanımlar, bölüm başkanı atar, hesap ve şifre işleri, optik şablonlar, denetim kayıtları, kilitli sınavın kilidini açar/arşivler. Ders içeriğini değiştirmez. |
+| Bölüm Başkanlığı | Kendi bölümü | Ders tanımlar, derse öğretim elemanı atar, bölümündeki öğretim elemanı hesaplarını ve şifrelerini yönetir. |
+| Öğretim Elemanı | Atandığı dersler | Sınav, cevap anahtarı, optik, not, öğrenme çıktısı, rapor. |
+
+Fakülteler kurulumda (kurum verisi dosyası ya da ilk Dekanlık hesabı ayarı) oluşur.
 
 ### Kurum kimliği
 
@@ -87,7 +101,7 @@ Arayüzde (`Sds.Web`) adımlar menülerden yürütülür: **Yönetim** (fakülte
 ve hoca ataması), **Dersler** (kazanımlar, yeni sınav) ve sınav sayfasındaki sekmeler (genel ve sorular, cevap
 anahtarı, optik veri, sonuçlar, kazanım eşleştirme, rapor). API'yi doğrudan kullanmak için uçlar:
 
-1. **Optik şablon** (Admin): `POST /api/optical-templates` — optik okuyucu dosyasındaki alanların konumları.
+1. **Optik şablon** (Dekanlık Yönetimi): `POST /api/optical-templates` — optik okuyucu dosyasındaki alanların konumları.
    `POST /api/optical-templates/{id}/preview` ile örnek satırların nasıl okunacağı denenir.
 2. **Kazanımlar**: `POST /api/courses/{id}/outcomes/import` (metin) ya da `.../import-file` (PDF, DOCX, TXT).
 3. **Sınav**: `POST /api/exams` → `PUT /api/exams/{id}/answer-keys/{kitapçık}` → `POST /api/exams/{id}/complete`.

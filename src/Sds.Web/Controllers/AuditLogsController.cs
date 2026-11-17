@@ -6,8 +6,8 @@ using Sds.Web.Security;
 
 namespace Sds.Web.Controllers;
 
-/// <summary>Denetim kayıtları (yalnızca okuma): Admin, Rektör ve Dekan.</summary>
-[Authorize(Policy = Policies.CanViewAuditLogs)]
+/// <summary>Denetim kayıtları (yalnızca okuma): Dekanlık Yönetimi.</summary>
+[Authorize(Policy = Policies.Dean)]
 public class AuditLogsController(AuditLogService audit) : Controller
 {
     public async Task<IActionResult> Index(AuditLogFilter filter, CancellationToken ct)

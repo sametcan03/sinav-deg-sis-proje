@@ -1,11 +1,14 @@
 using Microsoft.EntityFrameworkCore;
-using Sds.Application.Abstractions;
 using Sds.Application.Common;
-using Sds.Core.Entities;
+using Sds.Application.Abstractions;
 
 namespace Sds.Application.Organization;
 
-public class FacultyService(IAppDbContext db, ICurrentUser currentUser)
+/// <summary>
+/// Fakülteler. Yönergede fakülte tanımlayan bir rol yoktur: fakülteler kurulumda (kurum verisi dosyası ya da ilk
+/// Dekanlık hesabı ayarı) oluşur. Dekanlık Yönetimi kendi fakültesinin adını düzenleyebilir.
+/// </summary>
+public class FacultyService(IAppDbContext db, OrgScope org)
 {
     public async Task<List<FacultyDto>> ListAsync(CancellationToken ct) =>
         await db.Faculties.AsNoTracking()
@@ -13,26 +16,11 @@ public class FacultyService(IAppDbContext db, ICurrentUser currentUser)
             .Select(f => new FacultyDto(f.Id, f.Name))
             .ToListAsync(ct);
 
-    public async Task<FacultyDto> CreateAsync(FacultyRequest request, CancellationToken ct)
-    {
-        currentUser.EnsureAdmin();
-
-        var name = request.Name.Trim();
-        if (await db.Faculties.AnyAsync(f => f.Name == name, ct))
-            throw new ConflictException("Bu isimde bir fakülte zaten var.");
-
-        var faculty = new Faculty { Name = name };
-        db.Faculties.Add(faculty);
-        await db.SaveChangesAsync(ct);
-        return new FacultyDto(faculty.Id, faculty.Name);
-    }
-
     public async Task<FacultyDto> UpdateAsync(Guid id, FacultyRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
         var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Id == id, ct)
             ?? throw new NotFoundException("Fakülte bulunamadı.");
+        await org.EnsureDeanOfAsync(faculty.Id, ct, "Fakülte adını yalnızca fakültenin Dekanlık Yönetimi değiştirir.");
 
         var name = request.Name.Trim();
         if (await db.Faculties.AnyAsync(f => f.Name == name && f.Id != id, ct))
@@ -41,19 +29,5 @@ public class FacultyService(IAppDbContext db, ICurrentUser currentUser)
         faculty.Name = name;
         await db.SaveChangesAsync(ct);
         return new FacultyDto(faculty.Id, faculty.Name);
-    }
-
-    public async Task DeleteAsync(Guid id, CancellationToken ct)
-    {
-        currentUser.EnsureAdmin();
-
-        var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Id == id, ct)
-            ?? throw new NotFoundException("Fakülte bulunamadı.");
-
-        if (await db.Departments.AnyAsync(d => d.FacultyId == id, ct))
-            throw new ConflictException("Fakültenin bölümleri var, önce onlar silinmeli.");
-
-        db.Faculties.Remove(faculty);
-        await db.SaveChangesAsync(ct);
     }
 }

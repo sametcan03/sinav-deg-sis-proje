@@ -7,10 +7,10 @@ using Sds.Core.Entities;
 namespace Sds.Application.Exams;
 
 /// <summary>
-/// Sınava erişim kuralı: sınav, dersi görülebiliyorsa görülür; yalnızca Admin ya da derse atanmış
-/// öğretim üyesi değiştirebilir. Sınava bağlı tüm servisler (anahtar, optik, sonuç, rapor) buradan geçer.
+/// Sınava erişim kuralı: sınav, dersi görülebiliyorsa görülür; yalnızca derse atanmış
+/// öğretim elemanı değiştirebilir. Sınava bağlı tüm servisler (anahtar, optik, sonuç, rapor) buradan geçer.
 /// </summary>
-public class ExamAccess(IAppDbContext db, CourseScope scope)
+public class ExamAccess(IAppDbContext db, CourseScope scope, OrgScope org)
 {
     public async Task<IQueryable<Exam>> VisibleExamsAsync(CancellationToken ct)
     {
@@ -38,7 +38,21 @@ public class ExamAccess(IAppDbContext db, CourseScope scope)
 
         await scope.EnsureTermOpenAsync(exam.CourseId, ct);
         if (!await scope.CanManageAsync(exam.CourseId, ct))
-            throw new ForbiddenException("Bu sınavı yalnızca derse atanmış öğretim üyesi değiştirebilir.");
+            throw new ForbiddenException("Bu sınavı yalnızca derse atanmış öğretim elemanı değiştirebilir.");
+        return exam;
+    }
+
+    /// <summary>Dekanlık işlemleri (kilit açma, arşiv) için: görünür değilse 404, dönem açık değilse 409, fakültenin Dekanlığı değilse 403.</summary>
+    public async Task<Exam> GetForDeanAsync(Guid id, CancellationToken ct)
+    {
+        var exam = await db.Exams.FirstOrDefaultAsync(e => e.Id == id, ct);
+        var visibleCourses = await scope.VisibleCoursesAsync(ct);
+        if (exam is null || !await visibleCourses.AnyAsync(c => c.Id == exam.CourseId, ct))
+            throw new NotFoundException("Sınav bulunamadı.");
+
+        await scope.EnsureTermOpenAsync(exam.CourseId, ct);
+        var facultyId = await db.Courses.Where(c => c.Id == exam.CourseId).Select(c => c.Department.FacultyId).FirstAsync(ct);
+        await org.EnsureDeanOfAsync(facultyId, ct, "Sınavın kilidini açma ve arşivleme fakültenin Dekanlık Yönetimindedir.");
         return exam;
     }
 }

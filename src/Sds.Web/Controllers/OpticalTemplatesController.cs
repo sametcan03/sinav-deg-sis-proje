@@ -7,7 +7,7 @@ using Sds.Web.Security;
 
 namespace Sds.Web.Controllers;
 
-[Authorize(Policy = Policies.AdminOnly)]
+[Authorize(Policy = Policies.Dean)]
 public class OpticalTemplatesController(OpticalTemplateService templates) : Controller
 {
     public async Task<IActionResult> Index(CancellationToken ct) => View(await templates.ListAsync(ct));
@@ -45,7 +45,7 @@ public class OpticalTemplatesController(OpticalTemplateService templates) : Cont
         return RedirectToAction(nameof(Index));
     }
 
-    // Önizleme yalnızca Admin'e açık; öğretim üyeleri sınav ekranında şablonun okuduğu değerleri görür.
+    // Önizleme yalnızca Dekanlık Yönetimine açık; öğretim elemanları sınav ekranında şablonun okuduğu değerleri görür.
     public async Task<IActionResult> Preview(Guid id, CancellationToken ct) =>
         View(new OpticalPreviewViewModel(await templates.GetAsync(id, ct), 20, "", null));
 

@@ -11,7 +11,6 @@ namespace Sds.DataAccess.Seeding;
 
 public static class DbSeeder
 {
-    /// <summary>Hiç kullanıcı yoksa, verilen bilgilerle ilk Admin'i oluşturur (geçici şifre, ilk girişte değişmek zorunda).</summary>
     /// <summary>Bekleyen migration'ları uygular (canlı ortamda açılışta çalışır).</summary>
     public static async Task MigrateAsync(IServiceProvider services, CancellationToken ct = default)
     {
@@ -19,37 +18,73 @@ public static class DbSeeder
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync(ct);
     }
 
+    /// <summary>
+    /// İlk Dekanlık Yönetimi hesabını oluşturur (geçici şifre, ilk girişte değişmek zorunda). Yönergede teknik yönetici
+    /// rolü yoktur; kurulumdaki ilk hesap fakültenin Dekanlığıdır. Hesap, verilen bölüme (yoksa ilk bölüme) bağlanır;
+    /// hiç fakülte/bölüm yoksa ayardaki adlarla oluşturulur. Daha önce bu yolla hesap oluşturulduysa ya da e-posta
+    /// kayıtlıysa bir şey yapmaz. Kurum verisi dosyasından sonra çağrılır.
+    /// </summary>
     public static async Task SeedAdminAsync(IServiceProvider services, string? email, string? password,
-        CancellationToken ct = default)
+        string? facultyName = null, string? departmentName = null, CancellationToken ct = default)
     {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) return;
+
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
 
-        if (await db.Users.AnyAsync(ct)) return;
-        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password)) return;
+        email = email.Trim().ToLowerInvariant();
+        if (await db.Users.AnyAsync(u => u.Email == email, ct)) return;
+        if (await db.AuditLogs.AnyAsync(l => l.UserEmail == "system" && l.EntityType == "User", ct)) return;
 
-        var admin = new User
+        var department = await FindOrCreateDepartmentAsync(db, facultyName, departmentName, ct);
+        var dean = new User
         {
-            Email = email.Trim().ToLowerInvariant(),
+            Email = email,
             PasswordHash = hasher.Hash(password),
-            FullName = "Sistem Yöneticisi",
-            Roles = UserRoles.Admin,
+            FullName = "Dekanlık Yönetimi",
+            Roles = UserRoles.Dean,
+            Department = department,
             IsActive = true,
             MustChangePassword = true
         };
-        db.Users.Add(admin);
+        db.Users.Add(dean);
         db.AuditLogs.Add(new AuditLog
         {
             OccurredAt = DateTime.UtcNow,
             UserEmail = "system",
             Action = AuditActions.Create,
             EntityType = "User",
-            EntityId = admin.Id.ToString(),
-            Summary = "İlk Admin hesabı oluşturuldu (seed)"
+            EntityId = dean.Id.ToString(),
+            Summary = "İlk Dekanlık Yönetimi hesabı oluşturuldu (seed)"
         });
         await db.SaveChangesAsync(ct);
     }
+
+    private static async Task<Department> FindOrCreateDepartmentAsync(
+        AppDbContext db, string? facultyName, string? departmentName, CancellationToken ct)
+    {
+        facultyName = string.IsNullOrWhiteSpace(facultyName) ? null : facultyName.Trim();
+        departmentName = string.IsNullOrWhiteSpace(departmentName) ? null : departmentName.Trim();
+
+        var existing = await db.Departments.Include(d => d.Faculty)
+            .Where(d => (facultyName == null || d.Faculty.Name == facultyName) && (departmentName == null || d.Name == departmentName))
+            .OrderBy(d => d.CreatedAt)
+            .FirstOrDefaultAsync(ct);
+        if (existing is not null)
+            return existing;
+
+        var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Name == (facultyName ?? DefaultFaculty), ct)
+                      ?? new Faculty { Name = facultyName ?? DefaultFaculty };
+        if (db.Entry(faculty).State == EntityState.Detached)
+            db.Faculties.Add(faculty);
+        var department = new Department { Faculty = faculty, Name = departmentName ?? DefaultDepartment };
+        db.Departments.Add(department);
+        return department;
+    }
+
+    private const string DefaultFaculty = "Teknoloji Fakültesi";
+    private const string DefaultDepartment = "Bilgisayar Mühendisliği";
 
     /// <summary>
     /// Hiç optik şablon yoksa standart bir şablon ekler (öğrenci no 1-12, ad soyad 13-30, kitapçık 31,

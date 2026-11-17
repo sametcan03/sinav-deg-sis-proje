@@ -100,13 +100,14 @@ ADM=$TOKEN
 if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit 1; fi
 
 echo; echo "== Hazırlık: ders, hoca, kazanımlar, sınav"
-req POST /api/faculties "$ADM" "$(J name "TEST Eşleştirme Fakülte $SUF")"; check "Fakülte" 201; F=$(jget '["id"]')
+my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Eşleştirme Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 [ -n "$TERM_ID" ] || open_term
-req POST /api/courses "$ADM" "$(printf '{"code":"E%s","name":"Olasılık","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
+[ -n "$BB" ] || make_head "$D"
+req POST /api/courses "$BB" "$(printf '{"code":"E%s","name":"Olasılık","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
 new_user "ehoca.$SUF@test.local" "Eşleştirme Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
-req POST "/api/courses/$C/instructors" "$ADM" "$(J userId "$HID")"; check "Hoca derse atanır" 200
+req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
 activate "ehoca.$SUF@test.local" "$PWH"; H=$TOKEN
 req POST "/api/courses/$C/outcomes/import" "$H" '{"text":"1. Olasılık kavramını tanımlar.\n2. Koşullu olasılık hesaplar.\n3. Rastgele değişkenleri yorumlar."}'
 check "3 kazanım" 200
