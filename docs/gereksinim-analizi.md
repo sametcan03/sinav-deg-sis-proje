@@ -227,7 +227,11 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       Ekran: Dönem Analizi → "Önceki dönemler". Testler: `AnalysisTests` (4), `test-ai.sh` (+11), `test-web.js` (+3).
 
 ### Aşama 6 — Değerlendirme ve iyileştirme raporları (kritik)
-- [ ] **6.1 İyileştirme önerisi akışı.** Her öneri ilgili soru, oran ve çıktıyla gerekçeli; öğretim elemanı kabul eder,
+- [~] **6.1 İyileştirme önerisi akışı.** *Kısmen (test edilmedi):* `snv_iyilestirme_onerileri`, `ImprovementService`
+      (öneri sayılarla doğrulanır; tutarsız öneri olduğu gibi kabul edilemez; kabul/düzenle/reddet/kendi değerlendirmesi),
+      API `report/improvements`, rapor ekranında "İyileştirme önerileri". PDF'e güvenirlik ve çıktı toplamı eklendi.
+      Kalan: birim/API testleri, 6.2 tutarlılık testi.
+  **6.1 (yönerge metni)** Her öneri ilgili soru, oran ve çıktıyla gerekçeli; öğretim elemanı kabul eder,
       düzenler ya da kendi değerlendirmesini yazar. (Kabul 8)
 - [ ] **6.2 Rapor–ekran tutarlılığı testleri.** (Kabul 9)
 

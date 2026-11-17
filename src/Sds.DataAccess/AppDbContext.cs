@@ -36,6 +36,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
     public DbSet<QuestionOutcome> QuestionOutcomes => Set<QuestionOutcome>();
     public DbSet<ExamAnalysis> ExamAnalyses => Set<ExamAnalysis>();
     public DbSet<ScoreChange> ScoreChanges => Set<ScoreChange>();
+    public DbSet<ImprovementAction> ImprovementActions => Set<ImprovementAction>();
     public DbSet<VersionSnapshot> VersionSnapshots => Set<VersionSnapshot>();
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

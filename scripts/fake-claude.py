@@ -51,11 +51,25 @@ def key_answer(text):
 
 
 def analysis_answer(text):
+    # Öneriler istatistiklerden: en zayıf çıktı için doğru oranla bir öneri (tutarlı) ve bilerek yanlış oranla
+    # bir öneri (tutarsız) — sistemin doğrulaması sınanır.
+    suggestions = []
+    m = re.search(r"<istatistikler>\s*(\{.*\})\s*</istatistikler>", text, re.S)
+    if m:
+        stats = json.loads(m.group(1))
+        measured = [o for o in stats.get("outcomes", []) if o.get("successRate") is not None and o.get("questionNumbers")]
+        if measured:
+            weak = min(measured, key=lambda o: o["successRate"])
+            suggestions.append({"action": f"{weak['code']} konuları tekrar edilmeli.", "rationale": f"{weak['code']} başarısı %{weak['successRate']}.",
+                                "outcomeCode": weak["code"], "questionNumbers": weak["questionNumbers"][:2], "citedRate": weak["successRate"]})
+            suggestions.append({"action": f"{weak['code']} için ek ödev verilmeli.", "rationale": "Başarı düşük.",
+                                "outcomeCode": weak["code"], "questionNumbers": weak["questionNumbers"][:1], "citedRate": weak["successRate"] + 20})
     return json.dumps({
         "summary": "Sınav genelinde başarı orta düzeyde.",
         "findings": [{"title": "ÖÇ2 eksik", "detail": "Öğrencilerin çoğu ÖÇ2 sorularını yanlış yapmış.",
                       "outcomeCodes": ["ÖÇ2"], "questionNumbers": [2]}],
         "recommendations": ["ÖÇ2 konuları tekrar edilmeli."],
+        "suggestions": suggestions,
     }, ensure_ascii=False)
 
 
