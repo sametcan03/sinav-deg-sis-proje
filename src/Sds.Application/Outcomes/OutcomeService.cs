@@ -202,6 +202,7 @@ public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocume
     private async Task EnsureManageableAsync(Guid courseId, CancellationToken ct)
     {
         await EnsureVisibleAsync(courseId, ct);
+        await scope.EnsureTermOpenAsync(courseId, ct);
         if (!await scope.CanManageAsync(courseId, ct))
             throw new ForbiddenException("Kazanımları yalnızca derse atanmış öğretim üyesi değiştirebilir.");
     }

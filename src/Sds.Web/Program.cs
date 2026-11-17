@@ -62,6 +62,9 @@ builder.Services.AddAuthorization(o =>
     o.AddPolicy(Policies.AdminOnly, p => p
         .RequireRole(nameof(UserRoles.Admin))
         .RequireAssertion(PasswordIsCurrent));
+    o.AddPolicy(Policies.CanManageTerms, p => p
+        .RequireRole(nameof(UserRoles.Admin), nameof(UserRoles.Dean))
+        .RequireAssertion(PasswordIsCurrent));
     o.AddPolicy(Policies.CanViewAuditLogs, p => p
         .RequireRole(nameof(UserRoles.Admin), nameof(UserRoles.Rector), nameof(UserRoles.Dean))
         .RequireAssertion(PasswordIsCurrent));

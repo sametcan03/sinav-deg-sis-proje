@@ -36,6 +36,7 @@ public class ExamAccess(IAppDbContext db, CourseScope scope)
         if (exam is null || !await visibleCourses.AnyAsync(c => c.Id == exam.CourseId, ct))
             throw new NotFoundException("Sınav bulunamadı.");
 
+        await scope.EnsureTermOpenAsync(exam.CourseId, ct);
         if (!await scope.CanManageAsync(exam.CourseId, ct))
             throw new ForbiddenException("Bu sınavı yalnızca derse atanmış öğretim üyesi değiştirebilir.");
         return exam;

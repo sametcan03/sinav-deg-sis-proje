@@ -9,6 +9,7 @@ public interface IAppDbContext
     DbSet<Department> Departments { get; }
     DbSet<User> Users { get; }
     DbSet<PasswordResetRequest> PasswordResetRequests { get; }
+    DbSet<AcademicTerm> AcademicTerms { get; }
     DbSet<Course> Courses { get; }
     DbSet<CourseInstructor> CourseInstructors { get; }
     DbSet<Exam> Exams { get; }

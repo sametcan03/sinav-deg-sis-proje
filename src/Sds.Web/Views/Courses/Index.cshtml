@@ -23,7 +23,7 @@
                 <tr>
                     <td class="fw-semibold nowrap"><a asp-action="Details" asp-route-id="@c.Id">@c.Code</a></td>
                     <td><a class="text-reset" asp-action="Details" asp-route-id="@c.Id">@c.Name</a></td>
-                    <td class="nowrap small">@c.AcademicYear @Ui.Term(c.Term)</td>
+                    <td class="nowrap small">@c.AcademicYear @Ui.Term(c.Term)@if (c.TermStatus != "Open") { <span class="badge @Ui.TermStatusBadge(c.TermStatus) ms-1">@Ui.TermStatus(c.TermStatus)</span> }</td>
                     <td class="small">@c.DepartmentName <span class="text-body-secondary">· @c.FacultyName</span></td>
                     <td class="small">@(c.Instructors.Count == 0 ? "—" : string.Join(", ", c.Instructors.Select(i => i.FullName)))</td>
                 </tr>

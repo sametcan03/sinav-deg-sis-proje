@@ -15,7 +15,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Gereksinim | Durum | Not |
 | --- | --- | --- |
 | Ders/bölüm bazında erişim kontrolü | ✓ | `CourseService.VisibleCoursesAsync`, test betikleri |
-| Dekanlık: akademik yıl ve güz/bahar dönemi açar, kapatır, arşivler | ✗ | Dönem, `Course` üzerinde düz metin (`AcademicYear`, `Term`) |
+| Dekanlık: akademik yıl ve güz/bahar dönemi açar, kapatır, arşivler | ✓ | `AcademicTerm` + Dönemler sayfası (1.2) |
 | Dekanlık: harf notu aralıkları ve varsayılan sınav ağırlıkları | ✗ | `GradingPolicy` varsayılanları + ayar dosyası; ekran yok |
 | Dekanlık: optik form şablonu | ✓ | Optik şablonlar + satır önizlemesi |
 | Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ◐ | Denetim kayıtları var; bölüm/fakülte raporu yok |
@@ -110,8 +110,15 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       *Yapıldı:* `tests/Sds.Application.Tests` (xUnit + EF Core InMemory), 64 test: harf notu ve yuvarlama, dönem notu
       (`TermGrade`, `TermReportService`'ten ayrıldı), soru puanları ve iptal, kitapçık sırası, optik satır ayrıştırma,
       öğrenci eşleştirme, `GradingService` uçtan uca puanlama ve ek puan. CI: `.github/workflows/test.yml`.
-- [ ] **1.2 Akademik dönem.** `AcademicTerm` (yıl, güz/bahar/yaz, durum: açık/kapalı/arşiv). Dersler döneme bağlanır;
+- [x] **1.2 Akademik dönem.** `AcademicTerm` (yıl, güz/bahar/yaz, durum: açık/kapalı/arşiv). Dersler döneme bağlanır;
       Dekanlık dönemi açar, kapatır, arşivler. Kapalı ve arşivdeki dönemde veri değişmez.
+      *Yapıldı:* `akademik_donemler` tablosu; `AkademikDonemler` migration'ı derslerdeki yıl/dönem metnini veri kaybı
+      olmadan taşır (geri alma da denendi). Akış: Açık ⇄ Kapalı → Arşiv (arşiv kalıcı); dersi olmayan dönem silinir.
+      Yönetim: Admin ve Dekan (açık soru 2 çözülünce "Dekanlık Yönetimi"ne bağlanacak). Koruma tek yerde:
+      `CourseScope.EnsureTermOpenAsync` tüm yazan servislerde yetkiden önce çalışır (409 + neden), açık olmayan
+      dönemin dersi kimse için "yönetilebilir" sayılmaz, ders yalnızca açık döneme eklenir. Okuma ve raporlar serbest.
+      Web: "Dönemler" sayfası, ders formunda dönem seçimi, kapalı/arşiv dersinde uyarı. API: `/api/terms`.
+      Testler: `AcademicTermTests` (25), `scripts/test-terms.sh`.
 - [ ] **1.3 Rol düzeni.** Dekanlık Yönetimi, Bölüm Başkanlığı (kendi bölümünde ders tanımlama, öğretim elemanı atama,
       hesap ve şifre sıfırlama), Öğretim Elemanı. Mevcut Admin, Rektör ve Dekan rollerinin bu düzene nasıl
       karşılık geleceği karara bağlanır (açık soru 2).

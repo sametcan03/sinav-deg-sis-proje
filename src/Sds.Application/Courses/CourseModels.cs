@@ -1,15 +1,17 @@
 using System.ComponentModel.DataAnnotations;
-using Sds.Core.Enums;
 
 namespace Sds.Application.Courses;
 
 public record CourseInstructorDto(Guid UserId, string FullName);
 
 /// <param name="MidtermWeight">Dönem notunda vizenin yüzde ağırlığı (kalanı final/bütünleme).</param>
+/// <param name="Term">Fall, Spring, Summer</param>
+/// <param name="TermStatus">Dersin döneminin durumu: Open, Closed, Archived. Yalnızca açık dönemde değişiklik yapılır.</param>
 public record CourseDto(
     Guid Id, string Code, string Name, string AcademicYear, string Term,
     Guid DepartmentId, string DepartmentName, string FacultyName,
-    List<CourseInstructorDto> Instructors, int MidtermWeight = 40);
+    List<CourseInstructorDto> Instructors, int MidtermWeight = 40,
+    Guid AcademicTermId = default, string TermStatus = "Open");
 
 public class CourseRequest
 {
@@ -19,12 +21,9 @@ public class CourseRequest
     [Required, StringLength(200)]
     public string Name { get; init; } = string.Empty;
 
-    /// <summary>Örn. 2026-2027</summary>
-    [Required, StringLength(20)]
-    public string AcademicYear { get; init; } = string.Empty;
-
-    /// <summary>Fall, Spring, Summer</summary>
-    public Term Term { get; init; }
+    /// <summary>Dersin açıldığı akademik dönem; açık olmalı.</summary>
+    [Required]
+    public Guid AcademicTermId { get; init; }
 
     [Required]
     public Guid DepartmentId { get; init; }

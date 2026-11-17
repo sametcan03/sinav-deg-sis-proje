@@ -7,6 +7,7 @@ using Sds.Application.Courses;
 using Sds.Application.Exams;
 using Sds.Application.Organization;
 using Sds.Application.Outcomes;
+using Sds.Application.Terms;
 using Sds.Application.Users;
 using Sds.Core.Enums;
 using Sds.Web.Infrastructure;
@@ -30,7 +31,7 @@ public class CoursesController(
                                    || c.Name.Contains(s, StringComparison.CurrentCultureIgnoreCase)).ToList();
         }
         ViewData["Search"] = search;
-        return View(list.OrderByDescending(c => c.AcademicYear).ThenBy(c => c.Code).ToList());
+        return View(list);
     }
 
     public async Task<IActionResult> Details(Guid id, CancellationToken ct)
@@ -52,7 +53,6 @@ public class CoursesController(
             await outcomes.ListAsync(id, ct), await exams.ListAsync(id, ct), instructors, blockers));
     }
 
-    [Authorize(Policy = Policies.AdminOnly)]
     // ---------- Dönem değerlendirmesi ----------
 
     public async Task<IActionResult> Term(Guid id, CancellationToken ct) =>
@@ -78,14 +78,15 @@ public class CoursesController(
         return File(bytes, ExcelForms.ContentType, ExcelForms.FileName($"{report.Course.Code}_Donem_Analizi.xlsx"));
     }
 
+    [Authorize(Policy = Policies.AdminOnly)]
     public async Task<IActionResult> Create(CancellationToken ct) =>
-        View("Form", new CourseFormViewModel(null, await departments.ListAsync(null, ct)));
+        View("Form", await FormAsync(null, null, ct));
 
     [HttpPost, Authorize(Policy = Policies.AdminOnly)]
     public async Task<IActionResult> Create(CourseRequest request, CancellationToken ct)
     {
         if (!ModelState.IsValid)
-            return View("Form", new CourseFormViewModel(null, await departments.ListAsync(null, ct), request));
+            return View("Form", await FormAsync(null, request, ct));
         var created = await courses.CreateAsync(request, ct);
         TempData.Flash(FlashKind.Success, $"{created.Code} dersi oluşturuldu.");
         return RedirectToAction(nameof(Details), new { id = created.Id });
@@ -93,13 +94,13 @@ public class CoursesController(
 
     [Authorize(Policy = Policies.AdminOnly)]
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct) =>
-        View("Form", new CourseFormViewModel(await courses.GetAsync(id, ct), await departments.ListAsync(null, ct)));
+        View("Form", await FormAsync(await courses.GetAsync(id, ct), null, ct));
 
     [HttpPost, Authorize(Policy = Policies.AdminOnly)]
     public async Task<IActionResult> Edit(Guid id, CourseRequest request, CancellationToken ct)
     {
         if (!ModelState.IsValid)
-            return View("Form", new CourseFormViewModel(await courses.GetAsync(id, ct), await departments.ListAsync(null, ct), request));
+            return View("Form", await FormAsync(await courses.GetAsync(id, ct), request, ct));
         await courses.UpdateAsync(id, request, ct);
         TempData.Flash(FlashKind.Success, "Ders güncellendi.");
         return RedirectToAction(nameof(Details), new { id });
@@ -127,5 +128,13 @@ public class CoursesController(
         await courses.RemoveInstructorAsync(id, userId, ct);
         TempData.Flash(FlashKind.Success, "Atama kaldırıldı.");
         return RedirectToAction(nameof(Details), new { id });
+    }
+
+    private async Task<CourseFormViewModel> FormAsync(CourseDto? course, CourseRequest? posted, CancellationToken ct)
+    {
+        var terms = (await services.GetRequiredService<AcademicTermService>().ListAsync(ct))
+            .Where(t => t.Status == nameof(TermStatus.Open) || t.Id == course?.AcademicTermId)
+            .ToList();
+        return new CourseFormViewModel(course, await departments.ListAsync(null, ct), terms, posted);
     }
 }

@@ -27,6 +27,7 @@ mask() { echo "${BODY:0:160}" | sed -E 's/"(temporaryPassword|accessToken)": ?"[
 check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: beklenen $2, gelen $STATUS $(mask)"; fi; }
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
+. "$(dirname "$0")/lib-term.sh"
 login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
@@ -69,7 +70,8 @@ if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit
 echo; echo "== Hazırlık: ders, hoca, şablon, kazanımlar"
 req POST /api/faculties "$ADM" "$(J name "TEST Rapor Fakülte $SUF")"; check "Fakülte" 201; F=$(jget '["id"]')
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Rapor Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
-req POST /api/courses "$ADM" "$(printf '{"code":"R%s","name":"Olasılık ve İstatistik","academicYear":"2026-2027","term":"Fall","departmentId":"%s"}' "$SUF" "$D")"
+[ -n "$TERM_ID" ] || open_term
+req POST /api/courses "$ADM" "$(printf '{"code":"R%s","name":"Olasılık ve İstatistik","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
 new_user "rhoca.$SUF@test.local" "Rapor Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
 req POST "/api/courses/$C/instructors" "$ADM" "$(J userId "$HID")"; check "Hoca derse atanır" 200

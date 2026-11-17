@@ -18,21 +18,24 @@
                     <input class="form-control" id="Name" name="Name" value="@Model.Name" maxlength="200" required />
                     @Html.ValidationMessage("Name", null, new { @class = "invalid-feedback d-block small" })
                 </div>
-                <div class="col-md-4">
-                    <label class="form-label" for="AcademicYear">Akademik yıl</label>
-                    <input class="form-control" id="AcademicYear" name="AcademicYear" value="@Model.AcademicYear" placeholder="2026-2027" maxlength="20" required />
-                    @Html.ValidationMessage("AcademicYear", null, new { @class = "invalid-feedback d-block small" })
-                </div>
-                <div class="col-md-3">
-                    <label class="form-label" for="Term">Dönem</label>
-                    <select class="form-select" id="Term" name="Term">
-                        @foreach (var t in Enum.GetValues<Term>())
-                        {
-                            <option value="@t" selected="@(t.ToString() == Model.Term)">@Ui.Term(t.ToString())</option>
-                        }
-                    </select>
-                </div>
                 <div class="col-md-5">
+                    <label class="form-label" for="AcademicTermId">Akademik dönem</label>
+                    @if (Model.Terms.Count == 0)
+                    {
+                        <div class="alert alert-warning py-2 mb-0">Açık dönem yok. Önce <a asp-controller="Terms" asp-action="Index">Dönemler</a> sayfasından dönem açılmalı.</div>
+                    }
+                    else
+                    {
+                        <select class="form-select" id="AcademicTermId" name="AcademicTermId" required>
+                            @foreach (var t in Model.Terms)
+                            {
+                                <option value="@t.Id" selected="@(t.Id == Model.AcademicTermId)">@t.Year @Ui.Term(t.Season)@(t.Status != "Open" ? $" ({Ui.TermStatus(t.Status)})" : "")</option>
+                            }
+                        </select>
+                    }
+                    @Html.ValidationMessage("AcademicTermId", null, new { @class = "invalid-feedback d-block small" })
+                </div>
+                <div class="col-md-7">
                     <label class="form-label" for="DepartmentId">Bölüm</label>
                     <select class="form-select" id="DepartmentId" name="DepartmentId" required>
                         @foreach (var d in Model.Departments)

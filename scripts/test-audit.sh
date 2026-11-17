@@ -25,6 +25,7 @@ mask() { echo "${BODY:0:160}" | sed -E 's/"(temporaryPassword|accessToken)": ?"[
 check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: beklenen $2, gelen $STATUS $(mask)"; fi; }
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
+. "$(dirname "$0")/lib-term.sh"
 login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
@@ -66,7 +67,8 @@ req POST /api/departments "$ADM" "$(J facultyId "$F1" name "TEST Bölüm-1b $SUF
 req POST /api/departments "$ADM" "$(J facultyId "$F2" name "TEST Bölüm-2 $SUF")"; check "Bölüm 2 (Fakülte 2)" 201; D2=$(jget '["id"]')
 
 mk_course() { # kod bolum
-  req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Test Ders","academicYear":"2026-2027","term":"Fall","departmentId":"%s"}' "$1" "$2")"
+  [ -n "$TERM_ID" ] || open_term
+  req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Test Ders","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$1" "$2")"
   check "Ders $1" 201
 }
 mk_course "A${SUF}" "$D1";  C1=$(jget '["id"]')
@@ -130,7 +132,7 @@ req GET /api/courses "$RECT";               check "Rektör dersleri listeler" 20
 contains "Rektör Ders 1'i görür" "$C1"
 contains "Rektör Ders 1b'yi görür" "$C1B"
 contains "Rektör Ders 2'yi görür" "$C2"
-req POST /api/courses "$RECT" "$(printf '{"code":"X","name":"x","academicYear":"2026-2027","term":"Fall","departmentId":"%s"}' "$D1")"
+req POST /api/courses "$RECT" "$(printf '{"code":"X","name":"x","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$D1")"
 check "Rektör ders ekleyemez (salt okunur)" 403
 
 activate "hoca.$SUF@test.local" "$PW_INST"; INST=$TOKEN
