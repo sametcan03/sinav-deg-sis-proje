@@ -118,6 +118,25 @@
                                     </label>
                                 }
                             </div>
+                            @{ var active = q.Outcomes.Where(l => l.Status != nameof(LinkStatus.Rejected)).ToList(); }
+                            @if (active.Count > 1)
+                            {
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small" data-shares="@q.Number">
+                                    <span class="text-body-secondary">Birincil ve puan payı (%):</span>
+                                    @foreach (var l in active)
+                                    {
+                                        <label class="d-flex align-items-center gap-1">
+                                            <input class="form-check-input mt-0" type="radio" name="primary" value="@l.OutcomeId" checked="@l.IsPrimary" disabled="@(!editable)" title="Birincil" />
+                                            @l.Code
+                                            <input class="form-control form-control-sm" style="width:70px" type="number" min="1" max="100" step="0.01" name="weights[@l.OutcomeId]" value="@l.Share.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@(!editable)" aria-label="@l.Code puan payı" />
+                                        </label>
+                                    }
+                                </div>
+                            }
+                            else if (active.Count == 1)
+                            {
+                                <div class="small text-body-secondary mt-1">Sorunun puanının tamamı @active[0].Code çıktısına sayılır.</div>
+                            }
                             @foreach (var l in q.Outcomes.Where(l => l.Rationale is not null && l.Status != nameof(LinkStatus.Rejected)))
                             {
                                 <div class="small text-body-secondary mt-1"><strong>@l.Code:</strong> @l.Rationale</div>

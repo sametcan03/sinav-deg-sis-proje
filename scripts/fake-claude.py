@@ -38,6 +38,18 @@ def mapping_answer(text):
     return json.dumps({"questions": questions}, ensure_ascii=False)
 
 
+def key_answer(text):
+    # Cevap anahtarı ayrıştırma: i. sorunun cevabı "ABCDE"[(i-1) mod 5]; 2. soru bilerek yanlış ("Z"),
+    # 3. soru okunamadı (boş) — öğretim elemanının düzeltmesi sınanır.
+    count = int(re.search(r"çoktan seçmeli soru sayısı: (\d+)", text).group(1))
+    questions = []
+    for i in range(1, count + 1):
+        answer = "Z" if i == 2 else "" if i == 3 else "ABCDE"[(i - 1) % 5]
+        questions.append({"number": i, "text": f"Soru {i} kökü", "options": ["a", "b", "c", "d", "e"],
+                          "answer": answer, "points": 0})
+    return json.dumps({"questions": questions}, ensure_ascii=False)
+
+
 def analysis_answer(text):
     return json.dumps({
         "summary": "Sınav genelinde başarı orta düzeyde.",
@@ -54,7 +66,10 @@ class Handler(BaseHTTPRequestHandler):
             log.write(json.dumps({"path": self.path, "beta": self.headers.get("anthropic-beta"), "body": body},
                                  ensure_ascii=False) + "\n")
         text = user_text(body)
-        answer = mapping_answer(text) if "eşleştiriyorsun" in body.get("system", "") else analysis_answer(text)
+        system = body.get("system", "")
+        system = system if isinstance(system, str) else " ".join(b.get("text", "") for b in system)
+        answer = (mapping_answer(text) if "eşleştiriyorsun" in system
+                  else key_answer(text) if "cevap anahtarı çıkaran" in system else analysis_answer(text))
         reply = {
             "id": "msg_test", "type": "message", "role": "assistant", "model": body["model"],
             "content": [{"type": "text", "text": answer}],

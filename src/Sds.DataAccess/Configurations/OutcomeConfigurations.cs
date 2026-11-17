@@ -36,6 +36,7 @@ public class QuestionOutcomeConfiguration : IEntityTypeConfiguration<QuestionOut
         builder.Property(q => q.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(q => q.Source).HasConversion<string>().HasMaxLength(20);
         builder.Property(q => q.Confidence).HasPrecision(4, 3);
+        builder.Property(q => q.Weight).HasPrecision(5, 2);
         builder.Property(q => q.Rationale).HasMaxLength(1000);
         builder.Property(q => q.AiModel).HasMaxLength(100);
 

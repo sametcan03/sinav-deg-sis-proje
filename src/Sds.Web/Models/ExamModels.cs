@@ -45,7 +45,8 @@ public class AnswerKeyForm
 
 /// <param name="Records">Optik dosyanın satırları: cevap anahtarı bunlardan birinden seçilebilir.</param>
 public record AnswerKeyPageViewModel(
-    ExamDto Exam, List<string> Booklets, Dictionary<string, AnswerKeyDto> Keys, int OptionCount, List<OpticalRecordDto> Records);
+    ExamDto Exam, List<string> Booklets, Dictionary<string, AnswerKeyDto> Keys, int OptionCount, List<OpticalRecordDto> Records,
+    AnswerKeyDraftDto? Draft = null, bool AiConfigured = false);
 
 public record OpticalPageViewModel(
     ExamDto Exam, List<OpticalRecordDto> Records, MatchStatus? Filter, OpticalImportResultDto? LastImport);

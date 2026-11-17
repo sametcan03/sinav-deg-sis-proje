@@ -14,7 +14,7 @@ namespace Sds.Api.Controllers;
 [Route("api/exams/{examId:guid}")]
 public class ExamGradingController(
     AnswerKeyService answerKeys, OpticalImportService opticalImport, ResultService results,
-    ExamService exams, IExcelExporter excel) : ControllerBase
+    ExamService exams, IExcelExporter excel, Sds.Application.Mapping.AnswerKeyParseService parser) : ControllerBase
 {
     // ---------- Cevap anahtarı ----------
 
@@ -26,6 +26,27 @@ public class ExamGradingController(
     [HttpGet("answer-keys/versions")]
     public async Task<ActionResult<List<Sds.Application.Common.VersionDto>>> AnswerKeyVersions(Guid examId, CancellationToken ct) =>
         await answerKeys.VersionsAsync(examId, ct);
+
+    /// <summary>Yapay zekânın soru dosyasından çıkardığı anahtar taslağı (4.1); yoksa 204.</summary>
+    [HttpGet("answer-key-draft")]
+    public async Task<ActionResult<Sds.Application.Mapping.AnswerKeyDraftDto>> GetDraft(Guid examId, CancellationToken ct) =>
+        await parser.GetAsync(examId, ct) is { } d ? d : NoContent();
+
+    /// <summary>Soru dosyasını yapay zekâyla ayrıştırır: numara, metin, şıklar, cevap, puan. Anahtar kesinleşmez.</summary>
+    [HttpPost("answer-key-draft/parse")]
+    public async Task<ActionResult<Sds.Application.Mapping.AnswerKeyDraftDto>> ParseDraft(Guid examId, CancellationToken ct) =>
+        await parser.ParseAsync(examId, ct);
+
+    /// <summary>Taslağı düzeltir (yanlış ayrıştırılan cevap, puan, metin).</summary>
+    [HttpPut("answer-key-draft")]
+    public async Task<ActionResult<Sds.Application.Mapping.AnswerKeyDraftDto>> EditDraft(Guid examId,
+        Sds.Application.Mapping.AnswerKeyDraftRequest request, CancellationToken ct) =>
+        await parser.UpdateAsync(examId, request, ct);
+
+    /// <summary>Taslağı onaylar; A kitapçığının cevap anahtarı olarak kaydedilir.</summary>
+    [HttpPost("answer-key-draft/approve")]
+    public async Task<ActionResult<Sds.Application.Mapping.AnswerKeyDraftDto>> ApproveDraft(Guid examId, CancellationToken ct) =>
+        await parser.ApproveAsync(examId, ct);
 
     [HttpPut("answer-keys/{booklet}")]
     public async Task<ActionResult<AnswerKeyDto>> SetAnswerKey(
