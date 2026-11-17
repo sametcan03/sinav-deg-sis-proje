@@ -10,7 +10,7 @@ namespace Sds.Application.Outcomes;
 
 /// <summary>
 /// Derse ait öğrenme çıktıları (kazanımlar). Okuma: dersi görebilen herkes.
-/// Değişiklik: derse atanmış öğretim elemanı. Soruya bağlanmış kazanım silinemez.
+/// Değişiklik: dersin sorumlu öğretim elemanı (ders ayarıdır; yardımcı değiştiremez). Soruya bağlanmış kazanım silinemez.
 /// </summary>
 public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocumentTextExtractor extractor)
 {
@@ -201,9 +201,6 @@ public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocume
 
     private async Task EnsureManageableAsync(Guid courseId, CancellationToken ct)
     {
-        await EnsureVisibleAsync(courseId, ct);
-        await scope.EnsureTermOpenAsync(courseId, ct);
-        if (!await scope.CanManageAsync(courseId, ct))
-            throw new ForbiddenException("Öğrenme çıktılarını yalnızca derse atanmış öğretim elemanı değiştirebilir.");
+        await scope.EnsureResponsibleAsync(courseId, ct, "Öğrenme çıktılarını yalnızca dersin sorumlu öğretim elemanı değiştirebilir.");
     }
 }

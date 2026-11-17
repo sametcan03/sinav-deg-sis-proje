@@ -110,6 +110,13 @@ public class TestOrg
         return course;
     }
 
+    /// <summary>Derse yardımcı öğretim elemanı ekler (doğrudan veritabanına).</summary>
+    public void Assistant(Course course, User user)
+    {
+        Db.CourseInstructors.Add(new CourseInstructor { CourseId = course.Id, UserId = user.Id, Role = CourseRole.Assistant });
+        Db.SaveChanges();
+    }
+
     public Exam Exam(Course course)
     {
         var exam = new Exam { CourseId = course.Id, Name = "Vize" };

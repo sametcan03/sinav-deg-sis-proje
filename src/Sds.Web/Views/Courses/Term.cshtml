@@ -43,7 +43,7 @@
     <div class="col-6 col-lg-3">
         <div class="kpi">
             <div class="kpi-body"><div class="kpi-label">Sınav Ağırlığı</div><div class="kpi-value">Vize %@c.MidtermWeight · Final %@c.FinalWeight</div></div>
-            @if (Model.CanManage)
+            @if (Model.CanEditWeights)
             {
                 <button class="kpi-icon yellow border-0 no-print" type="button" data-bs-toggle="modal" data-bs-target="#weight-modal" title="Ağırlığı değiştir"><i class="bi bi-pencil"></i></button>
             }
@@ -186,7 +186,7 @@
     </div>
 }
 
-@if (Model.CanManage)
+@if (Model.CanEditWeights)
 {
     <div class="modal fade" id="weight-modal" tabindex="-1" aria-labelledby="weight-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">

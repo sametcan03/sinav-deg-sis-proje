@@ -1,8 +1,10 @@
 using System.ComponentModel.DataAnnotations;
+using Sds.Core.Enums;
 
 namespace Sds.Application.Courses;
 
-public record CourseInstructorDto(Guid UserId, string FullName);
+/// <param name="Role">Responsible (sorumlu) ya da Assistant (yardımcı).</param>
+public record CourseInstructorDto(Guid UserId, string FullName, string Role = "Responsible");
 
 /// <summary>Derse atanabilecek öğretim elemanı (dersin fakültesinden, aktif).</summary>
 public record InstructorCandidateDto(Guid Id, string FullName, string? DepartmentName);
@@ -40,6 +42,9 @@ public class AssignInstructorRequest
 {
     [Required]
     public Guid UserId { get; init; }
+
+    /// <summary>Responsible (varsayılan) ya da Assistant.</summary>
+    public CourseRole Role { get; init; } = CourseRole.Responsible;
 }
 
 public class CourseWeightRequest

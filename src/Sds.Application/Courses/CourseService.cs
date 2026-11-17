@@ -72,15 +72,10 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         return await LoadAsync(course.Id, ct);
     }
 
-    /// <summary>Dönem notu ağırlığı: derse atanmış öğretim elemanı değiştirebilir.</summary>
+    /// <summary>Dönem notu ağırlığı (ders ayarı): yalnızca sorumlu öğretim elemanı değiştirebilir.</summary>
     public async Task<CourseDto> SetMidtermWeightAsync(Guid id, CourseWeightRequest request, CancellationToken ct)
     {
-        var visible = await scope.VisibleCoursesAsync(ct);
-        if (!await visible.AnyAsync(c => c.Id == id, ct))
-            throw new NotFoundException("Ders bulunamadı.");
-        await scope.EnsureTermOpenAsync(id, ct);
-        if (!await scope.CanManageAsync(id, ct))
-            throw new ForbiddenException("Ağırlığı yalnızca derse atanmış öğretim elemanı değiştirebilir.");
+        await scope.EnsureResponsibleAsync(id, ct, "Ağırlığı yalnızca dersin sorumlu öğretim elemanı değiştirebilir.");
 
         var course = await db.Courses.FirstAsync(c => c.Id == id, ct);
         course.MidtermWeight = request.MidtermWeight;
@@ -99,10 +94,46 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>Derse öğretim elemanı atar: bölümün Bölüm Başkanlığı, fakültedeki aktif öğretim elemanlarından.</summary>
-    public async Task<CourseDto> AddInstructorAsync(Guid courseId, Guid userId, CancellationToken ct)
+    /// <summary>
+    /// Derse öğretim elemanı atar: bölümün Bölüm Başkanlığı, fakültedeki aktif öğretim elemanlarından; görev
+    /// sorumlu (varsayılan) ya da yardımcı olabilir.
+    /// </summary>
+    public async Task<CourseDto> AddInstructorAsync(Guid courseId, Guid userId, CancellationToken ct,
+        CourseRole role = CourseRole.Responsible)
     {
         var course = await LoadVisibleForAdministrationAsync(courseId, ct);
+        return await AssignAsync(course, userId, role, ct);
+    }
+
+    /// <summary>Sorumlu öğretim elemanı dersine yardımcı atar (yardımcı başka yardımcı atayamaz).</summary>
+    public async Task<CourseDto> AddAssistantAsync(Guid courseId, Guid userId, CancellationToken ct)
+    {
+        await scope.EnsureResponsibleAsync(courseId, ct, "Yardımcıyı yalnızca dersin sorumlu öğretim elemanı atar.");
+        var course = await db.Courses.FirstAsync(c => c.Id == courseId, ct);
+        return await AssignAsync(course, userId, CourseRole.Assistant, ct);
+    }
+
+    /// <summary>Yardımcının yetkisini kaldırır: dersin sorumlu öğretim elemanı ya da bölümün Bölüm Başkanlığı.</summary>
+    public async Task<CourseDto> RemoveAssistantAsync(Guid courseId, Guid userId, CancellationToken ct)
+    {
+        if (await scope.CanAdministerAsync(courseId, ct))
+            await LoadVisibleForAdministrationAsync(courseId, ct);
+        else
+            await scope.EnsureResponsibleAsync(courseId, ct, "Yardımcıyı yalnızca dersin sorumlu öğretim elemanı kaldırır.");
+
+        var link = await db.CourseInstructors
+                       .FirstOrDefaultAsync(ci => ci.CourseId == courseId && ci.UserId == userId && ci.Role == CourseRole.Assistant, ct)
+                   ?? throw new NotFoundException("Yardımcı ataması bulunamadı.");
+        db.CourseInstructors.Remove(link);
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(courseId, ct);
+    }
+
+    private async Task<CourseDto> AssignAsync(Course course, Guid userId, CourseRole role, CancellationToken ct)
+    {
+        if (!Enum.IsDefined(role))
+            throw new BadRequestException("Görev sorumlu ya da yardımcı olmalı.", "Role");
+        var courseId = course.Id;
         var courseFaculty = await org.FacultyOfDepartmentAsync(course.DepartmentId, ct);
 
         var user = await db.Users.Where(u => u.Id == userId)
@@ -117,7 +148,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         if (await db.CourseInstructors.AnyAsync(ci => ci.CourseId == courseId && ci.UserId == userId, ct))
             throw new ConflictException("Bu öğretim elemanı derse zaten atanmış.");
 
-        db.CourseInstructors.Add(new CourseInstructor { CourseId = courseId, UserId = userId });
+        db.CourseInstructors.Add(new CourseInstructor { CourseId = courseId, UserId = userId, Role = role });
         await db.SaveChangesAsync(ct);
         return await LoadAsync(courseId, ct);
     }
@@ -146,10 +177,13 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             .ToListAsync(ct);
     }
 
-    /// <summary>Bölüm Başkanlığının derse atayabileceği öğretim elemanları; yetkisi yoksa boş liste.</summary>
+    /// <summary>
+    /// Derse atanabilecek öğretim elemanları: Bölüm Başkanlığı ya da sorumlu öğretim elemanı için (yardımcı
+    /// ataması); yetkisi yoksa boş liste.
+    /// </summary>
     public async Task<List<InstructorCandidateDto>> AssignableInstructorsAsync(Guid courseId, CancellationToken ct)
     {
-        if (!await scope.CanAdministerAsync(courseId, ct))
+        if (!await scope.CanAdministerAsync(courseId, ct) && !await scope.IsResponsibleAsync(courseId, ct))
             return [];
         var facultyId = await db.Courses.Where(c => c.Id == courseId).Select(c => c.Department.FacultyId).FirstAsync(ct);
         return await db.Users.AsNoTracking()
@@ -194,15 +228,15 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         var instructors = await db.CourseInstructors.AsNoTracking()
             .Where(ci => ids.Contains(ci.CourseId))
             .Join(db.Users, ci => ci.UserId, u => u.Id,
-                (ci, u) => new { ci.CourseId, UserId = u.Id, u.FullName })
+                (ci, u) => new { ci.CourseId, UserId = u.Id, u.FullName, ci.Role })
             .ToListAsync(ct);
 
         return courses.Select(c => new CourseDto(
             c.Id, c.Code, c.Name, c.Year, c.Season.ToString(),
             c.DepartmentId, c.DepartmentName, c.FacultyName,
             instructors.Where(i => i.CourseId == c.Id)
-                .OrderBy(i => i.FullName)
-                .Select(i => new CourseInstructorDto(i.UserId, i.FullName))
+                .OrderBy(i => i.Role).ThenBy(i => i.FullName)
+                .Select(i => new CourseInstructorDto(i.UserId, i.FullName, i.Role.ToString()))
                 .ToList(),
             c.MidtermWeight, c.AcademicTermId, c.TermStatus.ToString())).ToList();
     }

@@ -104,7 +104,7 @@
             </div>
             <div class="table-responsive">
                 <table class="table table-app mb-0">
-                    <thead><tr><th style="width:70px">Kod</th><th>Açıklama</th><th class="nowrap text-center">Bağlı soru</th>@if (Model.CanManage){<th></th>}</tr></thead>
+                    <thead><tr><th style="width:70px">Kod</th><th>Açıklama</th><th class="nowrap text-center">Bağlı soru</th>@if (Model.IsResponsible){<th></th>}</tr></thead>
                     <tbody>
                     @foreach (var o in Model.Outcomes)
                     {
@@ -112,7 +112,7 @@
                             <td class="fw-semibold">@o.Code</td>
                             <td>@o.Description @if (o.Source == nameof(OutcomeSource.Bologna)) { <span class="badge text-bg-light border ms-1">Bologna</span> }</td>
                             <td class="text-center">@o.LinkedQuestionCount</td>
-                            @if (Model.CanManage)
+                            @if (Model.IsResponsible)
                             {
                                 <td class="text-end nowrap">
                                     <a class="btn btn-sm btn-soft" asp-controller="Outcomes" asp-action="Edit" asp-route-courseId="@c.Id" asp-route-id="@o.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
@@ -130,7 +130,7 @@
                     </tbody>
                 </table>
             </div>
-            @if (Model.CanManage)
+            @if (Model.IsResponsible)
             {
                 <div class="card-body border-top">
                     <ul class="nav nav-pills nav-sm mb-3" role="tablist">
@@ -191,16 +191,19 @@
         </div>
 
         <div class="card">
-            <div class="card-header">Öğretim üyeleri</div>
+            <div class="card-header">Öğretim elemanları</div>
             <ul class="list-group list-group-flush">
                 @foreach (var i in c.Instructors)
                 {
+                    var assistant = i.Role == nameof(CourseRole.Assistant);
                     <li class="list-group-item d-flex align-items-center gap-2">
                         <span class="app-avatar" style="width:28px;height:28px;font-size:.7rem">@Ui.Initials(i.FullName)</span>
                         <span class="flex-grow-1">@i.FullName</span>
-                        @if (Model.CanAdminister)
+                        <span class="badge @(assistant ? "text-bg-light border" : "text-bg-warning")">@(assistant ? "Yardımcı" : "Sorumlu")</span>
+                        @if (Model.CanAdminister || (assistant && Model.IsResponsible))
                         {
-                            <form asp-action="RemoveInstructor" asp-route-id="@c.Id" asp-route-userId="@i.UserId" method="post" data-confirm="@i.FullName dersten çıkarılsın mı?">
+                            <form asp-action="@(assistant ? "RemoveAssistant" : "RemoveInstructor")" asp-route-id="@c.Id" asp-route-userId="@i.UserId" method="post"
+                                  data-confirm="@(assistant ? $"{i.FullName} adlı yardımcının yetkisi kaldırılsın mı?" : $"{i.FullName} dersten çıkarılsın mı?")">
                                 <button class="btn btn-sm btn-soft text-danger" title="Kaldır"><i class="bi bi-x-lg"></i></button>
                             </form>
                         }
@@ -208,22 +211,42 @@
                 }
                 @if (c.Instructors.Count == 0)
                 {
-                    <li class="list-group-item text-muted-app small">Atanmış öğretim üyesi yok.</li>
+                    <li class="list-group-item text-muted-app small">Atanmış öğretim elemanı yok.</li>
                 }
             </ul>
             @if (Model.CanAdminister)
             {
                 <div class="card-body border-top">
-                    <form asp-action="AddInstructor" asp-route-id="@c.Id" method="post" class="d-flex gap-2">
-                        <select class="form-select form-select-sm" name="userId" required>
-                            <option value="">Öğretim üyesi seçin</option>
+                    <form asp-action="AddInstructor" asp-route-id="@c.Id" method="post" class="d-flex flex-wrap gap-2">
+                        <select class="form-select form-select-sm flex-grow-1" name="userId" required>
+                            <option value="">Öğretim elemanı seçin</option>
                             @foreach (var u in Model.AssignableInstructors)
                             {
                                 <option value="@u.Id">@u.FullName (@u.DepartmentName)</option>
                             }
                         </select>
+                        <select class="form-select form-select-sm w-auto" name="role" aria-label="Görev">
+                            <option value="Responsible">Sorumlu</option>
+                            <option value="Assistant">Yardımcı</option>
+                        </select>
                         <button class="btn btn-sm btn-primary nowrap" type="submit">Ata</button>
                     </form>
+                </div>
+            }
+            else if (Model.IsResponsible)
+            {
+                <div class="card-body border-top">
+                    <form asp-action="AddAssistant" asp-route-id="@c.Id" method="post" class="d-flex gap-2">
+                        <select class="form-select form-select-sm" name="userId" required>
+                            <option value="">Yardımcı öğretim elemanı seçin</option>
+                            @foreach (var u in Model.AssignableInstructors)
+                            {
+                                <option value="@u.Id">@u.FullName (@u.DepartmentName)</option>
+                            }
+                        </select>
+                        <button class="btn btn-sm btn-primary nowrap" type="submit">Yardımcı ata</button>
+                    </form>
+                    <div class="form-text">Yardımcı sınav, puanlama, eşleştirme ve rapor işlerini yapar; ders ayarlarını değiştiremez, başka yardımcı atayamaz.</div>
                 </div>
             }
         </div>

@@ -21,7 +21,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ◐ | Denetim kayıtları var; bölüm/fakülte raporu yok |
 | Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama, hesap/şifre sıfırlama | ✓ | 1.3 |
 | Bölüm Başkanlığı: değerlendirmelerin tamamlanmasını izleme | ✗ | |
-| Yardımcı öğretim elemanı (öğretim elemanı atar/kaldırır; başkasını atayamaz, ayar değiştiremez) | ✗ | `CourseInstructor` üzerinde görev bilgisi yok |
+| Yardımcı öğretim elemanı (öğretim elemanı atar/kaldırır; başkasını atayamaz, ayar değiştiremez) | ✓ | 1.4 |
 | Bologna'dan ders ve öğrenme çıktısı aktarma; eski/yeni karşılaştırma ve onay | ◐ | Dosyadan çıktı aktarma var; Bologna, fark ekranı, yarıyıl/kredi/AKTS yok |
 | Merkezi kural değişikliklerinin yürürlük tarihi ve dönemle sürümlenmesi | ✗ | |
 
@@ -75,7 +75,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Gereksinim | Durum | Not |
 | --- | --- | --- |
 | Şifreler hash'li; tahmin edilebilir varsayılan şifre yok | ✓ | |
-| Kritik işlem ve not değişikliklerinin denetim kaydı | ✓ | Yardımcı ataması yok (rol yok) |
+| Kritik işlem ve not değişikliklerinin denetim kaydı | ✓ | Yardımcı atamaları da (görev bilgisiyle) |
 | Çıktılar, cevap anahtarı, optik şablon ve not kurallarının sürümlenmesi; arşivdeki dönemin etkilenmemesi | ✗ | En büyük yapısal eksik |
 | Yedekleme, veri kurtarma, işlem geri alma | ✗ | |
 | KVKK ve kurum bilgi güvenliği | ◐ | Yayın (Render, Neon, MonsterASP) yurt dışı bulutta: gerçek veri kullanılmadan önce BİDB onayı gerekir |
@@ -85,7 +85,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | # | Kriter | Durum |
 | --- | --- | --- |
 | 1 | Öğretim elemanı başka derse, bölüm başkanı başka bölüme erişemez | ✓ (`RoleTests`, betik) |
-| 2 | Yardımcı öğretim elemanı atanır ve yetkisi kaldırılır | ✗ |
+| 2 | Yardımcı öğretim elemanı atanır ve yetkisi kaldırılır | ✓ (`AssistantTests`, `test-assistants.sh`) |
 | 3 | Bologna değişiklikleri eski kayıtları bozmaz | ✗ |
 | 4 | Kitapçıklar doğru puanlanır; boş, çift, hatalı numaralı kayıtlar yönetilir | ✓ (`GradingServiceTests`) |
 | 5 | Yapay zekânın yanlış ayrıştırdığı cevap anahtarı düzeltilebilir | ✗ |
@@ -129,8 +129,13 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       öğretim elemanı hesapları; Öğretim Elemanı → atandığı dersin içeriği. Dekanlık ders içeriğini değiştirmez.
       Yönergede fakülte tanımlayan rol olmadığından fakülteler kurulumda oluşur. Kapsam tek yerde: `OrgScope`,
       `CourseScope`. Migration `RolDuzeni` (geri alma denendi). Testler: `RoleTests` (kabul 1), betikler uyarlandı.
-- [ ] **1.4 Yardımcı öğretim elemanı.** Ders atamasında görev: Sorumlu / Yardımcı. Sorumlu, yardımcı atar ve kaldırır;
+- [x] **1.4 Yardımcı öğretim elemanı.** Ders atamasında görev: Sorumlu / Yardımcı. Sorumlu, yardımcı atar ve kaldırır;
       yardımcı aynı sınav işlemlerini yapar ama atama ve ayar değiştiremez. Denetim kaydına yazılır. (Kabul 2)
+      *Yapıldı:* Atamada görev (`CourseRole`: Sorumlu/Yardımcı, `drs_ogretim_uyeleri.gorev`; mevcut atamalar sorumlu).
+      Sorumlu, fakülteden yardımcı atar ve kaldırır; Bölüm Başkanlığı atarken görevi seçer, yardımcıyı da kaldırabilir.
+      Yardımcı sınav, cevap anahtarı, optik, not, eşleştirme ve rapor işlerini yapar; yardımcı atayamaz, ders ayarlarını
+      (vize ağırlığı, öğrenme çıktısı tanımları) değiştiremez. Yetkisi kalkınca derse erişemez. Atamalar denetimde.
+      API: `POST/DELETE /api/courses/{id}/assistants`. Testler: `AssistantTests` (9), `scripts/test-assistants.sh` (32).
 - [ ] **1.5 Sürümlenen not kuralları ve Dekanlık ayar ekranı.** Harf aralıkları, geçme notu, final/bütünleme alt sınırı,
       varsayılan ağırlıklar, çıktı başarı eşikleri; yürürlük dönemiyle sürümlenir. Sınav kesinleşince kullanılan
       kural sürümü sınava bağlanır; arşivdeki dönem yeni kurallardan etkilenmez. (Kabul 7)

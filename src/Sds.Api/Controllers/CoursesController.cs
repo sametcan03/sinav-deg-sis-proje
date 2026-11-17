@@ -43,10 +43,20 @@ public class CoursesController(CourseService courses) : ControllerBase
     [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<ActionResult<CourseDto>> AddInstructor(
         Guid id, AssignInstructorRequest request, CancellationToken ct) =>
-        await courses.AddInstructorAsync(id, request.UserId, ct);
+        await courses.AddInstructorAsync(id, request.UserId, ct, request.Role);
 
     [HttpDelete("{id:guid}/instructors/{userId:guid}")]
     [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<ActionResult<CourseDto>> RemoveInstructor(Guid id, Guid userId, CancellationToken ct) =>
         await courses.RemoveInstructorAsync(id, userId, ct);
+
+    /// <summary>Sorumlu öğretim elemanı dersine yardımcı atar (servis katmanında kontrol edilir).</summary>
+    [HttpPost("{id:guid}/assistants")]
+    public async Task<ActionResult<CourseDto>> AddAssistant(Guid id, AssignInstructorRequest request, CancellationToken ct) =>
+        await courses.AddAssistantAsync(id, request.UserId, ct);
+
+    /// <summary>Yardımcının yetkisini kaldırır: sorumlu öğretim elemanı ya da Bölüm Başkanlığı.</summary>
+    [HttpDelete("{id:guid}/assistants/{userId:guid}")]
+    public async Task<ActionResult<CourseDto>> RemoveAssistant(Guid id, Guid userId, CancellationToken ct) =>
+        await courses.RemoveAssistantAsync(id, userId, ct);
 }

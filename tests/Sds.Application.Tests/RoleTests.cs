@@ -43,7 +43,7 @@ public class RoleTests
         Assert.Equal([csMine.Id], await VisibleAsync());
 
         _org.As(_org.CsHead);
-        Assert.Equal([csMine.Id, csOther.Id], (await VisibleAsync()).Order());
+        Assert.Equal(new[] { csMine.Id, csOther.Id }.Order(), (await VisibleAsync()).Order());
         Assert.DoesNotContain(ee.Id, await VisibleAsync());
 
         _org.As(_org.TechDean);
