@@ -77,7 +77,8 @@ public class ExamService(
         if (request.Format != exam.Format && await HasDataAsync(id, ct))
             throw new BadRequestException("Veri yüklenmiş sınavın biçimi (çoktan seçmeli / açık uçlu) değiştirilemez.", "Format");
 
-        var questionCountChanged = request.QuestionCount != exam.QuestionCount;
+        var questionCountChanged = request.QuestionCount != exam.QuestionCount
+            || (request.Format == ExamFormat.Mixed ? request.MultipleChoiceCount : null) != exam.MultipleChoiceCount;
         var templateChanged = request.OpticalTemplateId != exam.OpticalTemplateId;
         Apply(exam, request);
         var questions = await db.ExamQuestions.Where(q => q.ExamId == id).ToListAsync(ct);
@@ -284,7 +285,15 @@ public class ExamService(
         if (!Enum.IsDefined(request.Type))
             throw new BadRequestException("Geçersiz sınav bileşeni (Midterm, Final, Makeup, Project, Homework, Practice, Quiz).", nameof(request.Type));
         if (!Enum.IsDefined(request.Format))
-            throw new BadRequestException("Geçersiz sınav biçimi (MultipleChoice, OpenEnded).");
+            throw new BadRequestException("Geçersiz sınav biçimi (MultipleChoice, OpenEnded, Mixed).");
+        if (request.Format == ExamFormat.Mixed)
+        {
+            if (request.MultipleChoiceCount is not { } k || k < 1 || k >= request.QuestionCount)
+                throw new BadRequestException("Karma sınavda çoktan seçmeli soru sayısı 1 ile toplam soru sayısının bir eksiği arasında olmalı.",
+                    "MultipleChoiceCount");
+        }
+        else if (request.MultipleChoiceCount is not null)
+            throw new BadRequestException("Çoktan seçmeli soru sayısı yalnızca karma sınavda verilir.", "MultipleChoiceCount");
         if (decimal.Round(request.MaxScore, 2) != request.MaxScore)
             throw new BadRequestException("Toplam puan en fazla 2 ondalık basamak içerebilir.", "MaxScore");
 
@@ -310,6 +319,7 @@ public class ExamService(
         exam.Type = request.Type;
         exam.Format = request.Format;
         exam.QuestionCount = request.QuestionCount;
+        exam.MultipleChoiceCount = request.Format == ExamFormat.Mixed ? request.MultipleChoiceCount : null;
         exam.MaxScore = request.MaxScore;
         exam.BookletCount = request.BookletCount;
         exam.DistributePointsDynamically = request.DistributePointsDynamically;
@@ -409,7 +419,7 @@ public class ExamService(
                 manageable.Contains(e.CourseId) && e.Status != ExamStatus.Archived,
                 questions?[e.Id].OrderBy(q => q.Number)
                     .Select(q => new ExamQuestionDto(q.Id, q.Number, q.MaxPoints, q.Text, q.Topic))
-                    .ToList());
+                    .ToList(), e.MultipleChoiceCount);
         }).ToList();
     }
 }

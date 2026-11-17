@@ -11,7 +11,8 @@ namespace Sds.Api.Controllers;
 [ApiController]
 [Route("api/exams/{examId:guid}")]
 public class ExamDataController(
-    ClassListService classList, OpenEndedScoreService openEnded, AdjustmentService adjustments, ResultService results)
+    ClassListService classList, OpenEndedScoreService openEnded, AdjustmentService adjustments, ResultService results,
+    ScoreGridService grid)
     : ControllerBase
 {
     // ---------- Sınıf listesi ----------
@@ -51,6 +52,21 @@ public class ExamDataController(
         await openEnded.SetScoreAsync(examId, studentId, request, ct);
         return NoContent();
     }
+
+    /// <summary>Açık uçlu puan tablosu: öğrenci × soru (açık uçlu ve karma sınav).</summary>
+    [HttpGet("score-grid")]
+    public async Task<ActionResult<ScoreGridDto>> GetScoreGrid(Guid examId, CancellationToken ct) =>
+        await grid.GetAsync(examId, ct);
+
+    /// <summary>Puan tablosunu kaydeder. Tamamlanmış sınavda girilmiş puan değişirse gerekçe zorunlu.</summary>
+    [HttpPut("score-grid")]
+    public async Task<ActionResult<object>> SaveScoreGrid(Guid examId, ScoreGridRequest request, CancellationToken ct) =>
+        new { changed = await grid.SaveAsync(examId, request, ct) };
+
+    /// <summary>Puan değişikliği geçmişi (eski/yeni puan, gerekçe, kim, ne zaman).</summary>
+    [HttpGet("score-changes")]
+    public async Task<ActionResult<List<ScoreChangeDto>>> ScoreChanges(Guid examId, CancellationToken ct) =>
+        await grid.HistoryAsync(examId, ct);
 
     // ---------- Ek puanlar ----------
 

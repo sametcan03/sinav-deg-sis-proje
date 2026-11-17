@@ -15,7 +15,7 @@ public record ExamDto(
     string CreatedByName, DateTime CreatedAt, DateTime? LockedAt,
     DateTime? ArchivedAt, string? ArchiveReference,
     bool QuestionsReady, bool CanManage,
-    List<ExamQuestionDto>? Questions);
+    List<ExamQuestionDto>? Questions, int? MultipleChoiceCount = null);
 
 public class ExamRequest
 {
@@ -28,8 +28,12 @@ public class ExamRequest
     /// <summary>Midterm, Final, Makeup</summary>
     public ExamType Type { get; init; }
 
-    /// <summary>MultipleChoice, OpenEnded</summary>
+    /// <summary>MultipleChoice, OpenEnded, Mixed</summary>
     public ExamFormat Format { get; init; }
+
+    /// <summary>Karma sınavda çoktan seçmeli soru sayısı: 1..k optik, k+1..n açık uçlu.</summary>
+    [Range(1, 199)]
+    public int? MultipleChoiceCount { get; init; }
 
     [Range(1, 200)]
     public int QuestionCount { get; init; }

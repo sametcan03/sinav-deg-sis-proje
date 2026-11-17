@@ -36,7 +36,8 @@ public class ExamsController(
     IReportPdfRenderer pdf,
     IAiClient ai,
     IExcelExporter excel,
-    ExcelForms forms) : Controller
+    ExcelForms forms,
+    ScoreGridService grid) : Controller
 {
     private const string ImportResultKey = "optical-import";
 
@@ -213,6 +214,34 @@ public class ExamsController(
             ? $"Satır {record.RowNumber} puanlamadan çıkarıldı."
             : $"Satır {record.RowNumber}, {record.StudentNo} ile eşleştirildi ve puanlandı.");
         return this.ReturnOr(RedirectToAction(nameof(Optical), new { id }));
+    }
+
+    // ---------- Puan tablosu (açık uçlu ve karma) ----------
+
+    public async Task<IActionResult> Scores(Guid id, CancellationToken ct) =>
+        View(new ScoreGridPageViewModel(await exams.GetAsync(id, ct), await grid.GetAsync(id, ct)));
+
+    /// <summary>Tablo: s[öğrenciId] = virgülle değil, soru sırasıyla ayrı alanlar (s[öğrenci][i]); boş = girilmedi.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Scores(Guid id, Dictionary<Guid, List<string?>> s, string? reason, CancellationToken ct)
+    {
+        var rows = s.Select(kv => new ScoreGridRowRequest
+        {
+            StudentId = kv.Key,
+            Scores = kv.Value.Select(v => SheetTable.TryParseScore(v ?? "", out var x) ? x
+                : throw new BadRequestException($"Geçersiz puan: {v}")).ToList()
+        }).ToList();
+        var changed = await grid.SaveAsync(id, new ScoreGridRequest { Rows = rows, Reason = reason }, ct);
+        TempData.Flash(FlashKind.Success, changed == 0 ? "Puanlar kaydedildi." : $"Puanlar kaydedildi; {changed} değişiklik geçmişe yazıldı.");
+        return RedirectToAction(nameof(Scores), new { id });
+    }
+
+    /// <summary>Cevap anahtarı sürümleri ve puan değişikliği geçmişi.</summary>
+    public async Task<IActionResult> History(Guid id, CancellationToken ct)
+    {
+        var exam = await exams.GetAsync(id, ct);
+        var versions = exam.Format == nameof(ExamFormat.OpenEnded) ? [] : await answerKeys.VersionsAsync(id, ct);
+        return View(new ExamHistoryViewModel(exam, versions, await grid.HistoryAsync(id, ct)));
     }
 
     // ---------- Sonuçlar ----------

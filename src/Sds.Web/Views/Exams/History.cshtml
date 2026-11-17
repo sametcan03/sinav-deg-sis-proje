@@ -1,0 +1,58 @@
+@model ExamHistoryViewModel
+@using System.Text.Json
+@{
+    var e = Model.Exam;
+    ViewData["Title"] = $"{e.Name} · Sürümler";
+    static string Answers(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.TryGetProperty("deleted", out _)) return "(anahtar silindi)";
+            var answers = doc.RootElement.GetProperty("answers").EnumerateArray().Select((a, i) => $"{i + 1}:{(a.GetString() is { Length: > 0 } s ? s : "iptal")}");
+            var order = doc.RootElement.TryGetProperty("order", out var o) && o.ValueKind == JsonValueKind.Array ? " · sıra " + string.Join(",", o.EnumerateArray()) : "";
+            return string.Join(" ", answers) + order;
+        }
+        catch (Exception) { return json; }
+    }
+}
+<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "history"))" />
+<div class="row g-3">
+    @if (e.Format != nameof(ExamFormat.OpenEnded))
+    {
+        <div class="col-12">
+            <div class="card">
+                <div class="card-header">Cevap anahtarı sürümleri</div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0" id="key-versions">
+                        <thead><tr><th>Kitapçık</th><th>Sürüm</th><th>Cevaplar</th><th>Kaydeden</th><th>Zaman</th></tr></thead>
+                        <tbody>
+                        @foreach (var v in Model.KeyVersions)
+                        {
+                            <tr><td>@v.Label</td><td>v@(v.Version)</td><td class="mono small">@Answers(v.Content)</td><td>@v.CreatedBy</td><td class="small">@Ui.DateTime(v.CreatedAt)</td></tr>
+                        }
+                        @if (Model.KeyVersions.Count == 0) { <tr><td colspan="5" class="text-body-secondary">Henüz cevap anahtarı kaydedilmedi.</td></tr> }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+    <div class="col-12">
+        <div class="card">
+            <div class="card-header">Puan değişiklikleri</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0" id="score-changes">
+                    <thead><tr><th>Öğrenci</th><th>Soru</th><th class="text-end">Eski</th><th class="text-end">Yeni</th><th>Gerekçe</th><th>Değiştiren</th><th>Zaman</th></tr></thead>
+                    <tbody>
+                    @foreach (var c in Model.Changes)
+                    {
+                        <tr><td>@c.StudentNo @c.FullName</td><td>@(c.QuestionNumber is { } n ? $"S{n}" : "Toplam")</td><td class="text-end">@Ui.N(c.OldScore)</td><td class="text-end">@(c.NewScore is null ? "G" : Ui.N(c.NewScore))</td><td>@(c.Reason ?? "—")</td><td>@c.ChangedBy</td><td class="small">@Ui.DateTime(c.ChangedAt)</td></tr>
+                    }
+                    @if (Model.Changes.Count == 0) { <tr><td colspan="7" class="text-body-secondary">Girilmiş puanlarda değişiklik yok.</td></tr> }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>

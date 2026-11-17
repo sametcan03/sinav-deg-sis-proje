@@ -63,6 +63,7 @@ public static class Ui
     {
         nameof(ExamFormat.MultipleChoice) => "Çoktan seçmeli",
         nameof(ExamFormat.OpenEnded) => "Açık uçlu",
+        nameof(ExamFormat.Mixed) => "Karma",
         _ => format
     };
 

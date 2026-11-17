@@ -115,7 +115,7 @@ public class ClassListService(
 
     private async Task RefreshAsync(Exam exam, CancellationToken ct)
     {
-        if (exam.Format == ExamFormat.MultipleChoice && await db.OpticalRecords.AnyAsync(r => r.ExamId == exam.Id, ct))
+        if (ExamRules.HasOptical(exam) && await db.OpticalRecords.AnyAsync(r => r.ExamId == exam.Id, ct))
             await optical.MatchAsync(exam, ct);
         await grading.GradeAsync(exam, ct);
     }

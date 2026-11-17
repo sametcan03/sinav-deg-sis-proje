@@ -31,6 +31,8 @@ internal static partial class TurkishNames
         ["exam_results"] = "snv_sonuclar",
         ["exam_answers"] = "snv_cevaplar",
         ["score_adjustments"] = "snv_ek_puanlar",
+        ["score_changes"] = "snv_puan_degisiklikleri",
+        ["version_snapshots"] = "surum_kayitlari",
         ["exam_analyses"] = "snv_analizler",
         ["question_outcomes"] = "snv_soru_ciktilari",
         ["exam_students"] = "snv_ogrenciler",
@@ -103,6 +105,7 @@ internal static partial class TurkishNames
         {
             ["course_id"] = "ders_id", ["name"] = "ad", ["exam_date"] = "sinav_tarihi", ["type"] = "tur",
             ["format"] = "bicim", ["status"] = "durum", ["question_count"] = "soru_sayisi",
+            ["multiple_choice_count"] = "coktan_secmeli_soru_sayisi",
             ["max_score"] = "toplam_puan", ["booklet_count"] = "kitapcik_sayisi",
             ["distribute_points_dynamically"] = "puan_dinamik_dagitim",
             ["allow_multiple_correct_options"] = "coklu_dogru_secenek",
@@ -131,6 +134,17 @@ internal static partial class TurkishNames
         {
             ["exam_result_id"] = "sonuc_id", ["exam_question_id"] = "soru_id",
             ["given_option"] = "verilen_cevap", ["score"] = "puan"
+        },
+        ["score_changes"] = new()
+        {
+            ["exam_id"] = "sinav_id", ["student_id"] = "ogrenci_id", ["question_number"] = "soru_no",
+            ["old_score"] = "eski_puan", ["new_score"] = "yeni_puan", ["reason"] = "gerekce",
+            ["changed_by_user_id"] = "degistiren_kullanici_id"
+        },
+        ["version_snapshots"] = new()
+        {
+            ["kind"] = "tur", ["owner_id"] = "sahip_id", ["label"] = "etiket", ["version"] = "surum",
+            ["content"] = "icerik", ["created_by_user_id"] = "olusturan_kullanici_id"
         },
         ["score_adjustments"] = new()
         {

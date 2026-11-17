@@ -29,8 +29,8 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
         Guid examId, string fileName, string contentType, byte[] data, CancellationToken ct)
     {
         var exam = await access.GetManageableAsync(examId, ct);
-        if (exam.Format != ExamFormat.MultipleChoice)
-            throw new BadRequestException("Optik veri yalnızca çoktan seçmeli sınavlara yüklenir.");
+        if (!ExamRules.HasOptical(exam))
+            throw new BadRequestException("Optik veri yalnızca çoktan seçmeli ve karma sınavlara yüklenir.");
         ExamRules.EnsureGradable(exam);
         if (exam.OpticalTemplateId is not { } templateId)
             throw new BadRequestException("Sınava önce bir optik şablon seçilmeli.");
@@ -63,7 +63,7 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
         var warnings = new List<string>();
         foreach (var (row, text) in lines)
         {
-            var line = OpticalLineParser.Parse(template, text, exam.QuestionCount);
+            var line = OpticalLineParser.Parse(template, text, ExamRules.McCount(exam));
             warnings.AddRange(line.Warnings.Select(w => $"Satır {row}: {w}"));
             db.OpticalRecords.Add(new OpticalRecord
             {
@@ -233,7 +233,7 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
         var records = await db.OpticalRecords.Where(r => r.ExamFileId == file.Id).ToListAsync(ct);
         foreach (var record in records)
             if (lines.TryGetValue(record.RowNumber, out var text))
-                record.RawAnswers = OpticalLineParser.Parse(template, text, exam.QuestionCount).Answers;
+                record.RawAnswers = OpticalLineParser.Parse(template, text, ExamRules.McCount(exam)).Answers;
         await db.SaveChangesAsync(ct);
     }
 

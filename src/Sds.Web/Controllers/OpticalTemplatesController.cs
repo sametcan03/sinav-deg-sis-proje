@@ -25,7 +25,7 @@ public class OpticalTemplatesController(OpticalTemplateService templates) : Cont
     }
 
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct) =>
-        View("Form", new OpticalTemplateFormViewModel(await templates.GetAsync(id, ct)));
+        View("Form", new OpticalTemplateFormViewModel(await templates.GetAsync(id, ct), null, await templates.VersionsAsync(id, ct)));
 
     [HttpPost]
     public async Task<IActionResult> Edit(Guid id, OpticalTemplateRequest request, CancellationToken ct)

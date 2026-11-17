@@ -76,6 +76,10 @@ else
     @if (editScores)
     {
         <div class="d-flex align-items-center gap-2 mt-2">
+            @if (e.Status == "Completed")
+            {
+                <input class="form-control form-control-sm" style="max-width:320px" name="reason" form="scores-form" placeholder="Değişiklik gerekçesi (zorunlu)" aria-label="Değişiklik gerekçesi" />
+            }
             <button class="btn btn-primary btn-sm" type="submit" form="scores-form">Notları Kaydet</button>
             <span class="small text-muted-app">Boş bırakılan not "girmedi" sayılır.</span>
         </div>

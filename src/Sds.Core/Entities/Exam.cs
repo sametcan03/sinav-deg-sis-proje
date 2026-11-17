@@ -16,6 +16,9 @@ public class Exam : BaseEntity, ISoftDeletable
     public ExamStatus Status { get; set; } = ExamStatus.Draft;
 
     public int QuestionCount { get; set; }
+
+    /// <summary>Karma sınavda çoktan seçmeli soru sayısı (1..QuestionCount-1); 1..k çoktan seçmeli, k+1..n açık uçlu.</summary>
+    public int? MultipleChoiceCount { get; set; }
     public decimal MaxScore { get; set; } = 100;
     public int BookletCount { get; set; } = 1;
     public bool DistributePointsDynamically { get; set; } = true;

@@ -2,7 +2,8 @@ using Sds.Application.OpticalTemplates;
 
 namespace Sds.Web.Models;
 
-public record OpticalTemplateFormViewModel(OpticalTemplateDto? Template, OpticalTemplateRequest? Posted = null)
+public record OpticalTemplateFormViewModel(OpticalTemplateDto? Template, OpticalTemplateRequest? Posted = null,
+    List<Sds.Application.Common.VersionDto>? Versions = null)
 {
     public string Name => Posted?.Name ?? Template?.Name ?? "";
     public int StudentNoStart => Posted?.StudentNoStart ?? Template?.StudentNoStart ?? 1;

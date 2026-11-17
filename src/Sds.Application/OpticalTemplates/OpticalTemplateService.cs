@@ -49,6 +49,7 @@ public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
         var template = new OpticalTemplate();
         Apply(template, request, name);
         db.OpticalTemplates.Add(template);
+        await SnapshotAsync(template, ct);
         await db.SaveChangesAsync(ct);
         return await GetAsync(template.Id, ct);
     }
@@ -72,6 +73,7 @@ public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
                 "Şablon taslak dışındaki sınavlarda kullanılıyor; alan düzeni değiştirilemez. Yeni bir şablon oluşturun.");
 
         Apply(template, request, name);
+        await SnapshotAsync(template, ct);
         await db.SaveChangesAsync(ct);
         return await GetAsync(id, ct);
     }
@@ -91,6 +93,21 @@ public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
     }
 
     // ---------- Yardımcılar ----------
+
+    /// <summary>Şablonun bütün sürümleri (yeniden eskiye).</summary>
+    public async Task<List<VersionDto>> VersionsAsync(Guid id, CancellationToken ct)
+    {
+        await GetAsync(id, ct);
+        return await Versioning.ListAsync(db, Versioning.OpticalTemplate, id, ct);
+    }
+
+    // 3.5: alan düzeni ve ayarların her değişikliği bir sürüm.
+    private Task SnapshotAsync(OpticalTemplate t, CancellationToken ct) =>
+        Versioning.AddAsync(db, Versioning.OpticalTemplate, t.Id, "", new
+        {
+            t.Name, t.IsActive, t.StudentNoStart, t.StudentNoEnd, t.FullNameStart, t.FullNameEnd, t.BookletStart, t.BookletEnd,
+            t.ExamTypeStart, t.ExamTypeEnd, t.AnswersStart, t.OptionCount, t.BlankMarker, t.MultipleMarker, t.Encoding
+        }, currentUser.UserId ?? throw new UnauthorizedException(), ct);
 
     private IQueryable<OpticalTemplate> VisibleTemplates()
     {

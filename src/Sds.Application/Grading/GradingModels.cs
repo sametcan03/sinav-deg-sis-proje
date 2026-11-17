@@ -112,4 +112,8 @@ public class OpenEndedScoreRequest
 
     /// <summary>Soru sırasına göre puanlar (isteğe bağlı).</summary>
     public List<decimal?>? QuestionScores { get; init; }
+
+    /// <summary>Girilmiş notu değiştirme gerekçesi; tamamlanmış sınavda zorunlu.</summary>
+    [StringLength(500)]
+    public string? Reason { get; init; }
 }

@@ -77,7 +77,7 @@ public class ReportService(
                 return new QuestionStatDto(q.Number, q.Topic, q.Text, points[q.Number], canceled.Contains(q.Number),
                     0, 0, 0, null, 0, null, codes);
 
-            if (isOpen)
+            if (ExamRules.IsOpenQuestion(exam, q.Number))
                 return OpenQuestionStat(q, points[q.Number], results, ranked, groupSize, codes);
 
             var answers = results.Select(r => r.Answers.GetValueOrDefault(q.Id)).ToList();
