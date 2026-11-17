@@ -102,4 +102,33 @@
             </div>
         </div>
     </div>
+    <div class="card mt-3" id="opt-ruler" data-sample="203301010   AHMET YILMAZ      BD EEA EEADAEEBBA BD ">
+        <div class="card-header">
+            Satır önizlemesi
+            <span class="fw-normal small text-body-secondary">— renkli blokların kenarını sürükleyerek boyutlandırın, ortasından tutup taşıyın; yukarıdaki sayılar birlikte değişir.</span>
+        </div>
+        <div class="card-body">
+            <div class="row g-2 mb-3">
+                <div class="col-md-8">
+                    <label class="form-label small mb-0" for="opt-sample">Örnek optik satırı <span class="text-body-secondary">(dosyanızdan bir satır yapıştırın; kaydedilmez)</span></label>
+                    <input class="form-control form-control-sm font-monospace" id="opt-sample" spellcheck="false" autocomplete="off" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0" for="opt-questions">Soru sayısı</label>
+                    <input class="form-control form-control-sm" id="opt-questions" type="number" min="1" max="200" value="20" />
+                </div>
+                <div class="col-6 col-md-2">
+                    <label class="form-label small mb-0" for="opt-zoom">Yakınlaştır</label>
+                    <input class="form-range" id="opt-zoom" type="range" min="12" max="34" value="18" />
+                </div>
+            </div>
+            <div class="opt-scroll"><div class="opt-track"></div></div>
+            <div class="alert alert-danger py-2 small mt-2 mb-0 d-none" id="opt-warn"></div>
+            <div class="opt-values mt-3" id="opt-values"></div>
+        </div>
+    </div>
 </form>
+
+@section Scripts {
+    <script src="~/js/optical-ruler.js" asp-append-version="true"></script>
+}
