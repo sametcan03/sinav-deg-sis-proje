@@ -143,3 +143,19 @@ public class AssistantTests
         await Assert.ThrowsAsync<ConflictException>(() => _org.Courses.AddAssistantAsync(course.Id, _org.CsTeacher2.Id, default));
     }
 }
+
+/// <summary>3.1 Sınav bileşenleri.</summary>
+public class ExamComponentTests
+{
+    [Theory]
+    [InlineData(ExamType.Project)]
+    [InlineData(ExamType.Homework)]
+    [InlineData(ExamType.Practice)]
+    [InlineData(ExamType.Quiz)]
+    public void Other_components_are_not_blocked_by_exam_order(ExamType type) =>
+        Assert.Null(Exams.ExamService.OrderBlocker(type, []));
+
+    [Fact]
+    public void Final_still_needs_midterm() =>
+        Assert.NotNull(Exams.ExamService.OrderBlocker(ExamType.Final, []));
+}

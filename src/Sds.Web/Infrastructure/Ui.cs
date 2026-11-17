@@ -46,6 +46,10 @@ public static class Ui
         nameof(Core.Enums.ExamType.Midterm) => "Vize",
         nameof(Core.Enums.ExamType.Final) => "Final",
         nameof(Core.Enums.ExamType.Makeup) => "Bütünleme",
+        nameof(Core.Enums.ExamType.Project) => "Proje",
+        nameof(Core.Enums.ExamType.Homework) => "Ödev",
+        nameof(Core.Enums.ExamType.Practice) => "Uygulama",
+        nameof(Core.Enums.ExamType.Quiz) => "Kısa Sınav",
         _ => type
     };
 
