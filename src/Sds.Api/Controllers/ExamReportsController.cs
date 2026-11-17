@@ -16,6 +16,11 @@ public class ExamReportsController(
     public async Task<ActionResult<ExamReportDto>> Get(Guid examId, CancellationToken ct) =>
         await reports.BuildAsync(examId, ct);
 
+    /// <summary>Öğrenci bazında çıktı başarısı ve yüksek/orta/düşük örnek kâğıtlar (5.2, 5.3). anonymize=true: kimlik gizli.</summary>
+    [HttpGet("students")]
+    public async Task<ActionResult<StudentAnalysisDto>> Students(Guid examId, bool anonymize, CancellationToken ct) =>
+        await reports.BuildStudentAnalysisAsync(examId, anonymize, ct);
+
     /// <summary>Grafikli PDF rapor.</summary>
     [HttpGet("pdf")]
     public async Task<IActionResult> GetPdf(Guid examId, CancellationToken ct)

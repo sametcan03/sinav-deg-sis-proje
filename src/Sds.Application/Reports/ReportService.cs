@@ -16,13 +16,16 @@ namespace Sds.Application.Reports;
 public class ReportService(
     IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading, IAiClient ai, GradingRulesService rules)
 {
-    private const decimal PassRatio = 0.5m;
     private const decimal GroupRatio = 0.27m;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    public async Task<ExamReportDto> BuildAsync(Guid examId, CancellationToken ct)
+    public async Task<ExamReportDto> BuildAsync(Guid examId, CancellationToken ct) =>
+        await BuildForAsync(await access.GetVisibleAsync(examId, ct), ct);
+
+    /// <summary>Yetki denetimi çağırana aittir (ör. dönem karşılaştırması yalnız özet değer kullanır).</summary>
+    internal async Task<ExamReportDto> BuildForAsync(Exam exam, CancellationToken ct)
     {
-        var exam = await access.GetVisibleAsync(examId, ct);
+        var examId = exam.Id;
         var policy = await rules.ForCourseAsync(exam.CourseId, ct); // dersin döneminin not kuralları sürümü
         var course = await db.Courses.AsNoTracking().Where(c => c.Id == exam.CourseId)
             .Select(c => new { c.Code, c.Name, AcademicYear = c.AcademicTerm.Year, Department = c.Department.Name, Faculty = c.Department.Faculty.Name })
@@ -31,6 +34,11 @@ public class ReportService(
 
         var questions = await db.ExamQuestions.AsNoTracking()
             .Where(q => q.ExamId == examId).OrderBy(q => q.Number).ToListAsync(ct);
+        var optionCount = exam.OpticalTemplateId is { } templateId
+            ? await db.OpticalTemplates.Where(t => t.Id == templateId).Select(t => t.OptionCount).FirstOrDefaultAsync(ct)
+            : 5;
+        if (optionCount == 0)
+            optionCount = 5;
         var keys = await grading.LoadKeysAsync(exam, ct);
         var canceled = GradingService.CanceledQuestions(keys.Values);
         var points = GradingService.QuestionPoints(exam, questions, canceled);
@@ -40,11 +48,13 @@ public class ReportService(
                 .Where(r => r.ExamId == examId && r.Attendance == AttendanceStatus.Present && r.RawScore != null)
                 .Select(r => new
                 {
+                    r.StudentId, r.Student.StudentNo, r.Student.FullName,
                     Score = r.FinalScore ?? r.RawScore ?? 0m,
                     Answers = r.Answers.Select(a => new { a.ExamQuestionId, a.GivenOption, a.Score }).ToList()
                 })
                 .ToListAsync(ct))
-            .Select(r => new StudentRow(r.Score, r.Answers.ToDictionary(a => a.ExamQuestionId, a => (a.GivenOption, a.Score))))
+            .Select(r => new StudentRow(r.Score, r.Answers.ToDictionary(a => a.ExamQuestionId, a => (a.GivenOption, a.Score)),
+                r.StudentId, r.StudentNo, r.FullName))
             .ToList();
 
         // Güncel çıktılar ve bu sınavın sorularının bağlı olduğu (sonradan yeni sürümü açılmış) eski sürümler.
@@ -99,10 +109,18 @@ public class ReportService(
                 (decimal)ranked.Take(groupSize).Count(r => r.Answers.GetValueOrDefault(q.Id).Score > 0) / groupSize
                 - (decimal)ranked.TakeLast(groupSize).Count(r => r.Answers.GetValueOrDefault(q.Id).Score > 0) / groupSize, 2);
 
+            // 5.1 Şık tercihlerinin tam dağılımı (boş ve çoklu/geçersiz işaret dahil).
+            var options = Enumerable.Range(0, optionCount).Select(i => ((char)('A' + i)).ToString())
+                .ToDictionary(o => o, o => Pct(answers.Count(a => a.GivenOption == o), answers.Count));
+            options["Boş"] = Pct(blank, answers.Count);
+            var invalid = answers.Count(a => a.GivenOption is { } g && !options.ContainsKey(g));
+            if (invalid > 0)
+                options["Çoklu/geçersiz"] = Pct(invalid, answers.Count);
+
             return new QuestionStatDto(q.Number, q.Topic, q.Text, decimal.Round(points[q.Number], 2), false,
                 Pct(correct, answers.Count), Pct(wrong, answers.Count), Pct(blank, answers.Count),
                 commonWrong?.Key, commonWrong is null ? 0 : Pct(commonWrong.Count(), answers.Count),
-                discrimination, codes);
+                discrimination, codes, options);
         }).ToList();
         var statByNumber = questionStats.ToDictionary(s => s.Number);
 
@@ -126,13 +144,22 @@ public class ReportService(
             return new OutcomeStatDto(o.Id, o.Number, OutcomeService.Code(o.Number), o.Description,
                 linked.Select(q => q.Number).ToList(),
                 success,
-                Pct(perStudent.Count(s => s < PassRatio), perStudent.Count),
+                Pct(perStudent.Count(s => s * 100 < policy.OutcomeWeakThreshold), perStudent.Count),
                 policy.OutcomeLevel(success),
                 linked.Select(q => statByNumber[q.Number])
                     .OrderByDescending(s => s.WrongRate + s.BlankRate).ThenBy(s => s.Number)
                     .Take(3)
                     .Select(s => new WeakQuestionDto(s.Number, s.Topic, s.WrongRate + s.BlankRate))
-                    .ToList(), decimal.Round(possible, 2));
+                    .ToList(), decimal.Round(possible, 2),
+                // 5.2 Hesabın gösterimi: her sorunun çıktıya katkısı.
+                linked.Select(q =>
+                {
+                    var share = Share(q.Id, o.Id);
+                    var earned = analyzable.Average(r => r.Answers.GetValueOrDefault(q.Id).Score) * share;
+                    var attributed = points[q.Number] * share;
+                    return new OutcomeContributionDto(q.Number, decimal.Round(points[q.Number], 2), decimal.Round(share * 100, 1),
+                        decimal.Round(attributed, 2), decimal.Round(earned, 2), attributed == 0 ? 0 : decimal.Round(earned / attributed * 100, 1));
+                }).ToList(), policy.OutcomeWeakThreshold);
         }).ToList();
 
         // Çıktı geneli: her eşleştirilmiş soru bir kez sayılır.
@@ -205,7 +232,74 @@ public class ReportService(
             exam.Status.ToString(), exam.QuestionCount, exam.MaxScore, results.Count,
             exam.Format.ToString(), absentCount, course.AcademicYear, course.Department, course.Faculty);
         return new ExamReportDto(info, summary, histogram, questionStats, outcomeStats, topicStats, warnings,
-            await LatestAnalysisAsync(examId, ct), letters, totals);
+            await LatestAnalysisAsync(examId, ct), letters, totals,
+            Reliability(exam, questions.Where(q => !canceled.Contains(q.Number)).ToList(), points, results));
+    }
+
+    /// <summary>
+    /// 5.2 Öğrenci bazında çıktı başarısı (paylı puanlarla) ve 5.3 yüksek/orta/düşük başarıdan birer örnek kâğıt.
+    /// </summary>
+    public async Task<StudentAnalysisDto> BuildStudentAnalysisAsync(Guid examId, bool anonymize, CancellationToken ct)
+    {
+        var exam = await access.GetVisibleAsync(examId, ct);
+        var policy = await rules.ForCourseAsync(exam.CourseId, ct);
+        var questions = await db.ExamQuestions.AsNoTracking().Where(q => q.ExamId == examId).OrderBy(q => q.Number).ToListAsync(ct);
+        var keys = await grading.LoadKeysAsync(exam, ct);
+        var canceled = GradingService.CanceledQuestions(keys.Values);
+        var points = GradingService.QuestionPoints(exam, questions, canceled);
+        var correct = keys.GetValueOrDefault("A")?.CorrectByQuestion() ?? [];
+        var rows = await db.ExamResults.AsNoTracking()
+            .Where(r => r.ExamId == examId && r.Attendance == AttendanceStatus.Present && r.RawScore != null)
+            .Select(r => new
+            {
+                r.Student.StudentNo, r.Student.FullName, Score = r.FinalScore ?? r.RawScore ?? 0m,
+                Answers = r.Answers.Select(a => new { a.ExamQuestionId, a.GivenOption, a.Score }).ToList()
+            })
+            .ToListAsync(ct);
+        var links = await db.QuestionOutcomes.AsNoTracking()
+            .Where(l => l.ExamQuestion.ExamId == examId && l.Status != LinkStatus.Rejected)
+            .Select(l => new { l.ExamQuestionId, l.LearningOutcomeId, l.Weight, l.LearningOutcome.Number })
+            .ToListAsync(ct);
+        var shares = links.GroupBy(l => l.ExamQuestionId).ToDictionary(g => g.Key,
+            g => Mapping.OutcomeShares.For(g.Select(l => (l.LearningOutcomeId, l.Weight)).ToList()));
+        var outcomes = links.GroupBy(l => l.Number).OrderBy(g => g.Key)
+            .Select(g => (Code: OutcomeService.Code(g.Key), Links: g.Where(l => !canceled.Contains(questions.First(q => q.Id == l.ExamQuestionId).Number)).ToList()))
+            .ToList();
+
+        var ordered = rows.OrderByDescending(r => r.Score).ThenBy(r => r.StudentNo).ToList();
+        var students = ordered.Select((r, i) =>
+        {
+            var answers = r.Answers.ToDictionary(a => a.ExamQuestionId, a => a.Score);
+            var rates = outcomes.ToDictionary(o => o.Code, o =>
+            {
+                var possible = o.Links.Sum(l => points[questions.First(q => q.Id == l.ExamQuestionId).Number] * shares[l.ExamQuestionId][l.LearningOutcomeId]);
+                if (possible == 0 || answers.Count == 0)
+                    return (decimal?)null;
+                var earned = o.Links.Sum(l => answers.GetValueOrDefault(l.ExamQuestionId) * shares[l.ExamQuestionId][l.LearningOutcomeId]);
+                return decimal.Round(earned / possible * 100, 1);
+            });
+            return new StudentOutcomeRowDto(anonymize ? $"Ö-{i + 1:000}" : r.StudentNo, anonymize ? $"Öğrenci {i + 1}" : r.FullName,
+                r.Score, rates, rates.Values.Count(v => v < policy.OutcomeWeakThreshold));
+        }).ToList();
+
+        // 5.3 Örnek kâğıtlar: en yüksek, ortanca ve en düşük puanlı öğrenci (kimliksiz).
+        var samples = new List<SamplePaperDto>();
+        if (ordered.Count > 0)
+        {
+            var picks = new[] { ("Yüksek", 0), ("Orta", ordered.Count / 2), ("Düşük", ordered.Count - 1) }
+                .DistinctBy(p => p.Item2).ToList();
+            foreach (var (band, index) in picks)
+            {
+                var r = ordered[index];
+                var answers = r.Answers.ToDictionary(a => a.ExamQuestionId);
+                samples.Add(new SamplePaperDto(band, $"{band} başarı örneği", r.Score, questions.Select(q =>
+                {
+                    var a = answers.GetValueOrDefault(q.Id);
+                    return new SampleAnswerDto(q.Number, a?.GivenOption, correct.GetValueOrDefault(q.Number), a?.Score ?? 0, decimal.Round(points[q.Number], 2));
+                }).ToList()));
+            }
+        }
+        return new StudentAnalysisDto(examId, anonymize, outcomes.Select(o => o.Code).ToList(), students, samples, policy.OutcomeWeakThreshold);
     }
 
     public async Task<ExamScoreSheetDto> BuildScoreSheetAsync(Guid examId, CancellationToken ct)
@@ -310,13 +404,51 @@ public class ReportService(
 
         var success = decimal.Round(answered.Average(Ratio) * 100, 1);
         var zero = Pct(answered.Count(r => r.Answers[q.Id].Score <= 0), answered.Count);
+        // 5.1 Açık uçlu puan dağılımı.
+        var bins = new (string Label, Func<decimal, bool> In)[]
+        {
+            ("0", x => x <= 0), ("%1–25", x => x > 0 && x <= 0.25m), ("%26–50", x => x > 0.25m && x <= 0.5m),
+            ("%51–75", x => x > 0.5m && x <= 0.75m), ("%76–99", x => x > 0.75m && x < 1), ("Tam puan", x => x >= 1)
+        }.Select(b => { var c = answered.Count(r => b.In(Ratio(r))); return new ScoreBinDto(b.Label, c, Pct(c, answered.Count)); }).ToList();
         decimal? discrimination = groupSize == 0 ? null : decimal.Round(
             ranked.Take(groupSize).Average(Ratio) - ranked.TakeLast(groupSize).Average(Ratio), 2);
         return new QuestionStatDto(q.Number, q.Topic, q.Text, decimal.Round(points, 2), false,
-            success, 100 - success, zero, null, 0, discrimination, codes);
+            success, 100 - success, zero, null, 0, discrimination, codes, null, bins);
     }
 
-    private record StudentRow(decimal Score, Dictionary<Guid, (string? GivenOption, decimal Score)> Answers);
+    /// <summary>
+    /// 5.1 Güvenirlik. Soru puanları (doğru/yanlış 0-1 ya da alınan puan) üzerinden Cronbach alfa:
+    /// α = k/(k-1) · (1 - Σ soru varyansı / toplam puan varyansı). Yalnız doğru/yanlış puanlanan (çoktan seçmeli)
+    /// sınavda bu KR-20'ye eşittir.
+    /// </summary>
+    private static ReliabilityDto Reliability(Exam exam, List<ExamQuestion> questions, Dictionary<int, decimal> points, List<StudentRow> results)
+    {
+        var method = exam.Format == ExamFormat.MultipleChoice ? "KR-20" : "Cronbach alfa";
+        var rows = results.Where(r => r.Answers.Count > 0).ToList();
+        var items = questions.Where(q => points[q.Number] > 0).ToList();
+        if (items.Count < 2 || rows.Count < 2)
+            return new ReliabilityDto(method, null, items.Count, rows.Count, "Hesaplanamadı (en az 2 soru ve 2 öğrenci gerekir).");
+
+        static double Var(IReadOnlyList<double> xs)
+        {
+            var mean = xs.Average();
+            return xs.Sum(x => (x - mean) * (x - mean)) / xs.Count;
+        }
+        var matrix = rows.Select(r => items.Select(q => (double)(exam.Format == ExamFormat.MultipleChoice
+            ? (r.Answers.GetValueOrDefault(q.Id).Score > 0 ? 1 : 0)
+            : r.Answers.GetValueOrDefault(q.Id).Score)).ToArray()).ToList();
+        var totalVar = Var(matrix.Select(x => x.Sum()).ToList());
+        if (totalVar == 0)
+            return new ReliabilityDto(method, null, items.Count, rows.Count, "Hesaplanamadı (bütün öğrencilerin puanı aynı).");
+        var itemVar = Enumerable.Range(0, items.Count).Sum(i => Var(matrix.Select(x => x[i]).ToList()));
+        var k = items.Count;
+        var alpha = decimal.Round((decimal)(k / (k - 1.0) * (1 - itemVar / totalVar)), 2);
+        var text = alpha >= 0.8m ? "Yüksek" : alpha >= 0.7m ? "Yeterli" : alpha >= 0.6m ? "Sınırda" : "Düşük";
+        return new ReliabilityDto(method, alpha, k, rows.Count, text);
+    }
+
+    private record StudentRow(decimal Score, Dictionary<Guid, (string? GivenOption, decimal Score)> Answers,
+        Guid StudentId = default, string StudentNo = "", string FullName = "");
 
     // ---------- Yapay zeka isteği ----------
 

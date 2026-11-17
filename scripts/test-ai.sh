@@ -129,6 +129,24 @@ print(*[float(v) for v in (o["ÖÇ1"]["points"], o["ÖÇ2"]["points"], o["ÖÇ1"
 # Öğrenci S1, S2, S4 doğru; S3 yanlış (ABDD, anahtar ABCD). ÖÇ1: 25 + 17,5 = 42,5 puan, alınan 25 → %58,8. ÖÇ2: 25 + 7,5 = 32,5, alınan 25 → %76,9.
 [ "$R" = "42.5 32.5 58.8 76.9 75.0 75.0 66.7" ] && pass "Paylı çıktı puanları; dağıtılan = eşleştirilen (çift sayım yok)" || fail "rapor: $R"
 
+
+echo; echo "== Aşama 5: analizler"
+req GET "/api/exams/$E/report" "$H"
+[ "$(echo "$BODY" | python3 -c 'import sys,json;r=json.load(sys.stdin);print(r["reliability"]["method"], r["reliability"]["coefficient"])')" = "KR-20 None" ] \
+  && pass "KR-20 (tek öğrenciyle hesaplanamaz)" || fail "güvenirlik: $(echo "$BODY" | head -c 200)"
+[ "$(echo "$BODY" | python3 -c 'import sys,json;q=[q for q in json.load(sys.stdin)["questions"] if q["number"]==3][0];print({k:float(v) for k,v in q["optionRates"].items() if v})')" = "{'D': 100.0}" ] \
+  && pass "Şık dağılımı (S3: D %100)" || fail "şıklar"
+[ "$(echo "$BODY" | python3 -c 'import sys,json;o=[o for o in json.load(sys.stdin)["outcomes"] if o["code"]=="ÖÇ1"][0];print([(c["questionNumber"],float(c["share"])) for c in o["contributions"]])')" = "[(1, 100.0), (3, 70.0)]" ] \
+  && pass "Çıktı hesabı soru soru (S1 %100, S3 pay %70)" || fail "katkılar"
+req GET "/api/exams/$E/report/students?anonymize=true" "$H"; check "Öğrenci analizi (kimlik gizli)" 200
+lacks "Kimlik gizli: numara yok" "$N1"
+lacks "Kimlik gizli: ad yok" 'SELİN'
+contains "Takma ad" '"studentNo":"Ö-001"'
+contains "Örnek kâğıt" '"band":"Yüksek"'
+req GET "/api/exams/$E/report/students" "$H"; contains "Kimlikli görünüm" "$N1"
+req GET "/api/courses/$C/term-comparison" "$H"; check "Dönem karşılaştırması" 200
+contains "Önceki dönem yok notu" 'önceki dönem kaydı yok'
+
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"
 [ "$FAIL" -eq 0 ]

@@ -53,6 +53,10 @@ public class CoursesController(
 
     // ---------- Dönem değerlendirmesi ----------
 
+    /// <summary>Önceki dönemlerle karşılaştırma (5.4).</summary>
+    public async Task<IActionResult> Compare(Guid id, CancellationToken ct) =>
+        View(await services.GetRequiredService<TermComparisonService>().CompareAsync(id, ct));
+
     public async Task<IActionResult> Term(Guid id, CancellationToken ct)
     {
         var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);

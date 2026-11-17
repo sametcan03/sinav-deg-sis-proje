@@ -8,9 +8,15 @@ namespace Sds.Api.Controllers;
 /// <summary>Dönem değerlendirmesi (vize + final/bütünleme) ve ağırlıklar. Okuma: dersi görebilen herkes.</summary>
 [ApiController]
 [Route("api/courses/{courseId:guid}")]
-public class CourseTermController(TermReportService terms, CourseService courses, IExcelExporter excel, IConfiguration config)
+public class CourseTermController(TermReportService terms, CourseService courses, IExcelExporter excel, IConfiguration config,
+    TermComparisonService comparison)
     : ControllerBase
 {
+    /// <summary>Önceki dönemlerle karşılaştırma (5.4): aynı bölümde aynı kodlu dersin dönemleri.</summary>
+    [HttpGet("term-comparison")]
+    public async Task<ActionResult<TermComparisonDto>> Compare(Guid courseId, CancellationToken ct) =>
+        await comparison.CompareAsync(courseId, ct);
+
     [HttpGet("term-report")]
     public async Task<ActionResult<TermReportDto>> Get(Guid courseId, CancellationToken ct) =>
         await terms.BuildAsync(courseId, ct);

@@ -1,0 +1,50 @@
+@model Sds.Application.Reports.TermComparisonDto
+@{
+    var current = Model.Terms.FirstOrDefault(t => t.IsCurrent);
+    ViewData["Title"] = $"{Model.CourseName} · Dönem karşılaştırması";
+    static string ChangeText(string? c) => c switch { "Changed" => "tanım farklı", "New" => "o dönemde yok", "Removed" => "bu dönemde yok", _ => "" };
+}
+<partial name="_PageHeader" model="@(new PageHeader("Önceki Dönemlerle Karşılaştırma", $"{Model.CourseCode} — {Model.CourseName}") { Breadcrumbs = current is null ? [] : [(Model.CourseName, Url.Action("Term", new { id = current.CourseId })!)] })" />
+@foreach (var n in Model.Notes)
+{
+    <div class="note note-warning mb-2"><i class="bi bi-exclamation-circle"></i><span>@n</span></div>
+}
+<div class="card mb-3">
+    <div class="card-header">Dönem sonu başarı</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" id="term-compare">
+            <thead><tr><th>Dönem</th><th class="text-end">Öğrenci</th><th class="text-end">Ağırlıklı ort.</th><th class="text-end">Başarı oranı</th></tr></thead>
+            <tbody>
+            @foreach (var t in Model.Terms)
+            {
+                <tr class="@(t.IsCurrent ? "fw-semibold" : "")"><td>@t.Label @(t.IsCurrent ? "(bu dönem)" : "")</td><td class="text-end">@t.StudentCount</td><td class="text-end">@Ui.N(t.WeightedMean)</td><td class="text-end">@Ui.Pct(t.SuccessRate)</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="card">
+    <div class="card-header">Öğrenme çıktısı başarısı (sınavların ortalaması)</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" id="outcome-compare">
+            <thead><tr><th>Çıktı</th><th>Bugünkü tanım</th>@foreach (var t in Model.Terms) { <th class="text-center">@t.Label</th> }</tr></thead>
+            <tbody>
+            @foreach (var row in Model.Outcomes)
+            {
+                <tr>
+                    <td class="fw-semibold">@row.Code</td>
+                    <td class="small">@(row.CurrentDescription ?? "—")</td>
+                    @foreach (var cell in row.Cells)
+                    {
+                        <td class="text-center" title="@cell.Description">
+                            <span class="text-@Ui.RateCss(cell.SuccessRate)">@Ui.Pct(cell.SuccessRate)</span>
+                            @if (cell.Change is not null) { <div class="fs-xs text-warning-emphasis">@ChangeText(cell.Change)</div> }
+                        </td>
+                    }
+                </tr>
+            }
+            @if (Model.Outcomes.Count == 0) { <tr><td colspan="@(2 + Model.Terms.Count)" class="text-body-secondary">Çıktı tanımlı değil.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
