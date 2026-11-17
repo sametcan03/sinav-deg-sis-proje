@@ -116,19 +116,22 @@ anahtarı, optik veri, sonuçlar, kazanım eşleştirme, rapor). API'yi doğruda
 ### Şifremi unuttum
 
 Kullanıcı giriş ekranındaki "Şifremi Unuttum" ile talep gönderir (`POST /api/auth/password-reset-requests`);
-hesabın var olup olmadığı belli edilmez. Yönetici talepleri **Şifre talepleri** menüsünden
-(`GET /api/password-reset-requests`) onaylar ya da reddeder. Onayda yeni bir geçici şifre üretilir ve bir kez
-gösterilir; yönetici bunu kullanıcıya iletir, kullanıcı ilk girişte kendi şifresini belirler.
+hesabın var olup olmadığı belli edilmez. Hesabı yöneten Dekanlık Yönetimi ya da Bölüm Başkanlığı talepleri
+**Şifre talepleri** menüsünden (`GET /api/password-reset-requests`) onaylar ya da reddeder. Onayda yeni bir geçici
+şifre üretilir ve bir kez gösterilir; bu kullanıcıya iletilir, kullanıcı ilk girişte kendi şifresini belirler.
 
 ## Testler
 
 `scripts/` altındaki betikler çalışan API'ye karşı uçtan uca test yapar (ör. `bash scripts/test-grading.sh`).
 Yapay zeka gerektiren testler (`test-mapping.sh`, `test-report.sh`) gerçek anahtar yerine
 `scripts/fake-claude.py` sahte sunucusunu kullanır; kullanım betiklerin başında yazılıdır.
-Giriş sınırı dakikada 10 olduğu için betikler arasında bir dakika bekleyin.
+Giriş sınırı dakikada 10 olduğu için betikler arasında bir dakika bekleyin (test ortamında
+`RateLimiting:LoginPerMinute` ayarıyla yükseltilebilir). Betikler fakültenin Dekanlık Yönetimi hesabıyla
+çalışır; dersleri betiğin açtığı bir Bölüm Başkanı tanımlar. Birim testleri: `dotnet test Sds.slnx`.
 
-Arayüz testi gerçek tarayıcıyla bütün akışı dener (`npm i playwright` ve `npx playwright install chromium` gerekir):
+Arayüz testi gerçek tarayıcıyla bütün akışı (Dekanlık → Bölüm Başkanı → öğretim elemanı → vize sihirbazı
+`ornek-veri/` dosyalarıyla → rapor → şifre talebi) dener (`npm i playwright` ve `npx playwright install chromium` gerekir):
 
 ```bash
-node scripts/test-web.js admin@ornek.edu.tr <şifre> [ekran-görüntüsü-klasörü]
+node scripts/test-web.js <dekanlik-eposta> <şifre> [ekran-görüntüsü-klasörü]
 ```

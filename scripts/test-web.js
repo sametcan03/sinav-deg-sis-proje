@@ -1,23 +1,28 @@
 #!/usr/bin/env node
-// Web arayüzü uçtan uca testi (gerçek tarayıcı ile).
+// Web arayüzü uçtan uca testi (gerçek tarayıcı ile), yönergedeki rollerle:
+//   Dekanlık Yönetimi → bölüm, dönem, bölüm başkanı, optik şablon
+//   Bölüm Başkanlığı  → öğretim elemanı hesabı, ders, atama
+//   Öğretim Elemanı   → öğrenme çıktıları, vize sihirbazı (ornek-veri/ dosyalarıyla), rapor, dönem analizi
+//   Şifremi unuttum   → bölüm başkanı talebi onaylar
 // Gereksinim: npm i playwright && npx playwright install chromium
-// Web uygulaması çalışıyor olmalı (dotnet run --project src/Sds.Web); yapay zeka adımları için
-// sahte sunucu: python3 scripts/fake-claude.py 5199 /tmp/fake-claude.log ve
-// Ai__Provider=Claude Ai__Claude__ApiKey=test Ai__Claude__BaseUrl=http://localhost:5199
-// Kullanım: node scripts/test-web.js <admin-eposta> <admin-sifre> [ekran-goruntusu-klasoru]
+// Web uygulaması çalışıyor olmalı (dotnet run --project src/Sds.Web). Giriş sınırı dakikada 10'dur; betik
+// 7 giriş yapar, başka bir test betiğinden sonra bir dakika bekleyin.
+// Kullanım (depo kökünden): node scripts/test-web.js <dekanlik-eposta> <dekanlik-sifre> [ekran-goruntusu-klasoru]
 // Not: "TEST" adlı örnek kayıtlar ekler.
 
 const { chromium } = require('playwright');
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 
 const BASE = process.env.WEB_URL || 'http://localhost:5180';
-const [adminEmail, adminPassword, shotDir] = process.argv.slice(2);
-if (!adminEmail || !adminPassword) {
-  console.error('Kullanım: node scripts/test-web.js <admin-eposta> <admin-sifre> [ekran-goruntusu-klasoru]');
+const [deanEmail, deanPassword, shotDir] = process.argv.slice(2);
+if (!deanEmail || !deanPassword) {
+  console.error('Kullanım: node scripts/test-web.js <dekanlik-eposta> <dekanlik-sifre> [ekran-goruntusu-klasoru]');
   process.exit(2);
 }
+const DATA = path.join(__dirname, '..', 'ornek-veri');
+for (const f of ['optik-ayrik-matematik-vize.txt', 'sinif-listesi-ayrik-matematik.xlsx', 'ogrenme-ciktilari.txt'])
+  if (!fs.existsSync(path.join(DATA, f))) { console.error('Örnek veri bulunamadı: ' + f); process.exit(2); }
 
 const suf = Date.now().toString().slice(-8);
 let pass = 0, fail = 0, shot = 0;
@@ -40,214 +45,252 @@ const ok = (cond, label, detail = '') => {
     if (!shotDir) return;
     await page.screenshot({ path: path.join(shotDir, `${String(++shot).padStart(2, '0')}-${name}.png`), fullPage: true });
   };
-  const flash = async () => (await page.locator('[data-flash]').first().textContent().catch(() => '') || '').trim();
+  const flash = async () => ((await page.locator('[data-flash]').first().textContent().catch(() => '')) || '').trim().replace(/\s+/g, ' ');
+  const main = async () => (await page.locator('main').innerText()).replace(/\s+/g, ' ');
   // type belirtilmemiş düğme de gönderme düğmesidir; type="button" olanlar hariç.
-  const submit = async (form) => { await Promise.all([page.waitForLoadState('networkidle'), form.locator('button:not([type=button])').first().click()]); };
+  const submit = async form => { await Promise.all([page.waitForLoadState('networkidle'), form.locator('button:not([type=button])').first().click()]); };
+  const pick = async (select, text) => {
+    const value = await page.locator(`${select} option`, { hasText: text }).first().getAttribute('value');
+    await page.selectOption(select, value);
+  };
   const login = async (email, password) => {
     await go('/Account/Login');
     await page.fill('#Email', email);
     await page.fill('#Password', password);
-    await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
+    await Promise.all([page.waitForNavigation(), page.click('main button[type=submit]')]);
   };
   const logout = async () => {
-    await page.click('header .dropdown-toggle');
+    await page.click('button.app-user');
     await Promise.all([page.waitForNavigation(), page.click('form[action$="/Account/Logout"] button')]);
+  };
+  const changePassword = async (current, next) => {
+    await page.fill('#CurrentPassword', current);
+    await page.fill('#NewPassword', next);
+    await page.fill('#ConfirmPassword', next);
+    await submit(page.locator('main form').first());
+  };
+  /** Kullanıcı formunu doldurur, geçici şifreyi döner. */
+  const createUser = async (email, name, department, roles) => {
+    await go('/Users/Create');
+    await page.fill('#Email', email);
+    await page.fill('#FullName', name);
+    if (department) await pick('#DepartmentId', department);
+    for (const box of await page.locator('input[name=Roles]').all()) await box.setChecked(roles.includes(await box.getAttribute('value')));
+    await submit(page.locator('main form'));
+    return await page.inputValue('#tempPassword').catch(() => '');
   };
 
   try {
-    console.log('API adresi: ' + BASE);
+    console.log('Web adresi: ' + BASE);
 
     console.log('\n== Giriş');
     await go('/Courses');
     ok(page.url().includes('/Account/Login'), 'Girişsiz sayfa giriş ekranına yönlendirir');
     await snap('giris');
-    await page.fill('#Email', adminEmail);
+    await page.fill('#Email', deanEmail);
     await page.fill('#Password', 'yanlis-sifre');
-    await Promise.all([page.waitForLoadState('networkidle'), page.click('button[type=submit]')]);
+    await Promise.all([page.waitForLoadState('networkidle'), page.click('main button[type=submit]')]);
     ok((await page.textContent('body')).includes('E-posta veya şifre hatalı'), 'Yanlış şifre mesajı');
     // Aynı formda (dönüş adresi gizli alanda korunur) doğru şifreyle giriş.
-    await page.fill('#Password', adminPassword);
-    await Promise.all([page.waitForNavigation(), page.click('button[type=submit]')]);
+    await page.fill('#Password', deanPassword);
+    await Promise.all([page.waitForNavigation(), page.click('main button[type=submit]')]);
     ok(page.url().includes('/Courses'), 'Giriş sonrası istenen sayfaya döner');
 
-    console.log('\n== Yönetim: fakülte, bölüm, kullanıcı, şablon, ders');
-    await go('/Faculties');
-    await page.fill('form[action$="/Faculties/Create"] #Name', `TEST Web Fakülte ${suf}`);
-    await submit(page.locator('form[action$="/Faculties/Create"]'));
-    ok((await flash()).includes('eklendi'), 'Fakülte eklendi');
+    console.log('\n== Dekanlık Yönetimi: bölüm, dönem, bölüm başkanı, optik şablon');
+    const nav = await page.locator('nav').first().innerText();
+    ok(nav.includes('Yönetim') && nav.includes('Denetim kayıtları'), 'Dekanlık menüsü (Yönetim, Denetim kayıtları)');
 
+    const department = `TEST Web Bölüm ${suf}`;
     await go('/Departments');
-    await page.selectOption('#FacultyId', { label: `TEST Web Fakülte ${suf}` });
-    await page.fill('form[action$="/Departments/Create"] #Name', `TEST Web Bölüm ${suf}`);
+    await page.fill('form[action$="/Departments/Create"] [name=Name]', department);
     await submit(page.locator('form[action$="/Departments/Create"]'));
-    ok((await flash()).includes('eklendi'), 'Bölüm eklendi');
+    ok((await flash()).includes('eklendi'), 'Bölüm eklendi (Dekanlığın kendi fakültesine)');
 
-    await go('/Users/Create');
-    await page.fill('#Email', `webhoca.${suf}@test.local`);
-    await page.fill('#FullName', 'Web Test Hoca');
-    await page.selectOption('#DepartmentId', { label: `TEST Web Fakülte ${suf} / TEST Web Bölüm ${suf}` });
-    await submit(page.locator('main form'));
-    const tempPassword = await page.inputValue('#tempPassword').catch(() => '');
-    ok(tempPassword.length >= 8, 'Kullanıcı oluşturuldu, geçici şifre gösterildi');
+    await go('/Terms');
+    if (!(await main()).includes('Açık')) {
+      await submit(page.locator('form[action$="/Terms/Create"]'));
+      ok((await flash()).includes('açıldı'), 'Açık dönem yoktu, dönem açıldı');
+    } else ok(true, 'Fakültede açık dönem var');
+    await snap('donemler');
+
+    const headEmail = `webbb.${suf}@test.local`;
+    const headTemp = await createUser(headEmail, 'Web Bölüm Başkanı', department, ['Instructor', 'DepartmentHead']);
+    ok(headTemp.length >= 8, 'Bölüm başkanı atandı, geçici şifre gösterildi');
     await snap('gecici-sifre');
 
-    await go('/Users/Create');
-    await page.fill('#Email', `bos.${suf}@test.local`);
-    await page.fill('#FullName', 'Bölümsüz Hoca');
-    await submit(page.locator('main form'));
-    ok((await flash()).includes('bölüm seçilmeli'), 'İş kuralı hatası formda gösterilir (bölüm zorunlu)');
+    await go('/Courses/Create');
+    ok((await main()).includes('Yetkiniz yok'), 'Dekanlık ders tanımlamaz (Bölüm Başkanlığının işi)');
+    consoleErrors.length = 0; // bilinçli 403 denemesi konsola "Failed to load resource" yazar
 
     await go('/OpticalTemplates/Create');
     await page.fill('#Name', `TEST Web Şablon ${suf}`);
     for (const [id, v] of [['StudentNoStart', 1], ['StudentNoEnd', 12], ['FullNameStart', 13], ['FullNameEnd', 30], ['BookletStart', 31], ['BookletEnd', 31], ['AnswersStart', 32]])
       await page.fill('#' + id, String(v));
+    await page.uncheck('#IsActive'); // sınavlarda seçilmesin; yalnızca önizleme denenir
     await submit(page.locator('main form'));
-    ok(page.url().includes('/OpticalTemplates/Preview'), 'Şablon oluşturuldu (boşluk işaretiyle), önizlemeye geçildi');
+    ok(page.url().includes('/OpticalTemplates/Preview'), 'Şablon oluşturuldu, önizlemeye geçildi');
     await page.fill('textarea[name=lines]', `${'123456789012'}${'ÖRNEK ÖĞRENCİ'.padEnd(18)}AAB*CD`);
     await page.fill('#questionCount', '5');
     await submit(page.locator('main form'));
     ok((await page.textContent('table')).includes('AB*CD'), 'Şablon önizlemesi satırı okur');
     await snap('sablon-onizleme');
-
-    await go('/Courses/Create');
-    await page.fill('#Code', `W${suf}`);
-    await page.fill('#Name', 'Web Olasılık');
-    await page.selectOption('#DepartmentId', { label: `TEST Web Fakülte ${suf} / TEST Web Bölüm ${suf}` });
-    await submit(page.locator('main form'));
-    ok(page.url().includes('/Courses/Details'), 'Ders oluşturuldu');
-    const courseUrl = new URL(page.url()).pathname;
-    await page.selectOption('select[name=userId]', { label: 'Web Test Hoca (TEST Web Bölüm ' + suf + ')' });
-    await submit(page.locator('form[action*="AddInstructor"]'));
-    ok((await page.textContent('main')).includes('Web Test Hoca'), 'Hoca derse atandı');
     await logout();
 
-    console.log('\n== Öğretim üyesi: ilk giriş ve kazanımlar');
-    await login(`webhoca.${suf}@test.local`, tempPassword);
+    console.log('\n== Bölüm Başkanlığı: öğretim elemanı, ders, atama');
+    await login(headEmail, headTemp);
     ok(page.url().includes('/Account/ChangePassword'), 'Geçici şifreyle girişte şifre değiştirme istenir');
     await go('/Courses');
     ok(page.url().includes('ChangePassword'), 'Şifre değişmeden başka sayfaya geçilemez');
-    const newPassword = `WebTest${suf}Sifre`;
-    await page.fill('#CurrentPassword', tempPassword);
-    await page.fill('#NewPassword', newPassword);
-    await page.fill('#ConfirmPassword', newPassword);
-    await submit(page.locator('main form').first());
+    const headPassword = `WebBb${suf}Sifre`;
+    await changePassword(headTemp, headPassword);
     ok((await flash()).includes('Şifreniz değiştirildi'), 'Şifre değiştirildi');
-    ok((await page.locator('aside.sidebar').count()) === 1 && (await page.locator('a[href="/Users"]').count()) === 0,
-      'Menü göründü; hoca yönetim menüsünü görmez');
+
+    await go('/Users/Create');
+    const roleText = await main();
+    ok(roleText.includes('Öğretim Elemanı') && !roleText.includes('Bölüm Başkanlığı'), 'Bölüm başkanı yalnızca öğretim elemanı hesabı açar');
+    const teacherEmail = `webhoca.${suf}@test.local`;
+    const teacherName = `Web Test Hoca ${suf}`; // benzersiz: atama menüsünde önceki çalıştırmalarla karışmasın
+    const teacherTemp = await createUser(teacherEmail, teacherName, null, ['Instructor']);
+    ok(teacherTemp.length >= 8, 'Öğretim elemanı hesabı açıldı');
+
+    await go('/Courses/Create');
+    ok((await page.locator('#DepartmentId option').count()) === 1, 'Ders formunda yalnızca kendi bölümü');
+    await page.fill('#Code', `W${suf}`);
+    await page.fill('#Name', 'Web Ayrık Matematik');
+    await submit(page.locator('main form'));
+    ok(page.url().includes('/Courses/Details'), 'Ders tanımlandı');
+    const courseUrl = new URL(page.url()).pathname;
+    await pick('select[name=userId]', teacherName);
+    await submit(page.locator('form[action*="AddInstructor"]'));
+    ok((await main()).includes(teacherName), 'Öğretim elemanı derse atandı');
+    await snap('ders-bolum-baskani');
+    await logout();
+
+    console.log('\n== Öğretim elemanı: öğrenme çıktıları');
+    await login(teacherEmail, teacherTemp);
+    const teacherPassword = `WebHoca${suf}Sifre`;
+    await changePassword(teacherTemp, teacherPassword);
+    ok((await flash()).includes('Şifreniz değiştirildi'), 'Şifre değiştirildi');
+    ok(!(await page.locator('nav').first().innerText()).includes('Yönetim'), 'Öğretim elemanı yönetim menüsünü görmez');
 
     await go(courseUrl);
-    await page.click('button[data-bs-target="#oc-text"]');
-    await page.fill('#oc-text textarea', '1. Olasılık kavramını tanımlar.\n2. Koşullu olasılık hesaplar.\n3. Rastgele değişkenleri yorumlar.');
-    await submit(page.locator('#oc-text form'));
-    ok((await flash()).includes('3 yeni'), 'Kazanımlar metinden içe aktarıldı');
+    ok((await page.locator('text=Dersi düzenle').count()) === 0, 'Öğretim elemanı dersin tanımını değiştiremez');
+    await page.click('button[data-bs-target="#oc-file"]');
+    await page.setInputFiles('#oc-file input[type=file]', path.join(DATA, 'ogrenme-ciktilari.txt'));
+    await submit(page.locator('#oc-file form'));
+    ok((await flash()).includes('4 yeni'), 'Öğrenme çıktıları dosyadan aktarıldı', await flash());
     await snap('ders-detay');
 
-    console.log('\n== Sınav, anahtar, optik veri');
-    await page.click('a[href^="/Exams/Create"]');
+    console.log('\n== Vize sihirbazı');
+    await page.click('[data-type-card=Midterm]');
+    await page.click('#menu-Midterm [data-new-exam=Midterm]');
+    await page.waitForSelector('#new-exam.show');
+    await Promise.all([page.waitForURL(/Wizard/), page.click('#new-exam form:first-of-type .choice')]);
+    ok(page.url().includes('step=1'), 'Sihirbaz 1. adım (dosya yükleme)');
+    await page.setInputFiles('form[action*=UploadOptical] input[type=file]', path.join(DATA, 'optik-ayrik-matematik-vize.txt'));
     await page.waitForLoadState('networkidle');
-    await page.fill('#Name', 'Web Vize');
-    await page.fill('#QuestionCount', '6');
-    await page.selectOption('#OpticalTemplateId', { label: `TEST Web Şablon ${suf}` });
-    await snap('sinav-olustur');
-    await submit(page.locator('main form'));
-    ok((await flash()).includes('otomatik oluşturuldu'), 'Sınav oluşturuldu, sorular otomatik');
-    const examPath = new URL(page.url()).pathname.replace('/Details', '');
-    const examId = examPath.split('/').pop();
-    await snap('sinav-genel');
-
-    await go(`/Exams/AnswerKey/${examId}`);
-    const key = 'ABCDAB';
-    for (let i = 0; i < key.length; i++) await page.fill(`#k-A-${i}`, key[i].toLowerCase());
-    await submit(page.locator('form[action*="/Exams/AnswerKey/"]'));
-    ok((await flash()).includes('A kitapçığının cevap anahtarı kaydedildi'), 'Cevap anahtarı kaydedildi');
-    ok((await page.inputValue('#k-A-0')) === 'A', 'Küçük harf büyük harfe çevrildi');
-    await snap('cevap-anahtari');
-
-    await go(`/Exams/Details/${examId}`);
-    await submit(page.locator('form:has(input[value=complete])'));
-    ok((await flash()).includes('Sınav tamamlandı'), 'Sınav tamamlandı');
-
-    const answers = ['ABCDAB', 'ABCDAB', 'ABCDAB', 'ACCDAC', 'ACCDAC', 'AC DA ', 'ACCDCB', 'BCCDCB', 'ACCDCB', 'ACCD B'];
-    const opt = path.join(os.tmpdir(), `optik-${suf}.txt`);
-    fs.writeFileSync(opt, answers.map((a, i) => `${suf}${String(i + 1).padStart(2, '0')}`.padEnd(12) + `ÖĞRENCİ ${i + 1}`.padEnd(18) + 'A' + a).join('\n') + '\n');
-    await go(`/Exams/Optical/${examId}`);
-    await page.setInputFiles('input[type=file][name=file]', opt);
-    await submit(page.locator('form[enctype="multipart/form-data"]'));
-    ok((await flash()).includes('10 öğrenci puanlandı'), 'Optik dosya yüklendi, 10 öğrenci puanlandı');
-    await snap('optik-veri');
-
-    await go(`/Exams/Results/${examId}`);
-    const rows = await page.locator('tbody tr').count();
-    ok(rows === 10, '10 sonuç satırı', String(rows));
-    await page.locator('a[title="Cevaplar"]').first().click();
+    ok((await flash()).includes('20 soru, 2 kitapçık'), 'Optik dosya okundu (20 soru, 2 kitapçık)', await flash());
+    await page.setInputFiles('form[action*=UploadClassList] input[type=file]', path.join(DATA, 'sinif-listesi-ayrik-matematik.xlsx'));
     await page.waitForLoadState('networkidle');
-    ok((await page.textContent('main')).includes('Doğru cevap'), 'Öğrenci cevap detayı');
-    await go(`/Exams/Results/${examId}`);
-    await snap('sonuclar');
+    ok((await flash()).includes('38 öğrenci'), 'Sınıf listesi yüklendi (38 öğrenci)', await flash());
+    await snap('sihirbaz-1-dosyalar');
 
-    console.log('\n== Kazanım eşleştirme (yapay zeka)');
-    await go(`/Exams/Mapping/${examId}`);
-    await page.fill('textarea[name=text]', '1) Olasılık tanımı 2) Koşullu olasılık 3) Rastgele değişken 4) Olay 5) Bayes 6) Beklenen değer');
-    await submit(page.locator('form[action*="/Exams/Paper/"]'));
-    ok((await flash()).includes('Sınav kağıdı kaydedildi'), 'Sınav kağıdı (metin) kaydedildi');
-    await submit(page.locator('form[action*="/Exams/Suggest/"]'));
-    ok((await flash()).includes('6 eşleştirme önerdi'), 'Yapay zeka 6 eşleştirme önerdi');
-    await snap('eslestirme-oneri');
-    await submit(page.locator('form[action*="/Exams/ApproveAll/"]'));
-    ok((await flash()).includes('onaylandı'), 'Öneriler onaylandı');
-    // 2. soruyu elle ÖÇ3'e de bağla
-    const q2 = page.locator('#q2 form');
-    await q2.locator('label:has-text("ÖÇ3")').click();
-    await submit(q2);
-    ok((await page.locator('#q2 label.btn-success').count()) === 2, '2. soru elle iki kazanıma bağlandı');
-    await snap('eslestirme-onayli');
+    // 2: cevap anahtarı (ornek-veri/cevap-anahtari.txt). A önce optikten seçilir, sonra düzeltilir.
+    await Promise.all([page.waitForURL(/step=2/), page.click('text=İleri')]);
+    const keys = { A: 'ACEEABEEEDEEDEDBAEAA', B: 'DCEEAEEEAEAEABEBADED' };
+    for (const [booklet, key] of Object.entries(keys)) {
+      const box = page.locator(`[data-booklet=${booklet}]`);
+      if (booklet === 'A') await box.locator('[data-key-pick]').selectOption({ index: 1 });
+      const cards = box.locator('.q-card');
+      for (let i = 0; i < key.length; i++) {
+        const card = cards.nth(i);
+        if (await card.locator(`[data-opt=${key[i]}].on`).count() === 0) await card.locator(`[data-opt=${key[i]}]`).click();
+      }
+      await submit(box.locator('form').filter({ has: page.locator('button:has-text("Kitapçığı Kaydet")') }));
+      ok((await flash()).includes(`${booklet} kitapçığının cevap anahtarı kaydedildi`), `${booklet} kitapçığının anahtarı kaydedildi`);
+    }
+    await snap('sihirbaz-2-anahtar');
 
-    console.log('\n== Rapor');
-    await go(`/Exams/Report/${examId}`);
-    ok((await page.locator('canvas').count()) === 3, 'Üç grafik çizildi');
-    await submit(page.locator('form[action*="/Exams/Analysis/"]'));
-    ok((await page.textContent('#analysis')).includes('Sınav genelinde başarı orta düzeyde'), 'Yapay zeka yorumu gösterildi');
+    // 3: veri eşleştirme (numarası hatalı okunan kayıt için öneri onaylanır)
+    await go(new URL(page.url()).pathname + '?step=3');
+    await Promise.all([page.waitForLoadState('networkidle'), page.click('.pending-box button:has-text("Onayla")')]);
+    ok((await page.locator('text=Tüm Kayıtlar İşlendi').count()) === 1, 'Tüm optik kayıtlar eşleşti', await flash());
+    await snap('sihirbaz-3-eslestirme');
+
+    // 4: not düzenleme (iki öğrenciye bonus)
+    await Promise.all([page.waitForURL(/step=4/), page.click('text=İleri')]);
+    const present = page.locator('[data-grade-row]:not(.is-absent) input[name=studentIds]');
+    await present.nth(0).check();
+    await present.nth(1).check();
+    await page.click('text=Bonus Ekle');
+    await page.fill('#bonus-amount', '5');
+    await page.fill('#bonus-reason', 'Hatalı soru telafisi');
+    await submit(page.locator('#bonus-modal form'));
+    ok((await flash()).includes('2 öğrenciye 5 puan'), 'Bonus puan eklendi (gerekçeli)', await flash());
+    ok((await page.locator('.is-absent').count()) === 2, 'Sınava girmeyen iki öğrenci devamsız');
+    await snap('sihirbaz-4-notlar');
+
+    // 5: B kitapçığının soru sırası ve soru–öğrenme çıktısı matrisi
+    await Promise.all([page.waitForURL(/step=5/), page.click('text=İleri')]);
+    const order = [13, 2, 8, 3, 17, 18, 9, 12, 20, 14, 5, 7, 19, 6, 11, 16, 1, 15, 4, 10];
+    const orderSelects = page.locator('form[action*=SaveOrder] select[name=order]');
+    for (let i = 0; i < order.length; i++) await orderSelects.nth(i).selectOption(String(order[i]));
+    await submit(page.locator('form[action*=SaveOrder]'));
+    ok((await flash()).includes('soru eşleştirmesi kaydedildi'), 'B kitapçığı soru sırası kaydedildi', await flash());
+    const matrixRows = page.locator('table.matrix tbody tr');
+    for (let q = 1; q <= 20; q++) await matrixRows.nth(Math.floor((q - 1) / 5)).locator('input[type=checkbox]').nth(q - 1).check();
+    await snap('sihirbaz-5-ciktilar');
+    await Promise.all([page.waitForURL(/Exams\/Report/), page.click('button:has-text("Kaydet ve Analizi Gör")')]);
+
+    console.log('\n== Rapor ve dönem analizi');
+    const report = await main();
+    ok(report.includes('ÖÇ3') && report.includes('Yetersiz'), 'Analiz raporu açıldı (ÖÇ3 yetersiz)');
     await page.waitForTimeout(500);
     await snap('rapor');
-    const [download] = await Promise.all([page.waitForEvent('download'), page.click('a[href*="/Exams/ReportPdf/"]')]);
-    const pdfPath = path.join(os.tmpdir(), `rapor-${suf}.pdf`);
-    await download.saveAs(pdfPath);
-    ok(fs.readFileSync(pdfPath).subarray(0, 4).toString() === '%PDF', 'PDF rapor indirildi');
+    const reportPath = new URL(page.url()).pathname;
+    const excel = await page.request.get(BASE + reportPath.replace('/Report/', '/ReportExcel/'));
+    ok(excel.ok() && (await excel.body()).length > 5000, 'Excel analiz formu indirildi');
+    const pdf = await page.request.get(BASE + reportPath.replace('/Report/', '/ReportPdf/'));
+    ok(pdf.ok() && (await pdf.body()).subarray(0, 4).toString() === '%PDF', 'PDF rapor indirildi');
+
+    await go(courseUrl.replace('/Details/', '/Term/'));
+    ok((await main()).includes('Vize %40'), 'Dönem analizi açıldı');
+    const termExcel = await page.request.get(BASE + courseUrl.replace('/Details/', '/TermExcel/'));
+    ok(termExcel.ok(), 'Dönem analizi Excel indirildi');
 
     console.log('\n== Tema ve yetki');
     await page.click('[data-toggle-theme]');
     ok((await page.getAttribute('html', 'data-bs-theme')) === 'dark', 'Koyu temaya geçildi');
-    await snap('rapor-koyu');
+    await snap('donem-koyu');
     await page.click('[data-toggle-theme]');
     // Aşağıdaki bilinçli 403/404 denemeleri konsola "Failed to load resource" yazar; kontrol onlardan önce yapılır.
     ok(consoleErrors.length === 0, 'Tarayıcı konsolunda hata yok', consoleErrors.slice(0, 5).join(' | '));
     await go('/Users');
-    ok((await page.textContent('main')).includes('yetkiniz yok'), 'Hoca kullanıcı yönetimine giremez');
+    ok((await main()).includes('Yetkiniz yok'), 'Öğretim elemanı hesap yönetimine giremez');
     await go('/Exams/Details/00000000-0000-0000-0000-000000000001');
-    ok((await page.textContent('main')).includes('Sınav bulunamadı'), 'Olmayan sınav: bulunamadı sayfası');
+    ok((await main()).includes('bulunamadı'), 'Olmayan sınav: bulunamadı sayfası');
 
-    console.log('\n== Şifremi unuttum');
+    console.log('\n== Şifremi unuttum (Bölüm Başkanlığı onaylar)');
     await logout();
     await page.click('a[href$="/Account/ForgotPassword"]');
     await page.waitForLoadState('networkidle');
-    await snap('sifremi-unuttum');
-    await page.fill('#Email', `webhoca.${suf}@test.local`);
+    await page.fill('#Email', teacherEmail);
     await submit(page.locator('form[action$="/Account/ForgotPassword"]'));
-    ok((await page.textContent('main')).includes('Talebiniz alındı'), 'Şifre sıfırlama talebi gönderildi');
-    await login(adminEmail, adminPassword);
-    ok((await page.locator('a[href="/PasswordResets"] .badge').count()) === 1, 'Yönetici menüsünde bekleyen talep sayısı görünür');
+    ok((await page.textContent('body')).includes('Talebiniz alındı'), 'Şifre sıfırlama talebi gönderildi');
+    await login(headEmail, headPassword);
+    ok((await page.locator('nav .badge').count()) >= 1, 'Bölüm başkanının menüsünde bekleyen talep görünür');
     await go('/PasswordResets');
     await snap('sifre-talepleri');
-    const row = page.locator('tr', { hasText: `webhoca.${suf}@test.local` });
+    const row = page.locator('tr', { hasText: teacherEmail });
     await submit(row.locator('form[action*="/PasswordResets/Approve/"]'));
     const resetPassword = await page.inputValue('#tempPassword').catch(() => '');
     ok(resetPassword.length >= 12, 'Talep onaylandı, yeni geçici şifre gösterildi');
     await logout();
-    await login(`webhoca.${suf}@test.local`, resetPassword);
+    await login(teacherEmail, resetPassword);
     ok(page.url().includes('/Account/ChangePassword'), 'Yeni geçici şifreyle girişte şifre değiştirme istenir');
   } catch (e) {
     fail++;
-    console.log('  HATA  Beklenmeyen hata: ' + e.message);
+    console.log('  HATA  Beklenmeyen hata: ' + e.message.split('\n')[0]);
     if (shotDir) await page.screenshot({ path: path.join(shotDir, 'hata.png'), fullPage: true }).catch(() => {});
   }
 
