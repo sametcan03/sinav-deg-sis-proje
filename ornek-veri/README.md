@@ -59,3 +59,8 @@ Sınıf listesi yüklenince sistem, listede olup optik dosyada olmayan öğrenci
 Üç ders (BM101, BM203 Ayrık Matematik, BM205) ve öğrenme çıktıları. Biçim: tek sayfa, her satır bir çıktı —
 Ders Kodu | Ders Adı | Yarıyıl | Kredi | AKTS | ÖÇ No | Öğrenme Çıktısı. Sistem önce mevcut derslerle karşılaştırır,
 onaylanınca uygular; soruya bağlı çıktı değiştirilmez.
+
+`bologna-bilgisayar-muhendisligi.xlsx`: Selçuk Üniversitesi Bologna sayfasındaki Bilgisayar Mühendisliği lisans
+programının bütün dersleri — 118 ders, 1–8. yarıyıl (zorunlu ve seçmeli), ders kodu, adı, yarıyılı ve AKTS'si.
+Bologna listesinde kredi ve öğrenme çıktısı olmadığı için bu sütunlar boş; "Tür" ve "Koordinatör" bilgi amaçlıdır,
+sistem okumaz. Aynı ekrandan yüklenince 118 ders yeni ders olarak önizlemede görünür.
