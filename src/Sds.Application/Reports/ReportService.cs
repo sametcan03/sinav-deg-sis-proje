@@ -47,12 +47,21 @@ public class ReportService(
             .Select(r => new StudentRow(r.Score, r.Answers.ToDictionary(a => a.ExamQuestionId, a => (a.GivenOption, a.Score))))
             .ToList();
 
+        // Güncel çıktılar ve bu sınavın sorularının bağlı olduğu (sonradan yeni sürümü açılmış) eski sürümler.
         var outcomes = await db.LearningOutcomes.AsNoTracking()
-            .Where(o => o.CourseId == exam.CourseId).OrderBy(o => o.Number).ToListAsync(ct);
+            .Where(o => o.CourseId == exam.CourseId && (o.ReplacedById == null
+                || db.QuestionOutcomes.Any(l => l.LearningOutcomeId == o.Id && l.ExamQuestion.ExamId == examId)))
+            .OrderBy(o => o.Number).ThenBy(o => o.Version).ToListAsync(ct);
         var links = await db.QuestionOutcomes.AsNoTracking()
             .Where(l => l.ExamQuestion.ExamId == examId && l.Status != LinkStatus.Rejected)
             .Select(l => new { l.ExamQuestionId, l.LearningOutcomeId, l.Status })
             .ToListAsync(ct);
+
+        // Aynı numaranın bu sınava bağlı bir sürümü varsa yalnızca o gösterilir (eski sınav eski metinle raporlanır).
+        var linkedIds = links.Select(l => l.LearningOutcomeId).ToHashSet();
+        outcomes = outcomes.GroupBy(o => o.Number)
+            .SelectMany(g => g.Any(o => linkedIds.Contains(o.Id)) ? g.Where(o => linkedIds.Contains(o.Id)) : g.Where(o => o.ReplacedById == null))
+            .ToList();
 
         var codesByQuestion = links.ToLookup(l => l.ExamQuestionId, l => l.LearningOutcomeId);
         var outcomeCode = outcomes.ToDictionary(o => o.Id, o => OutcomeService.Code(o.Number));

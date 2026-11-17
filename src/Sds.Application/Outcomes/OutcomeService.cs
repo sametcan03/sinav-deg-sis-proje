@@ -19,11 +19,27 @@ public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocume
 
     public static string Code(int number) => $"ÖÇ{number}";
 
+    /// <summary>
+    /// Çıktının yeni sürümünü açar: eski kayıt sorulara bağlı kalır ve "yerini aldı" olarak işaretlenir, yeni kayıt aynı
+    /// numarayla güncel olur. Kaydetmek çağıranın işidir.
+    /// </summary>
+    public static LearningOutcome Revise(IAppDbContext db, LearningOutcome old, string description, OutcomeSource source)
+    {
+        var next = new LearningOutcome
+        {
+            CourseId = old.CourseId, Number = old.Number, Description = description, Source = source, Version = old.Version + 1
+        };
+        old.ReplacedById = next.Id;
+        old.ReplacedAt = DateTime.UtcNow;
+        db.LearningOutcomes.Add(next);
+        return next;
+    }
+
     public async Task<List<LearningOutcomeDto>> ListAsync(Guid courseId, CancellationToken ct)
     {
         await EnsureVisibleAsync(courseId, ct);
         return await db.LearningOutcomes.AsNoTracking()
-            .Where(o => o.CourseId == courseId)
+            .Where(o => o.CourseId == courseId && o.ReplacedById == null)
             .OrderBy(o => o.Number)
             .Select(o => new LearningOutcomeDto(o.Id, o.Number, "ÖÇ" + o.Number, o.Description, o.Source.ToString(),
                 db.QuestionOutcomes.Count(q => q.LearningOutcomeId == o.Id && q.Status != LinkStatus.Rejected)))
@@ -33,7 +49,7 @@ public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocume
     public async Task<LearningOutcomeDto> CreateAsync(Guid courseId, LearningOutcomeRequest request, CancellationToken ct)
     {
         await EnsureManageableAsync(courseId, ct);
-        if (await db.LearningOutcomes.CountAsync(o => o.CourseId == courseId, ct) >= MaxOutcomes)
+        if (await db.LearningOutcomes.CountAsync(o => o.CourseId == courseId && o.ReplacedById == null, ct) >= MaxOutcomes)
             throw new BadRequestException($"Bir dersin en fazla {MaxOutcomes} kazanımı olabilir.");
 
         var number = request.Number ?? await NextNumberAsync(courseId, ct);
@@ -51,13 +67,25 @@ public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocume
     public async Task<LearningOutcomeDto> UpdateAsync(Guid courseId, Guid id, LearningOutcomeRequest request, CancellationToken ct)
     {
         await EnsureManageableAsync(courseId, ct);
-        var outcome = await db.LearningOutcomes.FirstOrDefaultAsync(o => o.Id == id && o.CourseId == courseId, ct)
+        var outcome = await db.LearningOutcomes.FirstOrDefaultAsync(o => o.Id == id && o.CourseId == courseId && o.ReplacedById == null, ct)
             ?? throw new NotFoundException("Kazanım bulunamadı.");
 
         var number = request.Number ?? outcome.Number;
+        var description = request.Description.Trim();
+        var linked = await db.QuestionOutcomes.AnyAsync(q => q.LearningOutcomeId == id, ct);
+        if (linked && number != outcome.Number)
+            throw new BadRequestException("Soruya bağlı öğrenme çıktısının numarası değiştirilemez.", nameof(request.Number));
         await EnsureNumberFreeAsync(courseId, number, id, ct);
+
+        if (linked && description != outcome.Description)
+        {
+            // Eski sınavlar eski metne bağlı kalır; değişiklik yeni sürümdür (yönerge §6, kabul kriteri 3).
+            var next = Revise(db, outcome, description, request.Source);
+            await db.SaveChangesAsync(ct);
+            return (await ListAsync(courseId, ct)).First(o => o.Id == next.Id);
+        }
         outcome.Number = number;
-        outcome.Description = request.Description.Trim();
+        outcome.Description = description;
         outcome.Source = request.Source;
         await db.SaveChangesAsync(ct);
         return (await ListAsync(courseId, ct)).First(o => o.Id == id);
@@ -66,7 +94,7 @@ public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocume
     public async Task DeleteAsync(Guid courseId, Guid id, CancellationToken ct)
     {
         await EnsureManageableAsync(courseId, ct);
-        var outcome = await db.LearningOutcomes.FirstOrDefaultAsync(o => o.Id == id && o.CourseId == courseId, ct)
+        var outcome = await db.LearningOutcomes.FirstOrDefaultAsync(o => o.Id == id && o.CourseId == courseId && o.ReplacedById == null, ct)
             ?? throw new NotFoundException("Kazanım bulunamadı.");
         if (await db.QuestionOutcomes.AnyAsync(q => q.LearningOutcomeId == id, ct))
             throw new ConflictException("Kazanım sınav sorularına bağlı; önce eşleştirmeleri kaldırın.");
@@ -102,7 +130,7 @@ public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocume
         if (parsed.GroupBy(p => p.Number).FirstOrDefault(g => g.Count() > 1) is { } dup)
             throw new BadRequestException($"{Code(dup.Key)} metinde birden fazla kez geçiyor.");
 
-        var existing = await db.LearningOutcomes.Where(o => o.CourseId == courseId).ToListAsync(ct);
+        var existing = await db.LearningOutcomes.Where(o => o.CourseId == courseId && o.ReplacedById == null).ToListAsync(ct);
         var deleted = 0;
         if (request.Replace)
         {
@@ -188,7 +216,7 @@ public partial class OutcomeService(IAppDbContext db, CourseScope scope, IDocume
 
     private async Task EnsureNumberFreeAsync(Guid courseId, int number, Guid? excludeId, CancellationToken ct)
     {
-        if (await db.LearningOutcomes.AnyAsync(o => o.CourseId == courseId && o.Number == number && o.Id != excludeId, ct))
+        if (await db.LearningOutcomes.AnyAsync(o => o.CourseId == courseId && o.Number == number && o.Id != excludeId && o.ReplacedById == null, ct))
             throw new ConflictException($"{Code(number)} zaten var.");
     }
 

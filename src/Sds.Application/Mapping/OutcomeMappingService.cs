@@ -38,7 +38,7 @@ public class OutcomeMappingService(
         var paper = await papers.LoadAsync(examId, ct)
             ?? throw new BadRequestException("Önce sınav kağıdını yükleyin.");
         var outcomes = await db.LearningOutcomes.AsNoTracking()
-            .Where(o => o.CourseId == exam.CourseId)
+            .Where(o => o.CourseId == exam.CourseId && o.ReplacedById == null)
             .OrderBy(o => o.Number)
             .ToListAsync(ct);
         if (outcomes.Count == 0)
@@ -138,7 +138,7 @@ public class OutcomeMappingService(
 
         var wanted = request.OutcomeIds.Distinct().ToList();
         var valid = await db.LearningOutcomes
-            .Where(o => o.CourseId == exam.CourseId && wanted.Contains(o.Id))
+            .Where(o => o.CourseId == exam.CourseId && o.ReplacedById == null && wanted.Contains(o.Id))
             .Select(o => o.Id)
             .ToListAsync(ct);
         if (valid.Count != wanted.Count)
@@ -180,7 +180,7 @@ public class OutcomeMappingService(
         var exam = await access.GetManageableAsync(examId, ct);
         EnsureEditable(exam);
         var questions = await db.ExamQuestions.Where(q => q.ExamId == examId).ToDictionaryAsync(q => q.Number, ct);
-        var outcomeIds = (await db.LearningOutcomes.Where(o => o.CourseId == exam.CourseId).Select(o => o.Id).ToListAsync(ct)).ToHashSet();
+        var outcomeIds = (await db.LearningOutcomes.Where(o => o.CourseId == exam.CourseId && o.ReplacedById == null).Select(o => o.Id).ToListAsync(ct)).ToHashSet();
         if (matrix.Values.SelectMany(v => v).Any(id => !outcomeIds.Contains(id)))
             throw new BadRequestException("Öğrenme çıktılarından biri bu derse ait değil.");
 

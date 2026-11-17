@@ -956,6 +956,14 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("no");
 
+                    b.Property<DateTime?>("ReplacedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("degistirilme_zamani");
+
+                    b.Property<Guid?>("ReplacedById")
+                        .HasColumnType("uuid")
+                        .HasColumnName("yeni_surum_id");
+
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -966,12 +974,17 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("guncelleme_zamani");
 
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("surum");
+
                     b.HasKey("Id")
                         .HasName("pk_drs_ogrenme_ciktilari");
 
                     b.HasIndex("CourseId", "Number")
                         .IsUnique()
-                        .HasDatabaseName("ix_drs_ogrenme_ciktilari_ders_id_no");
+                        .HasDatabaseName("ix_drs_ogrenme_ciktilari_ders_id_no")
+                        .HasFilter("yeni_surum_id IS NULL");
 
                     b.ToTable("drs_ogrenme_ciktilari", (string)null);
                 });

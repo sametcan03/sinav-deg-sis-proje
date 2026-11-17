@@ -95,7 +95,8 @@ internal static partial class TurkishNames
         ["course_instructors"] = new() { ["course_id"] = "ders_id", ["user_id"] = "kullanici_id", ["role"] = "gorev" },
         ["learning_outcomes"] = new()
         {
-            ["course_id"] = "ders_id", ["number"] = "no", ["description"] = "aciklama", ["source"] = "kaynak"
+            ["course_id"] = "ders_id", ["number"] = "no", ["description"] = "aciklama", ["source"] = "kaynak",
+            ["version"] = "surum", ["replaced_by_id"] = "yeni_surum_id", ["replaced_at"] = "degistirilme_zamani"
         },
         ["exams"] = new()
         {

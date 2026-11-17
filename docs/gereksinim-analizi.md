@@ -76,7 +76,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | --- | --- | --- |
 | Şifreler hash'li; tahmin edilebilir varsayılan şifre yok | ✓ | |
 | Kritik işlem ve not değişikliklerinin denetim kaydı | ✓ | Yardımcı atamaları da (görev bilgisiyle) |
-| Çıktılar, cevap anahtarı, optik şablon ve not kurallarının sürümlenmesi; arşivdeki dönemin etkilenmemesi | ◐ | Not kuralları sürümlü (1.5); diğerleri 2.3, 3.5 |
+| Çıktılar, cevap anahtarı, optik şablon ve not kurallarının sürümlenmesi; arşivdeki dönemin etkilenmemesi | ◐ | Not kuralları (1.5) ve öğrenme çıktıları (2.3) sürümlü; anahtar ve şablon 3.5 |
 | Yedekleme, veri kurtarma, işlem geri alma | ✗ | |
 | KVKK ve kurum bilgi güvenliği | ◐ | Yayın (Render, Neon, MonsterASP) yurt dışı bulutta: gerçek veri kullanılmadan önce BİDB onayı gerekir |
 | Çok fakülteli kullanıma uygunluk | ✓ | |
@@ -158,7 +158,12 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       dönemdeki dersleriyle karşılaştırır (yeni ders, değişen alan, eklenen/değişen/kalkan çıktı); onaylanınca uygular.
       Eski kayıtlar bozulmaz: soruya bağlı çıktının metni değişmez, Bologna'da olmayan çıktı silinmez, başka bölümdeki
       aynı kodlu ders atlanır. Örnek: `ornek-veri/bologna-dersler.xlsx`. Testler: `BolognaTests` (7), `test-web.js`.
-- [ ] **2.3 Öğrenme çıktısı sürümleri.** Değişen çıktı yeni sürüm olur; eski sınavlar eski sürüme bağlı kalır. (Kabul 3)
+- [x] **2.3 Öğrenme çıktısı sürümleri.** Değişen çıktı yeni sürüm olur; eski sınavlar eski sürüme bağlı kalır. (Kabul 3)
+      *Yapıldı:* `drs_ogrenme_ciktilari.surum/yeni_surum_id/degistirilme_zamani`. Soruya bağlı çıktının metni (elle ya da
+      Bologna'dan) değişince yeni sürüm açılır; eski kayıt eski sınavların sorularına bağlı kalır. Ders sayfası, yeni
+      eşleştirmeler ve Bologna karşılaştırması yalnız güncel sürümü kullanır; eski sınavın raporu bağlı olduğu sürümün
+      metniyle çıkar. Bağlı çıktının numarası değişmez. Numara tekliği yalnız güncel sürümlerde (kısmi benzersiz indeks).
+      Testler: `OutcomeVersionTests` (5), `BolognaTests`.
 
 ### Aşama 3 — Sınav ve puanlama (kritik)
 - [ ] **3.1 Sınav bileşenleri.** Ara sınav, final, bütünleme, proje, ödev, uygulama, kısa sınav.

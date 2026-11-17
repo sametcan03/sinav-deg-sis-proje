@@ -2,8 +2,8 @@
 @{
     ViewData["Title"] = "Bologna karşılaştırması";
     var p = Model.Preview;
-    string Kind(string k) => k switch { "Added" => "Eklenecek", "Changed" => "Güncellenecek", "Removed" => "Bologna'da yok (silinmez)", "Kept" => "Soruya bağlı, korunacak", _ => k };
-    string KindBadge(string k) => k switch { "Added" => "text-bg-success", "Changed" => "text-bg-warning", "Kept" => "text-bg-info", _ => "text-bg-secondary" };
+    string Kind(string k) => k switch { "Added" => "Eklenecek", "Changed" => "Güncellenecek", "Removed" => "Bologna'da yok (silinmez)", "Versioned" => "Soruya bağlı: yeni sürüm açılacak", _ => k };
+    string KindBadge(string k) => k switch { "Added" => "text-bg-success", "Changed" => "text-bg-warning", "Versioned" => "text-bg-info", _ => "text-bg-secondary" };
 }
 <partial name="_PageHeader" model="@(new PageHeader("Bologna karşılaştırması", $"{Model.FileName}: {p.NewCount} yeni, {p.ChangedCount} değişen ders") { Breadcrumbs = [("Dersler", Url.Action("Index", "Courses")!), ("Bologna", Url.Action("Index")!)] })" />
 @foreach (var w in p.Warnings)

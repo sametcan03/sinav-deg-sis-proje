@@ -36,7 +36,7 @@ public class BolognaController(BolognaImportService bologna, CourseService cours
         TempData.Flash(FlashKind.Success,
             $"Bologna aktarımı uygulandı: {result.CoursesCreated} yeni ders, {result.CoursesUpdated} güncellenen ders, " +
             $"{result.OutcomesAdded} yeni ve {result.OutcomesUpdated} güncellenen öğrenme çıktısı" +
-            (result.OutcomesKept > 0 ? $"; soruya bağlı {result.OutcomesKept} çıktı korunarak değiştirilmedi." : "."));
+            (result.OutcomesVersioned > 0 ? $"; soruya bağlı {result.OutcomesVersioned} çıktının yeni sürümü açıldı (eski sınavlar eski sürümde)." : "."));
         return RedirectToAction("Index", "Courses");
     }
 
