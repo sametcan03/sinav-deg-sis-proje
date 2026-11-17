@@ -94,20 +94,25 @@ public class BolognaTests
         var bm203 = preview.Courses.Single(c => c.Code == "BM203");
         Assert.Equal("Changed", bm203.Status);
         Assert.Contains("Ad: Ayrık Matematik → Ayrık Matematik ve Mantık", bm203.FieldChanges);
-        Assert.Equal("Kept", bm203.Outcomes.Single(o => o.Number == 1).Kind);    // soruya bağlı: korunur
+        Assert.Equal("Versioned", bm203.Outcomes.Single(o => o.Number == 1).Kind); // soruya bağlı: yeni sürüm
         Assert.Equal("Removed", bm203.Outcomes.Single(o => o.Number == 2).Kind); // Bologna'da yok: silinmez
         Assert.Equal("Added", bm203.Outcomes.Single(o => o.Number == 3).Kind);
 
         var result = await ApplyAsync(Service(changed));
 
-        Assert.Equal(1, result.OutcomesKept);
+        Assert.Equal(1, result.OutcomesVersioned);
         _org.Db.ChangeTracker.Clear();
-        var outcomes = _org.Db.LearningOutcomes.Where(o => o.CourseId == course.Id).ToDictionary(o => o.Number);
-        Assert.Equal("Önerme mantığını kavrar.", outcomes[1].Description);
-        Assert.True(outcomes.ContainsKey(2));
-        Assert.True(outcomes.ContainsKey(3));
+        // Eski sürüm eski sınava bağlı ve metni değişmedi; güncel sürüm yeni metinle.
+        var old = _org.Db.LearningOutcomes.Single(o => o.Id == oc1.Id);
+        Assert.Equal("Önerme mantığını kavrar.", old.Description);
+        Assert.NotNull(old.ReplacedById);
+        var current = _org.Db.LearningOutcomes.Where(o => o.CourseId == course.Id && o.ReplacedById == null).ToDictionary(o => o.Number);
+        Assert.Equal("Önerme mantığını ve ispat yöntemlerini kavrar.", current[1].Description);
+        Assert.Equal(2, current[1].Version);
+        Assert.True(current.ContainsKey(2));
+        Assert.True(current.ContainsKey(3));
         Assert.Equal("Ayrık Matematik ve Mantık", _org.Db.Courses.Single(c => c.Id == course.Id).Name);
-        Assert.Single(_org.Db.QuestionOutcomes);
+        Assert.Equal(oc1.Id, _org.Db.QuestionOutcomes.Single().LearningOutcomeId);
     }
 
     [Fact]

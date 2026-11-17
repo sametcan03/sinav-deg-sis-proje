@@ -5,7 +5,7 @@ public record BolognaCourse(string Code, string Name, int? Semester, decimal? Cr
 
 public record BolognaOutcome(int Number, string Description);
 
-/// <param name="Kind">Added (yeni), Changed (açıklaması değişti), Removed (Bologna'da yok; silinmez), Kept (soruya bağlı; değiştirilmez).</param>
+/// <param name="Kind">Added (yeni), Changed (açıklaması değişti), Removed (Bologna'da yok; silinmez), Versioned (soruya bağlı; yeni sürüm açılır, eski sınavlar eskisinde kalır).</param>
 public record OutcomeChangeDto(int Number, string Kind, string? OldDescription, string? NewDescription, int LinkedQuestionCount);
 
 /// <param name="Status">New (dönemde yok, eklenecek), Changed (bilgisi ya da çıktısı değişti), Same (değişiklik yok).</param>
@@ -23,5 +23,6 @@ public record BolognaPreviewDto(
 }
 
 /// <summary>Uygulama özeti.</summary>
+/// <param name="OutcomesVersioned">Soruya bağlı olduğu için yeni sürümü açılan çıktı sayısı.</param>
 public record BolognaApplyResultDto(int CoursesCreated, int CoursesUpdated, int OutcomesAdded, int OutcomesUpdated,
-    int OutcomesKept, List<string> Warnings);
+    int OutcomesVersioned, List<string> Warnings);

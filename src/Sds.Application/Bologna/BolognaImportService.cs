@@ -11,8 +11,8 @@ namespace Sds.Application.Bologna;
 /// <summary>
 /// "Bologna'dan Dersleri Getir" (yönerge §2, gereksinim 2.2): Bölüm Başkanlığı, Bologna bilgi paketinden alınan ders ve
 /// öğrenme çıktısı listesini (Excel/CSV) yükler. Sistem dosyayı bölümün seçilen dönemdeki dersleriyle karşılaştırır;
-/// değişiklikler ancak onaylanınca uygulanır. Eski kayıtlar bozulmaz: soruya bağlanmış öğrenme çıktısının metni
-/// değiştirilmez, Bologna'da artık olmayan çıktı silinmez (yalnızca bildirilir).
+/// değişiklikler ancak onaylanınca uygulanır. Eski kayıtlar bozulmaz: soruya bağlanmış öğrenme çıktısı değişirse yeni
+/// sürümü açılır, eski sınavlar eski sürümde kalır (2.3); Bologna'da artık olmayan çıktı silinmez (yalnızca bildirilir).
 /// Dosya biçimi (tek sayfa, her satır bir çıktı): Ders Kodu | Ders Adı | Yarıyıl | Kredi | AKTS | ÖÇ No | Öğrenme Çıktısı.
 /// Ders bilgileri dersin ilk satırından okunur.
 /// </summary>
@@ -59,7 +59,7 @@ public class BolognaImportService(IAppDbContext db, OrgScope org, ISpreadsheetRe
             course.Ects = source.Ects;
 
             var existing = change.CourseId is { } cid
-                ? await db.LearningOutcomes.Where(o => o.CourseId == cid).ToDictionaryAsync(o => o.Number, ct)
+                ? await db.LearningOutcomes.Where(o => o.CourseId == cid && o.ReplacedById == null).ToDictionaryAsync(o => o.Number, ct)
                 : [];
             foreach (var o in change.Outcomes)
             {
@@ -75,7 +75,9 @@ public class BolognaImportService(IAppDbContext db, OrgScope org, ISpreadsheetRe
                         existing[o.Number].Source = OutcomeSource.Bologna;
                         changedOutcomes++;
                         break;
-                    case "Kept":
+                    case "Versioned":
+                        // Soruya bağlı: eski sürüm eski sınavlarda kalır, yeni sürüm açılır (gereksinim 2.3).
+                        Outcomes.OutcomeService.Revise(db, existing[o.Number], o.NewDescription!, OutcomeSource.Bologna);
                         kept++;
                         break;
                 }
@@ -96,7 +98,7 @@ public class BolognaImportService(IAppDbContext db, OrgScope org, ISpreadsheetRe
             .ToDictionaryAsync(c => c.Code, ct);
         var ids = current.Values.Select(c => c.Id).ToList();
         var outcomes = (await db.LearningOutcomes.AsNoTracking()
-                .Where(o => ids.Contains(o.CourseId))
+                .Where(o => ids.Contains(o.CourseId) && o.ReplacedById == null)
                 .Select(o => new
                 {
                     o.CourseId, o.Number, o.Description,
@@ -140,12 +142,12 @@ public class BolognaImportService(IAppDbContext db, OrgScope org, ISpreadsheetRe
                 if (!mine.TryGetValue(o.Number, out var old))
                     changes.Add(new OutcomeChangeDto(o.Number, "Added", null, o.Description, 0));
                 else if (old.Description.Trim() != o.Description)
-                    changes.Add(new OutcomeChangeDto(o.Number, old.Linked > 0 ? "Kept" : "Changed", old.Description, o.Description, old.Linked));
+                    changes.Add(new OutcomeChangeDto(o.Number, old.Linked > 0 ? "Versioned" : "Changed", old.Description, o.Description, old.Linked));
             }
             foreach (var old in mine.Values.Where(m => p.Outcomes.All(o => o.Number != m.Number)))
                 changes.Add(new OutcomeChangeDto(old.Number, "Removed", old.Description, null, old.Linked));
 
-            var status = fields.Count > 0 || changes.Any(x => x.Kind is "Added" or "Changed") ? "Changed" : "Same";
+            var status = fields.Count > 0 || changes.Any(x => x.Kind is "Added" or "Changed" or "Versioned") ? "Changed" : "Same";
             result.Add(new CourseChangeDto(p.Code, p.Name, status, c.Id, fields, changes.OrderBy(x => x.Number).ToList()));
         }
         return new BolognaPreviewDto(departmentId, termId, result.OrderBy(r => r.Code).ToList(), warnings);

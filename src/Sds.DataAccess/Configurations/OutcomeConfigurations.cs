@@ -15,7 +15,9 @@ public class LearningOutcomeConfiguration : IEntityTypeConfiguration<LearningOut
         builder.Property(o => o.Description).IsRequired().HasMaxLength(1000);
         builder.Property(o => o.Source).HasConversion<string>().HasMaxLength(20);
 
-        builder.HasIndex(o => new { o.CourseId, o.Number }).IsUnique();
+        // Bir derste her numaranın tek güncel sürümü olur; eski sürümler aynı numarayı taşır.
+        builder.HasIndex(o => new { o.CourseId, o.Number }).IsUnique().HasFilter("yeni_surum_id IS NULL");
+        builder.Ignore(o => o.IsCurrent);
 
         builder.HasOne(o => o.Course)
             .WithMany()
