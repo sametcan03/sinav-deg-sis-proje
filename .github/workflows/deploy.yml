@@ -19,6 +19,9 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Testler
+        run: dotnet test Sds.slnx
+
       - name: Derle ve yayın paketi oluştur
         run: dotnet publish src/Sds.Web/Sds.Web.csproj -c Release -o publish
 

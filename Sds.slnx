@@ -8,6 +8,7 @@
     <Project Path="src/Sds.Web/Sds.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Sds.Application.Tests/Sds.Application.Tests.csproj" />
     <Project Path="tests/Sds.Core.Tests/Sds.Core.Tests.csproj" />
   </Folder>
 </Solution>
