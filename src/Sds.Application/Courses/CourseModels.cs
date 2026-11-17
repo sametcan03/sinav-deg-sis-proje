@@ -16,7 +16,8 @@ public record CourseDto(
     Guid Id, string Code, string Name, string AcademicYear, string Term,
     Guid DepartmentId, string DepartmentName, string FacultyName,
     List<CourseInstructorDto> Instructors, int MidtermWeight = 40,
-    Guid AcademicTermId = default, string TermStatus = "Open");
+    Guid AcademicTermId = default, string TermStatus = "Open",
+    int? Semester = null, decimal? Credit = null, decimal? Ects = null);
 
 public class CourseRequest
 {
@@ -25,6 +26,15 @@ public class CourseRequest
 
     [Required, StringLength(200)]
     public string Name { get; init; } = string.Empty;
+
+    [Range(1, 12)]
+    public int? Semester { get; init; }
+
+    [Range(0, 50)]
+    public decimal? Credit { get; init; }
+
+    [Range(0, 60)]
+    public decimal? Ects { get; init; }
 
     /// <summary>Dersin açıldığı akademik dönem; açık olmalı.</summary>
     [Required]

@@ -10,7 +10,8 @@
     </form>
     @if (User.IsDepartmentHead())
     {
-        <a class="btn btn-sm btn-primary ms-auto" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Yeni ders</a>
+        <a class="btn btn-sm btn-soft ms-auto" asp-controller="Bologna" asp-action="Index"><i class="bi bi-cloud-download me-1"></i>Bologna'dan Dersleri Getir</a>
+        <a class="btn btn-sm btn-primary" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Yeni ders</a>
     }
 </div>
 <div class="card">

@@ -75,7 +75,8 @@ internal static partial class TurkishNames
         ["courses"] = new()
         {
             ["code"] = "kod", ["name"] = "ad", ["academic_term_id"] = "akademik_donem_id",
-            ["department_id"] = "bolum_id", ["midterm_weight"] = "vize_agirligi"
+            ["department_id"] = "bolum_id", ["midterm_weight"] = "vize_agirligi",
+            ["semester"] = "yariyil", ["credit"] = "kredi", ["ects"] = "akts"
         },
         ["grading_rule_sets"] = new()
         {

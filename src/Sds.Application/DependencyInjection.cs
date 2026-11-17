@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<AdjustmentService>();
         services.AddScoped<OpenEndedScoreService>();
         services.AddScoped<OutcomeService>();
+        services.AddScoped<Bologna.BolognaImportService>();
         services.AddScoped<ExamPaperService>();
         services.AddScoped<OutcomeMappingService>();
         services.AddScoped<ReportService>();

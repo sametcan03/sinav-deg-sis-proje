@@ -22,7 +22,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama, hesap/şifre sıfırlama | ✓ | 1.3 |
 | Bölüm Başkanlığı: değerlendirmelerin tamamlanmasını izleme | ✗ | |
 | Yardımcı öğretim elemanı (öğretim elemanı atar/kaldırır; başkasını atayamaz, ayar değiştiremez) | ✓ | 1.4 |
-| Bologna'dan ders ve öğrenme çıktısı aktarma; eski/yeni karşılaştırma ve onay | ◐ | Dosyadan çıktı aktarma var; Bologna, fark ekranı, yarıyıl/kredi/AKTS yok |
+| Bologna'dan ders ve öğrenme çıktısı aktarma; eski/yeni karşılaştırma ve onay | ✓ | Excel/CSV'den (2.1, 2.2); doğrudan Bologna bağlantısı yok |
 | Merkezi kural değişikliklerinin yürürlük tarihi ve dönemle sürümlenmesi | ✓ | Not kuralları (1.5); çıktı, anahtar, şablon sürümleri 2.3 ve 3.5 |
 
 ### Sınav süreci (§3, Aşama 3–4)
@@ -86,7 +86,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | --- | --- | --- |
 | 1 | Öğretim elemanı başka derse, bölüm başkanı başka bölüme erişemez | ✓ (`RoleTests`, betik) |
 | 2 | Yardımcı öğretim elemanı atanır ve yetkisi kaldırılır | ✓ (`AssistantTests`, `test-assistants.sh`) |
-| 3 | Bologna değişiklikleri eski kayıtları bozmaz | ✗ |
+| 3 | Bologna değişiklikleri eski kayıtları bozmaz | ✓ (`BolognaTests`; soruya bağlı çıktı korunur; tam sürümleme 2.3) |
 | 4 | Kitapçıklar doğru puanlanır; boş, çift, hatalı numaralı kayıtlar yönetilir | ✓ (`GradingServiceTests`) |
 | 5 | Yapay zekânın yanlış ayrıştırdığı cevap anahtarı düzeltilebilir | ✗ |
 | 6 | Bir soru birden fazla çıktıyla ilişkilendirilebilir | ✓ (puan dağılımı yok) |
@@ -150,9 +150,14 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       `scripts/test-rules.sh` (24).
 
 ### Aşama 2 — Bologna ve dersler (kritik)
-- [ ] **2.1 Ders bilgileri.** Yarıyıl, kredi, AKTS alanları.
-- [ ] **2.2 Bologna'dan aktarım.** Ders ve öğrenme çıktılarının aktarılması (kaynak: açık soru 1), eski/yeni karşılaştırma
+- [x] **2.1 Ders bilgileri.** Yarıyıl, kredi, AKTS alanları. *Yapıldı:* `dersler.yariyil/kredi/akts`; ders formu ve sayfası.
+- [x] **2.2 Bologna'dan aktarım.** Ders ve öğrenme çıktılarının aktarılması (kaynak: açık soru 1), eski/yeni karşılaştırma
       ekranı, onayla uygulama.
+      *Yapıldı (kaynak bilinmediği için dosyadan):* Bölüm Başkanlığı Dersler → "Bologna'dan Dersleri Getir" ile Excel/CSV
+      yükler (Ders Kodu | Ders Adı | Yarıyıl | Kredi | AKTS | ÖÇ No | Öğrenme Çıktısı). Sistem bölümün seçilen açık
+      dönemdeki dersleriyle karşılaştırır (yeni ders, değişen alan, eklenen/değişen/kalkan çıktı); onaylanınca uygular.
+      Eski kayıtlar bozulmaz: soruya bağlı çıktının metni değişmez, Bologna'da olmayan çıktı silinmez, başka bölümdeki
+      aynı kodlu ders atlanır. Örnek: `ornek-veri/bologna-dersler.xlsx`. Testler: `BolognaTests` (7), `test-web.js`.
 - [ ] **2.3 Öğrenme çıktısı sürümleri.** Değişen çıktı yeni sürüm olur; eski sınavlar eski sürüme bağlı kalır. (Kabul 3)
 
 ### Aşama 3 — Sınav ve puanlama (kritik)

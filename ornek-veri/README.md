@@ -52,3 +52,10 @@ Sınıf listesi yüklenince sistem, listede olup optik dosyada olmayan öğrenci
 `POST /api/exams/{sinavId}/class-list`, alan adı `file`.
 
 Önerilen sıra: **önce sınıf listesi, sonra optik dosya.** Liste olmadan optik dosya yüklenirse, numarası listede olmayan öğrenciler yeni öğrenci olarak kaydedilir.
+
+## Bologna ders listesi
+
+`bologna-dersler.xlsx`: "Bologna'dan Dersleri Getir" (Dersler → Bologna'dan Dersleri Getir, Bölüm Başkanlığı) için örnek.
+Üç ders (BM101, BM203 Ayrık Matematik, BM205) ve öğrenme çıktıları. Biçim: tek sayfa, her satır bir çıktı —
+Ders Kodu | Ders Adı | Yarıyıl | Kredi | AKTS | ÖÇ No | Öğrenme Çıktısı. Sistem önce mevcut derslerle karşılaştırır,
+onaylanınca uygular; soruya bağlı çıktı değiştirilmez.
