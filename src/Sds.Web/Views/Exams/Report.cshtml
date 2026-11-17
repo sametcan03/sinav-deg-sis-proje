@@ -37,6 +37,14 @@
         }
     </div>
 
+    @if (r.Reliability is { } rel)
+    {
+        <div class="note @(rel.Coefficient is >= 0.7m ? "note-info" : "note-warning") mb-3" id="reliability">
+            <i class="bi bi-rulers"></i>
+            <span><strong>Güvenirlik (@rel.Method):</strong> @(rel.Coefficient is { } c ? $"{Ui.N(c)} — {rel.Interpretation}" : rel.Interpretation)
+                <span class="text-body-secondary">· @rel.ItemCount soru, @rel.StudentCount öğrenci. 0,70 ve üstü yeterli kabul edilir.</span></span>
+        </div>
+    }
     <div class="card mb-3" id="analysis">
         <div class="card-header d-flex align-items-center">
             <span class="flex-grow-1"><i class="bi bi-stars me-1"></i>Yapay zeka değerlendirmesi</span>
@@ -109,6 +117,17 @@
                         <td><span class="badge text-bg-@css">@o.Level</span></td>
                         <td class="small">@string.Join(", ", o.WeakestQuestions.Select(w => $"{w.Number} ({Ui.Pct(w.WrongOrBlankRate)})"))</td>
                     </tr>
+                    @if (o.Contributions is { Count: > 0 } parts)
+                    {
+                        <tr class="small text-body-secondary" data-breakdown="@o.Code">
+                            <td></td>
+                            <td colspan="7">
+                                Hesap: @string.Join(" + ", parts.Select(p => $"S{p.QuestionNumber} ({Ui.N(p.AttributedPoints)} puan{(p.Share < 100 ? $", pay %{Ui.N(p.Share)}" : "")}, ort. {Ui.N(p.AverageEarned)} → {Ui.Pct(p.SuccessRate)})"))
+                                = @Ui.N(parts.Sum(p => p.AverageEarned)) / @Ui.N(parts.Sum(p => p.AttributedPoints)) → @Ui.Pct(o.SuccessRate).
+                                Eşik: %@Ui.N(o.Threshold) (not kuralları).
+                            </td>
+                        </tr>
+                    }
                 }
                 @if (r.Outcomes.Count == 0)
                 {
@@ -155,7 +174,7 @@
         <div class="card-body"><div style="position: relative; height: 220px"><canvas id="questionChart"></canvas></div></div>
         <div class="table-responsive">
             <table class="table table-sm mb-0">
-                <thead><tr><th>No</th><th>Konu</th><th>Kazanım</th><th class="text-center">Doğru</th><th class="text-center">Yanlış</th><th class="text-center">Boş</th><th>En sık yanlış</th><th class="text-center" title="Üst ve alt %27'lik grupların doğru oranı farkı">Ayırt edicilik</th></tr></thead>
+                <thead><tr><th>No</th><th>Konu</th><th>Kazanım</th><th class="text-center">Doğru</th><th class="text-center">Yanlış</th><th class="text-center">Boş</th><th>En sık yanlış</th><th class="text-center" title="Üst ve alt %27'lik grupların doğru oranı farkı">Ayırt edicilik</th><th>Şık / puan dağılımı</th></tr></thead>
                 <tbody>
                 @foreach (var q in r.Questions)
                 {
@@ -168,6 +187,16 @@
                         <td class="text-center">@(q.Canceled ? "—" : Ui.Pct(q.BlankRate))</td>
                         <td class="small">@(q.MostCommonWrongOption is { } w ? $"{w} ({Ui.Pct(q.MostCommonWrongRate)})" : "—")</td>
                         <td class="text-center @(q.Discrimination < 0.2m ? "text-danger" : "")">@Ui.N(q.Discrimination)</td>
+                        <td class="small text-nowrap" data-dist="@q.Number">
+                            @if (q.OptionRates is { } opts)
+                            {
+                                @string.Join(" · ", opts.Where(o => o.Value > 0).Select(o => $"{o.Key} {Ui.Pct(o.Value)}"))
+                            }
+                            else if (q.ScoreBins is { } bins)
+                            {
+                                @string.Join(" · ", bins.Where(b => b.Count > 0).Select(b => $"{b.Label}: {b.Count}"))
+                            }
+                        </td>
                     </tr>
                 }
                 </tbody>

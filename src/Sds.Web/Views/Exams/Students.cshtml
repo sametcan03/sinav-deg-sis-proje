@@ -1,0 +1,62 @@
+@model StudentAnalysisPageViewModel
+@{
+    var e = Model.Exam;
+    var a = Model.Analysis;
+    ViewData["Title"] = $"{e.Name} · Öğrenci analizi";
+}
+<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "students"))" />
+<div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <span class="small text-body-secondary flex-grow-1">Çıktı başarısı: öğrencinin çıktıya bağlı sorulardan aldığı puanın (çok çıktılı soruda payı kadar) alınabilecek puana oranı. Eşik %@Ui.N(a.Threshold).</span>
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Students" asp-route-id="@e.Id" asp-route-anonim="@(!a.Anonymized)">
+        <i class="bi bi-incognito me-1"></i>@(a.Anonymized ? "Kimlikleri göster" : "Kimliği gizle (toplu rapor)")
+    </a>
+</div>
+<div class="card mb-3">
+    <div class="card-header">Öğrenci bazında çıktı başarısı @(a.Anonymized ? "(kimlik gizli)" : "")</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" id="student-outcomes">
+            <thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th class="text-end">Puan</th>
+                @foreach (var c in a.OutcomeCodes) { <th class="text-center">@c</th> }
+                <th class="text-center">Eşik altı</th></tr></thead>
+            <tbody>
+            @foreach (var s in a.Students)
+            {
+                <tr>
+                    <td class="mono">@s.StudentNo</td><td>@s.FullName</td><td class="text-end">@Ui.N(s.Score)</td>
+                    @foreach (var c in a.OutcomeCodes)
+                    {
+                        var v = s.Rates.GetValueOrDefault(c);
+                        <td class="text-center text-@Ui.RateCss(v)">@Ui.Pct(v)</td>
+                    }
+                    <td class="text-center">@(s.WeakCount == 0 ? "—" : s.WeakCount.ToString())</td>
+                </tr>
+            }
+            @if (a.Students.Count == 0) { <tr><td colspan="@(4 + a.OutcomeCodes.Count)" class="text-body-secondary">Henüz puanlanmış sonuç yok.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="row g-3" id="samples">
+    @foreach (var p in a.Samples)
+    {
+        <div class="col-lg-4">
+            <div class="card h-100">
+                <div class="card-header d-flex"><span class="flex-grow-1">@p.Label</span><span class="fw-semibold">@Ui.N(p.Score) / @Ui.N(e.MaxScore)</span></div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 small">
+                        <thead><tr><th>Soru</th><th>Cevap</th><th>Doğru</th><th class="text-end">Puan</th></tr></thead>
+                        <tbody>
+                        @foreach (var x in p.Answers)
+                        {
+                            <tr class="@(x.Score >= x.MaxPoints && x.MaxPoints > 0 ? "" : "table-warning")">
+                                <td>@x.Number</td><td>@(x.Given ?? "—")</td><td>@(x.Correct ?? "—")</td><td class="text-end">@Ui.N(x.Score) / @Ui.N(x.MaxPoints)</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+<p class="small text-body-secondary mt-2">Örnek kâğıtlar en yüksek, ortanca ve en düşük puanlı öğrenciden alınır; kimlik her zaman gizlidir.</p>

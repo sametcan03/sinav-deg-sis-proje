@@ -15,10 +15,13 @@ namespace Sds.Application.Reports;
 /// </summary>
 public class TermReportService(IAppDbContext db, CourseScope scope, GradingRulesService rules, ReportService reports)
 {
-    public async Task<TermReportDto> BuildAsync(Guid courseId, CancellationToken ct)
+    public async Task<TermReportDto> BuildAsync(Guid courseId, CancellationToken ct) =>
+        await BuildForAsync(await scope.VisibleCoursesAsync(ct), courseId, ct);
+
+    /// <summary>Yetki denetimi çağırana aittir: <paramref name="courses"/> hangi derslerin okunabileceğini belirler.</summary>
+    internal async Task<TermReportDto> BuildForAsync(IQueryable<Core.Entities.Course> courses, Guid courseId, CancellationToken ct)
     {
-        var visible = await scope.VisibleCoursesAsync(ct);
-        var course = await visible.Where(c => c.Id == courseId)
+        var course = await courses.Where(c => c.Id == courseId)
                 .Select(c => new
                 {
                     c.Id, c.Code, c.Name, AcademicYear = c.AcademicTerm.Year, Term = c.AcademicTerm.Season, c.MidtermWeight, c.AssessmentPlan,
@@ -102,7 +105,7 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
                 exam.MaxScore, scores.Count, rows.Count - scores.Count, mean, min, max, median, std,
                 Pct(scores.Count(s => s >= threshold), scores.Count)));
 
-            var report = await reports.BuildAsync(exam.Id, ct);
+            var report = await reports.BuildForAsync(exam, ct);
             outcomes.AddRange(report.Outcomes.Select(o => new TermOutcomeDto(type.ToString(), o.Code, o.Description, o.SuccessRate, o.Level)));
         }
 

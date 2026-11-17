@@ -275,6 +275,10 @@ public class ExamsController(
         return View(new ExamHistoryViewModel(exam, versions, await grid.HistoryAsync(id, ct)));
     }
 
+    /// <summary>Öğrenci bazında çıktı başarısı ve örnek kâğıtlar (5.2, 5.3). anonim=true: toplu rapor görünümü.</summary>
+    public async Task<IActionResult> Students(Guid id, bool anonim, CancellationToken ct) =>
+        View(new StudentAnalysisPageViewModel(await exams.GetAsync(id, ct), await reports.BuildStudentAnalysisAsync(id, anonim, ct)));
+
     // ---------- Sonuçlar ----------
 
     public async Task<IActionResult> Results(Guid id, CancellationToken ct)

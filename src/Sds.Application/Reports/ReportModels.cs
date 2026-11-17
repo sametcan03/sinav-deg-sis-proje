@@ -15,7 +15,23 @@ public record ExamReportDto(
     List<string> Warnings,
     AiAnalysisDto? AiAnalysis,
     List<LetterCountDto>? LetterDistribution = null,
-    OutcomeTotalsDto? OutcomeTotals = null);
+    OutcomeTotalsDto? OutcomeTotals = null,
+    ReliabilityDto? Reliability = null);
+
+/// <summary>
+/// 5.1 Güvenirlik: çoktan seçmelide KR-20, puanlı (açık uçlu/karma) sınavda Cronbach alfa. 0,70 ve üstü yeterli kabul edilir.
+/// Coefficient null: hesaplanamadı (en az 2 soru ve 2 öğrenci, puan varyansı gerekir).
+/// </summary>
+public record ReliabilityDto(string Method, decimal? Coefficient, int ItemCount, int StudentCount, string Interpretation);
+
+/// <summary>Açık uçlu soruda puan aralığı: alınan puanın soru puanına oranına göre öğrenci sayısı.</summary>
+public record ScoreBinDto(string Label, int Count, decimal Rate);
+
+/// <summary>5.2 Çıktı başarısının hesabı: bir sorunun çıktıya katkısı.</summary>
+/// <param name="Share">Sorunun puanından bu çıktıya düşen pay (%).</param>
+/// <param name="AverageEarned">Öğrencilerin bu sorudan çıktıya taşıdığı ortalama puan.</param>
+public record OutcomeContributionDto(int QuestionNumber, decimal QuestionPoints, decimal Share, decimal AttributedPoints,
+    decimal AverageEarned, decimal SuccessRate);
 
 /// <summary>
 /// Çıktı genelinde toplam (4.2): çok çıktılı soruların puanı paylaştırıldığı için çıktılara dağıtılan puan,
@@ -44,7 +60,8 @@ public record QuestionStatDto(
     int Number, string? Topic, string? Text, decimal MaxPoints, bool Canceled,
     decimal CorrectRate, decimal WrongRate, decimal BlankRate,
     string? MostCommonWrongOption, decimal MostCommonWrongRate,
-    decimal? Discrimination, List<string> OutcomeCodes);
+    decimal? Discrimination, List<string> OutcomeCodes,
+    Dictionary<string, decimal>? OptionRates = null, List<ScoreBinDto>? ScoreBins = null);
 
 /// <param name="SuccessRate">Kazanıma bağlı sorulardan alınan puanın, alınabilecek puana oranı.</param>
 /// <param name="StudentsBelowThresholdRate">Bu kazanımda başarısı %50'nin altında kalan öğrenci oranı.</param>
@@ -52,7 +69,8 @@ public record QuestionStatDto(
 public record OutcomeStatDto(
     Guid OutcomeId, int Number, string Code, string Description,
     List<int> QuestionNumbers, decimal? SuccessRate, decimal? StudentsBelowThresholdRate,
-    string Level, List<WeakQuestionDto> WeakestQuestions, decimal Points = 0);
+    string Level, List<WeakQuestionDto> WeakestQuestions, decimal Points = 0,
+    List<OutcomeContributionDto>? Contributions = null, decimal Threshold = 50);
 
 public record WeakQuestionDto(int Number, string? Topic, decimal WrongOrBlankRate);
 
@@ -68,3 +86,18 @@ public record ExamScoreSheetDto(List<int> QuestionNumbers, List<decimal> Questio
 
 /// <param name="QuestionScores">Soru sırasına göre alınan puan; soru bazında puan yoksa null.</param>
 public record StudentScoreRowDto(string StudentNo, string FullName, decimal Score, string Letter, List<decimal?> QuestionScores);
+
+/// <summary>
+/// 5.2 Öğrenci bazında çıktı başarısı ve 5.3 örnek kâğıtlar. Anonymized: toplu raporda öğrenci kimliği gizlenir
+/// (numara ve ad yerine "Öğrenci 1, 2, ..."). Örnek kâğıtlar her zaman kimliksizdir.
+/// </summary>
+public record StudentAnalysisDto(Guid ExamId, bool Anonymized, List<string> OutcomeCodes, List<StudentOutcomeRowDto> Students,
+    List<SamplePaperDto> Samples, decimal Threshold);
+
+/// <param name="Rates">Çıktı kodu → bu öğrencinin çıktı başarısı (%); ölçülmediyse null.</param>
+public record StudentOutcomeRowDto(string StudentNo, string FullName, decimal Score, Dictionary<string, decimal?> Rates, int WeakCount);
+
+/// <param name="Band">Yüksek, Orta ya da Düşük başarı.</param>
+public record SamplePaperDto(string Band, string Label, decimal Score, List<SampleAnswerDto> Answers);
+
+public record SampleAnswerDto(int Number, string? Given, string? Correct, decimal Score, decimal MaxPoints);

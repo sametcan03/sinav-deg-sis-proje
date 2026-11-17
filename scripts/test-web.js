@@ -279,9 +279,13 @@ const ok = (cond, label, detail = '') => {
     const report = await main();
     ok(report.includes('ÖÇ3') && report.includes('Yetersiz'), 'Analiz raporu açıldı (ÖÇ3 yetersiz)');
     ok(report.includes('Genel çıktı başarısı') && report.includes('her soru bir kez sayılır'), 'Raporda çıktı toplamı (çift sayım yok, 4.2)');
+    ok(report.includes('Güvenirlik (KR-20)') && report.includes('Hesap: S'), 'Raporda KR-20 ve çıktı hesabının gösterimi (5.1, 5.2)');
     await page.waitForTimeout(500);
     await snap('rapor');
     const reportPath = new URL(page.url()).pathname;
+    await go(reportPath.replace('/Report/', '/Students/') + '?anonim=true');
+    const students = await main();
+    ok(students.includes('Ö-001') && students.includes('Yüksek başarı örneği') && !students.includes('MERVE'), 'Öğrenci analizi: kimlik gizli, örnek kâğıtlar (5.2, 5.3)');
     const excel = await page.request.get(BASE + reportPath.replace('/Report/', '/ReportExcel/'));
     ok(excel.ok() && (await excel.body()).length > 5000, 'Excel analiz formu indirildi');
     const pdf = await page.request.get(BASE + reportPath.replace('/Report/', '/ReportPdf/'));
@@ -289,6 +293,9 @@ const ok = (cond, label, detail = '') => {
 
     await go(courseUrl.replace('/Details/', '/Term/'));
     ok(/Vize %\d+/.test(await main()), 'Dönem analizi açıldı (ağırlık dönemin not kurallarından)');
+    await go(courseUrl.replace('/Details/', '/Compare/'));
+    ok((await main()).includes('Önceki Dönemlerle Karşılaştırma'), 'Önceki dönemlerle karşılaştırma sayfası (5.4)');
+    await go(courseUrl.replace('/Details/', '/Term/'));
     // 3.2 Değerlendirme planı: vize 30, proje 20, final 50
     await page.click('[data-bs-target="#weight-modal"]');
     await page.fill('#w-Midterm', '30');

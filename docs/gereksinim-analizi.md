@@ -209,11 +209,22 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       cevap kağıdı yanlışlıkla yüklense de istekte ad/numara/e-posta yok (birim + sahte sunucu kaydı).
 
 ### Aşama 5 — Analizler (kritik)
-- [ ] **5.1 Soru analizi eksikleri.** Şık tercihlerinin tam dağılımı, açık uçlu puan dağılımı, KR-20 güvenirlik.
-- [ ] **5.2 Öğrenme çıktısı ayrıntısı.** Ayarlanabilir eşikler, başarının hangi sorulardan nasıl hesaplandığının gösterimi,
+- [x] **5.1 Soru analizi eksikleri.** Şık tercihlerinin tam dağılımı, açık uçlu puan dağılımı, KR-20 güvenirlik.
+      *Yapıldı:* `QuestionStatDto.OptionRates` (her şık, boş, çoklu/geçersiz), `ScoreBins` (0, %1–25 … tam puan),
+      `ReliabilityDto`: çoktan seçmelide KR-20, puanlıda Cronbach alfa, yorumuyla (≥0,70 yeterli).
+- [x] **5.2 Öğrenme çıktısı ayrıntısı.** Ayarlanabilir eşikler, başarının hangi sorulardan nasıl hesaplandığının gösterimi,
       öğrenci bazında çıktı başarısı.
-- [ ] **5.3 Örnek kâğıtlar ve kimlik gizleme.** Yüksek/orta/düşük başarıdan örnekler; toplu raporlarda öğrenci kimliği gizli.
-- [ ] **5.4 Önceki dönemlerle karşılaştırma.** Değişen çıktı tanımları belirtilerek.
+      *Yapıldı:* "%50 altı" eşiği not kurallarındaki yetersiz eşiğinden (Dekanlık ayarlar). Her çıktıda soru soru katkı
+      (puan, pay, ortalama, oran) ve raporda "Hesap:" satırı. "Öğrenci analizi" sekmesi ve
+      `GET /api/exams/{id}/report/students`: öğrenci × çıktı başarısı, eşik altı sayısı.
+- [x] **5.3 Örnek kâğıtlar ve kimlik gizleme.** Yüksek/orta/düşük başarıdan örnekler; toplu raporlarda öğrenci kimliği gizli.
+      *Yapıldı:* en yüksek, ortanca ve en düşük puanlı kâğıt (cevap, doğru, puan), her zaman kimliksiz.
+      `anonymize=true` (ekranda "Kimliği gizle") öğrencileri "Ö-001, Öğrenci 1" olarak gösterir. Sınav raporu, PDF ve
+      yapay zekâya giden veri zaten öğrenci kimliği içermez.
+- [x] **5.4 Önceki dönemlerle karşılaştırma.** Değişen çıktı tanımları belirtilerek.
+      *Yapıldı:* `TermComparisonService`: aynı bölümde aynı kodlu dersin bütün dönemleri; dönem sonu başarı ve çıktı
+      başarısı. Tanım o dönemde farklıysa "tanım farklı" ve not; yeni/kaldırılmış çıktı ayrıca belirtilir. Yalnız özet.
+      Ekran: Dönem Analizi → "Önceki dönemler". Testler: `AnalysisTests` (4), `test-ai.sh` (+11), `test-web.js` (+3).
 
 ### Aşama 6 — Değerlendirme ve iyileştirme raporları (kritik)
 - [ ] **6.1 İyileştirme önerisi akışı.** Her öneri ilgili soru, oran ve çıktıyla gerekçeli; öğretim elemanı kabul eder,

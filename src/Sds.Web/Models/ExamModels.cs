@@ -29,6 +29,8 @@ public record ExamFormViewModel(
     public Guid? SelectedCourseId => (Posted as CreateExamRequest)?.CourseId ?? CourseId;
 }
 
+public record StudentAnalysisPageViewModel(ExamDto Exam, StudentAnalysisDto Analysis);
+
 public record ScoreGridPageViewModel(ExamDto Exam, ScoreGridDto Grid);
 
 public record ExamHistoryViewModel(ExamDto Exam, List<Sds.Application.Common.VersionDto> KeyVersions, List<ScoreChangeDto> Changes);
