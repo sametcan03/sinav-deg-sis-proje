@@ -76,13 +76,14 @@ ADM=$TOKEN
 if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit 1; fi
 
 echo; echo "== Hazırlık: ders, hoca, optik şablon"
-req POST /api/faculties "$ADM" "$(J name "TEST Puan Fakülte $SUF")"; check "Fakülte" 201; F=$(jget '["id"]')
+my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Puan Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 [ -n "$TERM_ID" ] || open_term
-req POST /api/courses "$ADM" "$(printf '{"code":"P%s","name":"Puan Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
+[ -n "$BB" ] || make_head "$D"
+req POST /api/courses "$BB" "$(printf '{"code":"P%s","name":"Puan Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
 new_user "phoca.$SUF@test.local" "Puan Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
-req POST "/api/courses/$C/instructors" "$ADM" "$(J userId "$HID")"; check "Hoca derse atanır" 200
+req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
 req POST /api/optical-templates "$ADM" "$(printf '{"name":"TEST Puan Şablon %s","studentNoStart":1,"studentNoEnd":12,"fullNameStart":13,"fullNameEnd":30,"bookletStart":31,"bookletEnd":31,"answersStart":32,"optionCount":5,"blankMarker":" ","multipleMarker":"*"}' "$SUF")"
 check "Optik şablon" 201; T=$(jget '["id"]')
 

@@ -8,7 +8,7 @@ using Sds.Web.Models;
 
 namespace Sds.Web.Controllers;
 
-/// <summary>Ders kazanımları. Yetki kuralları (Admin ya da derse atanmış öğretim üyesi) serviste uygulanır.</summary>
+/// <summary>Ders kazanımları. Yetki kuralları (derse atanmış öğretim elemanı) serviste uygulanır.</summary>
 public class OutcomesController(OutcomeService outcomes, CourseService courses) : Controller
 {
     [HttpPost]

@@ -8,7 +8,7 @@
         <input class="form-control form-control-sm" name="search" value="@ViewData["Search"]" placeholder="Kod ya da ad ara" />
         <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
     </form>
-    @if (User.IsAdmin())
+    @if (User.IsDepartmentHead())
     {
         <a class="btn btn-sm btn-primary ms-auto" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Yeni ders</a>
     }

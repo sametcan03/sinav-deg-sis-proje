@@ -6,10 +6,10 @@ using Sds.Core.Enums;
 
 namespace Sds.Api.Controllers;
 
-/// <summary>Şifre sıfırlama talepleri (yalnızca Admin): listele, onayla (geçici şifre üretir), reddet.</summary>
+/// <summary>Şifre sıfırlama talepleri (Dekanlık Yönetimi ve Bölüm Başkanlığı, kendi kapsamındaki hesaplar için): listele, onayla (geçici şifre üretir), reddet.</summary>
 [ApiController]
 [Route("api/password-reset-requests")]
-[Authorize(Policy = Policies.AdminOnly)]
+[Authorize(Policy = Policies.AccountManager)]
 public class PasswordResetRequestsController(PasswordResetRequestService resets) : ControllerBase
 {
     [HttpGet]

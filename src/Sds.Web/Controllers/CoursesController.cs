@@ -16,10 +16,10 @@ using Sds.Web.Security;
 
 namespace Sds.Web.Controllers;
 
-/// <summary>Dersler: herkes kendi kapsamındaki dersleri görür; ders tanımlama ve hoca atama Admin'dedir.</summary>
+/// <summary>Dersler: herkes kendi kapsamındaki dersleri görür; ders tanımlama ve öğretim elemanı atama bölümün Bölüm Başkanlığındadır.</summary>
 public class CoursesController(
     CourseService courses, CourseScope scope, OutcomeService outcomes, ExamService exams,
-    DepartmentService departments, IServiceProvider services) : Controller
+    IServiceProvider services) : Controller
 {
     public async Task<IActionResult> Index(string? search, CancellationToken ct)
     {
@@ -38,18 +38,14 @@ public class CoursesController(
     {
         var course = await courses.GetAsync(id, ct);
         var canManage = await scope.CanManageAsync(id, ct);
-        List<UserDto> instructors = [];
-        if (User.IsAdmin())
-            instructors = (await services.GetRequiredService<UserService>().ListAsync(null, ct))
-                .Where(u => u.IsActive && u.Roles.Contains(nameof(UserRoles.Instructor))
-                            && course.Instructors.All(i => i.UserId != u.Id))
-                .ToList();
+        var canAdminister = course.TermStatus == nameof(TermStatus.Open) && await scope.CanAdministerAsync(id, ct);
+        var instructors = canAdminister ? await courses.AssignableInstructorsAsync(id, ct) : [];
         var completed = await exams.CompletedTypesAsync(id, ct);
         var blockers = Enum.GetValues<ExamType>()
             .Select(t => (t, ExamService.OrderBlocker(t, completed)))
             .Where(x => x.Item2 is not null)
             .ToDictionary(x => x.t.ToString(), x => x.Item2!);
-        return View(new CourseDetailsViewModel(course, canManage,
+        return View(new CourseDetailsViewModel(course, canManage, canAdminister,
             await outcomes.ListAsync(id, ct), await exams.ListAsync(id, ct), instructors, blockers));
     }
 
@@ -78,11 +74,11 @@ public class CoursesController(
         return File(bytes, ExcelForms.ContentType, ExcelForms.FileName($"{report.Course.Code}_Donem_Analizi.xlsx"));
     }
 
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> Create(CancellationToken ct) =>
         View("Form", await FormAsync(null, null, ct));
 
-    [HttpPost, Authorize(Policy = Policies.AdminOnly)]
+    [HttpPost, Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> Create(CourseRequest request, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -92,11 +88,11 @@ public class CoursesController(
         return RedirectToAction(nameof(Details), new { id = created.Id });
     }
 
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> Edit(Guid id, CancellationToken ct) =>
         View("Form", await FormAsync(await courses.GetAsync(id, ct), null, ct));
 
-    [HttpPost, Authorize(Policy = Policies.AdminOnly)]
+    [HttpPost, Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> Edit(Guid id, CourseRequest request, CancellationToken ct)
     {
         if (!ModelState.IsValid)
@@ -106,7 +102,7 @@ public class CoursesController(
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [HttpPost, Authorize(Policy = Policies.AdminOnly)]
+    [HttpPost, Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await courses.DeleteAsync(id, ct);
@@ -114,7 +110,7 @@ public class CoursesController(
         return RedirectToAction(nameof(Index));
     }
 
-    [HttpPost, Authorize(Policy = Policies.AdminOnly)]
+    [HttpPost, Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> AddInstructor(Guid id, Guid userId, CancellationToken ct)
     {
         await courses.AddInstructorAsync(id, userId, ct);
@@ -122,7 +118,7 @@ public class CoursesController(
         return RedirectToAction(nameof(Details), new { id });
     }
 
-    [HttpPost, Authorize(Policy = Policies.AdminOnly)]
+    [HttpPost, Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> RemoveInstructor(Guid id, Guid userId, CancellationToken ct)
     {
         await courses.RemoveInstructorAsync(id, userId, ct);
@@ -135,6 +131,6 @@ public class CoursesController(
         var terms = (await services.GetRequiredService<AcademicTermService>().ListAsync(ct))
             .Where(t => t.Status == nameof(TermStatus.Open) || t.Id == course?.AcademicTermId)
             .ToList();
-        return new CourseFormViewModel(course, await departments.ListAsync(null, ct), terms, posted);
+        return new CourseFormViewModel(course, await courses.DefinableDepartmentsAsync(ct), terms, posted);
     }
 }

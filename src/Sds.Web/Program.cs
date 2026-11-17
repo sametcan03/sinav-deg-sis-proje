@@ -59,14 +59,14 @@ builder.Services.AddAuthorization(o =>
     o.FallbackPolicy = activeUser; // hiçbir şey yazılmayan yerler: giriş yapmış + şifresi güncel
 
     o.AddPolicy(Policies.Authenticated, p => p.RequireAuthenticatedUser());
-    o.AddPolicy(Policies.AdminOnly, p => p
-        .RequireRole(nameof(UserRoles.Admin))
+    o.AddPolicy(Policies.Dean, p => p
+        .RequireRole(nameof(UserRoles.Dean))
         .RequireAssertion(PasswordIsCurrent));
-    o.AddPolicy(Policies.CanManageTerms, p => p
-        .RequireRole(nameof(UserRoles.Admin), nameof(UserRoles.Dean))
+    o.AddPolicy(Policies.DepartmentHead, p => p
+        .RequireRole(nameof(UserRoles.DepartmentHead))
         .RequireAssertion(PasswordIsCurrent));
-    o.AddPolicy(Policies.CanViewAuditLogs, p => p
-        .RequireRole(nameof(UserRoles.Admin), nameof(UserRoles.Rector), nameof(UserRoles.Dean))
+    o.AddPolicy(Policies.AccountManager, p => p
+        .RequireRole(nameof(UserRoles.Dean), nameof(UserRoles.DepartmentHead))
         .RequireAssertion(PasswordIsCurrent));
 });
 
@@ -75,7 +75,7 @@ builder.Services.AddRateLimiter(o =>
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
 });
 
 builder.Services.AddControllersWithViews(o =>
@@ -106,11 +106,13 @@ app.UseForwardedHeaders();
 if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
     await DbSeeder.MigrateAsync(app.Services);
 
+await DbSeeder.SeedOrganizationAsync(app.Services, app.Configuration["Seed:OrganizationFile"]);
 await DbSeeder.SeedAdminAsync(
     app.Services,
     app.Configuration["Seed:AdminEmail"],
-    app.Configuration["Seed:AdminPassword"]);
-await DbSeeder.SeedOrganizationAsync(app.Services, app.Configuration["Seed:OrganizationFile"]);
+    app.Configuration["Seed:AdminPassword"],
+    app.Configuration["Seed:FacultyName"],
+    app.Configuration["Seed:DepartmentName"]);
 await DbSeeder.SeedDefaultTemplateAsync(app.Services);
 
 if (!app.Environment.IsDevelopment())

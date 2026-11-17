@@ -17,9 +17,6 @@
                             <td class="text-end nowrap">
                                 <a class="btn btn-sm btn-outline-secondary" asp-controller="Departments" asp-action="Index" asp-route-facultyId="@f.Id" title="Bölümler"><i class="bi bi-diagram-3"></i></a>
                                 <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@f.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
-                                <form asp-action="Delete" asp-route-id="@f.Id" method="post" class="d-inline" data-confirm="&quot;@f.Name&quot; silinsin mi?">
-                                    <button class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
-                                </form>
                             </td>
                         </tr>
                     }
@@ -33,16 +30,6 @@
         </div>
     </div>
     <div class="col-lg-4">
-        <div class="card">
-            <div class="card-header">Yeni fakülte</div>
-            <div class="card-body">
-                <form asp-action="Create" method="post">
-                    <label class="form-label" for="Name">Ad</label>
-                    <input class="form-control mb-1" id="Name" name="Name" maxlength="200" required />
-                    @Html.ValidationMessage("Name", null, new { @class = "invalid-feedback d-block small" })
-                    <button class="btn btn-primary mt-2" type="submit"><i class="bi bi-plus-lg me-1"></i>Ekle</button>
-                </form>
-            </div>
-        </div>
+        <p class="small text-body-secondary">Fakülteler kurulumda tanımlanır. Dekanlık Yönetimi kendi fakültesinin adını düzenleyebilir; bölümleri Bölümler sayfasından yönetir.</p>
     </div>
 </div>

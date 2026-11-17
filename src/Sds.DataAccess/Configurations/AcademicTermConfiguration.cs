@@ -16,6 +16,11 @@ public class AcademicTermConfiguration : IEntityTypeConfiguration<AcademicTerm>
         builder.Property(t => t.Season).HasConversion<string>().HasMaxLength(20);
         builder.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
 
-        builder.HasIndex(t => new { t.Year, t.Season }).IsUnique();
+        builder.HasIndex(t => new { t.FacultyId, t.Year, t.Season }).IsUnique();
+
+        builder.HasOne(t => t.Faculty)
+            .WithMany()
+            .HasForeignKey(t => t.FacultyId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }

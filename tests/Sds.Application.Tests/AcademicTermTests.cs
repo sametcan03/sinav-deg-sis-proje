@@ -1,54 +1,46 @@
 using Sds.Application.Common;
 using Sds.Application.Courses;
-using Sds.Application.Exams;
 using Sds.Application.Terms;
 using Sds.Core.Entities;
 using Sds.Core.Enums;
-using Sds.DataAccess;
 
 namespace Sds.Application.Tests;
 
+/// <summary>1.2 Akademik dönem: fakülteye bağlı dönemler; kapalı ve arşivdeki dönemde veri değişmez.</summary>
 public class AcademicTermTests
 {
-    private readonly AppDbContext _db = TestDb.Create();
-    private readonly FakeCurrentUser _user = new();
-    private readonly AcademicTermService _terms;
-    private readonly CourseScope _scope;
+    private readonly TestOrg _org = new();
+    private AcademicTermService Terms => new(_org.Db, _org.Org);
 
-    public AcademicTermTests()
+    private AcademicTerm Term(TermStatus status, Faculty? faculty = null, Term season = Core.Enums.Term.Spring)
     {
-        _terms = new AcademicTermService(_db, _user);
-        _scope = new CourseScope(_db, _user);
-    }
-
-    private async Task<AcademicTerm> TermAsync(TermStatus status = TermStatus.Open, string year = "2026-2027", Term season = Term.Fall)
-    {
-        var term = new AcademicTerm { Year = year, Season = season, Status = status };
-        _db.AcademicTerms.Add(term);
-        await _db.SaveChangesAsync();
+        var term = new AcademicTerm { FacultyId = (faculty ?? _org.Tech).Id, Year = "2026-2027", Season = season, Status = status };
+        _org.Db.AcademicTerms.Add(term);
+        _org.Db.SaveChanges();
         return term;
-    }
-
-    private async Task<(Course Course, Exam Exam)> CourseWithExamAsync(AcademicTerm term)
-    {
-        var faculty = new Faculty { Name = "Teknoloji" };
-        var department = new Department { Name = "Bilgisayar", FacultyId = faculty.Id, Faculty = faculty };
-        var course = new Course { Code = "BM101", Name = "Test", AcademicTermId = term.Id, DepartmentId = department.Id };
-        var exam = new Exam { CourseId = course.Id, Name = "Vize" };
-        _db.AddRange(faculty, department, course, exam);
-        await _db.SaveChangesAsync();
-        return (course, exam);
     }
 
     // ---------- Dönem yaşam döngüsü ----------
 
     [Fact]
-    public async Task New_term_is_open()
+    public async Task Dean_opens_term_in_own_faculty()
     {
-        var created = await _terms.CreateAsync(new AcademicTermRequest { Year = "2026-2027", Season = Term.Spring }, default);
+        var created = await Terms.CreateAsync(new AcademicTermRequest { Year = "2026-2027", Season = Core.Enums.Term.Spring }, default);
 
         Assert.Equal("Open", created.Status);
-        Assert.Equal("Spring", created.Season);
+        Assert.Equal(_org.Tech.Id, _org.Db.AcademicTerms.Single(t => t.Id == created.Id).FacultyId);
+    }
+
+    [Fact]
+    public async Task Each_faculty_has_its_own_terms()
+    {
+        // Mühendislik'te 2026-2027 Güz zaten var; Teknoloji'de de var. İkisi ayrı kayıt.
+        Assert.Single(await Terms.ListAsync(default));
+        _org.As(_org.EngDean);
+        var eng = await Terms.ListAsync(default);
+
+        Assert.Single(eng);
+        Assert.Equal(_org.EngTerm.Id, eng[0].Id);
     }
 
     [Theory]
@@ -59,84 +51,82 @@ public class AcademicTermTests
     public async Task Invalid_year_is_rejected(string year)
     {
         var ex = await Assert.ThrowsAsync<BadRequestException>(() =>
-            _terms.CreateAsync(new AcademicTermRequest { Year = year, Season = Term.Fall }, default));
+            Terms.CreateAsync(new AcademicTermRequest { Year = year, Season = Core.Enums.Term.Fall }, default));
         Assert.Equal("Year", ex.Field);
     }
 
     [Fact]
-    public async Task Same_year_and_season_cannot_be_opened_twice()
-    {
-        await TermAsync();
-
+    public async Task Same_term_cannot_be_opened_twice_in_a_faculty() =>
         await Assert.ThrowsAsync<ConflictException>(() =>
-            _terms.CreateAsync(new AcademicTermRequest { Year = "2026-2027", Season = Term.Fall }, default));
-    }
+            Terms.CreateAsync(new AcademicTermRequest { Year = "2026-2027", Season = Core.Enums.Term.Fall }, default));
 
     [Fact]
     public async Task Term_goes_open_closed_reopened_closed_archived()
     {
-        var term = await TermAsync();
+        var id = _org.TechTerm.Id;
 
-        var closed = await _terms.CloseAsync(term.Id, default);
+        var closed = await Terms.CloseAsync(id, default);
         Assert.Equal("Closed", closed.Status);
         Assert.NotNull(closed.ClosedAt);
 
-        Assert.Equal("Open", (await _terms.ReopenAsync(term.Id, default)).Status);
-        await _terms.CloseAsync(term.Id, default);
+        Assert.Equal("Open", (await Terms.ReopenAsync(id, default)).Status);
+        await Terms.CloseAsync(id, default);
 
-        var archived = await _terms.ArchiveAsync(term.Id, default);
+        var archived = await Terms.ArchiveAsync(id, default);
         Assert.Equal("Archived", archived.Status);
         Assert.NotNull(archived.ArchivedAt);
     }
 
     [Fact]
     public async Task Open_term_cannot_be_archived_directly() =>
-        await Assert.ThrowsAsync<ConflictException>(async () => await _terms.ArchiveAsync((await TermAsync()).Id, default));
+        await Assert.ThrowsAsync<ConflictException>(() => Terms.ArchiveAsync(_org.TechTerm.Id, default));
 
     [Fact]
     public async Task Archive_is_final()
     {
-        var term = await TermAsync(TermStatus.Archived);
+        var term = Term(TermStatus.Archived);
 
-        await Assert.ThrowsAsync<ConflictException>(() => _terms.ReopenAsync(term.Id, default));
-        await Assert.ThrowsAsync<ConflictException>(() => _terms.CloseAsync(term.Id, default));
+        await Assert.ThrowsAsync<ConflictException>(() => Terms.ReopenAsync(term.Id, default));
+        await Assert.ThrowsAsync<ConflictException>(() => Terms.CloseAsync(term.Id, default));
     }
 
-    [Theory]
-    [InlineData(UserRoles.Admin, true)]
-    [InlineData(UserRoles.Dean, true)]
-    [InlineData(UserRoles.DepartmentHead, false)]
-    [InlineData(UserRoles.Instructor, false)]
-    [InlineData(UserRoles.Rector, false)]
-    public async Task Only_admin_and_dean_manage_terms(UserRoles role, bool allowed)
+    [Fact]
+    public async Task Only_dean_manages_terms()
     {
-        var term = await TermAsync();
-        _user.Roles = role;
+        foreach (var user in new[] { _org.CsHead, _org.CsTeacher })
+        {
+            _org.As(user);
+            await Assert.ThrowsAsync<ForbiddenException>(() => Terms.CloseAsync(_org.TechTerm.Id, default));
+            await Assert.ThrowsAsync<ForbiddenException>(() =>
+                Terms.CreateAsync(new AcademicTermRequest { Year = "2030-2031", Season = Core.Enums.Term.Fall }, default));
+        }
+    }
 
-        var close = () => _terms.CloseAsync(term.Id, default);
-        if (allowed)
-            await close();
-        else
-            await Assert.ThrowsAsync<ForbiddenException>(close);
+    [Fact]
+    public async Task Dean_cannot_touch_another_faculty_term()
+    {
+        _org.As(_org.EngDean);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => Terms.CloseAsync(_org.TechTerm.Id, default));
+        Assert.Equal(TermStatus.Open, _org.Db.AcademicTerms.Single(t => t.Id == _org.TechTerm.Id).Status);
     }
 
     [Fact]
     public async Task Term_with_courses_cannot_be_deleted()
     {
-        var term = await TermAsync();
-        await CourseWithExamAsync(term);
+        _org.Course(_org.Cs);
 
-        await Assert.ThrowsAsync<ConflictException>(() => _terms.DeleteAsync(term.Id, default));
+        await Assert.ThrowsAsync<ConflictException>(() => Terms.DeleteAsync(_org.TechTerm.Id, default));
     }
 
     [Fact]
     public async Task Empty_term_can_be_deleted()
     {
-        var term = await TermAsync();
+        var term = Term(TermStatus.Open);
 
-        await _terms.DeleteAsync(term.Id, default);
+        await Terms.DeleteAsync(term.Id, default);
 
-        Assert.Empty(_db.AcademicTerms);
+        Assert.DoesNotContain(_org.Db.AcademicTerms, t => t.Id == term.Id);
     }
 
     // ---------- Kapalı ve arşivdeki dönemde veri değişmez ----------
@@ -146,74 +136,50 @@ public class AcademicTermTests
     [InlineData(TermStatus.Archived)]
     public async Task Exam_of_closed_or_archived_term_cannot_be_changed(TermStatus status)
     {
-        var (_, exam) = await CourseWithExamAsync(await TermAsync(status));
-        var access = new ExamAccess(_db, _scope);
+        var exam = _org.Exam(_org.Course(_org.Cs, Term(status), _org.CsTeacher));
+        _org.As(_org.CsTeacher);
 
-        var ex = await Assert.ThrowsAsync<ConflictException>(() => access.GetManageableAsync(exam.Id, default));
+        var ex = await Assert.ThrowsAsync<ConflictException>(() => _org.Access.GetManageableAsync(exam.Id, default));
         Assert.Contains(status == TermStatus.Archived ? "arşivlendi" : "kapalı", ex.Message);
     }
 
     [Fact]
-    public async Task Exam_of_open_term_can_be_changed()
+    public async Task Closing_the_term_freezes_exams_but_keeps_them_visible()
     {
-        var (_, exam) = await CourseWithExamAsync(await TermAsync());
+        var exam = _org.Exam(_org.Course(_org.Cs, null, _org.CsTeacher));
+        _org.As(_org.CsTeacher);
+        await _org.Access.GetManageableAsync(exam.Id, default);
 
-        var loaded = await new ExamAccess(_db, _scope).GetManageableAsync(exam.Id, default);
+        _org.As(_org.TechDean);
+        await Terms.CloseAsync(_org.TechTerm.Id, default);
+        _org.As(_org.CsTeacher);
 
-        Assert.Equal(exam.Id, loaded.Id);
-    }
-
-    [Fact]
-    public async Task Exam_cannot_be_read_for_change_after_its_term_is_closed()
-    {
-        var term = await TermAsync();
-        var (_, exam) = await CourseWithExamAsync(term);
-        var access = new ExamAccess(_db, _scope);
-        await access.GetManageableAsync(exam.Id, default);
-
-        await _terms.CloseAsync(term.Id, default);
-
-        await Assert.ThrowsAsync<ConflictException>(() => access.GetManageableAsync(exam.Id, default));
-        // Görüntüleme serbest
-        Assert.Equal(exam.Id, (await access.GetVisibleAsync(exam.Id, default)).Id);
-    }
-
-    [Fact]
-    public async Task Closed_term_courses_are_not_manageable_even_for_admin()
-    {
-        var open = await CourseWithExamAsync(await TermAsync());
-        var closedTerm = await TermAsync(TermStatus.Closed, season: Term.Spring);
-        var closed = new Course { Code = "BM102", Name = "Kapalı", AcademicTermId = closedTerm.Id, DepartmentId = open.Course.DepartmentId };
-        _db.Courses.Add(closed);
-        await _db.SaveChangesAsync();
-
-        var manageable = await _scope.ManageableCourseIdsAsync([open.Course.Id, closed.Id], default);
-
-        Assert.Equal([open.Course.Id], manageable);
-    }
-
-    [Fact]
-    public async Task Instructor_manages_only_assigned_courses_of_open_terms()
-    {
-        var (course, _) = await CourseWithExamAsync(await TermAsync());
-        _user.Roles = UserRoles.Instructor;
-        Assert.False(await _scope.CanManageAsync(course.Id, default));
-
-        _db.CourseInstructors.Add(new CourseInstructor { CourseId = course.Id, UserId = _user.UserId!.Value });
-        await _db.SaveChangesAsync();
-        Assert.True(await _scope.CanManageAsync(course.Id, default));
+        await Assert.ThrowsAsync<ConflictException>(() => _org.Access.GetManageableAsync(exam.Id, default));
+        Assert.Equal(exam.Id, (await _org.Access.GetVisibleAsync(exam.Id, default)).Id);
+        Assert.False(await _org.Scope.CanManageAsync(exam.CourseId, default));
     }
 
     [Fact]
     public async Task Course_cannot_be_added_to_closed_term()
     {
-        var term = await TermAsync(TermStatus.Closed);
-        var (course, _) = await CourseWithExamAsync(await TermAsync(season: Term.Spring));
-        var service = new CourseService(_db, _user, _scope);
+        var closed = Term(TermStatus.Closed);
+        _org.As(_org.CsHead);
 
-        var ex = await Assert.ThrowsAsync<BadRequestException>(() => service.CreateAsync(new CourseRequest
+        var ex = await Assert.ThrowsAsync<BadRequestException>(() => _org.Courses.CreateAsync(new CourseRequest
         {
-            Code = "BM201", Name = "Yeni", AcademicTermId = term.Id, DepartmentId = course.DepartmentId
+            Code = "BM201", Name = "Yeni", AcademicTermId = closed.Id, DepartmentId = _org.Cs.Id
+        }, default));
+        Assert.Equal(nameof(CourseRequest.AcademicTermId), ex.Field);
+    }
+
+    [Fact]
+    public async Task Course_cannot_use_another_faculty_term()
+    {
+        _org.As(_org.CsHead);
+
+        var ex = await Assert.ThrowsAsync<BadRequestException>(() => _org.Courses.CreateAsync(new CourseRequest
+        {
+            Code = "BM202", Name = "Yeni", AcademicTermId = _org.EngTerm.Id, DepartmentId = _org.Cs.Id
         }, default));
         Assert.Equal(nameof(CourseRequest.AcademicTermId), ex.Field);
     }
@@ -221,24 +187,20 @@ public class AcademicTermTests
     [Fact]
     public async Task Weights_of_closed_term_course_cannot_be_changed()
     {
-        var term = await TermAsync();
-        var (course, _) = await CourseWithExamAsync(term);
-        await _terms.CloseAsync(term.Id, default);
-        var service = new CourseService(_db, _user, _scope);
+        var course = _org.Course(_org.Cs, Term(TermStatus.Closed), _org.CsTeacher);
+        _org.As(_org.CsTeacher);
 
         await Assert.ThrowsAsync<ConflictException>(() =>
-            service.SetMidtermWeightAsync(course.Id, new CourseWeightRequest { MidtermWeight = 50 }, default));
-        Assert.Equal(40, _db.Courses.Single(c => c.Id == course.Id).MidtermWeight);
+            _org.Courses.SetMidtermWeightAsync(course.Id, new CourseWeightRequest { MidtermWeight = 50 }, default));
+        Assert.Equal(40, _org.Db.Courses.Single(c => c.Id == course.Id).MidtermWeight);
     }
 
     [Fact]
     public async Task Instructor_assignment_is_blocked_in_closed_term()
     {
-        var term = await TermAsync();
-        var (course, _) = await CourseWithExamAsync(term);
-        await _terms.CloseAsync(term.Id, default);
-        var service = new CourseService(_db, _user, _scope);
+        var course = _org.Course(_org.Cs, Term(TermStatus.Closed));
+        _org.As(_org.CsHead);
 
-        await Assert.ThrowsAsync<ConflictException>(() => service.AddInstructorAsync(course.Id, Guid.NewGuid(), default));
+        await Assert.ThrowsAsync<ConflictException>(() => _org.Courses.AddInstructorAsync(course.Id, _org.CsTeacher.Id, default));
     }
 }

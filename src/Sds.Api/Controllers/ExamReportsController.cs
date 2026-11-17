@@ -4,7 +4,7 @@ using Sds.Application.Reports;
 
 namespace Sds.Api.Controllers;
 
-/// <summary>Sınav analiz raporu. Okuma: sınavı görebilen herkes. Yapay zeka yorumu üretme: Admin ya da derse atanmış öğretim üyesi.</summary>
+/// <summary>Sınav analiz raporu. Okuma: sınavı görebilen herkes. Yapay zeka yorumu üretme: derse atanmış öğretim elemanı.</summary>
 [ApiController]
 [Route("api/exams/{examId:guid}/report")]
 public class ExamReportsController(

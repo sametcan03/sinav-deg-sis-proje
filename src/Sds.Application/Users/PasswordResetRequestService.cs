@@ -7,7 +7,8 @@ using Sds.Core.Enums;
 namespace Sds.Application.Users;
 
 /// <summary>
-/// "Şifremi unuttum" talepleri: kullanıcı (giriş yapmadan) talep eder, yönetici onaylar ya da reddeder.
+/// "Şifremi unuttum" talepleri: kullanıcı (giriş yapmadan) talep eder; hesabı yönetebilen Dekanlık Yönetimi ya da
+/// Bölüm Başkanlığı (bkz. <see cref="UserService.ManageableUsersAsync"/>) onaylar ya da reddeder.
 /// Onayda yeni geçici şifre üretilir; kullanıcı ilk girişte değiştirmek zorundadır.
 /// Hesabın varlığı dışarıya sızdırılmaz: talep gönderimi her durumda aynı şekilde sonuçlanır.
 /// </summary>
@@ -35,8 +36,8 @@ public class PasswordResetRequestService(IAppDbContext db, ICurrentUser currentU
 
     public async Task<List<PasswordResetRequestDto>> ListAsync(ResetRequestStatus? status, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-        var query = db.PasswordResetRequests.AsNoTracking();
+        var manageable = await users.ManageableUsersAsync(ct);
+        var query = db.PasswordResetRequests.AsNoTracking().Where(r => manageable.Any(u => u.Id == r.UserId));
         if (status is { } s)
             query = query.Where(r => r.Status == s);
 
@@ -54,14 +55,14 @@ public class PasswordResetRequestService(IAppDbContext db, ICurrentUser currentU
 
     public async Task<int> PendingCountAsync(CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-        return await db.PasswordResetRequests.CountAsync(r => r.Status == ResetRequestStatus.Pending, ct);
+        var manageable = await users.ManageableUsersAsync(ct);
+        return await db.PasswordResetRequests.CountAsync(
+            r => r.Status == ResetRequestStatus.Pending && manageable.Any(u => u.Id == r.UserId), ct);
     }
 
     /// <summary>Talebi onaylar: kullanıcıya yeni geçici şifre üretir (talep de kapanır).</summary>
     public async Task<PasswordResetApprovalResult> ApproveAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
         var request = await PendingAsync(id, ct);
         var result = await users.ResetPasswordAsync(request.UserId, ct); // bekleyen talepleri de onaylı yapar
         var dto = (await ListAsync(null, ct)).First(r => r.Id == id);
@@ -70,7 +71,6 @@ public class PasswordResetRequestService(IAppDbContext db, ICurrentUser currentU
 
     public async Task<PasswordResetRequestDto> RejectAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
         var request = await PendingAsync(id, ct);
         request.Status = ResetRequestStatus.Rejected;
         request.ResolvedByUserId = currentUser.UserId;
@@ -81,8 +81,12 @@ public class PasswordResetRequestService(IAppDbContext db, ICurrentUser currentU
 
     private async Task<PasswordResetRequest> PendingAsync(Guid id, CancellationToken ct)
     {
-        var request = await db.PasswordResetRequests.FirstOrDefaultAsync(r => r.Id == id, ct)
-            ?? throw new NotFoundException("Talep bulunamadı.");
+        // Kapsam ayrı sorguyla kontrol edilir: kapsam sorgusu AsNoTracking; aynı sorguya katılırsa talep izlenmez
+        // ve yapılan değişiklik kaydedilmez.
+        var manageable = await users.ManageableUsersAsync(ct);
+        var request = await db.PasswordResetRequests.FirstOrDefaultAsync(r => r.Id == id, ct);
+        if (request is null || !await manageable.AnyAsync(u => u.Id == request.UserId, ct))
+            throw new NotFoundException("Talep bulunamadı.");
         if (request.Status != ResetRequestStatus.Pending)
             throw new ConflictException("Bu talep zaten sonuçlandırılmış.");
         return request;

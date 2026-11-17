@@ -9,7 +9,8 @@ using Sds.Core.Enums;
 namespace Sds.Application.Exams;
 
 /// <summary>
-/// Sınav yönetimi. Okuma ders kapsamına tabidir; değişiklik yalnızca Admin ve derse atanmış öğretim üyesine açıktır.
+/// Sınav yönetimi. Okuma ders kapsamına tabidir; değişiklik yalnızca derse atanmış öğretim elemanına açıktır.
+/// Kilitli sınavın kilidini açma ve arşivleme fakültenin Dekanlık Yönetimindedir.
 /// Durum akışı: Taslak → Tamamlandı → Kilitli → Arşiv. Taslak ve tamamlanmış sınav düzenlenebilir; değişiklik
 /// sonuçları etkiliyorsa yeniden puanlanır. Kilitli ve arşivlenmiş sınav değiştirilemez.
 /// </summary>
@@ -48,7 +49,7 @@ public class ExamService(
             throw new BadRequestException("Ders bulunamadı.");
         await scope.EnsureTermOpenAsync(request.CourseId, ct);
         if (!await scope.CanManageAsync(request.CourseId, ct))
-            throw new ForbiddenException("Yalnızca derse atanmış öğretim üyesi sınav oluşturabilir.");
+            throw new ForbiddenException("Yalnızca derse atanmış öğretim elemanı sınav oluşturabilir.");
 
         await ValidateAsync(request, currentTemplateId: null, ct);
         await EnsureOrderAsync(request.CourseId, request.Type, ct);
@@ -198,11 +199,10 @@ public class ExamService(
         return await LoadAsync(id, ct);
     }
 
-    /// <summary>Kilitli → Tamamlandı. Yalnızca Admin.</summary>
+    /// <summary>Kilitli → Tamamlandı. Yalnızca fakültenin Dekanlık Yönetimi.</summary>
     public async Task<ExamDto> UnlockAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-        var exam = await access.GetManageableAsync(id, ct);
+        var exam = await access.GetForDeanAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Locked, "Yalnızca kilitli sınavın kilidi açılabilir.");
 
         exam.Status = ExamStatus.Completed;
@@ -212,11 +212,10 @@ public class ExamService(
         return await LoadAsync(id, ct);
     }
 
-    /// <summary>Kilitli → Arşiv. Yalnızca Admin; geri alınamaz.</summary>
+    /// <summary>Kilitli → Arşiv. Yalnızca fakültenin Dekanlık Yönetimi; geri alınamaz.</summary>
     public async Task<ExamDto> ArchiveAsync(Guid id, ArchiveExamRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-        var exam = await access.GetManageableAsync(id, ct);
+        var exam = await access.GetForDeanAsync(id, ct);
         EnsureStatus(exam, ExamStatus.Locked, "Yalnızca kilitli sınav arşivlenebilir.");
 
         exam.Status = ExamStatus.Archived;

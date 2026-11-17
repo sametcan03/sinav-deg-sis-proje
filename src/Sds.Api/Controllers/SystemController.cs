@@ -12,7 +12,7 @@ public class SystemController : ControllerBase
     [HttpGet("ping")]
     public IActionResult Ping() => Ok(new { status = "ok", time = DateTime.UtcNow });
 
-    [HttpGet("admin-ping")]
-    [Authorize(Policy = Policies.AdminOnly)]
-    public IActionResult AdminPing() => Ok(new { status = "admin ok" });
+    [HttpGet("dean-ping")]
+    [Authorize(Policy = Policies.Dean)]
+    public IActionResult DeanPing() => Ok(new { status = "dean ok" });
 }

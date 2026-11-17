@@ -12,11 +12,9 @@ public static class Ui
 
     public static string Role(string role) => role switch
     {
-        nameof(UserRoles.Admin) => "Yönetici",
-        nameof(UserRoles.Rector) => "Rektör",
-        nameof(UserRoles.Dean) => "Dekan",
-        nameof(UserRoles.DepartmentHead) => "Bölüm Başkanı",
-        nameof(UserRoles.Instructor) => "Öğretim Üyesi",
+        nameof(UserRoles.Dean) => "Dekanlık Yönetimi",
+        nameof(UserRoles.DepartmentHead) => "Bölüm Başkanlığı",
+        nameof(UserRoles.Instructor) => "Öğretim Elemanı",
         _ => role
     };
 
@@ -117,13 +115,14 @@ public static class Ui
     public static string DateTime(DateTime value) => value.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Tr);
     public static string DateTime(DateTime? value) => value is { } v ? DateTime(v) : "—";
 
-    public static bool IsAdmin(this ClaimsPrincipal user) => user.IsInRole(nameof(UserRoles.Admin));
+    /// <summary>Dekanlık Yönetimi: dönem, bölüm, bölüm başkanı, optik şablon, kayıtlar.</summary>
+    public static bool IsDean(this ClaimsPrincipal user) => user.IsInRole(nameof(UserRoles.Dean));
 
-    public static bool CanManageTerms(this ClaimsPrincipal user) =>
-        user.IsInRole(nameof(UserRoles.Admin)) || user.IsInRole(nameof(UserRoles.Dean));
+    /// <summary>Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama.</summary>
+    public static bool IsDepartmentHead(this ClaimsPrincipal user) => user.IsInRole(nameof(UserRoles.DepartmentHead));
 
-    public static bool CanViewAudit(this ClaimsPrincipal user) =>
-        user.IsInRole(nameof(UserRoles.Admin)) || user.IsInRole(nameof(UserRoles.Rector)) || user.IsInRole(nameof(UserRoles.Dean));
+    /// <summary>Hesap ve şifre işleri.</summary>
+    public static bool IsAccountManager(this ClaimsPrincipal user) => user.IsDean() || user.IsDepartmentHead();
 
     private static readonly HashSet<string> TitleWords =
         ["PROF", "PROF.", "DOÇ", "DOÇ.", "DR", "DR.", "ÖĞR", "ÖĞR.", "ÜYESİ", "GÖR", "GÖR.", "ARŞ", "ARŞ.", "ÖĞRETİM", "UZM", "UZM.", "OKT", "OKT."];

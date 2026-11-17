@@ -19,7 +19,7 @@ public class CoursesController(CourseService courses) : ControllerBase
         await courses.GetAsync(id, ct);
 
     [HttpPost]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> Create(CourseRequest request, CancellationToken ct)
     {
         var created = await courses.CreateAsync(request, ct);
@@ -27,12 +27,12 @@ public class CoursesController(CourseService courses) : ControllerBase
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<ActionResult<CourseDto>> Update(Guid id, CourseRequest request, CancellationToken ct) =>
         await courses.UpdateAsync(id, request, ct);
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await courses.DeleteAsync(id, ct);
@@ -40,13 +40,13 @@ public class CoursesController(CourseService courses) : ControllerBase
     }
 
     [HttpPost("{id:guid}/instructors")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<ActionResult<CourseDto>> AddInstructor(
         Guid id, AssignInstructorRequest request, CancellationToken ct) =>
         await courses.AddInstructorAsync(id, request.UserId, ct);
 
     [HttpDelete("{id:guid}/instructors/{userId:guid}")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.DepartmentHead)]
     public async Task<ActionResult<CourseDto>> RemoveInstructor(Guid id, Guid userId, CancellationToken ct) =>
         await courses.RemoveInstructorAsync(id, userId, ct);
 }

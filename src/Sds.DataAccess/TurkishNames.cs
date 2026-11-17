@@ -78,7 +78,7 @@ internal static partial class TurkishNames
         },
         ["academic_terms"] = new()
         {
-            ["year"] = "akademik_yil", ["season"] = "donem", ["status"] = "durum",
+            ["faculty_id"] = "fakulte_id", ["year"] = "akademik_yil", ["season"] = "donem", ["status"] = "durum",
             ["closed_at"] = "kapanma_zamani", ["archived_at"] = "arsivlenme_zamani"
         },
         ["course_instructors"] = new() { ["course_id"] = "ders_id", ["user_id"] = "kullanici_id" },

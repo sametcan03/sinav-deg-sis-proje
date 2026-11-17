@@ -14,7 +14,7 @@ public class DepartmentsController(DepartmentService departments) : ControllerBa
         await departments.ListAsync(facultyId, ct);
 
     [HttpPost]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<IActionResult> Create(DepartmentRequest request, CancellationToken ct)
     {
         var created = await departments.CreateAsync(request, ct);
@@ -22,12 +22,12 @@ public class DepartmentsController(DepartmentService departments) : ControllerBa
     }
 
     [HttpPut("{id:guid}")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<ActionResult<DepartmentDto>> Update(Guid id, DepartmentRequest request, CancellationToken ct) =>
         await departments.UpdateAsync(id, request, ct);
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await departments.DeleteAsync(id, ct);

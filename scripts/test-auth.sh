@@ -12,7 +12,7 @@ if [ "$(code "$BASE/api/system/ping")" = "000" ]; then
   exit 1
 fi
 
-read -rp "Admin e-posta (seed'de verdiğiniz): " EMAIL
+read -rp "İlk Dekanlık Yönetimi e-postası (seed'de verdiğiniz): " EMAIL
 read -rsp "Geçici şifre (seed'de verdiğiniz): " PW; echo
 read -rsp "Yeni şifre (12+ karakter, harf+rakam): " NEWPW; echo
 
@@ -34,6 +34,6 @@ fi
 
 TOKEN=$(login "$EMAIL" "$CUR" | tok)
 echo "5) ping:       $(code "$BASE/api/system/ping" -H "Authorization: Bearer $TOKEN")   (beklenen: 200)"
-echo "6) admin-ping: $(code "$BASE/api/system/admin-ping" -H "Authorization: Bearer $TOKEN")   (beklenen: 200)"
+echo "6) dean-ping:  $(code "$BASE/api/system/dean-ping" -H "Authorization: Bearer $TOKEN")   (beklenen: 200)"
 echo "7) tokensiz:   $(code "$BASE/api/system/ping")   (beklenen: 401)"
 echo "8) yanlış şifre: $(code -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' -d "$(json email "$EMAIL" password "yanlis-sifre-123")")   (beklenen: 401)"

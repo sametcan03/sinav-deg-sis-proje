@@ -8,8 +8,8 @@ using Sds.Web.Security;
 
 namespace Sds.Web.Controllers;
 
-/// <summary>Şifre sıfırlama talepleri (yalnızca Admin).</summary>
-[Authorize(Policy = Policies.AdminOnly)]
+/// <summary>Şifre sıfırlama talepleri (Dekanlık Yönetimi ve Bölüm Başkanlığı, kendi kapsamlarında).</summary>
+[Authorize(Policy = Policies.AccountManager)]
 public class PasswordResetsController(PasswordResetRequestService resets) : Controller
 {
     public async Task<IActionResult> Index(ResetRequestStatus? status, CancellationToken ct)

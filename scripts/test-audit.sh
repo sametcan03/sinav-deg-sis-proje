@@ -59,39 +59,37 @@ check "Admin girişi" 200
 ADM=$TOKEN
 if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit 1; fi
 
-echo; echo "== Hazırlık: 2 fakülte, 3 bölüm, 3 ders, 4 kullanıcı"
-req POST /api/faculties "$ADM" "$(J name "TEST Fakülte-1 $SUF")"; check "Fakülte 1" 201; F1=$(jget '["id"]')
-req POST /api/faculties "$ADM" "$(J name "TEST Fakülte-2 $SUF")"; check "Fakülte 2" 201; F2=$(jget '["id"]')
-req POST /api/departments "$ADM" "$(J facultyId "$F1" name "TEST Bölüm-1 $SUF")"; check "Bölüm 1 (Fakülte 1)" 201; D1=$(jget '["id"]')
-req POST /api/departments "$ADM" "$(J facultyId "$F1" name "TEST Bölüm-1b $SUF")"; check "Bölüm 1b (Fakülte 1)" 201; D1B=$(jget '["id"]')
-req POST /api/departments "$ADM" "$(J facultyId "$F2" name "TEST Bölüm-2 $SUF")"; check "Bölüm 2 (Fakülte 2)" 201; D2=$(jget '["id"]')
+echo; echo "== Hazırlık: fakülte, 2 bölüm, 2 bölüm başkanı, 2 ders, 3 kullanıcı"
+my_faculty; F1=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
+req POST /api/departments "$ADM" "$(J facultyId "$F1" name "TEST Bölüm-1 $SUF")"; check "Bölüm 1" 201; D1=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J facultyId "$F1" name "TEST Bölüm-1b $SUF")"; check "Bölüm 1b" 201; D1B=$(jget '["id"]')
+open_term
+make_head "$D1B"; BB1B=$BB
+make_head "$D1"; BB1=$BB; BB1EMAIL=$BBEMAIL
 
-mk_course() { # kod bolum
-  [ -n "$TERM_ID" ] || open_term
-  req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Test Ders","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$1" "$2")"
+mk_course() { # kod bolum basbaskan_token
+  req POST /api/courses "$3" "$(printf '{"code":"%s","name":"Test Ders","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$1" "$2")"
   check "Ders $1" 201
 }
-mk_course "A${SUF}" "$D1";  C1=$(jget '["id"]')
-mk_course "B${SUF}" "$D1B"; C1B=$(jget '["id"]')
-mk_course "C${SUF}" "$D2";  C2=$(jget '["id"]')
+mk_course "A${SUF}" "$D1" "$BB1";   C1=$(jget '["id"]')
+mk_course "B${SUF}" "$D1B" "$BB1B"; C1B=$(jget '["id"]')
 
 new_user "dekan.$SUF@test.local"  "Test Dekan"  '["Dean"]'           "$D1";  PW_DEAN=$LASTPW
 new_user "baskan.$SUF@test.local" "Test Baskan" '["DepartmentHead"]' "$D1";  PW_HEAD=$LASTPW
-new_user "rektor.$SUF@test.local" "Test Rektor" '["Rector"]'         "";     PW_RECT=$LASTPW
 new_user "hoca.$SUF@test.local"   "Test Hoca"   '["Instructor"]'     "$D1";  PW_INST=$LASTPW
 
-echo; echo "== Denetim kayıtlarını okuma (Admin)"
+echo; echo "== Denetim kayıtlarını okuma (Dekanlık)"
 req GET /api/audit-logs "" ""
 check "Girişsiz erişim reddedilir" 401
 req GET /api/audit-logs "$ADM"
-check "Admin listeler" 200
-req GET "/api/audit-logs?entityType=Faculty&entityId=$F1" "$ADM"
+check "Dekanlık listeler" 200
+req GET "/api/audit-logs?entityType=Department&entityId=$D1" "$ADM"
 check "Varlığa göre filtre" 200
-contains "Fakülte 1 için Create kaydı var" '"Create"'
+contains "Bölüm 1 için Create kaydı var" '"Create"'
 [ "$(jget '["totalCount"]')" = "1" ] && pass "Filtre tam 1 kayıt döndürür" || fail "totalCount 1 olmalı"
 req GET "/api/audit-logs?action=Create&entityType=Course&entityId=$C1" "$ADM"
 check "İşlem + tür + varlık filtresi" 200
-contains "Ders kaydı kimin tarafından yapıldı: Admin e-postası" "$ADMIN"
+contains "Ders kaydı kimin tarafından yapıldı: bölüm başkanının e-postası" "$BB1EMAIL"
 req GET "/api/audit-logs?pageSize=2" "$ADM"
 check "Sayfalama" 200
 [ "$(jget '["pageSize"]')" = "2" ] && pass "pageSize = 2" || fail "pageSize 2 olmalı"
@@ -116,27 +114,17 @@ req GET /api/audit-logs "$DEAN";            check "Dekan audit okur" 200
 req GET /api/courses "$DEAN";               check "Dekan dersleri listeler" 200
 contains "Dekan kendi fakültesindeki dersi görür (Bölüm 1)" "$C1"
 contains "Dekan kendi fakültesindeki dersi görür (Bölüm 1b)" "$C1B"
-lacks "Dekan başka fakültenin dersini görmez" "$C2"
-req POST /api/faculties "$DEAN" "$(J name "Yetkisiz")"; check "Dekan fakülte ekleyemez (salt okunur)" 403
+req POST /api/courses "$DEAN" "$(printf '{"code":"X","name":"x","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$D1")"
+check "Dekanlık ders tanımlamaz" 403
 
 activate "baskan.$SUF@test.local" "$PW_HEAD"; HEAD=$TOKEN
 req GET /api/courses "$HEAD";               check "Bölüm Başkanı dersleri listeler" 200
 contains "Başkan kendi bölümünün dersini görür" "$C1"
 lacks "Başkan aynı fakültenin başka bölümünü görmez" "$C1B"
-lacks "Başkan başka fakültenin dersini görmez" "$C2"
 req GET /api/audit-logs "$HEAD";            check "Bölüm Başkanı audit okuyamaz" 403
 
-activate "rektor.$SUF@test.local" "$PW_RECT"; RECT=$TOKEN
-req GET /api/audit-logs "$RECT";            check "Rektör audit okur" 200
-req GET /api/courses "$RECT";               check "Rektör dersleri listeler" 200
-contains "Rektör Ders 1'i görür" "$C1"
-contains "Rektör Ders 1b'yi görür" "$C1B"
-contains "Rektör Ders 2'yi görür" "$C2"
-req POST /api/courses "$RECT" "$(printf '{"code":"X","name":"x","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$D1")"
-check "Rektör ders ekleyemez (salt okunur)" 403
-
 activate "hoca.$SUF@test.local" "$PW_INST"; INST=$TOKEN
-req GET /api/audit-logs "$INST";            check "Öğretim üyesi audit okuyamaz" 403
+req GET /api/audit-logs "$INST";            check "Öğretim elemanı audit okuyamaz" 403
 req GET /api/courses "$INST";               check "Atanmamış hoca dersleri listeler" 200
 lacks "Atanmamış hoca hiçbir dersi görmez" "$C1"
 

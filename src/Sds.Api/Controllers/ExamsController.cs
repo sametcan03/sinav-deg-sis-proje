@@ -6,8 +6,8 @@ using Sds.Application.Exams;
 namespace Sds.Api.Controllers;
 
 /// <summary>
-/// Sınavlar. Okuma: dersi görebilen herkes. Değişiklik: Admin ya da derse atanmış öğretim üyesi
-/// (servis katmanında kontrol edilir). Kilit açma ve arşivleme yalnızca Admin.
+/// Sınavlar. Okuma: dersi görebilen herkes. Değişiklik: derse atanmış öğretim elemanı
+/// (servis katmanında kontrol edilir). Kilit açma ve arşivleme fakültenin Dekanlık Yönetiminde.
 /// </summary>
 [ApiController]
 [Route("api/exams")]
@@ -56,12 +56,12 @@ public class ExamsController(ExamService exams) : ControllerBase
         await exams.LockAsync(id, ct);
 
     [HttpPost("{id:guid}/unlock")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<ActionResult<ExamDto>> Unlock(Guid id, CancellationToken ct) =>
         await exams.UnlockAsync(id, ct);
 
     [HttpPost("{id:guid}/archive")]
-    [Authorize(Policy = Policies.AdminOnly)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<ActionResult<ExamDto>> Archive(Guid id, ArchiveExamRequest request, CancellationToken ct) =>
         await exams.ArchiveAsync(id, request, ct);
 }

@@ -72,7 +72,7 @@ public class AccountController(AuthService auth, PasswordResetRequestService res
         }
 
         // Oturum yenilenir: şifre değiştirme zorunluluğu kalkar.
-        var me = auth.GetCurrentUser();
+        var me = await auth.GetCurrentUserAsync(HttpContext.RequestAborted);
         await SignInAsync(me.Id, me.Email ?? "", me.Name ?? "", me.Roles, mustChangePassword: false);
         TempData.Flash(FlashKind.Success, "Şifreniz değiştirildi.");
         return RedirectToAction("Index", "Home");

@@ -19,7 +19,7 @@ public class AcademicTermsController(AcademicTermService terms) : ControllerBase
         await terms.GetAsync(id, ct);
 
     [HttpPost]
-    [Authorize(Policy = Policies.CanManageTerms)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<IActionResult> Create(AcademicTermRequest request, CancellationToken ct)
     {
         var created = await terms.CreateAsync(request, ct);
@@ -27,22 +27,22 @@ public class AcademicTermsController(AcademicTermService terms) : ControllerBase
     }
 
     [HttpPost("{id:guid}/close")]
-    [Authorize(Policy = Policies.CanManageTerms)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<ActionResult<AcademicTermDto>> Close(Guid id, CancellationToken ct) =>
         await terms.CloseAsync(id, ct);
 
     [HttpPost("{id:guid}/reopen")]
-    [Authorize(Policy = Policies.CanManageTerms)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<ActionResult<AcademicTermDto>> Reopen(Guid id, CancellationToken ct) =>
         await terms.ReopenAsync(id, ct);
 
     [HttpPost("{id:guid}/archive")]
-    [Authorize(Policy = Policies.CanManageTerms)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<ActionResult<AcademicTermDto>> Archive(Guid id, CancellationToken ct) =>
         await terms.ArchiveAsync(id, ct);
 
     [HttpDelete("{id:guid}")]
-    [Authorize(Policy = Policies.CanManageTerms)]
+    [Authorize(Policy = Policies.Dean)]
     public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
     {
         await terms.DeleteAsync(id, ct);

@@ -24,7 +24,9 @@ public record UserInfo(Guid Id, string Email, string FullName, string[] Roles);
 
 public record LoginResponse(string AccessToken, DateTime ExpiresAt, bool MustChangePassword, UserInfo User);
 
-public record MeResponse(Guid Id, string? Email, string? Name, string[] Roles, bool MustChangePassword);
+/// <param name="DepartmentId">Kullanıcının bölümü; Dekanlık ve Bölüm Başkanlığı kapsamı buradan gelir.</param>
+public record MeResponse(Guid Id, string? Email, string? Name, string[] Roles, bool MustChangePassword,
+    Guid? DepartmentId = null, Guid? FacultyId = null);
 
 public enum LoginStatus { Success, InvalidCredentials, LockedOut }
 

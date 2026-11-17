@@ -5,7 +5,7 @@ namespace Sds.Api.Controllers;
 
 /// <summary>
 /// Sınav kağıdı ve soru – öğrenme çıktısı eşleştirmesi. Okuma: sınavı görebilen herkes.
-/// Değişiklik: Admin ya da derse atanmış öğretim üyesi.
+/// Değişiklik: derse atanmış öğretim elemanı.
 /// </summary>
 [ApiController]
 [Route("api/exams/{examId:guid}")]

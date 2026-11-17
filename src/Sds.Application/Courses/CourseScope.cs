@@ -9,34 +9,23 @@ namespace Sds.Application.Courses;
 /// <summary>
 /// Rol bazlı ders kapsamı. Ders ve sınav servisleri "kim neyi görür / kim neyi yönetir"
 /// sorusunu buradan sorar; kural tek yerde durur.
+/// Görme: Dekanlık fakültesinin, Bölüm Başkanlığı bölümünün, öğretim elemanı atandığı dersleri görür.
+/// Ders içeriğini (sınav, soru, not) yalnızca derse atanmış öğretim elemanı değiştirir; dersin kendisini
+/// (tanım, atama) bölümün Bölüm Başkanlığı yönetir.
 /// </summary>
-public class CourseScope(IAppDbContext db, ICurrentUser currentUser)
+public class CourseScope(IAppDbContext db, ICurrentUser currentUser, OrgScope org)
 {
     /// <summary>İsteği yapanın rolüne göre görebileceği dersler.</summary>
     public async Task<IQueryable<Course>> VisibleCoursesAsync(CancellationToken ct)
     {
         var query = db.Courses.AsNoTracking();
-        var roles = currentUser.Roles;
-
-        if (roles.HasFlag(UserRoles.Admin) || roles.HasFlag(UserRoles.Rector))
-            return query;
         if (currentUser.UserId is not { } userId)
             return query.Where(_ => false);
 
-        var me = await db.Users.AsNoTracking()
-            .Where(u => u.Id == userId)
-            .Select(u => new
-            {
-                u.DepartmentId,
-                FacultyId = u.Department != null ? (Guid?)u.Department.FacultyId : null
-            })
-            .FirstOrDefaultAsync(ct);
-        if (me is null)
-            return query.Where(_ => false);
-
-        var isDean = roles.HasFlag(UserRoles.Dean);
-        var isHead = roles.HasFlag(UserRoles.DepartmentHead);
-        var isInstructor = roles.HasFlag(UserRoles.Instructor);
+        var me = await org.MeAsync(ct);
+        var isDean = org.IsDean;
+        var isHead = org.IsDepartmentHead;
+        var isInstructor = org.IsInstructor;
         var facultyId = me.FacultyId;
         var departmentId = me.DepartmentId;
 
@@ -46,26 +35,30 @@ public class CourseScope(IAppDbContext db, ICurrentUser currentUser)
             || (isInstructor && c.Instructors.Any(i => i.UserId == userId)));
     }
 
-    /// <summary>Derse ait içerikleri (sınav, soru, sonuç) değiştirebilir mi: Admin ya da derse atanmış öğretim üyesi.</summary>
+    /// <summary>Derse ait içerikleri (sınav, soru, sonuç) değiştirebilir mi: derse atanmış öğretim elemanı.</summary>
     public async Task<bool> CanManageAsync(Guid courseId, CancellationToken ct) =>
         (await ManageableCourseIdsAsync([courseId], ct)).Contains(courseId);
 
     /// <summary>Verilen derslerden isteği yapanın yönetebildikleri. Dönemi açık olmayan ders kimse için yönetilemez.</summary>
     public async Task<HashSet<Guid>> ManageableCourseIdsAsync(IReadOnlyCollection<Guid> courseIds, CancellationToken ct)
     {
-        var open = db.Courses.AsNoTracking()
-            .Where(c => courseIds.Contains(c.Id) && c.AcademicTerm.Status == TermStatus.Open);
-
-        if (currentUser.Roles.HasFlag(UserRoles.Admin))
-            return [.. await open.Select(c => c.Id).ToListAsync(ct)];
-        if (!currentUser.Roles.HasFlag(UserRoles.Instructor) || currentUser.UserId is not { } userId)
+        if (!org.IsInstructor || currentUser.UserId is not { } userId)
             return [];
 
-        var ids = await open
-            .Where(c => c.Instructors.Any(ci => ci.UserId == userId))
+        var ids = await db.Courses.AsNoTracking()
+            .Where(c => courseIds.Contains(c.Id) && c.AcademicTerm.Status == TermStatus.Open
+                        && c.Instructors.Any(ci => ci.UserId == userId))
             .Select(c => c.Id)
             .ToListAsync(ct);
         return [.. ids];
+    }
+
+    /// <summary>Dersin tanımını ve öğretim elemanı atamalarını değiştirebilir mi: dersin bölümünün Bölüm Başkanlığı.</summary>
+    public async Task<bool> CanAdministerAsync(Guid courseId, CancellationToken ct)
+    {
+        var departmentId = await db.Courses.AsNoTracking().Where(c => c.Id == courseId)
+            .Select(c => (Guid?)c.DepartmentId).FirstOrDefaultAsync(ct);
+        return departmentId is { } d && await org.IsHeadOfAsync(d, ct);
     }
 
     /// <summary>

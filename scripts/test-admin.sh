@@ -44,47 +44,66 @@ ADM=$TOKEN
 if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit 1; fi
 req GET /api/auth/me "$ADM"; ME=$(jget '["id"]')
 
-echo; echo "== Hazırlık: fakülte, bölüm, kullanıcılar, dersler"
+echo; echo "== Hazırlık (Dekanlık): fakülte, bölümler, bölüm başkanı"
+my_faculty; FAC=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/faculties "$ADM" "$(J name "TEST Fakülte $SUF")"
-check "Fakülte oluştur" 201; FAC=$(jget '["id"]')
+check "Fakülte tanımlanamaz (kurulumda oluşur)" 405
 
 req POST /api/departments "$ADM" "$(J facultyId "$FAC" name "TEST Bölüm $SUF")"
-check "Bölüm oluştur" 201; DEPT=$(jget '["id"]')
+check "Dekanlık bölüm tanımlar" 201; DEPT=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J facultyId "$FAC" name "TEST Diğer Bölüm $SUF")"
+check "İkinci bölüm" 201; DEPT2=$(jget '["id"]')
+make_head "$DEPT"; pass "Dekanlık bölüm başkanı atar"
 
 E1="hoca1.$SUF@test.local"; E2="hoca2.$SUF@test.local"
-req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s"}' "$E1" "$DEPT")"
-check "Hoca 1 oluştur" 201; U1=$(jget '["user"]["id"]'); P1=$(jget '["temporaryPassword"]')
+req POST /api/users "$BB" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s"}' "$E1" "$DEPT")"
+check "Bölüm başkanı hoca hesabı açar" 201; U1=$(jget '["user"]["id"]'); P1=$(jget '["temporaryPassword"]')
 
 req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 2","roles":["Instructor"],"departmentId":"%s"}' "$E2" "$DEPT")"
-check "Hoca 2 oluştur" 201; U2=$(jget '["user"]["id"]')
+check "Dekanlık hoca hesabı açar" 201; U2=$(jget '["user"]["id"]')
+req POST /api/users "$BB" "$(printf '{"email":"bb2.%s@test.local","fullName":"x","roles":["Instructor","DepartmentHead"],"departmentId":"%s"}' "$SUF" "$DEPT")"
+check "Bölüm başkanı bölüm başkanı atayamaz" 403
+req POST /api/users "$BB" "$(printf '{"email":"z.%s@test.local","fullName":"x","roles":["Instructor"],"departmentId":"%s"}' "$SUF" "$DEPT2")"
+check "Bölüm başkanı başka bölüme hesap açamaz" 403
 
 C1CODE="T${SUF}A"; C2CODE="T${SUF}B"
 [ -n "$TERM_ID" ] || open_term
-req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Test Ders A","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C1CODE" "$DEPT")"
-check "Ders A oluştur" 201; C1=$(jget '["id"]')
-req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Test Ders B","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C2CODE" "$DEPT")"
+req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Dekanlık Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "X$C1CODE" "$DEPT")"
+check "Dekanlık ders tanımlamaz (Bölüm Başkanlığının işi)" 403
+req POST /api/courses "$BB" "$(printf '{"code":"%s","name":"Başka Bölüm","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "Y$C1CODE" "$DEPT2")"
+check "Bölüm başkanı başka bölüme ders tanımlayamaz" 403
+req POST /api/courses "$BB" "$(printf '{"code":"%s","name":"Test Ders A","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C1CODE" "$DEPT")"
+check "Bölüm başkanı Ders A'yı tanımlar" 201; C1=$(jget '["id"]')
+req POST /api/courses "$BB" "$(printf '{"code":"%s","name":"Test Ders B","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C2CODE" "$DEPT")"
 check "Ders B oluştur" 201; C2=$(jget '["id"]')
 
 req POST "/api/courses/$C1/instructors" "$ADM" "$(J userId "$U1")"
+check "Dekanlık hoca atamaz" 403
+req POST "/api/courses/$C1/instructors" "$BB" "$(J userId "$U1")"
 check "Hoca 1'i Ders A'ya ata" 200
-req POST "/api/courses/$C2/instructors" "$ADM" "$(J userId "$U2")"
+req POST "/api/courses/$C2/instructors" "$BB" "$(J userId "$U2")"
 check "Hoca 2'yi Ders B'ye ata" 200
 
-echo; echo "== Doğrulama kuralları (Admin)"
+echo; echo "== Doğrulama kuralları"
 req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"Kopya","roles":["Instructor"],"departmentId":"%s"}' "$E1" "$DEPT")"
 check "Aynı e-posta reddedilir" 409
 req POST /api/users "$ADM" "$(printf '{"email":"x.%s@test.local","fullName":"Bölümsüz","roles":["Instructor"]}' "$SUF")"
-check "Öğretim üyesi bölümsüz reddedilir" 400
+check "Bölümsüz hesap reddedilir" 400
 req POST /api/users "$ADM" "$(printf '{"email":"y.%s@test.local","fullName":"Hatalı Rol","roles":["Foo"],"departmentId":"%s"}' "$SUF" "$DEPT")"
 check "Geçersiz rol reddedilir" 400
-req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Kopya","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C1CODE" "$DEPT")"
+req POST /api/users "$ADM" "$(printf '{"email":"w.%s@test.local","fullName":"Eski Rol","roles":["Admin"],"departmentId":"%s"}' "$SUF" "$DEPT")"
+check "Kaldırılan Admin rolü reddedilir" 400
+req POST /api/courses "$BB" "$(printf '{"code":"%s","name":"Kopya","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C1CODE" "$DEPT")"
 check "Aynı kod/yıl/dönem reddedilir" 409
-req POST "/api/courses/$C1/instructors" "$ADM" "$(J userId "$U1")"
+req POST "/api/courses/$C1/instructors" "$BB" "$(J userId "$U1")"
 check "Aynı atama tekrar reddedilir" 409
-req PUT "/api/users/$ME" "$ADM" '{"fullName":"Kendim","roles":["Admin"],"isActive":false}'
-check "Admin kendini pasife alamaz" 400
+req GET /api/auth/me "$ADM"; MYDEPT=$(jget '["departmentId"]')
+req PUT "/api/users/$ME" "$ADM" "$(printf '{"fullName":"Kendim","roles":["Dean"],"departmentId":"%s","isActive":false}' "$MYDEPT")"
+check "Dekanlık kendini pasife alamaz" 400
 req GET /api/courses "$ADM"
-contains "Admin Ders A'yı görür" "$C1"; contains "Admin Ders B'yi görür" "$C2"
+contains "Dekanlık Ders A'yı görür" "$C1"; contains "Dekanlık Ders B'yi görür" "$C2"
+req GET /api/courses "$BB"
+contains "Bölüm başkanı bölümünün dersini görür" "$C1"
 
 echo; echo "== Öğretim üyesi kapsamı (Hoca 1)"
 login "$E1" "$P1"
@@ -107,25 +126,29 @@ req GET "/api/courses/$C1" "$T1"
 check "Kendi dersi detayı" 200
 req GET "/api/courses/$C2" "$T1"
 check "Başkasının dersi 404 (varlığı sızmaz)" 404
-req POST /api/faculties "$T1" "$(J name "Yetkisiz")"
-check "Hoca fakülte ekleyemez" 403
+req POST /api/departments "$T1" "$(J facultyId "$FAC" name "Yetkisiz")"
+check "Hoca bölüm ekleyemez" 403
 req POST /api/courses "$T1" "$(printf '{"code":"HACK","name":"x","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$DEPT")"
 check "Hoca ders ekleyemez" 403
 req GET /api/users "$T1"
 check "Hoca kullanıcı listesini göremez" 403
 
-echo; echo "== Admin işlemleri"
-req POST "/api/users/$U1/reset-password" "$ADM"
-check "Şifre sıfırlama" 200; P1B=$(jget '["temporaryPassword"]')
+echo; echo "== Hesap ve ders işlemleri"
+req POST "/api/users/$ME/reset-password" "$BB"
+check "Bölüm başkanı Dekanlık hesabının şifresini sıfırlayamaz" 404
+req POST "/api/users/$U1/reset-password" "$BB"
+check "Bölüm başkanı hocanın şifresini sıfırlar" 200; P1B=$(jget '["temporaryPassword"]')
 login "$E1" "$NEWPW"
 check "Eski şifre artık geçersiz" 401
 login "$E1" "$P1B"
 check "Yeni geçici şifre çalışır" 200
 req DELETE "/api/courses/$C2" "$ADM"
+check "Dekanlık ders silmez" 403
+req DELETE "/api/courses/$C2" "$BB"
 check "Ders B soft delete" 204
 req GET "/api/courses/$C2" "$ADM"
 check "Silinen ders görünmez" 404
-req POST /api/courses "$ADM" "$(printf '{"code":"%s","name":"Tekrar","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C2CODE" "$DEPT")"
+req POST /api/courses "$BB" "$(printf '{"code":"%s","name":"Tekrar","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C2CODE" "$DEPT")"
 check "Silinmiş dersin kodu tekrar kullanılamaz" 409
 req PUT "/api/users/$U1" "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s"}' "$E2" "$DEPT")"
 check "Başka kullanıcının e-postası verilemez" 409

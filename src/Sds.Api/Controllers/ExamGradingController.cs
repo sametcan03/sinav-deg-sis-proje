@@ -8,7 +8,7 @@ namespace Sds.Api.Controllers;
 
 /// <summary>
 /// Sınavın cevap anahtarı, optik verisi ve sonuçları. Okuma: sınavı görebilen herkes.
-/// Değişiklik: Admin ya da derse atanmış öğretim üyesi (servis katmanında kontrol edilir).
+/// Değişiklik: derse atanmış öğretim elemanı (servis katmanında kontrol edilir).
 /// </summary>
 [ApiController]
 [Route("api/exams/{examId:guid}")]

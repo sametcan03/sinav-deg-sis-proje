@@ -6,10 +6,10 @@ using Sds.Application.Common;
 
 namespace Sds.Api.Controllers;
 
-/// <summary>Denetim kayıtları: yalnızca okuma. Admin, Rektör ve Dekan görebilir.</summary>
+/// <summary>Denetim kayıtları: yalnızca okuma. Dekanlık Yönetimi görebilir.</summary>
 [ApiController]
 [Route("api/audit-logs")]
-[Authorize(Policy = Policies.CanViewAuditLogs)]
+[Authorize(Policy = Policies.Dean)]
 public class AuditLogsController(AuditLogService audit) : ControllerBase
 {
     [HttpGet]

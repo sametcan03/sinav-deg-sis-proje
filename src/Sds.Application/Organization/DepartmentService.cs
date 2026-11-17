@@ -5,7 +5,8 @@ using Sds.Core.Entities;
 
 namespace Sds.Application.Organization;
 
-public class DepartmentService(IAppDbContext db, ICurrentUser currentUser)
+/// <summary>Bölümler. Listeyi herkes görür; tanımlama, düzenleme ve silme fakültenin Dekanlık Yönetimindedir.</summary>
+public class DepartmentService(IAppDbContext db, OrgScope org)
 {
     public async Task<List<DepartmentDto>> ListAsync(Guid? facultyId, CancellationToken ct) =>
         await db.Departments.AsNoTracking()
@@ -16,10 +17,9 @@ public class DepartmentService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<DepartmentDto> CreateAsync(DepartmentRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
         var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Id == request.FacultyId, ct)
             ?? throw new BadRequestException("Fakülte bulunamadı.");
+        await org.EnsureDeanOfAsync(faculty.Id, ct, "Bölümü yalnızca fakültenin Dekanlık Yönetimi tanımlar.");
 
         var name = request.Name.Trim();
         if (await db.Departments.AnyAsync(d => d.FacultyId == faculty.Id && d.Name == name, ct))
@@ -33,12 +33,12 @@ public class DepartmentService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task<DepartmentDto> UpdateAsync(Guid id, DepartmentRequest request, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == id, ct)
             ?? throw new NotFoundException("Bölüm bulunamadı.");
-        var faculty = await db.Faculties.FirstOrDefaultAsync(f => f.Id == request.FacultyId, ct)
-            ?? throw new BadRequestException("Fakülte bulunamadı.");
+        await org.EnsureDeanOfAsync(department.FacultyId, ct, "Bölümü yalnızca fakültenin Dekanlık Yönetimi düzenler.");
+        if (request.FacultyId != department.FacultyId)
+            throw new BadRequestException("Bölüm başka fakülteye taşınamaz.", nameof(DepartmentRequest.FacultyId));
+        var faculty = await db.Faculties.FirstAsync(f => f.Id == department.FacultyId, ct);
 
         var name = request.Name.Trim();
         if (await db.Departments.AnyAsync(d => d.FacultyId == faculty.Id && d.Name == name && d.Id != id, ct))
@@ -52,10 +52,9 @@ public class DepartmentService(IAppDbContext db, ICurrentUser currentUser)
 
     public async Task DeleteAsync(Guid id, CancellationToken ct)
     {
-        currentUser.EnsureAdmin();
-
         var department = await db.Departments.FirstOrDefaultAsync(d => d.Id == id, ct)
             ?? throw new NotFoundException("Bölüm bulunamadı.");
+        await org.EnsureDeanOfAsync(department.FacultyId, ct, "Bölümü yalnızca fakültenin Dekanlık Yönetimi siler.");
 
         var inUse = await db.Users.AnyAsync(u => u.DepartmentId == id, ct)
             || await db.Courses.IgnoreQueryFilters().AnyAsync(c => c.DepartmentId == id, ct);

@@ -7,7 +7,7 @@ namespace Sds.Api.Controllers;
 
 [ApiController]
 [Route("api/users")]
-[Authorize(Policy = Policies.AdminOnly)]
+[Authorize(Policy = Policies.AccountManager)]
 public class UsersController(UserService users) : ControllerBase
 {
     [HttpGet]
