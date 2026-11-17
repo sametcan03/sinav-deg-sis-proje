@@ -34,7 +34,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | İptal soru, çoklu doğru şık, farklı kitapçık, proje ve bonus puan | ✓ | |
 | Not değişikliğinde eski/yeni değer, kullanıcı, tarih, gerekçe | ✓ | `score_adjustments` + denetim kaydı |
 | Sınav türü: **karma** | ✗ | Yalnız çoktan seçmeli ve açık uçlu |
-| Bileşenler: proje, ödev, uygulama, kısa sınav | ✓ | 3.1; dönem notuna katkı 3.2 |
+| Bileşenler: proje, ödev, uygulama, kısa sınav | ✓ | 3.1; dönem notuna katkı: değerlendirme planı (3.2) |
 | Dersin değerlendirme planı (ağırlıklar, bütünlemenin finalin yerine geçmesi) | ◐ | Yalnız `Course.MidtermWeight` |
 | Soru dosyası (PDF/Word) yükleme | ✓ | Soru metinleri okunuyor |
 | Yapay zekânın soru dosyasından cevap anahtarı ayrıştırması (numara, metin, şık, cevap, puan) + onay; okunamayan kısmı uydurmaması | ✗ | |
@@ -169,8 +169,14 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 - [x] **3.1 Sınav bileşenleri.** Ara sınav, final, bütünleme, proje, ödev, uygulama, kısa sınav.
       *Yapıldı:* `ExamType` Proje, Ödev, Uygulama, Kısa Sınav (sınav sırası kuralı yalnızca vize/final/bütünleme için).
       Ders sayfasında her bileşenin kartı ve sihirbazı; ana sayfada girilmiş bileşenler. Dönem notuna katılmaları 3.2'de.
-- [ ] **3.2 Dersin değerlendirme planı.** Bileşen ağırlıkları; bütünlemenin finalin yerine geçmesi; tek finalli ve proje
+- [x] **3.2 Dersin değerlendirme planı.** Bileşen ağırlıkları; bütünlemenin finalin yerine geçmesi; tek finalli ve proje
       ağırlıklı dersler. Dönem notu bu plana göre hesaplanır.
+      *Yapıldı:* `dersler.degerlendirme_plani` (jsonb): bileşen + yüzde ağırlık, toplam 100. Bütünleme plana girmez,
+      finalin yerine sayılır. Plan yoksa vize + final (eski ağırlık). Finalsiz planda (ör. proje 70 + ödev 30) en düşük
+      final puanı kuralı uygulanmaz. Proje/ödev/uygulama/kısa sınavda o türün bütün sınavlarının ortalaması alınır.
+      Plan yalnızca sorumlu öğretim elemanınca, açık dönemde değiştirilir (`PUT /api/courses/{id}/plan`, Dönem Analizi
+      ekranındaki "Değerlendirme Planı" penceresi). Raporda planda olup sınavı olmayan ve sınavı olup planda olmayan
+      bileşen için uyarı. Testler: `AssessmentPlanTests` (11), `test-assistants.sh` (+9), `test-web.js` (+3).
 - [ ] **3.3 Karma sınav türü.** Aynı sınavda çoktan seçmeli ve açık uçlu sorular.
 - [ ] **3.4 Açık uçlu puanların ekrandan girilmesi.** Öğrenci × soru tablosu; sonradan değişiklikte gerekçe.
 - [ ] **3.5 Cevap anahtarı ve optik şablon sürümleri.** Değişiklikler sürüm olarak saklanır.

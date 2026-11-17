@@ -247,6 +247,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("akademik_donem_id");
 
+                    b.Property<string>("AssessmentPlan")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("degerlendirme_plani");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(20)

@@ -17,7 +17,8 @@ public record CourseDto(
     Guid DepartmentId, string DepartmentName, string FacultyName,
     List<CourseInstructorDto> Instructors, int MidtermWeight = 40,
     Guid AcademicTermId = default, string TermStatus = "Open",
-    int? Semester = null, decimal? Credit = null, decimal? Ects = null);
+    int? Semester = null, decimal? Credit = null, decimal? Ects = null,
+    List<Sds.Application.Reports.PlanItemDto>? Plan = null);
 
 public class CourseRequest
 {
@@ -55,6 +56,13 @@ public class AssignInstructorRequest
 
     /// <summary>Responsible (varsayılan) ya da Assistant.</summary>
     public CourseRole Role { get; init; } = CourseRole.Responsible;
+}
+
+/// <summary>Değerlendirme planı: bileşen türü (Midterm, Quiz, Homework, Practice, Project, Final) ve yüzde ağırlık; toplam 100.</summary>
+public class AssessmentPlanRequest
+{
+    [Required, MinLength(1)]
+    public List<Sds.Application.Reports.PlanItemDto> Components { get; init; } = [];
 }
 
 public class CourseWeightRequest

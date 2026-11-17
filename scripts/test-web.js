@@ -288,6 +288,16 @@ const ok = (cond, label, detail = '') => {
 
     await go(courseUrl.replace('/Details/', '/Term/'));
     ok(/Vize %\d+/.test(await main()), 'Dönem analizi açıldı (ağırlık dönemin not kurallarından)');
+    // 3.2 Değerlendirme planı: vize 30, proje 20, final 50
+    await page.click('[data-bs-target="#weight-modal"]');
+    await page.fill('#w-Midterm', '30');
+    await page.fill('#w-Project', '20');
+    await page.fill('#w-Final', '50');
+    ok((await page.textContent('#plan-total')) === '100', 'Plan toplamı canlı hesaplanıyor');
+    await Promise.all([page.waitForNavigation(), page.click('#plan-form button[type=submit]')]);
+    const planned = await main();
+    ok(planned.includes('Proje %20') && planned.includes('Final %50'), 'Değerlendirme planı kaydedildi');
+    ok(planned.includes('proje bileşeni için sınav yok'), 'Sınavı olmayan bileşen için uyarı');
     const termExcel = await page.request.get(BASE + courseUrl.replace('/Details/', '/TermExcel/'));
     ok(termExcel.ok(), 'Dönem analizi Excel indirildi');
 

@@ -94,7 +94,7 @@
         <a class="type-card text-decoration-none" asp-action="Term" asp-route-id="@c.Id">
             <span class="icon"><i class="bi bi-bar-chart-line"></i></span>
             <span class="name">Dönem Değerlendirme</span>
-            <span class="count">Vize %@c.MidtermWeight · Final %@(100 - c.MidtermWeight)</span>
+            <span class="count">@Ui.Plan(c.Plan, c.MidtermWeight)</span>
         </a>
     </div>
 </div>

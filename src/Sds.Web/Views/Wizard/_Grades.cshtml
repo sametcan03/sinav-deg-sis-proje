@@ -82,7 +82,7 @@ else
     }
     @if (showLetter)
     {
-        <div class="form-text mt-2">Harf notu dönem notuna göredir: vize %@Model.Course.MidtermWeight + @Ui.ExamType(e.Type).ToLower(Ui.Tr) %@(100 - Model.Course.MidtermWeight).</div>
+        <div class="form-text mt-2">Harf notu dönem notuna göredir (değerlendirme planı: @Ui.Plan(Model.Course.Plan, Model.Course.MidtermWeight); bütünleme finalin yerine geçer).</div>
     }
 
     <h3 class="card-title-sm mt-4 mb-2">Özet İstatistikler</h3>

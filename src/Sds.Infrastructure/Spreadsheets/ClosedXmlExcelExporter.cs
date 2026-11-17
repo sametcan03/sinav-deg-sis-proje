@@ -234,7 +234,7 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
         (string, object)[] items =
         [
             ("Ders kodu", c.Code), ("Ders adı", c.Name), ("Akademik yıl", c.AcademicYear), ("Dönem", Term(c.Term)),
-            ("Bölüm", c.DepartmentName), ("Sınav ağırlığı", $"Vize %{c.MidtermWeight} · Final %{c.FinalWeight}"),
+            ("Bölüm", c.DepartmentName), ("Değerlendirme planı", c.Plan is { Count: > 0 } ? string.Join(" · ", c.Plan.Select(p => $"{PlanName(p.Type)} %{p.Weight}")) : $"Vize %{c.MidtermWeight} · Final %{c.FinalWeight}"),
             ("Toplam öğrenci", sm.StudentCount), ("Ağırlıklı ortalama", sm.WeightedMean), ("Medyan", sm.WeightedMedian),
             ("Standart sapma", sm.WeightedStdDev), ("En düşük / en yüksek", $"{sm.WeightedMin:0.##} / {sm.WeightedMax:0.##}"),
             ("Başarılı", sm.PassedCount), ("Başarısız", sm.FailedCount), ("Başarı oranı", sm.SuccessRate / 100)
@@ -429,5 +429,11 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
     private static string Term(string term) => term switch
     {
         "Fall" => "Güz", "Spring" => "Bahar", "Summer" => "Yaz", _ => term
+    };
+
+    private static string PlanName(string type) => type switch
+    {
+        "Midterm" => "Vize", "Final" => "Final", "Project" => "Proje", "Homework" => "Ödev",
+        "Practice" => "Uygulama", "Quiz" => "Kısa Sınav", _ => type
     };
 }
