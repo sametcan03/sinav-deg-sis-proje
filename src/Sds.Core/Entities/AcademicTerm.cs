@@ -17,6 +17,10 @@ public class AcademicTerm : BaseEntity
     public Term Season { get; set; }
     public TermStatus Status { get; set; } = TermStatus.Open;
 
+    /// <summary>Dönemde geçerli not kuralları sürümü. Yalnızca açık dönemin sürümü değişebilir.</summary>
+    public Guid GradingRuleSetId { get; set; }
+    public GradingRuleSet GradingRuleSet { get; set; } = null!;
+
     public DateTime? ClosedAt { get; set; }
     public DateTime? ArchivedAt { get; set; }
 

@@ -33,9 +33,9 @@ public class CourseRequest
     [Required]
     public Guid DepartmentId { get; init; }
 
-    /// <summary>Dönem notunda vizenin yüzde ağırlığı; kalanı final (ya da bütünleme). Varsayılan 40.</summary>
+    /// <summary>Dönem notunda vizenin yüzde ağırlığı; kalanı final (ya da bütünleme). Boşsa dönemin not kurallarındaki varsayılan.</summary>
     [Range(0, 100)]
-    public int MidtermWeight { get; init; } = 40;
+    public int? MidtermWeight { get; init; }
 }
 
 public class AssignInstructorRequest

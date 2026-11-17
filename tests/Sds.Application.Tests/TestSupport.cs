@@ -54,6 +54,8 @@ public class TestOrg
 
     public AcademicTerm TechTerm { get; }
     public AcademicTerm EngTerm { get; }
+    public GradingRuleSet TechRules { get; }
+    public GradingRuleSet EngRules { get; }
 
     public TestOrg()
     {
@@ -68,13 +70,23 @@ public class TestOrg
         EeTeacher = Person("hoca.elk", UserRoles.Instructor, Ee);
         EngDean = Person("dekan.muh", UserRoles.Dean, Me);
         MeTeacher = Person("hoca.mak", UserRoles.Instructor, Me);
-        TechTerm = new AcademicTerm { FacultyId = Tech.Id, Year = "2026-2027", Season = Term.Fall };
-        EngTerm = new AcademicTerm { FacultyId = Eng.Id, Year = "2026-2027", Season = Term.Fall };
+        TechRules = Rules1(Tech);
+        EngRules = Rules1(Eng);
+        TechTerm = new AcademicTerm { FacultyId = Tech.Id, Year = "2026-2027", Season = Term.Fall, GradingRuleSetId = TechRules.Id };
+        EngTerm = new AcademicTerm { FacultyId = Eng.Id, Year = "2026-2027", Season = Term.Fall, GradingRuleSetId = EngRules.Id };
 
         Db.AddRange(Tech, Eng, Cs, Ee, Me, TechDean, CsHead, EeHead, CsTeacher, CsTeacher2, EeTeacher, EngDean, MeTeacher,
-            TechTerm, EngTerm);
+            TechRules, EngRules, TechTerm, EngTerm);
         Db.SaveChanges();
         As(TechDean);
+    }
+
+    /// <summary>Fakültenin varsayılan kurallarla 1. sürümü.</summary>
+    private static GradingRuleSet Rules1(Faculty faculty)
+    {
+        var set = new GradingRuleSet { FacultyId = faculty.Id, Version = 1, Note = "İlk sürüm" };
+        new Application.Grading.GradingPolicy().WriteTo(set);
+        return set;
     }
 
     private static User Person(string name, UserRoles roles, Department department) => new()
@@ -92,7 +104,8 @@ public class TestOrg
 
     public OrgScope Org => new(Db, Current);
     public CourseScope Scope => new(Db, Current, Org);
-    public CourseService Courses => new(Db, Current, Scope, Org);
+    public Application.Grading.GradingRulesService Rules => new(Db, Current, Org, new Application.Grading.GradingPolicy());
+    public CourseService Courses => new(Db, Current, Scope, Org, Rules);
     public ExamAccess Access => new(Db, Scope, Org);
 
     /// <summary>Doğrudan veritabanına ders (ve isteğe bağlı sınav) ekler.</summary>

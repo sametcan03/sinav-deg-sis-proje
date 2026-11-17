@@ -44,6 +44,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("fakulte_id");
 
+                    b.Property<Guid>("GradingRuleSetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("not_kurali_id");
+
                     b.Property<string>("Season")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -68,6 +72,9 @@ namespace Sds.DataAccess.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_akademik_donemler");
+
+                    b.HasIndex("GradingRuleSetId")
+                        .HasDatabaseName("ix_akademik_donemler_not_kurali_id");
 
                     b.HasIndex("FacultyId", "Year", "Season")
                         .IsUnique()
@@ -822,6 +829,95 @@ namespace Sds.DataAccess.Migrations
                     b.ToTable("fakulteler", (string)null);
                 });
 
+            modelBuilder.Entity("Sds.Core.Entities.GradingRuleSet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("olusturma_zamani");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("olusturan_kullanici_id");
+
+                    b.Property<int>("DefaultMidtermWeight")
+                        .HasColumnType("integer")
+                        .HasColumnName("varsayilan_vize_agirligi");
+
+                    b.Property<Guid?>("EffectiveFromTermId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("yururluk_donem_id");
+
+                    b.Property<Guid>("FacultyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fakulte_id");
+
+                    b.Property<string>("LetterGrades")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("harf_araliklari");
+
+                    b.Property<decimal>("MinFinalScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("final_alt_siniri");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("gerekce");
+
+                    b.Property<decimal>("OutcomeGoodThreshold")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("oc_yeterli_esigi");
+
+                    b.Property<decimal>("OutcomeWeakThreshold")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("oc_yetersiz_esigi");
+
+                    b.Property<string>("PassingLetter")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)")
+                        .HasColumnName("gecer_harf");
+
+                    b.Property<decimal>("PassingScore")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("sinav_gecme_puani");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("guncelleme_zamani");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("surum");
+
+                    b.HasKey("Id")
+                        .HasName("pk_not_kurallari");
+
+                    b.HasIndex("CreatedByUserId")
+                        .HasDatabaseName("ix_not_kurallari_olusturan_kullanici_id");
+
+                    b.HasIndex("FacultyId", "Version")
+                        .IsUnique()
+                        .HasDatabaseName("ix_not_kurallari_fakulte_id_surum");
+
+                    b.ToTable("not_kurallari", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_not_kurallari_esikler", "oc_yetersiz_esigi < oc_yeterli_esigi");
+
+                            t.HasCheckConstraint("ck_not_kurallari_vize_agirligi", "varsayilan_vize_agirligi BETWEEN 0 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.LearningOutcome", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1313,7 +1409,16 @@ namespace Sds.DataAccess.Migrations
                         .IsRequired()
                         .HasConstraintName("fk_akademik_donemler_fakulteler_fakulte_id");
 
+                    b.HasOne("Sds.Core.Entities.GradingRuleSet", "GradingRuleSet")
+                        .WithMany()
+                        .HasForeignKey("GradingRuleSetId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_akademik_donemler_not_kurallari_not_kurali_id");
+
                     b.Navigation("Faculty");
+
+                    b.Navigation("GradingRuleSet");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.AnswerKey", b =>
@@ -1582,6 +1687,24 @@ namespace Sds.DataAccess.Migrations
                     b.Navigation("Exam");
 
                     b.Navigation("Student");
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.GradingRuleSet", b =>
+                {
+                    b.HasOne("Sds.Core.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_not_kurallari_kullanicilar_olusturan_kullanici_id");
+
+                    b.HasOne("Sds.Core.Entities.Faculty", "Faculty")
+                        .WithMany()
+                        .HasForeignKey("FacultyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_not_kurallari_fakulteler_fakulte_id");
+
+                    b.Navigation("Faculty");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.LearningOutcome", b =>

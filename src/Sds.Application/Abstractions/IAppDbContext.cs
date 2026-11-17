@@ -10,6 +10,7 @@ public interface IAppDbContext
     DbSet<User> Users { get; }
     DbSet<PasswordResetRequest> PasswordResetRequests { get; }
     DbSet<AcademicTerm> AcademicTerms { get; }
+    DbSet<GradingRuleSet> GradingRuleSets { get; }
     DbSet<Course> Courses { get; }
     DbSet<CourseInstructor> CourseInstructors { get; }
     DbSet<Exam> Exams { get; }

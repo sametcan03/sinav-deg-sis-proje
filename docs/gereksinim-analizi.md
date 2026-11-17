@@ -16,14 +16,14 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | --- | --- | --- |
 | Ders/bölüm bazında erişim kontrolü | ✓ | `CourseService.VisibleCoursesAsync`, test betikleri |
 | Dekanlık: akademik yıl ve güz/bahar dönemi açar, kapatır, arşivler | ✓ | `AcademicTerm` + Dönemler sayfası (1.2) |
-| Dekanlık: harf notu aralıkları ve varsayılan sınav ağırlıkları | ✗ | `GradingPolicy` varsayılanları + ayar dosyası; ekran yok |
+| Dekanlık: harf notu aralıkları ve varsayılan sınav ağırlıkları | ✓ | Not kuralları ekranı (1.5) |
 | Dekanlık: optik form şablonu | ✓ | Optik şablonlar + satır önizlemesi |
 | Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ◐ | Denetim kayıtları var; bölüm/fakülte raporu yok |
 | Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama, hesap/şifre sıfırlama | ✓ | 1.3 |
 | Bölüm Başkanlığı: değerlendirmelerin tamamlanmasını izleme | ✗ | |
 | Yardımcı öğretim elemanı (öğretim elemanı atar/kaldırır; başkasını atayamaz, ayar değiştiremez) | ✓ | 1.4 |
 | Bologna'dan ders ve öğrenme çıktısı aktarma; eski/yeni karşılaştırma ve onay | ◐ | Dosyadan çıktı aktarma var; Bologna, fark ekranı, yarıyıl/kredi/AKTS yok |
-| Merkezi kural değişikliklerinin yürürlük tarihi ve dönemle sürümlenmesi | ✗ | |
+| Merkezi kural değişikliklerinin yürürlük tarihi ve dönemle sürümlenmesi | ✓ | Not kuralları (1.5); çıktı, anahtar, şablon sürümleri 2.3 ve 3.5 |
 
 ### Sınav süreci (§3, Aşama 3–4)
 | Gereksinim | Durum | Not |
@@ -58,7 +58,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Soru bazlı: şık tercihlerinin tam dağılımı | ◐ | Yalnız en çok seçilen yanlış şık |
 | Soru bazlı: açık uçlu puan dağılımı | ✗ | |
 | Öğrenme çıktısı: soru sayısı, puan, başarı, "Ölçülmedi" | ✓ | |
-| Öğrenme çıktısı: ayarlanabilir başarı eşikleri, hesabın gösterilmesi | ◐ | Eşikler (50/70) kodda |
+| Öğrenme çıktısı: ayarlanabilir başarı eşikleri, hesabın gösterilmesi | ◐ | Eşikler not kurallarında (1.5); hesabın gösterimi 5.2 |
 | Öğrenci bazlı: cevaplar, puanlar, çıktı başarısı | ◐ | Çıktı başarısı öğrenci bazında yok |
 | Yüksek/orta/düşük başarıdan örnek kâğıtlar; toplu raporda kimlik gizleme | ✗ | |
 | Dönem sonu birleşik sonuç (tek final, proje ağırlıklı dersler dâhil) | ◐ | Vize/final/bütünleme ile |
@@ -76,7 +76,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | --- | --- | --- |
 | Şifreler hash'li; tahmin edilebilir varsayılan şifre yok | ✓ | |
 | Kritik işlem ve not değişikliklerinin denetim kaydı | ✓ | Yardımcı atamaları da (görev bilgisiyle) |
-| Çıktılar, cevap anahtarı, optik şablon ve not kurallarının sürümlenmesi; arşivdeki dönemin etkilenmemesi | ✗ | En büyük yapısal eksik |
+| Çıktılar, cevap anahtarı, optik şablon ve not kurallarının sürümlenmesi; arşivdeki dönemin etkilenmemesi | ◐ | Not kuralları sürümlü (1.5); diğerleri 2.3, 3.5 |
 | Yedekleme, veri kurtarma, işlem geri alma | ✗ | |
 | KVKK ve kurum bilgi güvenliği | ◐ | Yayın (Render, Neon, MonsterASP) yurt dışı bulutta: gerçek veri kullanılmadan önce BİDB onayı gerekir |
 | Çok fakülteli kullanıma uygunluk | ✓ | |
@@ -90,7 +90,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | 4 | Kitapçıklar doğru puanlanır; boş, çift, hatalı numaralı kayıtlar yönetilir | ✓ (`GradingServiceTests`) |
 | 5 | Yapay zekânın yanlış ayrıştırdığı cevap anahtarı düzeltilebilir | ✗ |
 | 6 | Bir soru birden fazla çıktıyla ilişkilendirilebilir | ✓ (puan dağılımı yok) |
-| 7 | Not düzeltmeleri istatistiğe yansır; arşivdeki dönem yeni ayarlardan etkilenmez | ◐ |
+| 7 | Not düzeltmeleri istatistiğe yansır; arşivdeki dönem yeni ayarlardan etkilenmez | ✓ (`GradingRulesTests`, `test-rules.sh`, `GradingServiceTests`) |
 | 8 | Yapay zekâ önerileri sayısal analizlerle tutarlı | ◐ |
 | 9 | İndirilen raporlar ekranla aynı | ◐ |
 
@@ -136,9 +136,18 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       Yardımcı sınav, cevap anahtarı, optik, not, eşleştirme ve rapor işlerini yapar; yardımcı atayamaz, ders ayarlarını
       (vize ağırlığı, öğrenme çıktısı tanımları) değiştiremez. Yetkisi kalkınca derse erişemez. Atamalar denetimde.
       API: `POST/DELETE /api/courses/{id}/assistants`. Testler: `AssistantTests` (9), `scripts/test-assistants.sh` (32).
-- [ ] **1.5 Sürümlenen not kuralları ve Dekanlık ayar ekranı.** Harf aralıkları, geçme notu, final/bütünleme alt sınırı,
+- [x] **1.5 Sürümlenen not kuralları ve Dekanlık ayar ekranı.** Harf aralıkları, geçme notu, final/bütünleme alt sınırı,
       varsayılan ağırlıklar, çıktı başarı eşikleri; yürürlük dönemiyle sürümlenir. Sınav kesinleşince kullanılan
       kural sürümü sınava bağlanır; arşivdeki dönem yeni kurallardan etkilenmez. (Kabul 7)
+      *Yapıldı:* `not_kurallari` tablosu (fakülte, sürüm, yürürlük dönemi, gerekçe, harf aralıkları, geçer harf, sınav
+      geçme puanı, final alt sınırı, varsayılan vize ağırlığı, çıktı eşikleri). Her dönem bir sürüme bağlı
+      (`akademik_donemler.not_kurali_id`); yeni dönem son sürümle açılır. Dekanlık yeni sürümü bir açık yürürlük
+      dönemiyle yayımlar: o ve sonraki açık dönemler geçer, kapalı/arşiv dönemler eski sürümde kalır; sürümler
+      değişmez. Raporlar, sonuç listesi ve dönem raporu dersin döneminin sürümüyle hesaplanır; yeni dersin vize
+      ağırlığı boş bırakılırsa sürümden gelir. Migration `NotKurallari` her fakülteye önceki varsayılanlarla 1. sürüm açar
+      (sonuçlar değişmez). Kural sürümü sınav yerine döneme bağlandı: kapalı dönemde sınav değişemediğinden aynı
+      güvenceyi verir. Web: Yönetim → Not kuralları; API: `/api/grading-rules`. Testler: `GradingRulesTests` (15),
+      `scripts/test-rules.sh` (24).
 
 ### Aşama 2 — Bologna ve dersler (kritik)
 - [ ] **2.1 Ders bilgileri.** Yarıyıl, kredi, AKTS alanları.

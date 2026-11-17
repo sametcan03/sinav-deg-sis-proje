@@ -9,13 +9,14 @@ namespace Sds.Application.Grading;
 
 /// <summary>Sınav sonuçları ve optik kayıtların (elle) eşleştirilmesi.</summary>
 public class ResultService(
-    IAppDbContext db, ExamAccess access, GradingService grading, OpticalImportService optical, GradingPolicy policy)
+    IAppDbContext db, ExamAccess access, GradingService grading, OpticalImportService optical, GradingRulesService rules)
 {
     // ---------- Sonuçlar ----------
 
     public async Task<List<ExamResultDto>> ListAsync(Guid examId, CancellationToken ct)
     {
         var exam = await access.GetVisibleAsync(examId, ct);
+        var policy = await rules.ForCourseAsync(exam.CourseId, ct);
         var canceledIds = await CanceledQuestionIdsAsync(exam, ct);
 
         var rows = await db.ExamResults.AsNoTracking()

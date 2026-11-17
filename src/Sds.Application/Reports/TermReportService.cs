@@ -13,7 +13,7 @@ namespace Sds.Application.Reports;
 /// Final/bütünlemeye girmeyen ya da bu sınavdan en düşük puanın altında kalan öğrenci FF alır.
 /// Puanlar sınavın toplam puanından 100'e ölçeklenir.
 /// </summary>
-public class TermReportService(IAppDbContext db, CourseScope scope, GradingPolicy policy, ReportService reports)
+public class TermReportService(IAppDbContext db, CourseScope scope, GradingRulesService rules, ReportService reports)
 {
     public async Task<TermReportDto> BuildAsync(Guid courseId, CancellationToken ct)
     {
@@ -26,6 +26,7 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingPolic
                 })
                 .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Ders bulunamadı.");
+        var policy = await rules.ForCourseAsync(courseId, ct); // dönemin not kuralları sürümü
 
         var exams = (await db.Exams.AsNoTracking()
                 .Where(e => e.CourseId == courseId)
@@ -114,7 +115,7 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingPolic
         return new TermReportDto(
             new TermCourseDto(course.Id, course.Code, course.Name, course.AcademicYear, course.Term.ToString(),
                 course.Department, course.Faculty, midWeight, 100 - midWeight),
-            examStats, summary, students, letters, histogram, outcomes, warnings);
+            examStats, summary, students, letters, histogram, outcomes, warnings, policy.Version);
     }
 
     private static (decimal Mean, decimal Min, decimal Max, decimal Median, decimal StdDev) Stats(List<decimal> values)
