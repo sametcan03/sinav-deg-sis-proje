@@ -312,6 +312,14 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("kullanici_id");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Responsible")
+                        .HasColumnName("gorev");
+
                     b.HasKey("CourseId", "UserId")
                         .HasName("pk_drs_ogretim_uyeleri");
 

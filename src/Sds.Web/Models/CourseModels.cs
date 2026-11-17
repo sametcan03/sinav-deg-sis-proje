@@ -10,9 +10,10 @@ namespace Sds.Web.Models;
 
 /// <param name="CanManage">Ders içeriğini (sınav, not) değiştirebilir: derse atanmış öğretim elemanı, açık dönem.</param>
 /// <param name="CanAdminister">Dersin tanımını ve atamalarını değiştirebilir: bölümün Bölüm Başkanlığı, açık dönem.</param>
+/// <param name="IsResponsible">Ders ayarlarını (öğrenme çıktıları, ağırlık) ve yardımcıları yönetir: sorumlu öğretim elemanı, açık dönem.</param>
 /// <param name="Blockers">Sınav türü → henüz açılamama nedeni (ör. final için "önce vize tamamlanmalı").</param>
 public record CourseDetailsViewModel(
-    CourseDto Course, bool CanManage, bool CanAdminister, List<LearningOutcomeDto> Outcomes, List<ExamDto> Exams,
+    CourseDto Course, bool CanManage, bool CanAdminister, bool IsResponsible, List<LearningOutcomeDto> Outcomes, List<ExamDto> Exams,
     List<InstructorCandidateDto> AssignableInstructors, Dictionary<string, string>? Blockers = null);
 
 /// <param name="Terms">Seçilebilecek dönemler: açık dönemler (düzenlemede dersin kendi dönemi de).</param>

@@ -2,7 +2,7 @@
 // Web arayüzü uçtan uca testi (gerçek tarayıcı ile), yönergedeki rollerle:
 //   Dekanlık Yönetimi → bölüm, dönem, bölüm başkanı, optik şablon
 //   Bölüm Başkanlığı  → öğretim elemanı hesabı, ders, atama
-//   Öğretim Elemanı   → öğrenme çıktıları, vize sihirbazı (ornek-veri/ dosyalarıyla), rapor, dönem analizi
+//   Öğretim Elemanı   → yardımcı atama/kaldırma, öğrenme çıktıları, vize sihirbazı (ornek-veri/ dosyalarıyla), rapor, dönem analizi
 //   Şifremi unuttum   → bölüm başkanı talebi onaylar
 // Gereksinim: npm i playwright && npx playwright install chromium
 // Web uygulaması çalışıyor olmalı (dotnet run --project src/Sds.Web). Giriş sınırı dakikada 10'dur; betik
@@ -175,6 +175,16 @@ const ok = (cond, label, detail = '') => {
 
     await go(courseUrl);
     ok((await page.locator('text=Dersi düzenle').count()) === 0, 'Öğretim elemanı dersin tanımını değiştiremez');
+    ok((await page.locator('.list-group-item', { hasText: teacherName }).innerText()).includes('Sorumlu'), 'Sorumlu öğretim elemanı rozeti');
+
+    console.log('\n== Sorumlu öğretim elemanı: yardımcı atama ve kaldırma');
+    await pick('form[action*="AddAssistant"] select[name=userId]', 'Web Bölüm Başkanı');
+    await submit(page.locator('form[action*="AddAssistant"]'));
+    ok((await flash()).includes('Yardımcı öğretim elemanı atandı'), 'Yardımcı atandı', await flash());
+    ok((await page.locator('.list-group-item', { hasText: 'Web Bölüm Başkanı' }).innerText()).includes('Yardımcı'), 'Yardımcı rozeti');
+    await snap('yardimci');
+    await submit(page.locator('.list-group-item', { hasText: 'Web Bölüm Başkanı' }).locator('form[action*="RemoveAssistant"]'));
+    ok((await flash()).includes('yetkisi kaldırıldı'), 'Yardımcının yetkisi kaldırıldı', await flash());
     await page.click('button[data-bs-target="#oc-file"]');
     await page.setInputFiles('#oc-file input[type=file]', path.join(DATA, 'ogrenme-ciktilari.txt'));
     await submit(page.locator('#oc-file form'));

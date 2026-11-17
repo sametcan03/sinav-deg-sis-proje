@@ -2,4 +2,5 @@ using Sds.Application.Reports;
 
 namespace Sds.Web.Models;
 
-public record TermPageViewModel(TermReportDto Report, bool CanManage);
+/// <param name="CanEditWeights">Ağırlık ders ayarıdır: açık dönemde yalnızca dersin sorumlu öğretim elemanı değiştirir.</param>
+public record TermPageViewModel(TermReportDto Report, bool CanEditWeights);

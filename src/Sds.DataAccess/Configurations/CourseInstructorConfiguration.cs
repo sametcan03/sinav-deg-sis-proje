@@ -10,6 +10,7 @@ public class CourseInstructorConfiguration : IEntityTypeConfiguration<CourseInst
     {
         builder.ToTable("course_instructors");
         builder.HasKey(ci => new { ci.CourseId, ci.UserId });
+        builder.Property(ci => ci.Role).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Sds.Core.Enums.CourseRole.Responsible);
 
         builder.HasOne(ci => ci.Course)
             .WithMany(c => c.Instructors)

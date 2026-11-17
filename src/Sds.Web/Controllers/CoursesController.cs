@@ -38,23 +38,28 @@ public class CoursesController(
     {
         var course = await courses.GetAsync(id, ct);
         var canManage = await scope.CanManageAsync(id, ct);
-        var canAdminister = course.TermStatus == nameof(TermStatus.Open) && await scope.CanAdministerAsync(id, ct);
-        var instructors = canAdminister ? await courses.AssignableInstructorsAsync(id, ct) : [];
+        var open = course.TermStatus == nameof(TermStatus.Open);
+        var canAdminister = open && await scope.CanAdministerAsync(id, ct);
+        var isResponsible = open && await scope.IsResponsibleAsync(id, ct);
+        var instructors = canAdminister || isResponsible ? await courses.AssignableInstructorsAsync(id, ct) : [];
         var completed = await exams.CompletedTypesAsync(id, ct);
         var blockers = Enum.GetValues<ExamType>()
             .Select(t => (t, ExamService.OrderBlocker(t, completed)))
             .Where(x => x.Item2 is not null)
             .ToDictionary(x => x.t.ToString(), x => x.Item2!);
-        return View(new CourseDetailsViewModel(course, canManage, canAdminister,
+        return View(new CourseDetailsViewModel(course, canManage, canAdminister, isResponsible,
             await outcomes.ListAsync(id, ct), await exams.ListAsync(id, ct), instructors, blockers));
     }
 
     // ---------- Dönem değerlendirmesi ----------
 
-    public async Task<IActionResult> Term(Guid id, CancellationToken ct) =>
-        View(new TermPageViewModel(
-            await services.GetRequiredService<TermReportService>().BuildAsync(id, ct),
-            await scope.CanManageAsync(id, ct)));
+    public async Task<IActionResult> Term(Guid id, CancellationToken ct)
+    {
+        var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);
+        // Kapalı dönemde de sorumlu kalır; düzenleme yalnızca yönetebildiği (açık dönem) derste gösterilir.
+        var canEdit = await scope.CanManageAsync(id, ct) && await scope.IsResponsibleAsync(id, ct);
+        return View(new TermPageViewModel(report, canEdit));
+    }
 
     [HttpPost]
     public async Task<IActionResult> Weights(Guid id, int midtermWeight, CancellationToken ct)
@@ -111,10 +116,10 @@ public class CoursesController(
     }
 
     [HttpPost, Authorize(Policy = Policies.DepartmentHead)]
-    public async Task<IActionResult> AddInstructor(Guid id, Guid userId, CancellationToken ct)
+    public async Task<IActionResult> AddInstructor(Guid id, Guid userId, CourseRole role, CancellationToken ct)
     {
-        await courses.AddInstructorAsync(id, userId, ct);
-        TempData.Flash(FlashKind.Success, "Öğretim üyesi derse atandı.");
+        await courses.AddInstructorAsync(id, userId, ct, role);
+        TempData.Flash(FlashKind.Success, role == CourseRole.Assistant ? "Yardımcı öğretim elemanı atandı." : "Sorumlu öğretim elemanı atandı.");
         return RedirectToAction(nameof(Details), new { id });
     }
 
@@ -123,6 +128,24 @@ public class CoursesController(
     {
         await courses.RemoveInstructorAsync(id, userId, ct);
         TempData.Flash(FlashKind.Success, "Atama kaldırıldı.");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>Sorumlu öğretim elemanı yardımcı atar (yetki serviste).</summary>
+    [HttpPost]
+    public async Task<IActionResult> AddAssistant(Guid id, Guid userId, CancellationToken ct)
+    {
+        await courses.AddAssistantAsync(id, userId, ct);
+        TempData.Flash(FlashKind.Success, "Yardımcı öğretim elemanı atandı.");
+        return RedirectToAction(nameof(Details), new { id });
+    }
+
+    /// <summary>Yardımcının yetkisini kaldırır: sorumlu öğretim elemanı ya da Bölüm Başkanlığı.</summary>
+    [HttpPost]
+    public async Task<IActionResult> RemoveAssistant(Guid id, Guid userId, CancellationToken ct)
+    {
+        await courses.RemoveAssistantAsync(id, userId, ct);
+        TempData.Flash(FlashKind.Success, "Yardımcının yetkisi kaldırıldı.");
         return RedirectToAction(nameof(Details), new { id });
     }
 

@@ -52,7 +52,8 @@ Roller yönergeye göredir (`docs/gereksinim-yonergesi.docx` §2); teknik bir y�
 | --- | --- | --- |
 | Dekanlık Yönetimi | Kendi fakültesi | Dönem açar/kapatır/arşivler, bölüm tanımlar, bölüm başkanı atar, hesap ve şifre işleri, optik şablonlar, denetim kayıtları, kilitli sınavın kilidini açar/arşivler. Ders içeriğini değiştirmez. |
 | Bölüm Başkanlığı | Kendi bölümü | Ders tanımlar, derse öğretim elemanı atar, bölümündeki öğretim elemanı hesaplarını ve şifrelerini yönetir. |
-| Öğretim Elemanı | Atandığı dersler | Sınav, cevap anahtarı, optik, not, öğrenme çıktısı, rapor. |
+| Öğretim Elemanı (sorumlu) | Atandığı dersler | Sınav, cevap anahtarı, optik, not, eşleştirme, rapor; ders ayarları (ağırlık, öğrenme çıktıları); dersine yardımcı atar ve kaldırır. |
+| Yardımcı öğretim elemanı | Atandığı dersler | Sorumluyla aynı sınav, puanlama, eşleştirme ve rapor işleri; yardımcı atayamaz, ders ayarını değiştiremez. |
 
 Fakülteler kurulumda (kurum verisi dosyası ya da ilk Dekanlık hesabı ayarı) oluşur.
 

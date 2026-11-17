@@ -10,8 +10,9 @@ namespace Sds.Application.Courses;
 /// Rol bazlı ders kapsamı. Ders ve sınav servisleri "kim neyi görür / kim neyi yönetir"
 /// sorusunu buradan sorar; kural tek yerde durur.
 /// Görme: Dekanlık fakültesinin, Bölüm Başkanlığı bölümünün, öğretim elemanı atandığı dersleri görür.
-/// Ders içeriğini (sınav, soru, not) yalnızca derse atanmış öğretim elemanı değiştirir; dersin kendisini
-/// (tanım, atama) bölümün Bölüm Başkanlığı yönetir.
+/// Ders içeriğini (sınav, soru, not) derse atanmış öğretim elemanı (sorumlu ya da yardımcı) değiştirir;
+/// dersin ayarlarını (ağırlık, öğrenme çıktıları) ve yardımcı atamalarını yalnızca sorumlu öğretim elemanı;
+/// dersin tanımını ve sorumlu atamasını bölümün Bölüm Başkanlığı yönetir.
 /// </summary>
 public class CourseScope(IAppDbContext db, ICurrentUser currentUser, OrgScope org)
 {
@@ -51,6 +52,26 @@ public class CourseScope(IAppDbContext db, ICurrentUser currentUser, OrgScope or
             .Select(c => c.Id)
             .ToListAsync(ct);
         return [.. ids];
+    }
+
+    /// <summary>Dersin sorumlu öğretim elemanı mı (dönem açık olmasa da; yazmadan önce <see cref="EnsureTermOpenAsync"/>).</summary>
+    public async Task<bool> IsResponsibleAsync(Guid courseId, CancellationToken ct) =>
+        org.IsInstructor && currentUser.UserId is { } userId
+        && await db.CourseInstructors.AnyAsync(
+            ci => ci.CourseId == courseId && ci.UserId == userId && ci.Role == CourseRole.Responsible, ct);
+
+    /// <summary>
+    /// Ders ayarı ve yardımcı ataması için: görünmüyorsa 404, dönem açık değilse 409, sorumlu öğretim elemanı
+    /// değilse 403 (yardımcı da 403 alır).
+    /// </summary>
+    public async Task EnsureResponsibleAsync(Guid courseId, CancellationToken ct, string message)
+    {
+        var visible = await VisibleCoursesAsync(ct);
+        if (!await visible.AnyAsync(c => c.Id == courseId, ct))
+            throw new NotFoundException("Ders bulunamadı.");
+        await EnsureTermOpenAsync(courseId, ct);
+        if (!await IsResponsibleAsync(courseId, ct))
+            throw new ForbiddenException(message);
     }
 
     /// <summary>Dersin tanımını ve öğretim elemanı atamalarını değiştirebilir mi: dersin bölümünün Bölüm Başkanlığı.</summary>
