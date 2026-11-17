@@ -46,7 +46,7 @@ public class WizardController(
     [HttpPost]
     public async Task<IActionResult> Start(Guid courseId, ExamType type, ExamFormat format, CancellationToken ct)
     {
-        var mc = format == ExamFormat.MultipleChoice;
+        var mc = format is ExamFormat.MultipleChoice or ExamFormat.Mixed;
         Guid? templateId = null;
         if (mc)
         {
@@ -63,12 +63,16 @@ public class WizardController(
             ExamDate = DateOnly.FromDateTime(DateTime.Today),
             Type = type,
             Format = format,
-            QuestionCount = mc ? 20 : 10,
+            QuestionCount = format == ExamFormat.Mixed ? 20 : mc ? 20 : 10,
+            MultipleChoiceCount = format == ExamFormat.Mixed ? 15 : null,
             MaxScore = 100,
             BookletCount = 1,
             DistributePointsDynamically = true,
             OpticalTemplateId = templateId
         }, ct);
+        // Karma sınav sihirbaz yerine sınav sayfalarında yürür (optik + puan tablosu).
+        if (format == ExamFormat.Mixed)
+            return RedirectToAction("Details", "Exams", new { id = created.Id });
         return RedirectToAction(nameof(Index), new { id = created.Id, step = 1 });
     }
 
@@ -77,6 +81,8 @@ public class WizardController(
     public async Task<IActionResult> Index(Guid id, int? step, CancellationToken ct)
     {
         var exam = await exams.GetAsync(id, ct);
+        if (exam.Format == nameof(ExamFormat.Mixed))
+            return RedirectToAction("Details", "Exams", new { id });
         var course = await courses.GetAsync(exam.CourseId, ct);
         var mc = exam.Format == nameof(ExamFormat.MultipleChoice);
 
@@ -284,7 +290,7 @@ public class WizardController(
 
     /// <summary>Açık uçlu sınavda tablodan değiştirilen ham puanlar (boş: sınava girmedi).</summary>
     [HttpPost]
-    public async Task<IActionResult> SaveScores(Guid id, Dictionary<Guid, string>? scores, CancellationToken ct)
+    public async Task<IActionResult> SaveScores(Guid id, Dictionary<Guid, string>? scores, string? reason, CancellationToken ct)
     {
         var current = (await results.ListAsync(id, ct)).ToDictionary(r => r.StudentId);
         var changed = 0;
@@ -294,7 +300,7 @@ public class WizardController(
                 throw new BadRequestException($"Geçersiz not: {text}", $"scores[{studentId}]");
             if (current.TryGetValue(studentId, out var r) && r.RawScore == value)
                 continue;
-            await openEnded.SetScoreAsync(id, studentId, new OpenEndedScoreRequest { RawScore = value }, ct);
+            await openEnded.SetScoreAsync(id, studentId, new OpenEndedScoreRequest { RawScore = value, Reason = reason }, ct);
             changed++;
         }
         TempData.Flash(FlashKind.Success, changed == 0 ? "Değişiklik yok." : $"{changed} öğrencinin notu kaydedildi.");
@@ -404,7 +410,7 @@ public class WizardController(
                 break;
             case 13:
                 foreach (var r in (await results.ListAsync(id, ct)).Where(r => r.RawScore is not null))
-                    await openEnded.SetScoreAsync(id, r.StudentId, new OpenEndedScoreRequest(), ct);
+                    await openEnded.SetScoreAsync(id, r.StudentId, new OpenEndedScoreRequest { Reason = "Sihirbazda adım sıfırlandı" }, ct);
                 break;
         }
         TempData.Flash(FlashKind.Success, "Adım sıfırlandı.");
@@ -434,6 +440,7 @@ public class WizardController(
         Type = Enum.Parse<ExamType>(e.Type),
         Format = Enum.Parse<ExamFormat>(e.Format),
         QuestionCount = questionCount ?? e.QuestionCount,
+        MultipleChoiceCount = e.MultipleChoiceCount,
         MaxScore = maxScore ?? e.MaxScore,
         BookletCount = e.Format == nameof(ExamFormat.OpenEnded) ? 1 : Math.Clamp(bookletCount ?? e.BookletCount, 1, 6),
         DistributePointsDynamically = true,

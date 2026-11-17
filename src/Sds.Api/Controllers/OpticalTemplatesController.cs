@@ -14,6 +14,11 @@ public class OpticalTemplatesController(OpticalTemplateService templates) : Cont
     public async Task<ActionResult<List<OpticalTemplateDto>>> List(CancellationToken ct) =>
         await templates.ListAsync(ct);
 
+    /// <summary>Şablonun bütün sürümleri (3.5).</summary>
+    [HttpGet("{id:guid}/versions")]
+    public async Task<ActionResult<List<Sds.Application.Common.VersionDto>>> Versions(Guid id, CancellationToken ct) =>
+        await templates.VersionsAsync(id, ct);
+
     [HttpGet("{id:guid}")]
     public async Task<ActionResult<OpticalTemplateDto>> Get(Guid id, CancellationToken ct) =>
         await templates.GetAsync(id, ct);

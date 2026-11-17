@@ -22,6 +22,11 @@ public class ExamGradingController(
     public async Task<ActionResult<List<AnswerKeyDto>>> ListAnswerKeys(Guid examId, CancellationToken ct) =>
         await answerKeys.ListAsync(examId, ct);
 
+    /// <summary>Cevap anahtarının bütün sürümleri (3.5).</summary>
+    [HttpGet("answer-keys/versions")]
+    public async Task<ActionResult<List<Sds.Application.Common.VersionDto>>> AnswerKeyVersions(Guid examId, CancellationToken ct) =>
+        await answerKeys.VersionsAsync(examId, ct);
+
     [HttpPut("answer-keys/{booklet}")]
     public async Task<ActionResult<AnswerKeyDto>> SetAnswerKey(
         Guid examId, string booklet, AnswerKeyRequest request, CancellationToken ct) =>

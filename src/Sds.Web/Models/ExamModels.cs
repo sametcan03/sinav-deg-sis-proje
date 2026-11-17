@@ -20,6 +20,7 @@ public record ExamFormViewModel(
     public string Type => Posted?.Type.ToString() ?? Exam?.Type ?? nameof(ExamType.Midterm);
     public string Format => Posted?.Format.ToString() ?? Exam?.Format ?? nameof(ExamFormat.MultipleChoice);
     public int QuestionCount => Posted?.QuestionCount ?? Exam?.QuestionCount ?? 20;
+    public int? MultipleChoiceCount => Posted?.MultipleChoiceCount ?? Exam?.MultipleChoiceCount;
     public decimal MaxScore => Posted?.MaxScore ?? Exam?.MaxScore ?? 100;
     public int BookletCount => Posted?.BookletCount ?? Exam?.BookletCount ?? 1;
     public bool Dynamic => Posted?.DistributePointsDynamically ?? Exam?.DistributePointsDynamically ?? true;
@@ -27,6 +28,10 @@ public record ExamFormViewModel(
     public Guid? TemplateId => Posted is not null ? Posted.OpticalTemplateId : Exam?.OpticalTemplateId;
     public Guid? SelectedCourseId => (Posted as CreateExamRequest)?.CourseId ?? CourseId;
 }
+
+public record ScoreGridPageViewModel(ExamDto Exam, ScoreGridDto Grid);
+
+public record ExamHistoryViewModel(ExamDto Exam, List<Sds.Application.Common.VersionDto> KeyVersions, List<ScoreChangeDto> Changes);
 
 public record ExamDetailsViewModel(ExamDto Exam, ExamFormViewModel Form);
 

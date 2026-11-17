@@ -1,0 +1,61 @@
+@model ScoreGridPageViewModel
+@{
+    var e = Model.Exam;
+    var g = Model.Grid;
+    ViewData["Title"] = $"{e.Name} · Puan Tablosu";
+    var editable = e.CanManage && e.Status is nameof(ExamStatus.Draft) or nameof(ExamStatus.Completed);
+}
+<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "scores"))" />
+<div class="card">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <span class="flex-grow-1">Açık uçlu soru puanları
+            <span class="small text-body-secondary">(@(e.Format == nameof(ExamFormat.Mixed) ? $"karma: 1–{e.MultipleChoiceCount} optikten, {e.MultipleChoiceCount + 1}–{e.QuestionCount} bu tablodan" : "boş satır: sınava girmedi"))</span>
+        </span>
+        <input class="form-control form-control-sm" style="max-width:240px" type="search" placeholder="Öğrenci ara..." data-filter="[data-grid-row]" aria-label="Öğrenci ara" />
+    </div>
+    <form asp-action="Scores" asp-route-id="@e.Id" method="post" id="grid-form">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0 align-middle" id="score-grid">
+                <thead><tr>
+                    <th>Öğrenci no</th><th>Ad soyad</th>
+                    @foreach (var q in g.Questions) { <th class="text-center">S@(q.Number) <span class="text-body-secondary small">/@Ui.N(q.MaxPoints)</span></th> }
+                    <th class="text-end">Sınav puanı</th><th class="text-center">Değişiklik</th>
+                </tr></thead>
+                <tbody>
+                @foreach (var r in g.Rows)
+                {
+                    <tr data-grid-row data-filter-text="@r.StudentNo @r.FullName">
+                        <td class="mono">@r.StudentNo</td>
+                        <td>@r.FullName</td>
+                        @for (var i = 0; i < g.Questions.Count; i++)
+                        {
+                            <td class="text-center" style="min-width:80px">
+                                <input class="form-control form-control-sm text-center" name="s[@r.StudentId][@i]" value="@(r.Scores[i] is { } v ? v.ToString(System.Globalization.CultureInfo.InvariantCulture) : "")"
+                                       type="number" min="0" max="@g.Questions[i].MaxPoints.ToString(System.Globalization.CultureInfo.InvariantCulture)" step="0.01"
+                                       aria-label="@r.StudentNo S@(g.Questions[i].Number)" disabled="@(!editable)" />
+                            </td>
+                        }
+                        <td class="text-end">@(r.Attendance == "Present" ? Ui.N(r.Total) : "G")</td>
+                        <td class="text-center">@(r.ChangeCount > 0 ? r.ChangeCount.ToString() : "—")</td>
+                    </tr>
+                }
+                @if (g.Rows.Count == 0)
+                {
+                    <tr><td colspan="@(4 + g.Questions.Count)" class="text-body-secondary">Önce sınıf listesi yükleyin@(e.Format == nameof(ExamFormat.Mixed) ? " ya da optik veriyi yükleyin" : "").</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        @if (editable && g.Rows.Count > 0)
+        {
+            <div class="card-footer d-flex flex-wrap align-items-center gap-2">
+                @if (g.ReasonRequired)
+                {
+                    <input class="form-control form-control-sm" style="max-width:360px" name="reason" id="grid-reason" placeholder="Değişiklik gerekçesi (tamamlanmış sınavda zorunlu)" aria-label="Değişiklik gerekçesi" />
+                }
+                <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-save me-1"></i>Puanları kaydet</button>
+                <span class="small text-body-secondary">Girilmiş bir puanın her değişikliği eski/yeni değer ve gerekçesiyle "Sürümler" sekmesinde görünür.</span>
+            </div>
+        }
+    </form>
+</div>

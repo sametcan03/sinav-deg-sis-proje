@@ -177,9 +177,19 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       Plan yalnızca sorumlu öğretim elemanınca, açık dönemde değiştirilir (`PUT /api/courses/{id}/plan`, Dönem Analizi
       ekranındaki "Değerlendirme Planı" penceresi). Raporda planda olup sınavı olmayan ve sınavı olup planda olmayan
       bileşen için uyarı. Testler: `AssessmentPlanTests` (11), `test-assistants.sh` (+9), `test-web.js` (+3).
-- [ ] **3.3 Karma sınav türü.** Aynı sınavda çoktan seçmeli ve açık uçlu sorular.
-- [ ] **3.4 Açık uçlu puanların ekrandan girilmesi.** Öğrenci × soru tablosu; sonradan değişiklikte gerekçe.
-- [ ] **3.5 Cevap anahtarı ve optik şablon sürümleri.** Değişiklikler sürüm olarak saklanır.
+- [x] **3.3 Karma sınav türü.** Aynı sınavda çoktan seçmeli ve açık uçlu sorular.
+      *Yapıldı:* `ExamFormat.Mixed` + `sinavlar.coktan_secmeli_soru_sayisi` (k): 1..k optik ve cevap anahtarıyla, k+1..n
+      puan tablosundan. Sınav puanı = optik + açık uçlu; optik yeniden puanlanınca açık uçlu puanlar korunur. Optikte olmayıp
+      açık uçlu puanı girilen öğrenci sınava girmiş sayılır. Ders sayfasında "Karma" seçeneği.
+- [x] **3.4 Açık uçlu puanların ekrandan girilmesi.** Öğrenci × soru tablosu; sonradan değişiklikte gerekçe.
+      *Yapıldı:* "Puan tablosu" sekmesi (`GET/PUT /api/exams/{id}/score-grid`). Girilmiş puanın her değişikliği
+      `snv_puan_degisiklikleri`'ne eski/yeni değer, gerekçe, kişi ve zamanla yazılır; sınav tamamlandıktan sonra gerekçe
+      zorunlu (en az 5 karakter). Sihirbazdaki toplam not girişi de aynı kurala bağlı. "Sürümler" sekmesinde geçmiş.
+- [x] **3.5 Cevap anahtarı ve optik şablon sürümleri.** Değişiklikler sürüm olarak saklanır.
+      *Yapıldı:* `surum_kayitlari` (jsonb içerik): anahtarın her kitapçık kaydı ve şablonun her kaydı yeni sürüm; aynı
+      içerik yeni sürüm açmaz, eski sürüm değişmez. `GET /api/exams/{id}/answer-keys/versions`,
+      `GET /api/optical-templates/{id}/versions`; ekranda "Sürümler" sekmesi ve şablon sayfasında sürüm listesi.
+      Testler: `MixedExamTests` (6), `scripts/test-mixed.sh` (45), `test-web.js` (+3).
 
 ### Aşama 4 — Yapay zekâ ile ayrıştırma ve eşleştirme (kritik)
 - [ ] **4.1 Soru dosyasından cevap anahtarı ayrıştırma.** Numara, metin, şıklar, cevap, puan. Okunamayan kısım boş

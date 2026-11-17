@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Sds.Application.Abstractions;
+using Sds.Application.Exams;
 using Sds.Core.Entities;
 using Sds.Core.Enums;
 
@@ -85,6 +86,9 @@ public class GradingService(IAppDbContext db)
             warnings.Add("Cevap anahtarı girilmemiş; puanlama yapılamadı.");
 
         var points = QuestionPoints(exam, questions.Values, canceled);
+        // Karma sınavda açık uçlu soruların puanları ekrandan/Excel'den gelir; optik puanlama onlara dokunmaz.
+        var openIds = questions.Values.Where(q => ExamRules.IsOpenQuestion(exam, q.Number)).Select(q => q.Id).ToHashSet();
+        decimal OpenTotal(ExamResult r) => r.Answers.Where(a => openIds.Contains(a.ExamQuestionId)).Sum(a => a.Score);
 
         var records = await db.OpticalRecords.AsNoTracking()
             .Where(r => r.ExamId == exam.Id && MatchedStatuses.Contains(r.MatchStatus) && r.SuggestedStudentId != null)
@@ -125,7 +129,7 @@ public class GradingService(IAppDbContext db)
                 result.OpticalRecordId = record.Id;
                 result.RawScore = null;
                 result.FinalScore = null;
-                db.ExamAnswers.RemoveRange(result.Answers);
+                db.ExamAnswers.RemoveRange(result.Answers.Where(a => !openIds.Contains(a.ExamQuestionId)));
                 continue;
             }
 
@@ -157,8 +161,17 @@ public class GradingService(IAppDbContext db)
             result.Attendance = AttendanceStatus.Present;
             result.Booklet = booklet;
             result.OpticalRecordId = record.Id;
-            result.RawScore = decimal.Round(total, 2);
+            result.RawScore = decimal.Round(total + OpenTotal(result), 2);
         }
+
+        // Karma: optikte olmayıp açık uçlu puanı girilmiş öğrenci de sınava girmiş sayılır.
+        if (exam.Format == ExamFormat.Mixed)
+            foreach (var result in results.Values.Where(r => !graded.Contains(r.StudentId) && r.Answers.Any(a => openIds.Contains(a.ExamQuestionId))))
+            {
+                result.Attendance = AttendanceStatus.Present;
+                result.RawScore = decimal.Round(OpenTotal(result), 2);
+                graded.Add(result.StudentId);
+            }
 
         await FinalizeAsync(exam, results, graded, removeStale: true, ct);
         await db.SaveChangesAsync(ct);

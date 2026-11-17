@@ -11,7 +11,7 @@ namespace Sds.Application.Grading;
 /// Kitapçık bazında cevap anahtarı. Taslak ve tamamlanmış sınavda düzenlenir; tamamlanmış sınavda
 /// optik veri varsa anahtar değişince sonuçlar otomatik yeniden puanlanır.
 /// </summary>
-public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingService grading)
+public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingService grading, ICurrentUser currentUser)
 {
     private const int DefaultOptionCount = 5;
 
@@ -74,6 +74,9 @@ public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingServic
         }
         db.BookletQuestionMaps.RemoveRange(maps.Values.Where(m => m.Position > wanted.Count));
 
+        // 3.5: her kayıt bir sürüm (aynı içerik tekrar kaydedilirse yeni sürüm açılmaz).
+        await Versioning.AddAsync(db, Versioning.AnswerKey, examId, booklet, new { answers, order },
+            currentUser.UserId ?? throw new UnauthorizedException(), ct);
         await db.SaveChangesAsync(ct);
         await RegradeIfNeededAsync(exam, ct);
 
@@ -92,9 +95,18 @@ public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingServic
         db.AnswerKeys.Remove(key);
         db.BookletQuestionMaps.RemoveRange(
             await db.BookletQuestionMaps.Where(m => m.ExamId == examId && m.Booklet == booklet).ToListAsync(ct));
+        await Versioning.AddAsync(db, Versioning.AnswerKey, examId, booklet, new { deleted = true },
+            currentUser.UserId ?? throw new UnauthorizedException(), ct);
 
         await db.SaveChangesAsync(ct);
         await RegradeIfNeededAsync(exam, ct);
+    }
+
+    /// <summary>Cevap anahtarının bütün sürümleri (kitapçık, yeniden eskiye).</summary>
+    public async Task<List<VersionDto>> VersionsAsync(Guid examId, CancellationToken ct)
+    {
+        await access.GetVisibleAsync(examId, ct);
+        return await Versioning.ListAsync(db, Versioning.AnswerKey, examId, ct);
     }
 
     private async Task RegradeIfNeededAsync(Exam exam, CancellationToken ct)
@@ -105,8 +117,8 @@ public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingServic
 
     private static void EnsureEditable(Exam exam)
     {
-        if (exam.Format != ExamFormat.MultipleChoice)
-            throw new BadRequestException("Cevap anahtarı yalnızca çoktan seçmeli sınavlarda kullanılır.");
+        if (!ExamRules.HasOptical(exam))
+            throw new BadRequestException("Cevap anahtarı yalnızca çoktan seçmeli ve karma sınavlarda kullanılır.");
         if (exam.Status is not (ExamStatus.Draft or ExamStatus.Completed))
             throw new ConflictException("Kilitli ya da arşivlenmiş sınavın cevap anahtarı değiştirilemez.");
     }
@@ -122,8 +134,9 @@ public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingServic
 
     private static List<string> NormalizeAnswers(Exam exam, List<string> answers, int optionCount)
     {
-        if (answers.Count != exam.QuestionCount)
-            throw new BadRequestException($"Cevap anahtarında {exam.QuestionCount} soru olmalı (gelen: {answers.Count}).");
+        var count = ExamRules.McCount(exam);
+        if (answers.Count != count)
+            throw new BadRequestException($"Cevap anahtarında {count} soru olmalı (gelen: {answers.Count}).");
 
         var lastOption = (char)('A' + optionCount - 1);
         return answers.Select((raw, i) =>
@@ -145,9 +158,10 @@ public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingServic
         if (booklet == "A")
             throw new BadRequestException("A kitapçığı asıl sıradır; soru sırası verilmez.");
 
-        var expected = Enumerable.Range(1, exam.QuestionCount);
-        if (order.Count != exam.QuestionCount || !order.Order().SequenceEqual(expected))
-            throw new BadRequestException($"Soru sırası 1'den {exam.QuestionCount}'e kadar her numarayı bir kez içermeli.");
+        var count = ExamRules.McCount(exam);
+        var expected = Enumerable.Range(1, count);
+        if (order.Count != count || !order.Order().SequenceEqual(expected))
+            throw new BadRequestException($"Soru sırası 1'den {count}'e kadar her numarayı bir kez içermeli.");
 
         return order.SequenceEqual(expected) ? null : order;
     }

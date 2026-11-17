@@ -129,6 +129,24 @@
     </div>
 </form>
 
+@if (Model.Versions is { Count: > 0 } versions)
+{
+    <div class="card mt-3">
+        <div class="card-header">Şablon sürümleri</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0" id="template-versions">
+                <thead><tr><th>Sürüm</th><th>Ayarlar</th><th>Kaydeden</th><th>Zaman</th></tr></thead>
+                <tbody>
+                @foreach (var v in versions)
+                {
+                    <tr><td>v@(v.Version)</td><td class="mono small text-break">@v.Content</td><td>@v.CreatedBy</td><td class="small">@Ui.DateTime(v.CreatedAt)</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
 @section Scripts {
     <script src="~/js/optical-ruler.js" asp-append-version="true"></script>
 }

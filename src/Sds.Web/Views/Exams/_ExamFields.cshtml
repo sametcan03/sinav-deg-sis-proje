@@ -35,6 +35,11 @@
         <input class="form-control" id="QuestionCount" name="QuestionCount" type="number" min="1" max="200" value="@Model.QuestionCount" required />
         @Html.ValidationMessage("QuestionCount", null, new { @class = "invalid-feedback d-block small" })
     </div>
+    <div class="col-6 col-md-2" data-mixed-only>
+        <label class="form-label" for="MultipleChoiceCount">Çoktan seçmeli</label>
+        <input class="form-control" id="MultipleChoiceCount" name="MultipleChoiceCount" type="number" min="1" max="199" value="@Model.MultipleChoiceCount" placeholder="ilk k soru" />
+        @Html.ValidationMessage("MultipleChoiceCount", null, new { @class = "invalid-feedback d-block small" })
+    </div>
     <div class="col-6 col-md-2">
         <label class="form-label" for="MaxScore">Toplam puan</label>
         <input class="form-control" id="MaxScore" name="MaxScore" type="number" min="0.01" max="1000" step="0.01" value="@Model.MaxScore.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
@@ -70,11 +75,19 @@
     // Açık uçlu sınavda optik şablon ve kitapçık alanları gizlenir.
     (function () {
         const select = document.querySelector('[data-exam-format]');
-        const apply = () => document.querySelectorAll('[data-mc-only]').forEach(el => {
-            const mc = select.value === 'MultipleChoice';
-            el.classList.toggle('d-none', !mc);
-            el.querySelectorAll('select').forEach(s => s.disabled = !mc);
-        });
+        // Karma: ilk k soru optik (şablon, kitapçık), kalanı açık uçlu.
+        const apply = () => {
+            document.querySelectorAll('[data-mc-only]').forEach(el => {
+                const mc = select.value === 'MultipleChoice' || select.value === 'Mixed';
+                el.classList.toggle('d-none', !mc);
+                el.querySelectorAll('select').forEach(s => s.disabled = !mc);
+            });
+            document.querySelectorAll('[data-mixed-only]').forEach(el => {
+                const mixed = select.value === 'Mixed';
+                el.classList.toggle('d-none', !mixed);
+                el.querySelectorAll('input').forEach(i => i.disabled = !mixed);
+            });
+        };
         select.addEventListener('change', apply);
         apply();
     })();

@@ -27,6 +27,8 @@ public interface IAppDbContext
     DbSet<ExamResult> ExamResults { get; }
     DbSet<ExamAnswer> ExamAnswers { get; }
     DbSet<ScoreAdjustment> ScoreAdjustments { get; }
+    DbSet<ScoreChange> ScoreChanges { get; }
+    DbSet<VersionSnapshot> VersionSnapshots { get; }
     DbSet<LearningOutcome> LearningOutcomes { get; }
     DbSet<QuestionOutcome> QuestionOutcomes { get; }
     DbSet<ExamAnalysis> ExamAnalyses { get; }

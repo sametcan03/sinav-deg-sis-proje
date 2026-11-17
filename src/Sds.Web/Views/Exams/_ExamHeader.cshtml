@@ -5,16 +5,20 @@
     var draft = e.Status == nameof(ExamStatus.Draft);
     var completed = e.Status == nameof(ExamStatus.Completed);
     var locked = e.Status == nameof(ExamStatus.Locked);
-    var mc = e.Format == nameof(ExamFormat.MultipleChoice);
+    var mc = e.Format is nameof(ExamFormat.MultipleChoice) or nameof(ExamFormat.Mixed);
+    var open = e.Format is nameof(ExamFormat.OpenEnded) or nameof(ExamFormat.Mixed);
     var tabs = new List<(string Key, string Action, string Icon, string Text)> { ("details", "Details", "info-circle", "Genel ve sorular") };
     if (mc)
     {
         tabs.Add(("optical", "Optical", "upc-scan", "Optik veri"));
         tabs.Add(("key", "AnswerKey", "key", "Cevap anahtarı"));
     }
+    if (open)
+        tabs.Add(("scores", "Scores", "table", "Puan tablosu"));
     tabs.Add(("results", "Results", "people", "Sonuçlar"));
     tabs.Add(("mapping", "Mapping", "diagram-2", "Kazanım eşleştirme"));
     tabs.Add(("report", "Report", "bar-chart", "Rapor"));
+    tabs.Add(("history", "History", "clock-history", "Sürümler"));
 }
 <div class="page-header mb-3">
     <nav aria-label="breadcrumb">

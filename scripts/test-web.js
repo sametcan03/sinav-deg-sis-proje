@@ -301,6 +301,21 @@ const ok = (cond, label, detail = '') => {
     const termExcel = await page.request.get(BASE + courseUrl.replace('/Details/', '/TermExcel/'));
     ok(termExcel.ok(), 'Dönem analizi Excel indirildi');
 
+    console.log('\n== Karma sınav, puan tablosu ve sürümler (3.3–3.5)');
+    const wizardExamUrl = reportPath.replace('/Report/', '/History/');
+    await go(wizardExamUrl);
+    const hist = await main();
+    ok(hist.includes('Cevap anahtarı sürümleri') && /A\s+v1/.test(hist) && /B\s+v1/.test(hist), 'Sürümler sekmesi: A ve B anahtarlarının sürümleri');
+    await go(courseUrl);
+    await page.click('[data-type-card=Quiz]');
+    await page.click('#menu-Quiz [data-new-exam=Quiz]');
+    await page.waitForSelector('#new-exam.show');
+    await Promise.all([page.waitForURL(/\/Exams\/Details\//), page.click('#new-exam form:nth-of-type(3) .choice')]);
+    const mixed = await main();
+    ok(mixed.includes('Karma') && mixed.includes('Puan tablosu') && mixed.includes('Cevap anahtarı'), 'Karma sınav oluşturuldu (optik + puan tablosu sekmeleri)');
+    await go(new URL(page.url()).pathname.replace('/Details/', '/Scores/'));
+    ok((await main()).includes('karma: 1–15 optikten, 16–20 bu tablodan'), 'Puan tablosu açık uçlu kısmı gösteriyor (16–20)');
+
     console.log('\n== Tema ve yetki');
     await page.click('[data-toggle-theme]');
     ok((await page.getAttribute('html', 'data-bs-theme')) === 'dark', 'Koyu temaya geçildi');

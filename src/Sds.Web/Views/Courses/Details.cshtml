@@ -273,7 +273,8 @@
                     @foreach (var (format, icon, title, desc) in new[]
                     {
                         ("MultipleChoice", "ui-radios-grid", "Çoktan Seçmeli", "Optik ve cevap anahtarı odaklı akışla devam edin."),
-                        ("OpenEnded", "pencil-square", "Açık Uçlu", "Açık uçlu değerlendirme akışı için bu seçimi yapın.")
+                        ("OpenEnded", "pencil-square", "Açık Uçlu", "Açık uçlu değerlendirme akışı için bu seçimi yapın."),
+                        ("Mixed", "intersect", "Karma", "Aynı sınavda çoktan seçmeli (optik) ve açık uçlu (puan tablosu) sorular.")
                     })
                     {
                         <form asp-controller="Wizard" asp-action="Start" method="post">

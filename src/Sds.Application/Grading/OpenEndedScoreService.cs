@@ -156,6 +156,21 @@ public class OpenEndedScoreService(
         if (total is { } t && (t < 0 || t > exam.MaxScore || decimal.Round(t, 2) != t))
             throw new BadRequestException($"Not 0 ile {exam.MaxScore:0.##} arasında, en fazla 2 ondalık olmalı.");
 
+        // 3.4: girilmiş notun değişikliği kayıt altına alınır; tamamlanmış sınavda gerekçe zorunlu.
+        var old = result.Attendance == AttendanceStatus.Present ? result.RawScore : null;
+        var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
+        if (old is not null && old != total)
+        {
+            if (exam.Status == ExamStatus.Completed && (reason is null || reason.Length < ScoreGridService.MinReasonLength))
+                throw new BadRequestException(
+                    $"Tamamlanmış sınavda girilmiş notu değiştirmek için gerekçe yazılmalı (en az {ScoreGridService.MinReasonLength} karakter).", "Reason");
+            db.ScoreChanges.Add(new ScoreChange
+            {
+                ExamId = examId, StudentId = studentId, OldScore = old, NewScore = total, Reason = reason,
+                ChangedByUserId = currentUser.UserId ?? throw new UnauthorizedException()
+            });
+        }
+
         Apply(result, questions, total, scores);
         await db.SaveChangesAsync(ct);
         await grading.GradeAsync(exam, ct);
