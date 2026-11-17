@@ -54,8 +54,13 @@ public class ReportService(
             .OrderBy(o => o.Number).ThenBy(o => o.Version).ToListAsync(ct);
         var links = await db.QuestionOutcomes.AsNoTracking()
             .Where(l => l.ExamQuestion.ExamId == examId && l.Status != LinkStatus.Rejected)
-            .Select(l => new { l.ExamQuestionId, l.LearningOutcomeId, l.Status })
+            .Select(l => new { l.ExamQuestionId, l.LearningOutcomeId, l.Status, l.Weight })
             .ToListAsync(ct);
+        // 4.2: sorunun puanından her çıktıya düşen pay (toplam 1).
+        var shares = links.GroupBy(l => l.ExamQuestionId).ToDictionary(g => g.Key,
+            g => Mapping.OutcomeShares.For(g.Select(l => (l.LearningOutcomeId, l.Weight)).ToList()));
+        decimal Share(Guid questionId, Guid outcomeId) =>
+            shares.TryGetValue(questionId, out var s) ? s.GetValueOrDefault(outcomeId) : 0;
 
         // Aynı numaranın bu sınava bağlı bir sürümü varsa yalnızca o gösterilir (eski sınav eski metinle raporlanır).
         var linkedIds = links.Select(l => l.LearningOutcomeId).ToHashSet();
@@ -109,13 +114,14 @@ public class ReportService(
             var linked = questions
                 .Where(q => !canceled.Contains(q.Number) && links.Any(l => l.ExamQuestionId == q.Id && l.LearningOutcomeId == o.Id))
                 .ToList();
-            var possible = linked.Sum(q => points[q.Number]);
+            // Çok çıktılı soruda yalnızca bu çıktıya düşen pay sayılır.
+            var possible = linked.Sum(q => points[q.Number] * Share(q.Id, o.Id));
             if (linked.Count == 0 || possible == 0 || analyzable.Count == 0)
                 return new OutcomeStatDto(o.Id, o.Number, OutcomeService.Code(o.Number), o.Description,
                     linked.Select(q => q.Number).ToList(), null, null,
-                    linked.Count == 0 ? "Ölçülmedi" : "Sonuç yok", []);
+                    linked.Count == 0 ? "Ölçülmedi" : "Sonuç yok", [], decimal.Round(possible, 2));
 
-            var perStudent = analyzable.Select(r => linked.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score) / possible).ToList();
+            var perStudent = analyzable.Select(r => linked.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score * Share(q.Id, o.Id)) / possible).ToList();
             var success = decimal.Round(perStudent.Average() * 100, 1);
             return new OutcomeStatDto(o.Id, o.Number, OutcomeService.Code(o.Number), o.Description,
                 linked.Select(q => q.Number).ToList(),
@@ -126,8 +132,18 @@ public class ReportService(
                     .OrderByDescending(s => s.WrongRate + s.BlankRate).ThenBy(s => s.Number)
                     .Take(3)
                     .Select(s => new WeakQuestionDto(s.Number, s.Topic, s.WrongRate + s.BlankRate))
-                    .ToList());
+                    .ToList(), decimal.Round(possible, 2));
         }).ToList();
+
+        // Çıktı geneli: her eşleştirilmiş soru bir kez sayılır.
+        var reportedIds = outcomes.Select(o => o.Id).ToHashSet();
+        var mapped = questions.Where(q => !canceled.Contains(q.Number)
+            && links.Any(l => l.ExamQuestionId == q.Id && reportedIds.Contains(l.LearningOutcomeId))).ToList();
+        var mappedPoints = mapped.Sum(q => points[q.Number]);
+        var attributed = outcomeStats.Sum(o => o.Points);
+        decimal? overall = mappedPoints == 0 || analyzable.Count == 0 ? null : decimal.Round(
+            analyzable.Average(r => mapped.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score) / mappedPoints) * 100, 1);
+        var totals = new OutcomeTotalsDto(decimal.Round(mappedPoints, 2), decimal.Round(attributed, 2), overall);
 
         // ---------- Konu istatistikleri ----------
         List<TopicStatDto> topicStats = analyzable.Count == 0 ? [] : questions
@@ -189,7 +205,7 @@ public class ReportService(
             exam.Status.ToString(), exam.QuestionCount, exam.MaxScore, results.Count,
             exam.Format.ToString(), absentCount, course.AcademicYear, course.Department, course.Faculty);
         return new ExamReportDto(info, summary, histogram, questionStats, outcomeStats, topicStats, warnings,
-            await LatestAnalysisAsync(examId, ct), letters);
+            await LatestAnalysisAsync(examId, ct), letters, totals);
     }
 
     public async Task<ExamScoreSheetDto> BuildScoreSheetAsync(Guid examId, CancellationToken ct)
@@ -237,7 +253,8 @@ public class ReportService(
         AiResponse response;
         try
         {
-            response = await ai.CompleteAsync(new AiRequest(AnalysisSystemPrompt, BuildAnalysisPrompt(stats), [], AnalysisSchema), ct);
+            response = await ai.CompleteAsync(AiPrivacy.Redact(new AiRequest(AnalysisSystemPrompt, BuildAnalysisPrompt(stats), [], AnalysisSchema),
+                await AiPrivacy.StudentsAsync(db, examId, ct)), ct);
         }
         catch (AiUnavailableException ex)
         {

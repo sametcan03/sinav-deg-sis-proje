@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# Aşama 4: yapay zekâ ile cevap anahtarı ayrıştırma ve düzeltme (4.1, kabul 5), çok çıktılı soruda puan payı (4.2, kabul 6),
+# yapay zekâya kişisel veri gitmemesi (4.3). Sahte yapay zekâ sunucusuyla çalışır:
+#   python3 scripts/fake-claude.py 5199 /tmp/fake-claude.log &
+#   Ai__Provider=Claude Ai__Claude__ApiKey=test Ai__Claude__BaseUrl=http://localhost:5199 dotnet run --project src/Sds.Api
+# Kullanım: bash scripts/test-ai.sh
+
+BASE=$(grep -o 'http://localhost:[0-9]*' src/Sds.Api/Properties/launchSettings.json | head -1)
+BODYFILE=$(mktemp)
+trap 'rm -f "$BODYFILE"' EXIT
+PASS=0; FAIL=0; STATUS=""; BODY=""; TOKEN=""
+
+req() { # yontem yol token [json]
+  local method=$1 path=$2 token=$3 data=$4
+  local args=(-s -o "$BODYFILE" -w "%{http_code}" -X "$method" "$BASE$path")
+  [ -n "$token" ] && args+=(-H "Authorization: Bearer $token")
+  [ -n "$data" ] && args+=(-H 'Content-Type: application/json' -d "$data")
+  STATUS=$(curl "${args[@]}")
+  BODY=$(cat "$BODYFILE")
+}
+jget() { echo "$BODY" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(eval("d"+sys.argv[1]))' "$1" 2>/dev/null; }
+J() { python3 -c 'import json,sys;a=sys.argv[1:];print(json.dumps(dict(zip(a[0::2],a[1::2]))))' "$@"; }
+pass() { PASS=$((PASS+1)); echo "  OK    $1"; }
+fail() { FAIL=$((FAIL+1)); echo "  HATA  $1"; }
+mask() { echo "${BODY:0:160}" | sed -E 's/"(temporaryPassword|accessToken)": ?"[^"]*"/"\1":"***"/g'; }
+check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: beklenen $2, gelen $STATUS $(mask)"; fi; }
+contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
+lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
+. "$(dirname "$0")/lib-term.sh"
+login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
+
+new_user() { # eposta ad roller_json bolum_id(bos olabilir)
+  local dept=""
+  [ -n "$4" ] && dept=",\"departmentId\":\"$4\""
+  req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"%s","roles":%s%s}' "$1" "$2" "$3" "$dept")"
+  check "Kullanıcı oluştur: $2" 201
+  LASTPW=$(jget '["temporaryPassword"]')
+}
+activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
+  login "$1" "$2"
+  local NEW="Test${SUF}Sifre"
+  req POST /api/auth/change-password "$TOKEN" "$(J currentPassword "$2" newPassword "$NEW")"
+  check "Şifre değiştirme: $1" 204
+  login "$1" "$NEW"
+}
+
+
+echo "API adresi: $BASE"
+if [ "$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/system/ping")" = "000" ]; then
+  echo "HATA: API çalışmıyor."; exit 1
+fi
+read -rp "Admin e-posta: " ADMIN
+read -rsp "Admin şifresi: " ADMINPW; echo
+SUF=$(date +%s)
+FAKE_LOG=${FAKE_CLAUDE_LOG:-/tmp/fake-claude.log}
+OPTFILE=$(mktemp)
+trap 'rm -f "$BODYFILE" "$OPTFILE"' EXIT
+
+echo; echo "== Hazırlık"
+login "$ADMIN" "$ADMINPW"; check "Dekanlık girişi" 200; ADM=$TOKEN
+my_faculty; F=$MY_FACULTY
+req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST YZ Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
+open_term; make_head "$D"
+req POST /api/courses "$BB" "$(printf '{"code":"Y%s","name":"YZ Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
+check "Ders" 201; C=$(jget '["id"]')
+new_user "yzhoca.$SUF@test.local" "YZ Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
+req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
+req POST /api/optical-templates "$ADM" "$(printf '{"name":"TEST YZ Şablon %s","studentNoStart":1,"studentNoEnd":12,"fullNameStart":13,"fullNameEnd":30,"bookletStart":31,"bookletEnd":31,"answersStart":32,"optionCount":5,"blankMarker":" ","multipleMarker":"*"}' "$SUF")"
+check "Optik şablon" 201; T=$(jget '["id"]')
+activate "yzhoca.$SUF@test.local" "$PWH"; H=$TOKEN
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"YZ Vize","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":4,"maxScore":100,"bookletCount":1,"opticalTemplateId":"%s"}' "$C" "$T")"
+check "Sınav (4 soru)" 201; E=$(jget '["id"]')
+N1="${SUF: -9}"; N1="2${N1:1}"
+python3 - "$OPTFILE" "$N1" <<'PY'
+import sys
+path, n1 = sys.argv[1:]
+open(path, "w", encoding="utf-8").write(n1.ljust(12) + "SELİN ÖZTÜRK".ljust(18) + "A" + "ABDD" + "\r\n")
+PY
+STATUS=$(curl -s -o "$BODYFILE" -w "%{http_code}" -X POST "$BASE/api/exams/$E/optical-file" -H "Authorization: Bearer $H" -F "file=@$OPTFILE;type=text/plain;filename=optik.txt")
+check "Optik dosya (1 öğrenci: Selin Öztürk)" 200
+
+echo; echo "== 4.1 Soru dosyasından cevap anahtarı"
+req POST "/api/exams/$E/answer-key-draft/parse" "$H"; check "Soru dosyası yokken ayrıştırılamaz" 400
+# Öğretim elemanı yanlışlıkla öğrencinin cevap kağıdını yükledi: üstünde ad, numara, e-posta var.
+PAPER=$(python3 -c 'import json,sys;print(json.dumps({"text":"Ad Soyad: Selin Öztürk  No: "+sys.argv[1]+"  selin@ogr.edu.tr\n1. Birinci soru A) x B) y\n2. İkinci soru\n3. Üçüncü soru\n4. Dördüncü soru"}))' "$N1")
+req PUT "/api/exams/$E/paper/text" "$H" "$PAPER"; check "Soru dosyası (metin)" 200
+: > "$FAKE_LOG"
+req POST "/api/exams/$E/answer-key-draft/parse" "$H"; check "Yapay zekâyla ayrıştır" 200
+contains "Taslak (onay bekliyor)" '"status":"Draft"'
+[ "$(echo "$BODY" | python3 -c 'import sys,json;print([q["answer"] for q in json.load(sys.stdin)["questions"]])')" = "['A', None, None, 'D']" ] \
+  && pass "Geçersiz (Z) ve boş cevap boş bırakıldı" || fail "cevaplar: ${BODY:0:300}"
+contains "Okunamayan kısım bildirildi" 'Doğru cevap okunamadı'
+contains "Uyarı: 2 soruda okunamayan kısım" '2 soruda okunamayan kısım var (2, 3)'
+req GET "/api/exams/$E/answer-keys" "$H"; [ "$BODY" = "[]" ] && pass "Taslak cevap anahtarı değildir (anahtar boş)" || fail "anahtar: $BODY"
+req POST "/api/exams/$E/answer-key-draft/approve" "$H"; check "Eksik cevapla onaylanamaz" 400
+contains "Eksik sorular adıyla" 'doldurulmadan onaylanamaz: 2, 3'
+req PUT "/api/exams/$E/answer-key-draft" "$H" '{"questions":[{"number":2,"answer":"b"},{"number":3,"answer":"C"}]}'; check "Yanlış ayrıştırmayı düzelt" 200
+contains "Düzeltilmiş kaynak" '"source":"Edited"'
+req POST "/api/exams/$E/answer-key-draft/approve" "$H"; check "Onayla" 200
+contains "Onaylandı" '"status":"Approved"'
+req GET "/api/exams/$E/answer-keys" "$H"; contains "Anahtar kaydedildi (A B C D)" '"answers":\["A","B","C","D"\]'
+req POST "/api/exams/$E/grade" "$H"; check "Puanla" 200
+req GET "/api/exams/$E/results" "$H"; contains "Öğrenci yeni anahtarla puanlandı (75)" '"finalScore":75'
+req POST "/api/exams/$E/answer-key-draft/approve" "$H"; check "Aynı taslak iki kez onaylanmaz" 409
+
+echo; echo "== 4.3 Kimliksizleştirme"
+SENT=$(tail -1 "$FAKE_LOG")
+for secret in "Selin" "ÖZTÜRK" "Öztürk" "$N1" "selin@ogr.edu.tr"; do
+  if echo "$SENT" | grep -qi "$secret"; then fail "Yapay zekâya kişisel veri gitti: $secret"; else pass "Yapay zekâya gitmedi: $secret"; fi
+done
+echo "$SENT" | grep -q 'ÖĞRENCİ' && pass "Yer tutucu kullanıldı" || fail "yer tutucu yok"
+
+echo; echo "== 4.2 Çok çıktılı soruda puan payı"
+for n in 1 2; do req POST "/api/courses/$C/outcomes" "$H" "{\"description\":\"YZ çıktı $n\"}"; check "Çıktı $n" 201; done
+req GET "/api/courses/$C/outcomes" "$H"
+O1=$(echo "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])'); O2=$(echo "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin)[1]["id"])')
+req PUT "/api/exams/$E/questions/1/outcomes" "$H" "{\"outcomeIds\":[\"$O1\"]}"; check "S1 → ÖÇ1" 200
+req PUT "/api/exams/$E/questions/2/outcomes" "$H" "{\"outcomeIds\":[\"$O2\"]}"; check "S2 → ÖÇ2" 200
+req PUT "/api/exams/$E/questions/3/outcomes" "$H" "{\"outcomeIds\":[\"$O1\",\"$O2\"],\"primaryOutcomeId\":\"$O1\",\"weights\":{\"$O1\":70,\"$O2\":20}}"
+check "Payların toplamı 100 değilse reddedilir" 400
+req PUT "/api/exams/$E/questions/3/outcomes" "$H" "{\"outcomeIds\":[\"$O1\",\"$O2\"],\"primaryOutcomeId\":\"$O2\"}"; check "S3 → ÖÇ1 + ÖÇ2 (eşit, ÖÇ2 birincil)" 200
+[ "$(echo "$BODY" | python3 -c 'import sys,json;q=[q for q in json.load(sys.stdin)["questions"] if q["number"]==3][0];print([(o["code"],o["isPrimary"],float(o["share"])) for o in q["outcomes"]])')" = "[('ÖÇ2', True, 50.0), ('ÖÇ1', False, 50.0)]" ] \
+  && pass "Eşit pay (50/50), birincil ÖÇ2" || fail "S3: ${BODY:0:300}"
+req PUT "/api/exams/$E/questions/3/outcomes" "$H" "{\"outcomeIds\":[\"$O1\",\"$O2\"],\"primaryOutcomeId\":\"$O1\",\"weights\":{\"$O1\":70,\"$O2\":30}}"; check "S3 payları 70/30" 200
+req GET "/api/exams/$E/report" "$H"; check "Rapor" 200
+R=$(echo "$BODY" | python3 -c '
+import sys,json; r=json.load(sys.stdin); o={x["code"]:x for x in r["outcomes"]}; t=r["outcomeTotals"]
+print(*[float(v) for v in (o["ÖÇ1"]["points"], o["ÖÇ2"]["points"], o["ÖÇ1"]["successRate"], o["ÖÇ2"]["successRate"], t["mappedPoints"], t["attributedPoints"], t["overallSuccess"])])')
+# Öğrenci S1, S2, S4 doğru; S3 yanlış (ABDD, anahtar ABCD). ÖÇ1: 25 + 17,5 = 42,5 puan, alınan 25 → %58,8. ÖÇ2: 25 + 7,5 = 32,5, alınan 25 → %76,9.
+[ "$R" = "42.5 32.5 58.8 76.9 75.0 75.0 66.7" ] && pass "Paylı çıktı puanları; dağıtılan = eşleştirilen (çift sayım yok)" || fail "rapor: $R"
+
+echo
+echo "Sonuç: $PASS başarılı, $FAIL başarısız"
+[ "$FAIL" -eq 0 ]

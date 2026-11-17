@@ -20,6 +20,7 @@ public static class DependencyInjection
     {
         services.AddScoped<AuthService>();
         services.AddScoped<ScoreGridService>();
+        services.AddScoped<AnswerKeyParseService>();
         services.AddScoped<FacultyService>();
         services.AddScoped<DepartmentService>();
         services.AddScoped<UserService>();

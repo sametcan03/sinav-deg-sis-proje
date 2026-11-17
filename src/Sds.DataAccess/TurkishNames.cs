@@ -160,6 +160,7 @@ internal static partial class TurkishNames
         {
             ["exam_question_id"] = "soru_id", ["learning_outcome_id"] = "ogrenme_ciktisi_id", ["status"] = "durum",
             ["source"] = "kaynak", ["confidence"] = "guven", ["rationale"] = "gerekce", ["ai_model"] = "yz_modeli",
+            ["is_primary"] = "birincil", ["weight"] = "puan_payi",
             ["reviewed_by_user_id"] = "inceleyen_kullanici_id", ["reviewed_at"] = "inceleme_zamani"
         },
         ["exam_students"] = new() { ["exam_id"] = "sinav_id", ["student_id"] = "ogrenci_id" },

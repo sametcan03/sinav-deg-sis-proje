@@ -53,7 +53,7 @@ public class OutcomeMappingService(
         if (!sendPdf && paper.Text.Trim().Length == 0)
             throw new BadRequestException("Sınav kağıdından metin çıkarılamadı (taranmış PDF olabilir).");
 
-        var response = await CallAiAsync(new AiRequest(
+        var response = await CallAiAsync(examId, new AiRequest(
             SystemPrompt,
             BuildPrompt(course.Code, course.Name, exam, questions.Count, outcomes, sendPdf ? null : paper.Text),
             sendPdf ? [new AiDocument("application/pdf", paper.Data, paper.File.OriginalFileName)] : [],
@@ -118,6 +118,11 @@ public class OutcomeMappingService(
             }
         }
 
+        // Birincil çıktısı olmayan soruda en yüksek güvenli öneri birincil olur.
+        foreach (var group in links.Values.Where(l => l.Status != LinkStatus.Rejected).GroupBy(l => l.ExamQuestionId))
+            if (!group.Any(l => l.IsPrimary))
+                group.OrderByDescending(l => l.Confidence ?? 0).First().IsPrimary = true;
+
         // Yeni öneride yer almayan eski (onaylanmamış) yapay zeka önerileri kaldırılır.
         db.QuestionOutcomes.RemoveRange(links.Values.Where(l =>
             l.Status == LinkStatus.Suggested && l.Source == LinkSource.Ai
@@ -143,6 +148,16 @@ public class OutcomeMappingService(
             .ToListAsync(ct);
         if (valid.Count != wanted.Count)
             throw new BadRequestException("Kazanımlardan biri bu derse ait değil.");
+        if (request.PrimaryOutcomeId is { } p && !wanted.Contains(p))
+            throw new BadRequestException("Birincil çıktı, sorunun bağlı olduğu çıktılardan biri olmalı.");
+        if (request.Weights is { Count: > 0 } w)
+        {
+            if (w.Keys.Any(k => !wanted.Contains(k)) || wanted.Any(o => !w.ContainsKey(o)))
+                throw new BadRequestException("Puan payı sorunun her çıktısı için verilmeli.");
+            if (w.Values.Any(v => v <= 0 || v > 100) || w.Values.Sum() != 100)
+                throw new BadRequestException($"Puan payları 0'dan büyük olmalı ve toplamı 100 olmalı (şu an {w.Values.Sum():0.##}).");
+        }
+        var primary = request.PrimaryOutcomeId ?? (wanted.Count > 0 ? wanted[0] : (Guid?)null);
 
         var links = await db.QuestionOutcomes.Where(l => l.ExamQuestionId == question.Id).ToListAsync(ct);
         var now = DateTime.UtcNow;
@@ -155,6 +170,8 @@ public class OutcomeMappingService(
                 db.QuestionOutcomes.Add(link);
             }
             Review(link, LinkStatus.Approved, now);
+            link.IsPrimary = outcomeId == primary;
+            link.Weight = request.Weights?.GetValueOrDefault(outcomeId) is > 0 and var weight ? weight : null;
         }
         foreach (var link in links.Where(l => !wanted.Contains(l.LearningOutcomeId)))
         {
@@ -246,11 +263,12 @@ public class OutcomeMappingService(
 
     // ---------- Yardımcılar ----------
 
-    private async Task<AiResponse> CallAiAsync(AiRequest request, CancellationToken ct)
+    private async Task<AiResponse> CallAiAsync(Guid examId, AiRequest request, CancellationToken ct)
     {
         try
         {
-            return await ai.CompleteAsync(request, ct);
+            // 4.3: kişisel veri çıkarılır.
+            return await ai.CompleteAsync(AiPrivacy.Redact(request, await AiPrivacy.StudentsAsync(db, examId, ct)), ct);
         }
         catch (AiUnavailableException ex)
         {
@@ -277,7 +295,7 @@ public class OutcomeMappingService(
                 .Select(l => new
                 {
                     l.ExamQuestionId, l.LearningOutcomeId, l.LearningOutcome.Number, l.LearningOutcome.Description,
-                    l.Status, l.Source, l.Confidence, l.Rationale, l.AiModel
+                    l.Status, l.Source, l.Confidence, l.Rationale, l.AiModel, l.IsPrimary, l.Weight
                 })
                 .ToListAsync(ct))
             .ToLookup(l => l.ExamQuestionId);
@@ -286,10 +304,16 @@ public class OutcomeMappingService(
             .Select(f => f.OriginalFileName)
             .FirstOrDefaultAsync(ct);
 
-        var dtos = questions.Select(q => new QuestionMappingDto(q.Number, q.Text, q.Topic, q.MaxPoints,
-            links[q.Id].OrderBy(l => l.Number).Select(l => new OutcomeLinkDto(
-                l.LearningOutcomeId, l.Number, OutcomeService.Code(l.Number), l.Description,
-                l.Status.ToString(), l.Source.ToString(), l.Confidence, l.Rationale, l.AiModel)).ToList())).ToList();
+        var dtos = questions.Select(q =>
+        {
+            var active = links[q.Id].Where(l => l.Status != LinkStatus.Rejected).ToList();
+            var shares = OutcomeShares.For(active.Select(l => (l.LearningOutcomeId, l.Weight)).ToList());
+            return new QuestionMappingDto(q.Number, q.Text, q.Topic, q.MaxPoints,
+                links[q.Id].OrderByDescending(l => l.IsPrimary).ThenBy(l => l.Number).Select(l => new OutcomeLinkDto(
+                    l.LearningOutcomeId, l.Number, OutcomeService.Code(l.Number), l.Description,
+                    l.Status.ToString(), l.Source.ToString(), l.Confidence, l.Rationale, l.AiModel,
+                    l.IsPrimary, decimal.Round(shares.GetValueOrDefault(l.LearningOutcomeId) * 100, 1))).ToList());
+        }).ToList();
 
         var all = dtos.SelectMany(d => d.Outcomes).ToList();
         return new ExamMappingDto(exam.Id, paper is not null, paper, ai.IsConfigured,

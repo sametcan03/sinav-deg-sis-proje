@@ -94,7 +94,7 @@
         <div class="card-header">Kazanım analizi</div>
         <div class="table-responsive">
             <table class="table table-sm mb-0">
-                <thead><tr><th>Kod</th><th>Kazanım</th><th>Sorular</th><th class="text-center">Başarı</th><th class="text-center">%50 altı öğrenci</th><th>Düzey</th><th>En zayıf sorular</th></tr></thead>
+                <thead><tr><th>Kod</th><th>Kazanım</th><th>Sorular</th><th class="text-end" title="Çok çıktılı sorularda yalnızca bu çıktıya düşen pay">Puan</th><th class="text-center">Başarı</th><th class="text-center">%50 altı öğrenci</th><th>Düzey</th><th>En zayıf sorular</th></tr></thead>
                 <tbody>
                 @foreach (var o in r.Outcomes)
                 {
@@ -103,6 +103,7 @@
                         <td class="fw-semibold">@o.Code</td>
                         <td class="small">@o.Description</td>
                         <td class="small">@(o.QuestionNumbers.Count == 0 ? "—" : string.Join(", ", o.QuestionNumbers))</td>
+                        <td class="text-end small">@Ui.N(o.Points)</td>
                         <td class="text-center fw-semibold text-@css">@Ui.Pct(o.SuccessRate)</td>
                         <td class="text-center">@Ui.Pct(o.StudentsBelowThresholdRate)</td>
                         <td><span class="badge text-bg-@css">@o.Level</span></td>
@@ -111,9 +112,18 @@
                 }
                 @if (r.Outcomes.Count == 0)
                 {
-                    <tr><td colspan="7" class="text-body-secondary small">Dersin kazanımları girilmemiş.</td></tr>
+                    <tr><td colspan="8" class="text-body-secondary small">Dersin kazanımları girilmemiş.</td></tr>
                 }
                 </tbody>
+                @if (r.OutcomeTotals is { MappedPoints: > 0 } totals)
+                {
+                    <tfoot><tr class="small" id="outcome-totals">
+                        <td colspan="3" class="text-body-secondary">Toplam (çok çıktılı soruların puanı paylaştırılır; her soru bir kez sayılır)</td>
+                        <td class="text-end fw-semibold">@Ui.N(totals.AttributedPoints) / @Ui.N(totals.MappedPoints)</td>
+                        <td class="text-center fw-semibold">@Ui.Pct(totals.OverallSuccess)</td>
+                        <td colspan="3" class="text-body-secondary">Genel çıktı başarısı</td>
+                    </tr></tfoot>
+                }
             </table>
         </div>
     </div>

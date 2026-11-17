@@ -15,7 +15,8 @@ public class ExamPaperTextRequest
 
 public record OutcomeLinkDto(
     Guid OutcomeId, int OutcomeNumber, string Code, string Description,
-    string Status, string Source, decimal? Confidence, string? Rationale, string? AiModel);
+    string Status, string Source, decimal? Confidence, string? Rationale, string? AiModel,
+    bool IsPrimary = false, decimal Share = 100);
 
 public record QuestionMappingDto(int Number, string? Text, string? Topic, decimal MaxPoints, List<OutcomeLinkDto> Outcomes);
 
@@ -35,6 +36,12 @@ public class QuestionOutcomesRequest
     /// <summary>Sorunun bağlı olduğu kazanımlar (onaylı). Listede olmayan yapay zeka önerileri reddedilir.</summary>
     [Required]
     public List<Guid> OutcomeIds { get; init; } = [];
+
+    /// <summary>Birincil çıktı (OutcomeIds içinden). Birden çok çıktıda verilmezse ilk sıradaki birincil olur.</summary>
+    public Guid? PrimaryOutcomeId { get; init; }
+
+    /// <summary>Puan payları (%, çıktı → pay); toplam 100. Verilmezse eşit bölünür.</summary>
+    public Dictionary<Guid, decimal>? Weights { get; init; }
 
     /// <summary>Doluysa sorunun konusu güncellenir; "" konuyu siler.</summary>
     [StringLength(200)]

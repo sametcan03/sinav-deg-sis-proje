@@ -1232,6 +1232,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("numeric(4,3)")
                         .HasColumnName("guven");
 
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("boolean")
+                        .HasColumnName("birincil");
+
                     b.Property<string>("Rationale")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
@@ -1256,6 +1260,11 @@ namespace Sds.DataAccess.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("durum");
+
+                    b.Property<decimal?>("Weight")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("puan_payi");
 
                     b.HasKey("ExamQuestionId", "LearningOutcomeId")
                         .HasName("pk_snv_soru_ciktilari");

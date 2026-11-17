@@ -278,6 +278,7 @@ const ok = (cond, label, detail = '') => {
     console.log('\n== Rapor ve dönem analizi');
     const report = await main();
     ok(report.includes('ÖÇ3') && report.includes('Yetersiz'), 'Analiz raporu açıldı (ÖÇ3 yetersiz)');
+    ok(report.includes('Genel çıktı başarısı') && report.includes('her soru bir kez sayılır'), 'Raporda çıktı toplamı (çift sayım yok, 4.2)');
     await page.waitForTimeout(500);
     await snap('rapor');
     const reportPath = new URL(page.url()).pathname;
@@ -305,6 +306,8 @@ const ok = (cond, label, detail = '') => {
     const wizardExamUrl = reportPath.replace('/Report/', '/History/');
     await go(wizardExamUrl);
     const hist = await main();
+    await go(wizardExamUrl.replace('/History/', '/AnswerKey/'));
+    ok((await main()).includes('Soru dosyasından anahtar'), 'Cevap anahtarı sayfasında yapay zekâ ile ayrıştırma (4.1)');
     ok(hist.includes('Cevap anahtarı sürümleri') && /A\s+v1/.test(hist) && /B\s+v1/.test(hist), 'Sürümler sekmesi: A ve B anahtarlarının sürümleri');
     await go(courseUrl);
     await page.click('[data-type-card=Quiz]');

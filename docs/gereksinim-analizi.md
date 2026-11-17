@@ -88,8 +88,8 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | 2 | Yardımcı öğretim elemanı atanır ve yetkisi kaldırılır | ✓ (`AssistantTests`, `test-assistants.sh`) |
 | 3 | Bologna değişiklikleri eski kayıtları bozmaz | ✓ (`BolognaTests`; soruya bağlı çıktı korunur; tam sürümleme 2.3) |
 | 4 | Kitapçıklar doğru puanlanır; boş, çift, hatalı numaralı kayıtlar yönetilir | ✓ (`GradingServiceTests`) |
-| 5 | Yapay zekânın yanlış ayrıştırdığı cevap anahtarı düzeltilebilir | ✗ |
-| 6 | Bir soru birden fazla çıktıyla ilişkilendirilebilir | ✓ (puan dağılımı yok) |
+| 5 | Yapay zekânın yanlış ayrıştırdığı cevap anahtarı düzeltilebilir | ✓ (`AiStageTests`, `test-ai.sh`) |
+| 6 | Bir soru birden fazla çıktıyla ilişkilendirilebilir | ✓ (puan payı, çift sayım yok: `AiStageTests`, `test-ai.sh`) |
 | 7 | Not düzeltmeleri istatistiğe yansır; arşivdeki dönem yeni ayarlardan etkilenmez | ✓ (`GradingRulesTests`, `test-rules.sh`, `GradingServiceTests`) |
 | 8 | Yapay zekâ önerileri sayısal analizlerle tutarlı | ◐ |
 | 9 | İndirilen raporlar ekranla aynı | ◐ |
@@ -192,11 +192,21 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       Testler: `MixedExamTests` (6), `scripts/test-mixed.sh` (45), `test-web.js` (+3).
 
 ### Aşama 4 — Yapay zekâ ile ayrıştırma ve eşleştirme (kritik)
-- [ ] **4.1 Soru dosyasından cevap anahtarı ayrıştırma.** Numara, metin, şıklar, cevap, puan. Okunamayan kısım boş
+- [x] **4.1 Soru dosyasından cevap anahtarı ayrıştırma.** Numara, metin, şıklar, cevap, puan. Okunamayan kısım boş
       bırakılıp bildirilir. Anahtar öğretim elemanı onaylamadan kesinleşmez; yanlış ayrıştırma düzeltilebilir. (Kabul 5)
-- [ ] **4.2 Birincil/ikincil çıktı ilişkisi ve puan dağılımı.** Çok çıktılı soruda puan paylaşımı açıkça tanımlanır, genel
+      *Yapıldı:* `AnswerKeyParseService`: yapay zekâ çıktısı taslaktır, puanlamayı etkilemez. Geçersiz/boş cevap, eksik
+      metin/şık/puan soruda işaretlenir. Düzeltme ve onay ayrı taslak sürümü (`surum_kayitlari`); eksik cevapla onay
+      reddedilir, onayla A kitapçığının anahtarı yazılır. API `answer-key-draft` (parse/düzelt/onayla), ekranda
+      Cevap anahtarı sekmesi. Testler: `AiStageTests`, `scripts/test-ai.sh`.
+- [x] **4.2 Birincil/ikincil çıktı ilişkisi ve puan dağılımı.** Çok çıktılı soruda puan paylaşımı açıkça tanımlanır, genel
       başarıda çift sayım olmaz. (Kabul 6)
-- [ ] **4.3 Kimliksizleştirme güvencesi.** Yapay zekâya giden verinin kişisel alan içermediğini doğrulayan test.
+      *Yapıldı:* `snv_soru_ciktilari.birincil` ve `puan_payi` (%). Pay girilmezse eşit bölünür, girilirse toplam 100.
+      Yapay zekâ önerisinde en yüksek güvenli çıktı birincil. Çıktı başarısı yalnız kendi payıyla hesaplanır; raporda
+      "dağıtılan puan = eşleştirilen puan" toplamı ve genel çıktı başarısı. Ekranda eşleştirmede birincil/pay girişi.
+- [x] **4.3 Kimliksizleştirme güvencesi.** Yapay zekâya giden verinin kişisel alan içermediğini doğrulayan test.
+      *Yapıldı:* `AiPrivacy`: yapay zekâya giden her istekte sınavın öğrenci numaraları ve adları (Türkçe büyük/küçük
+      harf farkıyla), e-posta, 11 haneli kimlik ve 9-10 haneli numaralar yer tutucuyla değiştirilir. Test: öğrencinin
+      cevap kağıdı yanlışlıkla yüklense de istekte ad/numara/e-posta yok (birim + sahte sunucu kaydı).
 
 ### Aşama 5 — Analizler (kritik)
 - [ ] **5.1 Soru analizi eksikleri.** Şık tercihlerinin tam dağılımı, açık uçlu puan dağılımı, KR-20 güvenirlik.

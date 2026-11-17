@@ -37,7 +37,8 @@ public class ExamsController(
     IAiClient ai,
     IExcelExporter excel,
     ExcelForms forms,
-    ScoreGridService grid) : Controller
+    ScoreGridService grid,
+    AnswerKeyParseService parser) : Controller
 {
     private const string ImportResultKey = "optical-import";
 
@@ -145,7 +146,37 @@ public class ExamsController(
         var keys = (await answerKeys.ListAsync(id, ct)).ToDictionary(k => k.Booklet);
         var optionCount = exam.OpticalTemplateId is { } t ? (await templates.GetAsync(t, ct)).OptionCount : 5;
         var booklets = Enumerable.Range(0, exam.BookletCount).Select(i => ((char)('A' + i)).ToString()).ToList();
-        return View(new AnswerKeyPageViewModel(exam, booklets, keys, optionCount, await results.ListRecordsAsync(id, null, ct)));
+        return View(new AnswerKeyPageViewModel(exam, booklets, keys, optionCount, await results.ListRecordsAsync(id, null, ct),
+            await parser.GetAsync(id, ct), ai.IsConfigured));
+    }
+
+    // ---------- 4.1 Soru dosyasından anahtar ayrıştırma ----------
+
+    [HttpPost]
+    public async Task<IActionResult> ParseKey(Guid id, CancellationToken ct)
+    {
+        var draft = await parser.ParseAsync(id, ct);
+        TempData.Flash(draft.Warnings.Count > 0 ? FlashKind.Info : FlashKind.Success,
+            "Soru dosyası ayrıştırıldı; anahtar onaylanana kadar kesinleşmez." + (draft.Warnings.Count > 0 ? " " + draft.Warnings[0] : ""));
+        return RedirectToAction(nameof(AnswerKey), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> EditKeyDraft(Guid id, Dictionary<int, string?> answers, Dictionary<int, decimal?> points, string? approve,
+        CancellationToken ct)
+    {
+        await parser.UpdateAsync(id, new AnswerKeyDraftRequest
+        {
+            Questions = answers.Select(a => new DraftQuestionEdit { Number = a.Key, Answer = a.Value, Points = points.GetValueOrDefault(a.Key) }).ToList()
+        }, ct);
+        if (approve is not null)
+        {
+            await parser.ApproveAsync(id, ct);
+            TempData.Flash(FlashKind.Success, "Taslak onaylandı; A kitapçığının cevap anahtarı kaydedildi.");
+        }
+        else
+            TempData.Flash(FlashKind.Success, "Taslak düzeltmesi kaydedildi.");
+        return RedirectToAction(nameof(AnswerKey), new { id });
     }
 
     [HttpPost]
@@ -333,10 +364,18 @@ public class ExamsController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> QuestionOutcomes(Guid id, int number, List<Guid>? outcomeIds, string? topic, CancellationToken ct)
+    public async Task<IActionResult> QuestionOutcomes(Guid id, int number, List<Guid>? outcomeIds, string? topic,
+        Guid? primary, Dictionary<Guid, decimal>? weights, CancellationToken ct)
     {
-        await mapping.SetQuestionOutcomesAsync(id, number,
-            new QuestionOutcomesRequest { OutcomeIds = outcomeIds ?? [], Topic = topic ?? "" }, ct);
+        // Seçilen çıktılar değiştiyse eski paylar geçersizdir: eşit bölünür (4.2).
+        var ids = outcomeIds ?? [];
+        var sameSet = weights is { Count: > 1 } && weights.Keys.ToHashSet().SetEquals(ids);
+        await mapping.SetQuestionOutcomesAsync(id, number, new QuestionOutcomesRequest
+        {
+            OutcomeIds = ids, Topic = topic ?? "",
+            PrimaryOutcomeId = primary is { } p && ids.Contains(p) ? p : null,
+            Weights = sameSet && weights!.Values.Distinct().Count() > 1 ? weights : null
+        }, ct);
         TempData.Flash(FlashKind.Success, $"{number}. sorunun kazanımları kaydedildi.");
         return Redirect(Url.Action(nameof(Mapping), new { id }) + $"#q{number}");
     }

@@ -14,7 +14,14 @@ public record ExamReportDto(
     List<TopicStatDto> Topics,
     List<string> Warnings,
     AiAnalysisDto? AiAnalysis,
-    List<LetterCountDto>? LetterDistribution = null);
+    List<LetterCountDto>? LetterDistribution = null,
+    OutcomeTotalsDto? OutcomeTotals = null);
+
+/// <summary>
+/// Çıktı genelinde toplam (4.2): çok çıktılı soruların puanı paylaştırıldığı için çıktılara dağıtılan puan,
+/// eşleştirilmiş soruların puanına eşittir (çift sayım yok). OverallSuccess bu puan üzerinden genel başarıdır.
+/// </summary>
+public record OutcomeTotalsDto(decimal MappedPoints, decimal AttributedPoints, decimal? OverallSuccess);
 
 public record LetterCountDto(string Letter, int Count);
 
@@ -45,7 +52,7 @@ public record QuestionStatDto(
 public record OutcomeStatDto(
     Guid OutcomeId, int Number, string Code, string Description,
     List<int> QuestionNumbers, decimal? SuccessRate, decimal? StudentsBelowThresholdRate,
-    string Level, List<WeakQuestionDto> WeakestQuestions);
+    string Level, List<WeakQuestionDto> WeakestQuestions, decimal Points = 0);
 
 public record WeakQuestionDto(int Number, string? Topic, decimal WrongOrBlankRate);
 
