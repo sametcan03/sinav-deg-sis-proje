@@ -47,9 +47,11 @@ else
                             <div class="fs-xs text-muted-app text-truncate"><i class="bi bi-person me-1"></i>@string.Join(", ", c.Instructors.Select(i => i.FullName))</div>
                         }
                         <div class="d-flex gap-2 mt-auto pt-2 flex-wrap">
-                            @foreach (var type in new[] { "Midterm", "Final", "Makeup" })
+                            @foreach (var type in Enum.GetNames<ExamType>())
                             {
                                 var count = exams.Count(e => e.Type == type);
+                                // Vize/final/bütünleme hep, diğer bileşenler yalnızca girilmişse gösterilir.
+                                if (count == 0 && type is not ("Midterm" or "Final" or "Makeup")) { continue; }
                                 <span class="pill @(count > 0 ? "pill-yellow" : "pill-muted") fs-xs">@Ui.ExamType(type)@(count > 1 ? $" ({count})" : "")</span>
                             }
                         </div>

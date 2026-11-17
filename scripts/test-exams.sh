@@ -158,6 +158,13 @@ req DELETE "/api/exams/$E2" "$ADM";       check "Dekanlık sınav silemez" 403
 req DELETE "/api/exams/$E2" "$H1";        check "Taslak sınav silinir" 204
 req GET "/api/exams/$E2" "$ADM";          check "Silinen sınav görünmez" 404
 
+echo; echo "== Diğer bileşenler (3.1)"
+for comp in Project Homework Practice Quiz; do
+  req POST /api/exams "$H1" "$(exam_json "$C" "$comp" 2 100 true MultipleChoice 1 | sed "s/Midterm/$comp/")"
+  check "$comp bileşeni sırası beklemeden açılır" 201
+  contains "$comp türü kaydedildi" "\"type\":\"$comp\""
+done
+
 echo; echo "== Denetim kayıtları"
 req GET "/api/audit-logs?entityType=Exam&entityId=$E1&action=Lock" "$ADM"
 [ "$(jget '["totalCount"]')" = "2" ] && pass "İki Lock kaydı var" || fail "2 Lock kaydı olmalı (gelen: $(jget '["totalCount"]'))"

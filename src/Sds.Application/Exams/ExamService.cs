@@ -282,7 +282,7 @@ public class ExamService(
     private async Task ValidateAsync(ExamRequest request, Guid? currentTemplateId, CancellationToken ct)
     {
         if (!Enum.IsDefined(request.Type))
-            throw new BadRequestException("Geçersiz sınav türü (Midterm, Final, Makeup).");
+            throw new BadRequestException("Geçersiz sınav bileşeni (Midterm, Final, Makeup, Project, Homework, Practice, Quiz).", nameof(request.Type));
         if (!Enum.IsDefined(request.Format))
             throw new BadRequestException("Geçersiz sınav biçimi (MultipleChoice, OpenEnded).");
         if (decimal.Round(request.MaxScore, 2) != request.MaxScore)

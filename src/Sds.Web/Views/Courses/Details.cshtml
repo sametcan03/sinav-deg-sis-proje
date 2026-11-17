@@ -6,7 +6,11 @@
     {
         (Type: "Midterm", Icon: "clipboard2-check"),
         (Type: "Final", Icon: "journal-check"),
-        (Type: "Makeup", Icon: "arrow-repeat")
+        (Type: "Makeup", Icon: "arrow-repeat"),
+        (Type: "Project", Icon: "kanban"),
+        (Type: "Homework", Icon: "pencil-square"),
+        (Type: "Practice", Icon: "pc-display"),
+        (Type: "Quiz", Icon: "stopwatch")
     };
     var examsByType = Model.Exams.ToLookup(e => e.Type);
 }
@@ -299,7 +303,7 @@
             if (open) { menu.classList.remove('d-none'); card.classList.add('open'); card.setAttribute('aria-expanded', 'true'); }
         }));
         // Yeni sınav penceresi hangi tür için açıldıysa formlara o tür yazılır.
-        const names = { Midterm: 'Vize', Final: 'Final', Makeup: 'Bütünleme' };
+        const names = @Json.Serialize(Enum.GetNames<ExamType>().ToDictionary(t => t, Ui.ExamType));
         document.getElementById('new-exam')?.addEventListener('show.bs.modal', e => {
             const type = e.relatedTarget?.dataset.newExam || 'Midterm';
             e.target.querySelector('[data-new-exam-type]').textContent = names[type];

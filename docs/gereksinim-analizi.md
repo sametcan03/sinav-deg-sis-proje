@@ -34,7 +34,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | İptal soru, çoklu doğru şık, farklı kitapçık, proje ve bonus puan | ✓ | |
 | Not değişikliğinde eski/yeni değer, kullanıcı, tarih, gerekçe | ✓ | `score_adjustments` + denetim kaydı |
 | Sınav türü: **karma** | ✗ | Yalnız çoktan seçmeli ve açık uçlu |
-| Bileşenler: proje, ödev, uygulama, kısa sınav | ✗ | Yalnız vize/final/bütünleme |
+| Bileşenler: proje, ödev, uygulama, kısa sınav | ✓ | 3.1; dönem notuna katkı 3.2 |
 | Dersin değerlendirme planı (ağırlıklar, bütünlemenin finalin yerine geçmesi) | ◐ | Yalnız `Course.MidtermWeight` |
 | Soru dosyası (PDF/Word) yükleme | ✓ | Soru metinleri okunuyor |
 | Yapay zekânın soru dosyasından cevap anahtarı ayrıştırması (numara, metin, şık, cevap, puan) + onay; okunamayan kısmı uydurmaması | ✗ | |
@@ -166,7 +166,9 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       Testler: `OutcomeVersionTests` (5), `BolognaTests`.
 
 ### Aşama 3 — Sınav ve puanlama (kritik)
-- [ ] **3.1 Sınav bileşenleri.** Ara sınav, final, bütünleme, proje, ödev, uygulama, kısa sınav.
+- [x] **3.1 Sınav bileşenleri.** Ara sınav, final, bütünleme, proje, ödev, uygulama, kısa sınav.
+      *Yapıldı:* `ExamType` Proje, Ödev, Uygulama, Kısa Sınav (sınav sırası kuralı yalnızca vize/final/bütünleme için).
+      Ders sayfasında her bileşenin kartı ve sihirbazı; ana sayfada girilmiş bileşenler. Dönem notuna katılmaları 3.2'de.
 - [ ] **3.2 Dersin değerlendirme planı.** Bileşen ağırlıkları; bütünlemenin finalin yerine geçmesi; tek finalli ve proje
       ağırlıklı dersler. Dönem notu bu plana göre hesaplanır.
 - [ ] **3.3 Karma sınav türü.** Aynı sınavda çoktan seçmeli ve açık uçlu sorular.
