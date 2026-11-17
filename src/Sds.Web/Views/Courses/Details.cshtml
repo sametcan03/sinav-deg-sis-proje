@@ -12,7 +12,7 @@
 }
 <div class="d-flex flex-wrap align-items-start gap-2">
     <div class="flex-grow-1">
-        <partial name="_PageHeader" model="@(new PageHeader(c.Name, c.Code) { Badge = $"{c.AcademicYear} {Ui.Term(c.Term)}" })" />
+        <partial name="_PageHeader" model="@(new PageHeader(c.Name, c.Code + (c.Semester is { } sm ? $" · {sm}. yarıyıl" : "") + (c.Credit is { } cr ? $" · Kredi {Ui.N(cr)}" : "") + (c.Ects is { } ec ? $" · AKTS {Ui.N(ec)}" : "")) { Badge = $"{c.AcademicYear} {Ui.Term(c.Term)}" })" />
     </div>
     @if (Model.CanAdminister)
     {

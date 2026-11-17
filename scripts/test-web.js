@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Web arayüzü uçtan uca testi (gerçek tarayıcı ile), yönergedeki rollerle:
 //   Dekanlık Yönetimi → bölüm, dönem, not kuralları, bölüm başkanı, optik şablon
-//   Bölüm Başkanlığı  → öğretim elemanı hesabı, ders, atama
+//   Bölüm Başkanlığı  → öğretim elemanı hesabı, Bologna'dan ders aktarımı, ders, atama
 //   Öğretim Elemanı   → yardımcı atama/kaldırma, öğrenme çıktıları, vize sihirbazı (ornek-veri/ dosyalarıyla), rapor, dönem analizi
 //   Şifremi unuttum   → bölüm başkanı talebi onaylar
 // Gereksinim: npm i playwright && npx playwright install chromium
@@ -163,6 +163,18 @@ const ok = (cond, label, detail = '') => {
     const teacherName = `Web Test Hoca ${suf}`; // benzersiz: atama menüsünde önceki çalıştırmalarla karışmasın
     const teacherTemp = await createUser(teacherEmail, teacherName, null, ['Instructor']);
     ok(teacherTemp.length >= 8, 'Öğretim elemanı hesabı açıldı');
+
+    // Bologna'dan dersleri getir: önce karşılaştırma, onayla uygulama
+    await go('/Bologna');
+    await page.setInputFiles('#file', path.join(DATA, 'bologna-dersler.xlsx'));
+    await submit(page.locator('form[action$="/Bologna/Preview"]'));
+    const diff = await main();
+    ok(diff.includes('BM203'), 'Bologna dosyası mevcut derslerle karşılaştırıldı');
+    if (await page.locator('form[action$="/Bologna/Apply"] button:not([disabled])').count() === 1) {
+      await submit(page.locator('form[action$="/Bologna/Apply"]'));
+      ok((await flash()).includes('Bologna aktarımı uygulandı'), 'Onaylanan Bologna değişiklikleri uygulandı', await flash());
+    } else ok(diff.includes('başka bölümde'), 'Aynı kodlu dersler başka bölümde olduğu için atlandı');
+    await snap('bologna');
 
     await go('/Courses/Create');
     ok((await page.locator('#DepartmentId option').count()) === 1, 'Ders formunda yalnızca kendi bölümü');

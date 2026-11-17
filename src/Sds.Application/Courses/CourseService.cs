@@ -42,6 +42,9 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             Code = code,
             Name = request.Name.Trim(),
             AcademicTermId = request.AcademicTermId,
+            Semester = request.Semester,
+            Credit = request.Credit,
+            Ects = request.Ects,
             MidtermWeight = request.MidtermWeight ?? await DefaultMidtermWeightAsync(request.AcademicTermId, ct),
             DepartmentId = department.Id
         };
@@ -66,6 +69,9 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         course.Code = code;
         course.Name = request.Name.Trim();
         course.AcademicTermId = request.AcademicTermId;
+        course.Semester = request.Semester;
+        course.Credit = request.Credit;
+        course.Ects = request.Ects;
         course.MidtermWeight = request.MidtermWeight ?? course.MidtermWeight;
         course.DepartmentId = department.Id;
         await db.SaveChangesAsync(ct);
@@ -225,7 +231,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             .Select(c => new
             {
                 c.Id, c.Code, c.Name, c.AcademicTermId, c.AcademicTerm.Year, c.AcademicTerm.Season, TermStatus = c.AcademicTerm.Status,
-                c.DepartmentId, c.MidtermWeight,
+                c.DepartmentId, c.MidtermWeight, c.Semester, c.Credit, c.Ects,
                 DepartmentName = c.Department.Name,
                 FacultyName = c.Department.Faculty.Name
             })
@@ -245,7 +251,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
                 .OrderBy(i => i.Role).ThenBy(i => i.FullName)
                 .Select(i => new CourseInstructorDto(i.UserId, i.FullName, i.Role.ToString()))
                 .ToList(),
-            c.MidtermWeight, c.AcademicTermId, c.TermStatus.ToString())).ToList();
+            c.MidtermWeight, c.AcademicTermId, c.TermStatus.ToString(), c.Semester, c.Credit, c.Ects)).ToList();
     }
 
     private async Task EnsureUniqueAsync(string code, Guid termId, Guid? excludeId, CancellationToken ct)

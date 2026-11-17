@@ -26,6 +26,9 @@ public record CourseFormViewModel(
     public Guid? DepartmentId => Posted?.DepartmentId ?? Course?.DepartmentId;
     /// <summary>Yeni derste boş: dönemin not kurallarındaki varsayılan kullanılır.</summary>
     public int? MidtermWeight => Posted?.MidtermWeight ?? Course?.MidtermWeight;
+    public int? Semester => Posted?.Semester ?? Course?.Semester;
+    public decimal? Credit => Posted?.Credit ?? Course?.Credit;
+    public decimal? Ects => Posted?.Ects ?? Course?.Ects;
 }
 
 public record OutcomeEditViewModel(Guid CourseId, string CourseTitle, LearningOutcomeDto Outcome);

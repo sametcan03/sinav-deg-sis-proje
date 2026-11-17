@@ -45,6 +45,18 @@
                     </select>
                 </div>
                 <div class="col-md-4">
+                    <label class="form-label" for="Semester">Yarıyıl</label>
+                    <input class="form-control" id="Semester" name="Semester" type="number" min="1" max="12" value="@Model.Semester" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="Credit">Kredi</label>
+                    <input class="form-control" id="Credit" name="Credit" type="number" step="0.5" min="0" max="50" value="@Model.Credit?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="Ects">AKTS</label>
+                    <input class="form-control" id="Ects" name="Ects" type="number" step="0.5" min="0" max="60" value="@Model.Ects?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
+                </div>
+                <div class="col-md-4">
                     <label class="form-label" for="MidtermWeight">Vize ağırlığı (%)</label>
                     <input class="form-control" id="MidtermWeight" name="MidtermWeight" type="number" min="0" max="100" value="@Model.MidtermWeight" placeholder="Fakülte varsayılanı" />
                     <div class="form-text">Dönem notu: vize × bu oran + final (ya da bütünleme) × kalan oran.</div>

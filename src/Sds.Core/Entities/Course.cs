@@ -11,6 +11,15 @@ public class Course : BaseEntity, ISoftDeletable
     public Guid AcademicTermId { get; set; }
     public AcademicTerm AcademicTerm { get; set; } = null!;
 
+    /// <summary>Programdaki yarıyılı (1-12).</summary>
+    public int? Semester { get; set; }
+
+    /// <summary>Ulusal kredi.</summary>
+    public decimal? Credit { get; set; }
+
+    /// <summary>AKTS (ECTS).</summary>
+    public decimal? Ects { get; set; }
+
     /// <summary>Dönem notunda ara sınavın (vize) yüzde ağırlığı; kalanı final (ya da bütünleme) sınavınındır.</summary>
     public int MidtermWeight { get; set; } = 40;
 

@@ -15,6 +15,9 @@ public class CourseConfiguration : IEntityTypeConfiguration<Course>
         builder.Property(c => c.Code).IsRequired().HasMaxLength(20);
         builder.Property(c => c.Name).IsRequired().HasMaxLength(200);
 
+        builder.Property(c => c.Credit).HasPrecision(4, 1);
+        builder.Property(c => c.Ects).HasPrecision(4, 1);
+
         builder.HasIndex(c => new { c.Code, c.AcademicTermId }).IsUnique();
 
         builder.HasOne(c => c.AcademicTerm)

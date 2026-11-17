@@ -257,6 +257,11 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("olusturma_zamani");
 
+                    b.Property<decimal?>("Credit")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("kredi");
+
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("silinme_zamani");
@@ -268,6 +273,11 @@ namespace Sds.DataAccess.Migrations
                     b.Property<Guid>("DepartmentId")
                         .HasColumnType("uuid")
                         .HasColumnName("bolum_id");
+
+                    b.Property<decimal?>("Ects")
+                        .HasPrecision(4, 1)
+                        .HasColumnType("numeric(4,1)")
+                        .HasColumnName("akts");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("boolean")
@@ -282,6 +292,10 @@ namespace Sds.DataAccess.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)")
                         .HasColumnName("ad");
+
+                    b.Property<int?>("Semester")
+                        .HasColumnType("integer")
+                        .HasColumnName("yariyil");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
