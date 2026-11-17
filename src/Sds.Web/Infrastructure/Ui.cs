@@ -53,6 +53,12 @@ public static class Ui
         _ => type
     };
 
+    /// <summary>Değerlendirme planı kısa metni: "Vize %40 · Final %60".</summary>
+    public static string Plan(IEnumerable<Sds.Application.Reports.PlanItemDto>? plan, int midtermWeight = 40) =>
+        plan is null || !plan.Any()
+            ? $"Vize %{midtermWeight} · Final %{100 - midtermWeight}"
+            : string.Join(" · ", plan.Select(p => $"{ExamType(p.Type)} %{p.Weight}"));
+
     public static string Format(string format) => format switch
     {
         nameof(ExamFormat.MultipleChoice) => "Çoktan seçmeli",

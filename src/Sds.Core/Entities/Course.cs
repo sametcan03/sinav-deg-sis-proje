@@ -23,6 +23,12 @@ public class Course : BaseEntity, ISoftDeletable
     /// <summary>Dönem notunda ara sınavın (vize) yüzde ağırlığı; kalanı final (ya da bütünleme) sınavınındır.</summary>
     public int MidtermWeight { get; set; } = 40;
 
+    /// <summary>
+    /// Değerlendirme planı (jsonb): bileşen türü ve yüzde ağırlığı, ör. [{"type":"Midterm","weight":30},{"type":"Project","weight":20},{"type":"Final","weight":50}].
+    /// Bütünleme plana girmez, finalin yerine sayılır. Boşsa plan vize + final (<see cref="MidtermWeight"/>).
+    /// </summary>
+    public string? AssessmentPlan { get; set; }
+
     public Guid DepartmentId { get; set; }
     public Department Department { get; set; } = null!;
 

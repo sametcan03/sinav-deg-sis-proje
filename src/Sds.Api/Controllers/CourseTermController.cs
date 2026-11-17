@@ -28,4 +28,9 @@ public class CourseTermController(TermReportService terms, CourseService courses
     [HttpPut("weights")]
     public async Task<ActionResult<CourseDto>> SetWeights(Guid courseId, CourseWeightRequest request, CancellationToken ct) =>
         await courses.SetMidtermWeightAsync(courseId, request, ct);
+
+    /// <summary>Değerlendirme planı: bileşenler ve yüzde ağırlıkları (toplam 100). Sorumlu öğretim elemanı, açık dönemde.</summary>
+    [HttpPut("plan")]
+    public async Task<ActionResult<CourseDto>> SetPlan(Guid courseId, AssessmentPlanRequest request, CancellationToken ct) =>
+        await courses.SetAssessmentPlanAsync(courseId, request, ct);
 }

@@ -8,6 +8,11 @@
     var midterm = r.Exams.FirstOrDefault(e => e.Type == "Midterm");
     var final = r.Exams.FirstOrDefault(e => e.Type == "Final");
     var makeup = r.Exams.FirstOrDefault(e => e.Type == "Makeup");
+    var plan = c.Plan ?? [new("Midterm", c.MidtermWeight), new("Final", c.FinalWeight)];
+    var hasMid = plan.Any(p => p.Type == "Midterm");
+    var hasFinal = plan.Any(p => p.Type == "Final");
+    var others = plan.Where(p => p.Type is not ("Midterm" or "Final")).ToList();
+    var planWeights = plan.ToDictionary(p => p.Type, p => p.Weight);
     var failRate = s.StudentCount == 0 ? 0 : 100 - s.SuccessRate;
     var chart = JsonSerializer.Serialize(new
     {
@@ -42,10 +47,10 @@
     <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Başarı Oranı</div><div class="kpi-value">%@Ui.N(s.SuccessRate)</div></div><span class="kpi-icon green"><i class="bi bi-check2-circle"></i></span></div></div>
     <div class="col-6 col-lg-3">
         <div class="kpi">
-            <div class="kpi-body"><div class="kpi-label">Sınav Ağırlığı</div><div class="kpi-value">Vize %@c.MidtermWeight · Final %@c.FinalWeight</div></div>
+            <div class="kpi-body"><div class="kpi-label">Değerlendirme Planı</div><div class="kpi-value" style="font-size:.95rem">@Ui.Plan(plan)</div></div>
             @if (Model.CanEditWeights)
             {
-                <button class="kpi-icon yellow border-0 no-print" type="button" data-bs-toggle="modal" data-bs-target="#weight-modal" title="Ağırlığı değiştir"><i class="bi bi-pencil"></i></button>
+                <button class="kpi-icon yellow border-0 no-print" type="button" data-bs-toggle="modal" data-bs-target="#weight-modal" title="Planı değiştir"><i class="bi bi-pencil"></i></button>
             }
             else
             {
@@ -134,7 +139,9 @@
             <table class="table table-app mb-0" data-sortable>
                 <thead><tr>
                     <th data-sort="text">Öğrenci No</th><th data-sort="text">Ad Soyad</th>
-                    <th data-sort="num" class="text-center">Vize</th><th data-sort="num" class="text-center">Final</th>
+                    @if (hasMid) { <th data-sort="num" class="text-center">Vize</th> }
+                    @foreach (var o in others) { <th data-sort="num" class="text-center">@Ui.ExamType(o.Type)</th> }
+                    @if (hasFinal) { <th data-sort="num" class="text-center">Final</th> }
                     @if (makeup is not null) { <th data-sort="num" class="text-center">Bütünleme</th> }
                     <th data-sort="num" class="text-center">Ağırlıklı</th><th data-sort="text" class="text-center">Harf</th><th>Durum</th>
                 </tr></thead>
@@ -144,8 +151,13 @@
                     <tr data-term-row data-letter="@st.Letter" data-filter-text="@st.StudentNo @st.FullName">
                         <td class="mono">@st.StudentNo</td>
                         <td class="fw-semibold">@st.FullName</td>
-                        <td class="text-center" data-value="@(st.Midterm ?? -1)">@(st.Midterm is null ? "G" : Ui.N(st.Midterm))</td>
-                        <td class="text-center" data-value="@(st.Final ?? -1)">@(st.Final is null ? "G" : Ui.N(st.Final))</td>
+                        @if (hasMid) { <td class="text-center" data-value="@(st.Midterm ?? -1)">@(st.Midterm is null ? "G" : Ui.N(st.Midterm))</td> }
+                        @foreach (var o in others)
+                        {
+                            var v = st.Components?.GetValueOrDefault(o.Type);
+                            <td class="text-center" data-value="@(v ?? -1)">@(v is null ? "G" : Ui.N(v))</td>
+                        }
+                        @if (hasFinal) { <td class="text-center" data-value="@(st.Final ?? -1)">@(st.Final is null ? "G" : Ui.N(st.Final))</td> }
                         @if (makeup is not null) { <td class="text-center" data-value="@(st.Makeup ?? -1)">@(st.Makeup is null ? "—" : Ui.N(st.Makeup))</td> }
                         <td class="text-center" data-value="@st.Weighted"><span class="pill pill-yellow">@Ui.N(st.Weighted)</span></td>
                         <td class="text-center"><span class="letter @Ui.LetterCss(st.Letter)">@st.Letter</span></td>
@@ -154,7 +166,7 @@
                 }
                 @if (r.Students.Count == 0)
                 {
-                    <tr><td colspan="8" class="text-muted-app">Henüz sonuç yok.</td></tr>
+                    <tr><td colspan="@(6 + plan.Count)" class="text-muted-app">Henüz sonuç yok.</td></tr>
                 }
                 </tbody>
             </table>
@@ -190,12 +202,20 @@
 {
     <div class="modal fade" id="weight-modal" tabindex="-1" aria-labelledby="weight-title" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered modal-sm">
-            <form class="modal-content" asp-action="Weights" asp-route-id="@c.Id" method="post" style="border-radius:14px">
+            <form class="modal-content" asp-action="Plan" asp-route-id="@c.Id" method="post" style="border-radius:14px" id="plan-form">
                 <div class="modal-body p-4">
-                    <h2 class="h6 fw-bold mb-3" id="weight-title">Sınav Ağırlığı</h2>
-                    <label class="form-label" for="midtermWeight">Vize ağırlığı (%)</label>
-                    <input class="form-control" id="midtermWeight" name="midtermWeight" type="number" min="0" max="100" value="@c.MidtermWeight" required />
-                    <div class="form-text">Final (ya da bütünleme) kalan yüzdedir.</div>
+                    <h2 class="h6 fw-bold mb-1" id="weight-title">Değerlendirme Planı</h2>
+                    <div class="form-text mt-0 mb-3">Bileşen ağırlıkları (%), toplam 100. Kullanılmayan bileşen 0. Bütünleme finalin yerine geçer.</div>
+                    @foreach (var t in Sds.Application.Grading.AssessmentPlan.Components)
+                    {
+                        var name = t.ToString();
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <label class="form-label mb-0 flex-grow-1" for="w-@name">@Ui.ExamType(name)</label>
+                            <input class="form-control form-control-sm" style="max-width:90px" id="w-@name" name="weights[@name]" type="number" min="0" max="100" value="@planWeights.GetValueOrDefault(name)" data-plan-weight />
+                        </div>
+                    }
+                    <div class="small fw-semibold mt-2">Toplam: <span id="plan-total">100</span></div>
+                    <div class="form-text">Tek finalli ders: Final 100. Proje ağırlıklı ders: ör. Proje 60, Final 40.</div>
                 </div>
                 <div class="modal-footer border-0 pt-0">
                     <button class="btn btn-soft" type="button" data-bs-dismiss="modal">İptal</button>
@@ -208,6 +228,20 @@
 
 @section Scripts {
     <script src="~/lib/chartjs/chart.umd.min.js"></script>
+    <script>
+        (function () {
+            const inputs = document.querySelectorAll('[data-plan-weight]');
+            const total = document.getElementById('plan-total');
+            if (!total) return;
+            const update = () => {
+                const sum = [...inputs].reduce((a, i) => a + (parseInt(i.value) || 0), 0);
+                total.textContent = sum;
+                total.className = sum === 100 ? 'text-success' : 'text-danger';
+            };
+            inputs.forEach(i => i.addEventListener('input', update));
+            update();
+        })();
+    </script>
     <script>
         (function () {
             const data = @Html.Raw(chart);

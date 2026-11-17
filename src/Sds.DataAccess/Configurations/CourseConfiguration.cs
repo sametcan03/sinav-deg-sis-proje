@@ -17,6 +17,7 @@ public class CourseConfiguration : IEntityTypeConfiguration<Course>
 
         builder.Property(c => c.Credit).HasPrecision(4, 1);
         builder.Property(c => c.Ects).HasPrecision(4, 1);
+        builder.Property(c => c.AssessmentPlan).HasColumnType("jsonb");
 
         builder.HasIndex(c => new { c.Code, c.AcademicTermId }).IsUnique();
 

@@ -8,9 +8,9 @@ using Sds.Core.Enums;
 namespace Sds.Application.Reports;
 
 /// <summary>
-/// Dönem değerlendirmesi. Her sınav türünün (vize, final, bütünleme) en son sınavı kullanılır.
-/// Ağırlıklı not = vize × vize ağırlığı + (bütünlemeye girdiyse bütünleme, yoksa final) × kalan ağırlık.
-/// Final/bütünlemeye girmeyen ya da bu sınavdan en düşük puanın altında kalan öğrenci FF alır.
+/// Dönem değerlendirmesi, dersin değerlendirme planına göre (<see cref="AssessmentPlan"/>).
+/// Vize, final ve bütünlemede o türün en son sınavı; proje, ödev, uygulama ve kısa sınavda o türdeki bütün sınavların
+/// ortalaması kullanılır. Bütünlemeye giren öğrencinin bütünlemesi finalin yerine sayılır.
 /// Puanlar sınavın toplam puanından 100'e ölçeklenir.
 /// </summary>
 public class TermReportService(IAppDbContext db, CourseScope scope, GradingRulesService rules, ReportService reports)
@@ -21,41 +21,52 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
         var course = await visible.Where(c => c.Id == courseId)
                 .Select(c => new
                 {
-                    c.Id, c.Code, c.Name, AcademicYear = c.AcademicTerm.Year, Term = c.AcademicTerm.Season, c.MidtermWeight,
+                    c.Id, c.Code, c.Name, AcademicYear = c.AcademicTerm.Year, Term = c.AcademicTerm.Season, c.MidtermWeight, c.AssessmentPlan,
                     Department = c.Department.Name, Faculty = c.Department.Faculty.Name
                 })
                 .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Ders bulunamadı.");
         var policy = await rules.ForCourseAsync(courseId, ct); // dönemin not kuralları sürümü
 
-        var exams = (await db.Exams.AsNoTracking()
-                .Where(e => e.CourseId == courseId)
-                .OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.CreatedAt)
-                .ToListAsync(ct))
-            .GroupBy(e => e.Type)
-            .ToDictionary(g => g.Key, g => g.First());
-        var ids = exams.Values.Select(e => e.Id).ToList();
+        var plan = AssessmentPlan.Read(course.AssessmentPlan, course.MidtermWeight);
+        var allExams = await db.Exams.AsNoTracking()
+            .Where(e => e.CourseId == courseId)
+            .OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.CreatedAt)
+            .ToListAsync(ct);
+        // Tür → kullanılan sınavlar (yeniden eskiye). Vize/final/bütünlemede yalnız en sonuncusu.
+        var exams = allExams.GroupBy(e => e.Type).ToDictionary(g => g.Key,
+            g => g.Key is ExamType.Midterm or ExamType.Final or ExamType.Makeup ? g.Take(1).ToList() : g.ToList());
+        var ids = exams.Values.SelectMany(e => e).Select(e => e.Id).ToList();
 
         var results = await db.ExamResults.AsNoTracking()
             .Where(r => ids.Contains(r.ExamId))
             .Select(r => new { r.ExamId, r.StudentId, r.Student.StudentNo, r.Student.FullName, r.Attendance, Score = r.FinalScore ?? r.RawScore })
             .ToListAsync(ct);
 
-        // 100 üzerinden puan; sınava girmediyse null.
+        // 100 üzerinden puan; sınava girmediyse null. Birden çok sınavlı türde ortalama (girmediği sınav 0).
         Dictionary<Guid, decimal?> ScoresOf(ExamType type)
         {
-            if (!exams.TryGetValue(type, out var exam))
+            if (!exams.TryGetValue(type, out var list))
                 return [];
-            return results.Where(r => r.ExamId == exam.Id).ToDictionary(r => r.StudentId,
-                r => r.Attendance == AttendanceStatus.Present && r.Score is { } s
-                    ? (decimal?)decimal.Round(exam.MaxScore == 100 ? s : s * 100 / exam.MaxScore, 2)
-                    : null);
+            decimal? Scaled(Guid examId, decimal max, Guid student) =>
+                results.FirstOrDefault(r => r.ExamId == examId && r.StudentId == student) is { Attendance: AttendanceStatus.Present, Score: { } s }
+                    ? decimal.Round(max == 100 ? s : s * 100 / max, 2)
+                    : null;
+            return results.Where(r => list.Any(e => e.Id == r.ExamId)).Select(r => r.StudentId).Distinct()
+                .ToDictionary(id => id, id =>
+                {
+                    var each = list.Select(e => Scaled(e.Id, e.MaxScore, id)).ToList();
+                    return each.All(x => x is null) ? null : (decimal?)decimal.Round(each.Average(x => x ?? 0), 2);
+                });
         }
 
-        var midterms = ScoresOf(ExamType.Midterm);
-        var finals = ScoresOf(ExamType.Final);
-        var makeups = ScoresOf(ExamType.Makeup);
-        var midWeight = course.MidtermWeight;
+        var types = plan.Select(p => p.Type).Append(ExamType.Makeup).Distinct().ToList();
+        var scoresByType = types.ToDictionary(t => t, ScoresOf);
+        var midterms = scoresByType.GetValueOrDefault(ExamType.Midterm) ?? [];
+        var finals = scoresByType.GetValueOrDefault(ExamType.Final) ?? [];
+        var makeups = scoresByType[ExamType.Makeup];
+        var midWeight = AssessmentPlan.MidtermWeightOf(plan);
+        var otherTypes = plan.Select(p => p.Type).Where(t => t is not (ExamType.Midterm or ExamType.Final)).ToList();
 
         var students = results.GroupBy(r => r.StudentId)
             .Select(g => g.First())
@@ -65,22 +76,23 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
                 var mid = midterms.GetValueOrDefault(s.StudentId);
                 var fin = finals.GetValueOrDefault(s.StudentId);
                 var mak = makeups.GetValueOrDefault(s.StudentId);
-                var (used, _, weighted, letter, note) = TermGrade.Compute(mid, fin, mak, midWeight, policy);
+                var (used, _, weighted, letter, note) = TermGrade.Compute(plan,
+                    scoresByType.ToDictionary(kv => kv.Key, kv => kv.Value.GetValueOrDefault(s.StudentId)), policy);
+                var others = otherTypes.ToDictionary(t => t.ToString(), t => scoresByType[t].GetValueOrDefault(s.StudentId));
 
                 return new TermStudentDto(s.StudentId, s.StudentNo, s.FullName,
                     mid, mid is { } m ? policy.Letter(m) : null,
                     fin, fin is { } f ? policy.Letter(f) : null,
                     mak, mak is { } k ? policy.Letter(k) : null,
-                    used, weighted, letter, policy.IsPassingLetter(letter), note);
+                    used, weighted, letter, policy.IsPassingLetter(letter), note, others);
             })
             .ToList();
 
         var examStats = new List<TermExamDto>();
         var outcomes = new List<TermOutcomeDto>();
-        foreach (var type in new[] { ExamType.Midterm, ExamType.Final, ExamType.Makeup })
+        foreach (var (type, exam) in AssessmentPlan.Components.Append(ExamType.Makeup)
+                     .SelectMany(t => exams.GetValueOrDefault(t, []).AsEnumerable().Reverse().Select(e => (t, e))))
         {
-            if (!exams.TryGetValue(type, out var exam))
-                continue;
             var rows = results.Where(r => r.ExamId == exam.Id).ToList();
             var scores = rows.Where(r => r.Attendance == AttendanceStatus.Present && r.Score is not null)
                 .Select(r => r.Score!.Value).ToList();
@@ -105,16 +117,19 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
             weightedScores.Count(s => s >= i * 10 && (i == 9 ? s <= 100 : s < (i + 1) * 10)))).ToList();
 
         var warnings = new List<string>();
-        if (!exams.ContainsKey(ExamType.Midterm))
-            warnings.Add("Derste vize sınavı yok; vize puanı 0 sayıldı.");
-        if (!exams.ContainsKey(ExamType.Final))
-            warnings.Add("Derste final sınavı yok; harf notları kesinleşmedi.");
+        foreach (var c in plan.Where(c => !exams.ContainsKey(c.Type)))
+            warnings.Add(c.Type == ExamType.Final
+                ? "Derste final sınavı yok; harf notları kesinleşmedi."
+                : $"Planda %{c.Weight} ağırlıklı {Ui(c.Type)} bileşeni için sınav yok; puanı 0 sayıldı.");
+        foreach (var t in exams.Keys.Where(t => t != ExamType.Makeup && plan.All(c => c.Type != t)))
+            warnings.Add($"{Ui(t)} bileşeni değerlendirme planında yok; dönem notuna katılmadı.");
         if (students.Count == 0)
             warnings.Add("Henüz sonuç yok.");
 
         return new TermReportDto(
             new TermCourseDto(course.Id, course.Code, course.Name, course.AcademicYear, course.Term.ToString(),
-                course.Department, course.Faculty, midWeight, 100 - midWeight),
+                course.Department, course.Faculty, midWeight, plan.FirstOrDefault(c => c.Type == ExamType.Final)?.Weight ?? 0,
+                plan.Select(c => new PlanItemDto(c.Type.ToString(), c.Weight)).ToList()),
             examStats, summary, students, letters, histogram, outcomes, warnings, policy.Version);
     }
 
@@ -128,6 +143,12 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
         var std = (decimal)Math.Sqrt(sorted.Average(v => Math.Pow((double)(v - mean), 2)));
         return (decimal.Round(mean, 2), sorted[0], sorted[^1], decimal.Round(median, 2), decimal.Round(std, 2));
     }
+
+    private static string Ui(ExamType t) => t switch
+    {
+        ExamType.Midterm => "vize", ExamType.Final => "final", ExamType.Makeup => "bütünleme", ExamType.Project => "proje",
+        ExamType.Homework => "ödev", ExamType.Practice => "uygulama", ExamType.Quiz => "kısa sınav", _ => t.ToString()
+    };
 
     private static decimal Pct(int part, int total) => total == 0 ? 0 : decimal.Round(part * 100m / total, 1);
 }

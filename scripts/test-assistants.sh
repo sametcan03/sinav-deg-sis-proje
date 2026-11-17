@@ -97,6 +97,21 @@ req POST "/api/courses/$C/outcomes" "$HY" "$(J description "Yardımcının çık
 req POST "/api/courses/$C/instructors" "$HY" "$(J userId "$DID")"; check "Yardımcı bölüm başkanlığı işi yapamaz" 403
 req PUT "/api/courses/$C/weights" "$HS" '{"midtermWeight":30}'; check "Sorumlu ağırlığı değiştirir" 200
 
+echo; echo "== Değerlendirme planı (3.2)"
+PLAN='{"components":[{"type":"Midterm","weight":30},{"type":"Project","weight":20},{"type":"Final","weight":50}]}'
+req PUT "/api/courses/$C/plan" "$HY" "$PLAN"; check "Yardımcı planı değiştiremez" 403
+req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Midterm","weight":30},{"type":"Final","weight":50}]}'
+check "Toplamı 100 olmayan plan reddedilir" 400
+req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Makeup","weight":40},{"type":"Final","weight":60}]}'
+check "Bütünleme plana giremez" 400
+req PUT "/api/courses/$C/plan" "$HS" "$PLAN"; check "Sorumlu planı kaydeder" 200
+contains "Planda proje var" '"type":"Project","weight":20'
+req GET "/api/courses/$C/term-report" "$HS"; check "Dönem raporu" 200
+contains "Rapor planı gösterir" '"type":"Project","weight":20'
+contains "Sınavı olmayan bileşen uyarısı" 'proje bileşeni için sınav yok'
+req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Final","weight":100}]}'; check "Tek finalli plan" 200
+contains "Vize ağırlığı 0" '"midtermWeight":0'
+
 echo; echo "== Yetkiyi kaldırma"
 req DELETE "/api/courses/$C/assistants/$SID" "$HS"; check "Sorumlu başka sorumluyu yardımcı yoluyla kaldıramaz" 404
 req DELETE "/api/courses/$C/assistants/$YID" "$HS"; check "Sorumlu yardımcının yetkisini kaldırır" 200

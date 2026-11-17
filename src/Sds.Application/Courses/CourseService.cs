@@ -1,3 +1,5 @@
+using Sds.Application.Reports;
+using Sds.Application.Grading;
 using Microsoft.EntityFrameworkCore;
 using Sds.Application.Abstractions;
 using Sds.Application.Common;
@@ -85,6 +87,26 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
 
         var course = await db.Courses.FirstAsync(c => c.Id == id, ct);
         course.MidtermWeight = request.MidtermWeight;
+        course.AssessmentPlan = null; // plan vize + final'e döner
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(id, ct);
+    }
+
+    /// <summary>
+    /// Değerlendirme planı (ders ayarı): yalnızca sorumlu öğretim elemanı, açık dönemde. Ağırlıklar toplamı 100;
+    /// bütünleme plana girmez (finalin yerine sayılır). Tek finalli ders: Final 100.
+    /// </summary>
+    public async Task<CourseDto> SetAssessmentPlanAsync(Guid id, AssessmentPlanRequest request, CancellationToken ct)
+    {
+        await scope.EnsureResponsibleAsync(id, ct, "Değerlendirme planını yalnızca dersin sorumlu öğretim elemanı değiştirebilir.");
+
+        var plan = AssessmentPlan.Validate(request.Components.Select(c =>
+            Enum.TryParse<ExamType>(c.Type, true, out var t) && Enum.IsDefined(t)
+                ? new AssessmentComponent(t, c.Weight)
+                : throw new BadRequestException($"Bilinmeyen bileşen: {c.Type}.", "plan")));
+        var course = await db.Courses.FirstAsync(c => c.Id == id, ct);
+        course.AssessmentPlan = AssessmentPlan.Serialize(plan);
+        course.MidtermWeight = AssessmentPlan.MidtermWeightOf(plan);
         await db.SaveChangesAsync(ct);
         return await LoadAsync(id, ct);
     }
@@ -231,7 +253,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             .Select(c => new
             {
                 c.Id, c.Code, c.Name, c.AcademicTermId, c.AcademicTerm.Year, c.AcademicTerm.Season, TermStatus = c.AcademicTerm.Status,
-                c.DepartmentId, c.MidtermWeight, c.Semester, c.Credit, c.Ects,
+                c.DepartmentId, c.MidtermWeight, c.Semester, c.Credit, c.Ects, c.AssessmentPlan,
                 DepartmentName = c.Department.Name,
                 FacultyName = c.Department.Faculty.Name
             })
@@ -251,7 +273,8 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
                 .OrderBy(i => i.Role).ThenBy(i => i.FullName)
                 .Select(i => new CourseInstructorDto(i.UserId, i.FullName, i.Role.ToString()))
                 .ToList(),
-            c.MidtermWeight, c.AcademicTermId, c.TermStatus.ToString(), c.Semester, c.Credit, c.Ects)).ToList();
+            c.MidtermWeight, c.AcademicTermId, c.TermStatus.ToString(), c.Semester, c.Credit, c.Ects,
+            AssessmentPlan.Read(c.AssessmentPlan, c.MidtermWeight).Select(p => new PlanItemDto(p.Type.ToString(), p.Weight)).ToList())).ToList();
     }
 
     private async Task EnsureUniqueAsync(string code, Guid termId, Guid? excludeId, CancellationToken ct)

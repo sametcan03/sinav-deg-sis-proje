@@ -71,6 +71,17 @@ public class CoursesController(
         return RedirectToAction(nameof(Term), new { id });
     }
 
+    [HttpPost]
+    public async Task<IActionResult> Plan(Guid id, Dictionary<string, int> weights, CancellationToken ct)
+    {
+        var course = await courses.SetAssessmentPlanAsync(id, new AssessmentPlanRequest
+        {
+            Components = weights.Select(w => new PlanItemDto(w.Key, w.Value)).ToList()
+        }, ct);
+        TempData.Flash(FlashKind.Success, $"Değerlendirme planı: {Ui.Plan(course.Plan)}.");
+        return RedirectToAction(nameof(Term), new { id });
+    }
+
     public async Task<IActionResult> TermExcel(Guid id, CancellationToken ct)
     {
         var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);
