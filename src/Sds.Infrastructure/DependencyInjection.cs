@@ -21,6 +21,7 @@ public static class DependencyInjection
         services.AddSingleton<IReportPdfRenderer, QuestPdfReportRenderer>();
         services.AddSingleton<ISpreadsheetReader, ClosedXmlSpreadsheetReader>();
         services.AddSingleton<IExcelExporter, ClosedXmlExcelExporter>();
+        services.AddSingleton<IWordReportRenderer, Word.OpenXmlWordRenderer>();
         services.AddSingleton(config.GetSection("Grading").Get<GradingPolicy>() ?? new GradingPolicy());
 
         // Yapay zeka sağlayıcısı yapılandırmadan seçilir; yeni sağlayıcı için IAiClient uygulaması eklenir.

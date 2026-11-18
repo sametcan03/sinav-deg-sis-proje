@@ -18,9 +18,9 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Dekanlık: akademik yıl ve güz/bahar dönemi açar, kapatır, arşivler | ✓ | `AcademicTerm` + Dönemler sayfası (1.2) |
 | Dekanlık: harf notu aralıkları ve varsayılan sınav ağırlıkları | ✓ | Not kuralları ekranı (1.5) |
 | Dekanlık: optik form şablonu | ✓ | Optik şablonlar + satır önizlemesi |
-| Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ◐ | Denetim kayıtları var; bölüm/fakülte raporu yok |
+| Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ✓ | Fakülte/bölüm raporu (7.2), denetim kayıtları |
 | Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama, hesap/şifre sıfırlama | ✓ | 1.3 |
-| Bölüm Başkanlığı: değerlendirmelerin tamamlanmasını izleme | ✗ | |
+| Bölüm Başkanlığı: değerlendirmelerin tamamlanmasını izleme | ✓ | Bölüm raporu, tamamlanma (7.2) |
 | Yardımcı öğretim elemanı (öğretim elemanı atar/kaldırır; başkasını atayamaz, ayar değiştiremez) | ✓ | 1.4 |
 | Bologna'dan ders ve öğrenme çıktısı aktarma; eski/yeni karşılaştırma ve onay | ✓ | Excel/CSV'den (2.1, 2.2); doğrudan Bologna bağlantısı yok |
 | Merkezi kural değişikliklerinin yürürlük tarihi ve dönemle sürümlenmesi | ✓ | Not kuralları (1.5); çıktı, anahtar, şablon sürümleri 2.3 ve 3.5 |
@@ -33,52 +33,52 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Yeni optik şablonun kod değişikliği olmadan tanımlanması | ✓ | |
 | İptal soru, çoklu doğru şık, farklı kitapçık, proje ve bonus puan | ✓ | |
 | Not değişikliğinde eski/yeni değer, kullanıcı, tarih, gerekçe | ✓ | `score_adjustments` + denetim kaydı |
-| Sınav türü: **karma** | ✗ | Yalnız çoktan seçmeli ve açık uçlu |
+| Sınav türü: **karma** | ✓ | 3.3 |
 | Bileşenler: proje, ödev, uygulama, kısa sınav | ✓ | 3.1; dönem notuna katkı: değerlendirme planı (3.2) |
-| Dersin değerlendirme planı (ağırlıklar, bütünlemenin finalin yerine geçmesi) | ◐ | Yalnız `Course.MidtermWeight` |
+| Dersin değerlendirme planı (ağırlıklar, bütünlemenin finalin yerine geçmesi) | ✓ | 3.2 |
 | Soru dosyası (PDF/Word) yükleme | ✓ | Soru metinleri okunuyor |
-| Yapay zekânın soru dosyasından cevap anahtarı ayrıştırması (numara, metin, şık, cevap, puan) + onay; okunamayan kısmı uydurmaması | ✗ | |
-| Açık uçlu: öğrenciye soru soru puan girişi | ◐ | Excel ile yükleme var; ekrandan giriş yok |
+| Yapay zekânın soru dosyasından cevap anahtarı ayrıştırması (numara, metin, şık, cevap, puan) + onay; okunamayan kısmı uydurmaması | ✓ | 4.1 |
+| Açık uçlu: öğrenciye soru soru puan girişi | ✓ | Puan tablosu (3.4) |
 
 ### Yapay zekâ (§4)
 | Gereksinim | Durum | Not |
 | --- | --- | --- |
 | Soru–çıktı eşleştirme önerisi; kabul/düzenle/sil | ✓ | |
-| Birincil/ikincil ilişki, kısa gerekçe | ◐ | Gerekçe var; birincil/ikincil yok |
-| Çok çıktılı soruda puan dağılımı, çift sayım olmaması | ✗ | |
-| Gerekçeli iyileştirme önerileri; öğretim elemanının kabul/düzenleme/kendi değerlendirmesi | ◐ | Öneri üretiliyor; kabul/düzenleme kaydı yok |
+| Birincil/ikincil ilişki, kısa gerekçe | ✓ | 4.2 |
+| Çok çıktılı soruda puan dağılımı, çift sayım olmaması | ✓ | 4.2 |
+| Gerekçeli iyileştirme önerileri; öğretim elemanının kabul/düzenleme/kendi değerlendirmesi | ✓ | 6.1 |
 | Model ve sürümünün kaydı | ✓ | `AiModel` |
-| Yapay zekâya kimliksizleştirilmiş veri gönderilmesi | ◐ | Kişisel alan gönderilmiyor; bunu güvenceye alan test yok |
+| Yapay zekâya kimliksizleştirilmiş veri gönderilmesi | ✓ | 4.3 (test ile) |
 
 ### Analizler ve raporlar (§5)
 | Gereksinim | Durum | Not |
 | --- | --- | --- |
 | Sınıf geneli: ortalama, medyan, std, min/maks, katılım, geçme oranı, harf dağılımı | ✓ | |
 | Soru bazlı: doğru/yanlış/boş oranı, güçlük, ayırt edicilik | ✓ | |
-| Soru bazlı: şık tercihlerinin tam dağılımı | ◐ | Yalnız en çok seçilen yanlış şık |
-| Soru bazlı: açık uçlu puan dağılımı | ✗ | |
+| Soru bazlı: şık tercihlerinin tam dağılımı | ✓ | 5.1 |
+| Soru bazlı: açık uçlu puan dağılımı | ✓ | 5.1 |
 | Öğrenme çıktısı: soru sayısı, puan, başarı, "Ölçülmedi" | ✓ | |
-| Öğrenme çıktısı: ayarlanabilir başarı eşikleri, hesabın gösterilmesi | ◐ | Eşikler not kurallarında (1.5); hesabın gösterimi 5.2 |
-| Öğrenci bazlı: cevaplar, puanlar, çıktı başarısı | ◐ | Çıktı başarısı öğrenci bazında yok |
-| Yüksek/orta/düşük başarıdan örnek kâğıtlar; toplu raporda kimlik gizleme | ✗ | |
-| Dönem sonu birleşik sonuç (tek final, proje ağırlıklı dersler dâhil) | ◐ | Vize/final/bütünleme ile |
-| Önceki dönemlerle karşılaştırma, değişen çıktıların belirtilmesi | ✗ | |
+| Öğrenme çıktısı: ayarlanabilir başarı eşikleri, hesabın gösterilmesi | ✓ | 1.5, 5.2 |
+| Öğrenci bazlı: cevaplar, puanlar, çıktı başarısı | ✓ | 5.2 |
+| Yüksek/orta/düşük başarıdan örnek kâğıtlar; toplu raporda kimlik gizleme | ✓ | 5.3 |
+| Dönem sonu birleşik sonuç (tek final, proje ağırlıklı dersler dâhil) | ✓ | 3.2 |
+| Önceki dönemlerle karşılaştırma, değişen çıktıların belirtilmesi | ✓ | 5.4 |
 | PDF ve Excel | ✓ | |
-| Word | ✗ | |
-| Bölüm ve fakülte raporları | ✗ | |
+| Word | ✓ | 7.1 |
+| Bölüm ve fakülte raporları | ✓ | 7.2 |
 | Rapor üst bilgisi: yıl, dönem, bölüm, ders, öğretim elemanı, sınav türü, tarih | ✓ | `FormHeader` |
-| Raporla ekranın aynı değerleri vermesi | ◐ | Aynı servis kullanılıyor; test yok |
-| MÜDEK: kararlaştırılan önlemler ve sonraki dönem etkileri | ✗ | |
-| Soru bankası ve tekrar kullanılan sorunun geçmiş başarısı | ✗ | |
+| Raporla ekranın aynı değerleri vermesi | ✓ | 6.2 (test ile) |
+| MÜDEK: kararlaştırılan önlemler ve sonraki dönem etkileri | ✓ | 7.3 |
+| Soru bankası ve tekrar kullanılan sorunun geçmiş başarısı | ✓ | 7.4 |
 
 ### Güvenlik ve veri bütünlüğü (§6)
 | Gereksinim | Durum | Not |
 | --- | --- | --- |
 | Şifreler hash'li; tahmin edilebilir varsayılan şifre yok | ✓ | |
 | Kritik işlem ve not değişikliklerinin denetim kaydı | ✓ | Yardımcı atamaları da (görev bilgisiyle) |
-| Çıktılar, cevap anahtarı, optik şablon ve not kurallarının sürümlenmesi; arşivdeki dönemin etkilenmemesi | ◐ | Not kuralları (1.5) ve öğrenme çıktıları (2.3) sürümlü; anahtar ve şablon 3.5 |
-| Yedekleme, veri kurtarma, işlem geri alma | ✗ | |
-| KVKK ve kurum bilgi güvenliği | ◐ | Yayın (Render, Neon, MonsterASP) yurt dışı bulutta: gerçek veri kullanılmadan önce BİDB onayı gerekir |
+| Çıktılar, cevap anahtarı, optik şablon ve not kurallarının sürümlenmesi; arşivdeki dönemin etkilenmemesi | ✓ | 1.5, 2.3, 3.5 |
+| Yedekleme, veri kurtarma, işlem geri alma | ✓ | 7.5 |
+| KVKK ve kurum bilgi güvenliği | ✓ | Kısıtlı DB hesabı, docs/kvkk-ve-yayin.md (7.6). Gerçek veri için kurum içi barındırma / BİDB onayı |
 | Çok fakülteli kullanıma uygunluk | ✓ | |
 
 ### Kabul kriterleri (§8)
@@ -239,12 +239,26 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       gerçek API'den indirilen PDF ve Excel'i JSON raporla karşılaştırır. PDF'e güvenirlik ve çıktı toplamı eklendi.
 
 ### Aşama 7 — Karşılaştırma, arşiv, entegrasyon, ek raporlar (yüksek)
-- [ ] **7.1 Word raporları.**
-- [ ] **7.2 Bölüm ve fakülte raporları**, değerlendirmelerin tamamlanma takibi.
-- [ ] **7.3 MÜDEK önlem kaydı** ve sonraki dönemdeki etkisi.
-- [ ] **7.4 Soru bankası** ve tekrar kullanılan soruların geçmiş başarısı.
-- [ ] **7.5 Yedekleme, veri kurtarma, işlem geri alma.**
-- [ ] **7.6 Yayın ve KVKK.** Ayrı ve kısıtlı veritabanı kullanıcısı, kurum içi barındırma ya da BİDB onayı.
+- [x] **7.1 Word raporları.**
+      *Yapıldı:* `OpenXmlWordRenderer`: sınav raporu (genel durum, güvenirlik, çıktılar ve hesabı, soru analizi, yapay zekâ
+      yorumu, öneri kararları) ve dönem raporu. Ekranda "Word İndir", API `report/word`, `term-report/word`.
+- [x] **7.2 Bölüm ve fakülte raporları**, değerlendirmelerin tamamlanma takibi.
+      *Yapıldı:* `OrganizationReportService`: Bölüm Başkanlığı kendi bölümü, Dekanlık fakültesi; ders başına sınav,
+      öğrenci, başarı, yetersiz çıktı, önlem sayısı ve "Tamamlandı/Eksik" (eksik adımlarıyla). Yönetim → Bölüm/Fakülte raporu.
+- [x] **7.3 MÜDEK önlem kaydı** ve sonraki dönemdeki etkisi.
+      *Yapıldı:* kabul edilen/düzenlenen öneri ve öğretim elemanının kendi önlemi MÜDEK önlemidir (o andaki çıktı başarısıyla).
+      Dönem karşılaştırmasında her önlemin sonraki dönemdeki aynı çıktı başarısı ve farkı (tanım değiştiyse uyarıyla).
+- [x] **7.4 Soru bankası** ve tekrar kullanılan soruların geçmiş başarısı.
+      *Yapıldı:* `QuestionBankService`: aynı kodlu dersin bütün dönemlerindeki sorular, aynı metin tek satırda; her
+      kullanımın doğru oranı ve ağırlıklı ortalaması. Raporda soru satırında "Daha önce: …". Dönem Analizi → Soru bankası.
+- [x] **7.5 Yedekleme, veri kurtarma, işlem geri alma.**
+      *Yapıldı:* `scripts/yedek-al.sh` / `yedekten-don.sh` (yalnız boş veritabanına; gerçek veriyle denendi, satır sayıları
+      aynı). "Geri dönüşüm": silinen ders/sınav geri yüklenir. Puan değişikliği geri alınır (sonradan değiştiyse reddedilir).
+- [x] **7.6 Yayın ve KVKK.** Ayrı ve kısıtlı veritabanı kullanıcısı, kurum içi barındırma ya da BİDB onayı.
+      *Yapıldı:* `scripts/kisitli-kullanici.sql` (sds_app: DDL yok, denetim yalnız ekle/oku), migration ayrı hesapla
+      (`ConnectionStrings:Migrations`), `scripts/test-kvkk.sh` (12 kontrol). Bütün API ve tarayıcı testleri sds_app ile geçti.
+      `docs/kvkk-ve-yayin.md`: barındırma, hesaplar, kişisel veri, yedekleme, saklama. Testler: `OrganizationTests` (4),
+      `test-ai.sh` (+14), `test-web.js` (+5).
 
 ---
 

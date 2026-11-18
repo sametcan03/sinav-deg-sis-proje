@@ -1,0 +1,58 @@
+@model Sds.Application.Reports.OrganizationReportDto
+@{
+    ViewData["Title"] = Model.Title;
+    var done = Model.Courses.Count(c => c.Completed);
+}
+<partial name="_PageHeader" model="@(new PageHeader(Model.Title, Model.TermLabel))" />
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Ders</div><div class="kpi-value">@Model.Courses.Count</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Değerlendirmesi tamamlanan</div><div class="kpi-value" id="completed-count">@done / @Model.Courses.Count</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Öğrenci (ders kaydı)</div><div class="kpi-value">@Model.Courses.Sum(c => c.StudentCount)</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Yetersiz çıktısı olan ders</div><div class="kpi-value">@Model.Courses.Count(c => c.WeakOutcomes > 0)</div></div></div></div>
+</div>
+@if (Model.Scope == "Faculty")
+{
+    <div class="card mb-3">
+        <div class="card-header">Bölümler</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Bölüm</th><th class="text-end">Ders</th><th class="text-end">Tamamlanan</th><th class="text-end">Öğrenci</th><th class="text-end">Ort. başarı</th><th class="text-end">Yetersiz çıktılı ders</th></tr></thead>
+                <tbody>
+                @foreach (var d in Model.Departments)
+                {
+                    <tr><td>@d.Name</td><td class="text-end">@d.CourseCount</td><td class="text-end">@d.CompletedCount</td><td class="text-end">@d.StudentCount</td><td class="text-end">@Ui.Pct(d.AverageSuccessRate)</td><td class="text-end">@d.CoursesWithWeakOutcomes</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+<div class="card">
+    <div class="card-header">Derslerin değerlendirme durumu</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle" id="completion">
+            <thead><tr><th>Ders</th>@if (Model.Scope == "Faculty") { <th>Bölüm</th> }<th>Öğretim elemanı</th><th class="text-end">Sınav</th><th class="text-end">Öğrenci</th><th class="text-end">Başarı</th><th class="text-end">Yetersiz ÖÇ</th><th class="text-end">Önlem</th><th>Durum</th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.Courses)
+            {
+                <tr>
+                    <td><a asp-controller="Courses" asp-action="Term" asp-route-id="@c.CourseId">@c.Code</a> <span class="small text-body-secondary">@c.Name</span></td>
+                    @if (Model.Scope == "Faculty") { <td class="small">@c.Department</td> }
+                    <td class="small">@c.Instructors</td>
+                    <td class="text-end">@c.ExamCount@(c.DraftCount > 0 ? $" ({c.DraftCount} taslak)" : "")</td>
+                    <td class="text-end">@c.StudentCount</td>
+                    <td class="text-end">@Ui.Pct(c.StudentCount > 0 ? c.SuccessRate : null)</td>
+                    <td class="text-end">@c.WeakOutcomes</td>
+                    <td class="text-end">@c.Measures</td>
+                    <td>
+                        @if (c.Completed) { <span class="badge text-bg-success">Tamamlandı</span> }
+                        else { <span class="badge text-bg-warning">Eksik</span><div class="fs-xs text-body-secondary">@string.Join(" · ", c.Missing)</div> }
+                    </td>
+                </tr>
+            }
+            @if (Model.Courses.Count == 0) { <tr><td colspan="9" class="text-body-secondary">Bu dönemde ders yok.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+<p class="small text-body-secondary mt-2">Tamamlanma: sınavı var, taslakta sınav yok, plandaki her bileşenin sınavı ve sonucu var, çıktı başarısı ölçülmüş ve en az bir değerlendirme/önlem yazılmış.</p>

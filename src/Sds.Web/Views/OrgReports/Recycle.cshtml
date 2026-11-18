@@ -1,0 +1,26 @@
+@model List<Sds.Application.Recovery.DeletedItemDto>
+@{ ViewData["Title"] = "Geri dönüşüm"; }
+<partial name="_PageHeader" model="@(new PageHeader("Geri Dönüşüm", "Silinen ders ve sınavlar"))" />
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle" id="recycle">
+            <thead><tr><th>Tür</th><th>Kayıt</th><th>Ders</th><th>Silen</th><th>Zaman</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var d in Model)
+            {
+                <tr>
+                    <td>@(d.Kind == "Course" ? "Ders" : "Sınav")</td><td>@d.Title</td><td>@d.CourseCode</td><td>@d.DeletedBy</td><td class="small">@Ui.DateTime(d.DeletedAt)</td>
+                    <td class="text-end">
+                        <form asp-action="Restore" method="post">
+                            <input type="hidden" name="id" value="@d.Id" /><input type="hidden" name="kind" value="@d.Kind" />
+                            <button class="btn btn-sm btn-outline-primary"><i class="bi bi-arrow-counterclockwise me-1"></i>Geri yükle</button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            @if (Model.Count == 0) { <tr><td colspan="6" class="text-body-secondary">Silinmiş kayıt yok.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+<p class="small text-body-secondary mt-2">Silme kalıcı değildir; kayıt ve sonuçları korunur. Geri yükleme yalnız açık dönemde yapılır ve denetim kaydına yazılır. Veritabanının tamamı için düzenli yedek alınır (scripts/yedek-al.sh).</p>

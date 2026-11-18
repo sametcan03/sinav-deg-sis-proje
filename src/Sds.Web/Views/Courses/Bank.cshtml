@@ -1,0 +1,29 @@
+@model Sds.Application.Reports.QuestionBankDto
+@{ ViewData["Title"] = $"{Model.CourseName} · Soru bankası"; }
+<partial name="_PageHeader" model="@(new PageHeader("Soru Bankası", $"{Model.CourseCode} — {Model.CourseName}"))" />
+<div class="d-flex gap-2 mb-2">
+    <input class="form-control form-control-sm" style="max-width:320px" type="search" placeholder="Soru ya da konu ara..." data-filter="[data-bank-row]" aria-label="Soru ara" />
+    <span class="small text-body-secondary align-self-center">@Model.Questions.Count soru · @Model.Questions.Count(q => q.Usages.Count > 1) tanesi birden çok sınavda kullanıldı</span>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-sm mb-0 align-middle" id="bank">
+            <thead><tr><th>Soru</th><th>Konu</th><th>Çıktı</th><th class="text-center">Kullanım</th><th>Geçmiş başarı</th><th class="text-end">Ortalama</th></tr></thead>
+            <tbody>
+            @foreach (var q in Model.Questions)
+            {
+                <tr data-bank-row data-filter-text="@q.Text @q.Topic">
+                    <td class="small" style="max-width:420px">@q.Text</td>
+                    <td class="small">@(q.Topic ?? "—")</td>
+                    <td class="small">@string.Join(", ", q.OutcomeCodes)</td>
+                    <td class="text-center">@q.Usages.Count</td>
+                    <td class="small">@string.Join(" · ", q.Usages.Select(u => $"{u.TermLabel} {u.ExamName} S{u.Number}: {Ui.Pct(u.CorrectRate)}"))</td>
+                    <td class="text-end fw-semibold text-@Ui.RateCss(q.AverageRate)">@Ui.Pct(q.AverageRate)</td>
+                </tr>
+            }
+            @if (Model.Questions.Count == 0) { <tr><td colspan="6" class="text-body-secondary">Metni girilmiş soru yok (soru metinleri sınav kâğıdı yüklenince dolar).</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+<p class="small text-body-secondary mt-2">Aynı metinli sorular (büyük/küçük harf ve noktalama farkı gözetilmez) tek satırda toplanır. Ortalama, öğrenci sayısıyla ağırlıklıdır.</p>

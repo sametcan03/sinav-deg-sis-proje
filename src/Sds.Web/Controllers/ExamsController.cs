@@ -389,7 +389,8 @@ public class ExamsController(
 
     public async Task<IActionResult> Report(Guid id, CancellationToken ct) =>
         View(new ReportPageViewModel(await exams.GetAsync(id, ct), await reports.BuildAsync(id, ct), ai.IsConfigured,
-            await improvements.ListAsync(id, ct)));
+            await improvements.ListAsync(id, ct),
+            await HttpContext.RequestServices.GetRequiredService<QuestionBankService>().HistoryForExamAsync(id, ct)));
 
     /// <summary>İyileştirme önerisine karar (6.1).</summary>
     [HttpPost]
@@ -429,6 +430,14 @@ public class ExamsController(
         var report = await reports.BuildAsync(id, ct);
         var bytes = excel.ExamAnalysis(forms.Header(), report, await reports.BuildScoreSheetAsync(id, ct));
         return File(bytes, ExcelForms.ContentType, ExcelForms.FileName($"{report.Exam.CourseCode}-{report.Exam.Name}-analiz.xlsx"));
+    }
+
+    /// <summary>7.1 Word raporu.</summary>
+    public async Task<IActionResult> ReportWord(Guid id, CancellationToken ct)
+    {
+        var report = await reports.BuildAsync(id, ct);
+        var bytes = HttpContext.RequestServices.GetRequiredService<IWordReportRenderer>().ExamReport(report, await improvements.ListAsync(id, ct));
+        return File(bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ExcelForms.FileName($"{report.Exam.CourseCode}-{report.Exam.Name}-rapor.docx"));
     }
 
     public async Task<IActionResult> ReportPdf(Guid id, CancellationToken ct)

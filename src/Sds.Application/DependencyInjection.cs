@@ -22,6 +22,9 @@ public static class DependencyInjection
         services.AddScoped<ScoreGridService>();
         services.AddScoped<AnswerKeyParseService>();
         services.AddScoped<TermComparisonService>();
+        services.AddScoped<OrganizationReportService>();
+        services.AddScoped<QuestionBankService>();
+        services.AddScoped<Sds.Application.Recovery.RecoveryService>();
         services.AddScoped<Sds.Application.Improvements.ImprovementService>();
         services.AddScoped<FacultyService>();
         services.AddScoped<DepartmentService>();

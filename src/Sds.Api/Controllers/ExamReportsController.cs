@@ -39,6 +39,24 @@ public class ExamReportsController(
         Sds.Application.Improvements.OwnEvaluationRequest request, CancellationToken ct) =>
         await improvements.AddOwnAsync(examId, request, ct);
 
+    /// <summary>Word raporu (7.1).</summary>
+    [HttpGet("word")]
+    public async Task<IActionResult> GetWord(Guid examId, [FromServices] IWordReportRenderer word, CancellationToken ct)
+    {
+        var report = await reports.BuildAsync(examId, ct);
+        return File(word.ExamReport(report, await improvements.ListAsync(examId, ct)), "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            FormHeader.FileName($"{report.Exam.CourseCode}-{report.Exam.Name}-rapor.docx"));
+    }
+
+    /// <summary>Bu sınavdaki soruların önceki kullanımları ve başarıları (7.4).</summary>
+    [HttpGet("question-history")]
+    public async Task<ActionResult<Dictionary<int, List<QuestionUsageDto>>>> QuestionHistory(Guid examId,
+        [FromServices] QuestionBankService bank, CancellationToken ct)
+    {
+        await reports.BuildAsync(examId, ct); // görünürlük denetimi
+        return await bank.HistoryForExamAsync(examId, ct);
+    }
+
     /// <summary>Grafikli PDF rapor.</summary>
     [HttpGet("pdf")]
     public async Task<IActionResult> GetPdf(Guid examId, CancellationToken ct)

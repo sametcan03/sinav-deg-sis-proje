@@ -11,9 +11,20 @@ namespace Sds.DataAccess.Seeding;
 
 public static class DbSeeder
 {
-    /// <summary>Bekleyen migration'ları uygular (canlı ortamda açılışta çalışır).</summary>
-    public static async Task MigrateAsync(IServiceProvider services, CancellationToken ct = default)
+    /// <summary>
+    /// Bekleyen migration'ları uygular (canlı ortamda açılışta çalışır). 7.6: <paramref name="migrationConnection"/>
+    /// verilirse şema değişikliği bu (tablo sahibi) hesapla yapılır; uygulama kısıtlı hesapla (yalnız veri okuma/yazma,
+    /// DDL yok) çalışır. Bkz. scripts/kisitli-kullanici.sql.
+    /// </summary>
+    public static async Task MigrateAsync(IServiceProvider services, string? migrationConnection = null, CancellationToken ct = default)
     {
+        if (!string.IsNullOrWhiteSpace(migrationConnection))
+        {
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(migrationConnection).UseSnakeCaseNamingConvention().Options;
+            await using var owner = new AppDbContext(options);
+            await owner.Database.MigrateAsync(ct);
+            return;
+        }
         using var scope = services.CreateScope();
         await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync(ct);
     }
