@@ -32,12 +32,13 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
           CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
         run: |
           $settings = [ordered]@{
             DATABASE_URL = $env:DATABASE_URL
             Database     = @{ AutoMigrate = $true }
-            Seed         = @{ AdminEmail = $env:ADMIN_EMAIL; AdminPassword = $env:ADMIN_PASSWORD }
+            Seed         = @{ AdminEmail = $env:ADMIN_EMAIL; AdminPassword = $env:ADMIN_PASSWORD; DemoPassword = $env:DEMO_PASSWORD }
             Ai           = @{ Claude = @{ ApiKey = $env:CLAUDE_API_KEY } }
           }
           $settings | ConvertTo-Json -Depth 5 | Set-Content publish/appsettings.Production.json -Encoding utf8

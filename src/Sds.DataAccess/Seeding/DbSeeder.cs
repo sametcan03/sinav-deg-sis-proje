@@ -72,6 +72,51 @@ public static class DbSeeder
         await db.SaveChangesAsync(ct);
     }
 
+    /// <summary>E-posta → (ad, roller) — demo hesapları. Yardımcılık derse göre atanır (rol değil).</summary>
+    public static readonly IReadOnlyList<(string Email, string Name, UserRoles Roles)> DemoAccounts =
+    [
+        ("demo.bolumbaskani@sds.local", "Demo Bölüm Başkanı", UserRoles.DepartmentHead | UserRoles.Instructor),
+        ("demo.ogretim@sds.local", "Demo Öğretim Elemanı", UserRoles.Instructor),
+        ("demo.yardimci@sds.local", "Demo Yardımcı Öğretim Elemanı", UserRoles.Instructor)
+    ];
+
+    /// <summary>
+    /// Tanıtım için isteğe bağlı demo hesapları (Seed:DemoPassword verilirse): ilk Dekanlık hesabının bölümünde bir
+    /// Bölüm Başkanı ve iki öğretim elemanı; hepsi aynı şifreyle, şifre değiştirme zorunluluğu olmadan. Şifre depoda
+    /// değil ayarda/gizli anahtarda durur; 12 karakterden kısaysa hesap açılmaz. Var olan e-postaya dokunulmaz.
+    /// Yalnız sentetik veriyle çalışan tanıtım ortamında kullanılır.
+    /// </summary>
+    public static async Task SeedDemoAccountsAsync(IServiceProvider services, string? adminEmail, string? password,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 12 || string.IsNullOrWhiteSpace(adminEmail))
+            return;
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
+        var departmentId = await db.Users.Where(u => u.Email == adminEmail.Trim().ToLowerInvariant())
+            .Select(u => u.DepartmentId).FirstOrDefaultAsync(ct);
+        if (departmentId is null)
+            return;
+        foreach (var (email, name, roles) in DemoAccounts)
+        {
+            if (await db.Users.AnyAsync(u => u.Email == email, ct))
+                continue;
+            var user = new User
+            {
+                Email = email, PasswordHash = hasher.Hash(password), FullName = name, Roles = roles,
+                DepartmentId = departmentId, IsActive = true, MustChangePassword = false
+            };
+            db.Users.Add(user);
+            db.AuditLogs.Add(new AuditLog
+            {
+                OccurredAt = DateTime.UtcNow, UserEmail = "system", Action = AuditActions.Create, EntityType = "User",
+                EntityId = user.Id.ToString(), Summary = $"Demo hesabı oluşturuldu (seed): {name}"
+            });
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
     private static async Task<Department> FindOrCreateDepartmentAsync(
         AppDbContext db, string? facultyName, string? departmentName, CancellationToken ct)
     {

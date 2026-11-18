@@ -113,6 +113,7 @@ await DbSeeder.SeedAdminAsync(
     app.Configuration["Seed:AdminPassword"],
     app.Configuration["Seed:FacultyName"],
     app.Configuration["Seed:DepartmentName"]);
+await DbSeeder.SeedDemoAccountsAsync(app.Services, app.Configuration["Seed:AdminEmail"], app.Configuration["Seed:DemoPassword"]);
 await DbSeeder.SeedDefaultTemplateAsync(app.Services);
 
 if (!app.Environment.IsDevelopment())
