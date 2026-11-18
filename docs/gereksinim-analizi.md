@@ -91,8 +91,8 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | 5 | Yapay zekânın yanlış ayrıştırdığı cevap anahtarı düzeltilebilir | ✓ (`AiStageTests`, `test-ai.sh`) |
 | 6 | Bir soru birden fazla çıktıyla ilişkilendirilebilir | ✓ (puan payı, çift sayım yok: `AiStageTests`, `test-ai.sh`) |
 | 7 | Not düzeltmeleri istatistiğe yansır; arşivdeki dönem yeni ayarlardan etkilenmez | ✓ (`GradingRulesTests`, `test-rules.sh`, `GradingServiceTests`) |
-| 8 | Yapay zekâ önerileri sayısal analizlerle tutarlı | ◐ |
-| 9 | İndirilen raporlar ekranla aynı | ◐ |
+| 8 | Yapay zekâ önerileri sayısal analizlerle tutarlı | ✓ (`ImprovementTests`, `test-ai.sh`) |
+| 9 | İndirilen raporlar ekranla aynı | ✓ (`ImprovementTests`, `test-ai.sh`) |
 
 Birim testleri `tests/Sds.Application.Tests` altında (1.1); her push'ta GitHub Actions'ta çalışır ve yayın testler
 geçmeden yapılmaz. Kabul kriterleri testle kanıtlanmalı.
@@ -227,13 +227,16 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       Ekran: Dönem Analizi → "Önceki dönemler". Testler: `AnalysisTests` (4), `test-ai.sh` (+11), `test-web.js` (+3).
 
 ### Aşama 6 — Değerlendirme ve iyileştirme raporları (kritik)
-- [~] **6.1 İyileştirme önerisi akışı.** *Kısmen (test edilmedi):* `snv_iyilestirme_onerileri`, `ImprovementService`
-      (öneri sayılarla doğrulanır; tutarsız öneri olduğu gibi kabul edilemez; kabul/düzenle/reddet/kendi değerlendirmesi),
-      API `report/improvements`, rapor ekranında "İyileştirme önerileri". PDF'e güvenirlik ve çıktı toplamı eklendi.
-      Kalan: birim/API testleri, 6.2 tutarlılık testi.
-  **6.1 (yönerge metni)** Her öneri ilgili soru, oran ve çıktıyla gerekçeli; öğretim elemanı kabul eder,
+- [x] **6.1 İyileştirme önerisi akışı.** Her öneri ilgili soru, oran ve çıktıyla gerekçeli; öğretim elemanı kabul eder,
       düzenler ya da kendi değerlendirmesini yazar. (Kabul 8)
-- [ ] **6.2 Rapor–ekran tutarlılığı testleri.** (Kabul 9)
+      *Yapıldı:* yapay zekâ her öneriyi çıktı, sorular ve dayandığı oranla verir; `ImprovementService.Verify` bunu
+      rapordaki sayılarla karşılaştırır (çıktı/soru var mı, soru o çıktıya bağlı mı, oran ±1 puan içinde mi). Tutarsız
+      öneri işaretlenir, olduğu gibi kabul edilemez. Kabul / düzenle (özgün metin saklanır) / reddet / kendi değerlendirmesi;
+      karar kişi, zaman ve notla `snv_iyilestirme_onerileri`'nde. Raporda "İyileştirme önerileri" bölümü.
+- [x] **6.2 Rapor–ekran tutarlılığı testleri.** (Kabul 9)
+      *Yapıldı:* `ImprovementTests`: Excel formu ve PDF (PdfPig ile okunur) ekrandaki rapor değerlerini (ortalama, medyan,
+      başarı, çıktı ve soru oranları, güvenirlik, çıktı toplamı) taşır; PDF'te öğrenci kimliği yoktur. `test-ai.sh`
+      gerçek API'den indirilen PDF ve Excel'i JSON raporla karşılaştırır. PDF'e güvenirlik ve çıktı toplamı eklendi.
 
 ### Aşama 7 — Karşılaştırma, arşiv, entegrasyon, ek raporlar (yüksek)
 - [ ] **7.1 Word raporları.**
