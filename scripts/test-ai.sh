@@ -190,6 +190,27 @@ PY
 [ "$R" = "OK" ] && pass "PDF ve Excel ekrandaki (API) değerleri taşıyor" || fail "tutarlılık: $R"
 rm -f "$OPTFILE".*
 
+
+echo; echo "== Aşama 7"
+curl -s -o "$OPTFILE.docx" -w "%{http_code}" "$BASE/api/exams/$E/report/word" -H "Authorization: Bearer $H" > "$OPTFILE.code"
+[ "$(cat "$OPTFILE.code")" = "200" ] && python3 -c 'import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);x=z.read("word/document.xml").decode();sys.exit(0 if "Sınav Analiz Raporu" in x else 1)' "$OPTFILE.docx" \
+  && pass "Word raporu (7.1)" || fail "Word raporu"
+rm -f "$OPTFILE".*
+req GET "/api/reports/department" "$BB"; check "Bölüm raporu (Bölüm Başkanı)" 200
+contains "Dersin tamamlanma durumu" "\"code\":\"Y$SUF\""
+req GET "/api/reports/department" "$H"; check "Öğretim elemanı bölüm raporunu göremez" 403
+req GET "/api/reports/faculty" "$ADM"; check "Fakülte raporu (Dekanlık)" 200
+req GET "/api/reports/faculty" "$BB"; check "Bölüm Başkanı fakülte raporunu göremez" 403
+req GET "/api/courses/$C/term-comparison" "$H"; contains "Önlemler karşılaştırmada (7.3)" '"measures":\[{'
+req GET "/api/courses/$C/question-bank" "$H"; check "Soru bankası (7.4)" 200
+contains "Bankada soru metni" 'Birinci soru'
+req GET "/api/exams/$E/report/question-history" "$H"; check "Soru geçmişi" 200
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Silinecek","examDate":"2026-11-21","type":"Quiz","format":"OpenEnded","questionCount":1,"maxScore":10,"bookletCount":1}' "$C")"; X=$(jget '["id"]')
+req DELETE "/api/exams/$X" "$H"; check "Sınavı sil" 204
+req GET "/api/recovery/deleted" "$H"; contains "Geri dönüşümde (7.5)" "$X"
+req POST "/api/recovery/exams/$X/restore" "$H"; check "Geri yükle" 204
+req GET "/api/exams/$X" "$H"; check "Sınav yeniden görünür" 200
+
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"
 [ "$FAIL" -eq 0 ]

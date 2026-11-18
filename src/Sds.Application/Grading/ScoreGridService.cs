@@ -18,7 +18,7 @@ public record ScoreGridQuestionDto(int Number, decimal MaxPoints);
 public record ScoreGridRowDto(Guid StudentId, string StudentNo, string FullName, string Attendance,
     List<decimal?> Scores, decimal? Total, int ChangeCount);
 
-public record ScoreChangeDto(string StudentNo, string FullName, int? QuestionNumber, decimal? OldScore, decimal? NewScore,
+public record ScoreChangeDto(Guid Id, string StudentNo, string FullName, int? QuestionNumber, decimal? OldScore, decimal? NewScore,
     string? Reason, string ChangedBy, DateTime ChangedAt);
 
 public class ScoreGridRowRequest
@@ -169,7 +169,7 @@ public class ScoreGridService(IAppDbContext db, ICurrentUser currentUser, ExamAc
         await access.GetVisibleAsync(examId, ct);
         return await db.ScoreChanges.AsNoTracking().Where(c => c.ExamId == examId)
             .OrderByDescending(c => c.CreatedAt)
-            .Join(db.Users, c => c.ChangedByUserId, u => u.Id, (c, u) => new ScoreChangeDto(
+            .Join(db.Users, c => c.ChangedByUserId, u => u.Id, (c, u) => new ScoreChangeDto(c.Id,
                 c.Student.StudentNo, c.Student.FullName, c.QuestionNumber, c.OldScore, c.NewScore, c.Reason, u.FullName, c.CreatedAt))
             .ToListAsync(ct);
     }

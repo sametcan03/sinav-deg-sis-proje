@@ -53,6 +53,10 @@ public class CoursesController(
 
     // ---------- Dönem değerlendirmesi ----------
 
+    /// <summary>Soru bankası (7.4).</summary>
+    public async Task<IActionResult> Bank(Guid id, CancellationToken ct) =>
+        View(await services.GetRequiredService<QuestionBankService>().BankAsync(id, ct));
+
     /// <summary>Önceki dönemlerle karşılaştırma (5.4).</summary>
     public async Task<IActionResult> Compare(Guid id, CancellationToken ct) =>
         View(await services.GetRequiredService<TermComparisonService>().CompareAsync(id, ct));
@@ -84,6 +88,14 @@ public class CoursesController(
         }, ct);
         TempData.Flash(FlashKind.Success, $"Değerlendirme planı: {Ui.Plan(course.Plan)}.");
         return RedirectToAction(nameof(Term), new { id });
+    }
+
+    /// <summary>7.1 Dönem raporu (Word).</summary>
+    public async Task<IActionResult> TermWord(Guid id, CancellationToken ct)
+    {
+        var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);
+        var bytes = services.GetRequiredService<IWordReportRenderer>().TermReport(report);
+        return File(bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ExcelForms.FileName($"{report.Course.Code}_Donem_Raporu.docx"));
     }
 
     public async Task<IActionResult> TermExcel(Guid id, CancellationToken ct)

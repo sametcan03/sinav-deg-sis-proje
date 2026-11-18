@@ -15,6 +15,7 @@
 <partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "report"))" />
 
 <div class="d-flex flex-wrap gap-2 mb-3 no-print">
+ <a class="btn btn-sm btn-outline-primary" asp-action="ReportWord" asp-route-id="@e.Id"><i class="bi bi-file-earmark-word me-1"></i>Word İndir</a>
     <a class="btn btn-sm btn-primary" asp-action="ReportExcel" asp-route-id="@e.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel İndir</a>
     <a class="btn btn-sm btn-soft" asp-action="ReportPdf" asp-route-id="@e.Id"><i class="bi bi-file-earmark-pdf me-1"></i>PDF indir</a>
     <a class="btn btn-sm btn-soft" asp-controller="Courses" asp-action="Term" asp-route-id="@e.CourseId"><i class="bi bi-bar-chart-line me-1"></i>Dönem analizi</a>
@@ -242,7 +243,12 @@
                 {
                     <tr class="@(q.Canceled ? "text-body-secondary" : "")">
                         <td class="fw-semibold">@q.Number</td>
-                        <td class="small">@(q.Canceled ? "İptal edildi" : q.Topic ?? "—")</td>
+                        <td class="small">@(q.Canceled ? "İptal edildi" : q.Topic ?? "—")
+                            @if (Model.History?.GetValueOrDefault(q.Number) is { Count: > 0 } past)
+                            {
+                                <div class="fs-xs text-body-secondary" data-history="@q.Number">Daha önce: @string.Join(" · ", past.Select(u => $"{u.TermLabel} {Ui.Pct(u.CorrectRate)}"))</div>
+                            }
+                        </td>
                         <td class="small">@(q.OutcomeCodes.Count == 0 ? "—" : string.Join(", ", q.OutcomeCodes))</td>
                         <td class="text-center text-@(q.Canceled ? "secondary" : Ui.RateCss(q.CorrectRate))">@(q.Canceled ? "—" : Ui.Pct(q.CorrectRate))</td>
                         <td class="text-center">@(q.Canceled ? "—" : Ui.Pct(q.WrongRate))</td>

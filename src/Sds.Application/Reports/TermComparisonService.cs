@@ -8,7 +8,14 @@ using Sds.Core.Enums;
 namespace Sds.Application.Reports;
 
 public record TermComparisonDto(string CourseCode, string CourseName, List<TermColumnDto> Terms, List<OutcomeComparisonRowDto> Outcomes,
-    List<string> Notes);
+    List<string> Notes, List<MeasureDto>? Measures = null);
+
+/// <summary>
+/// 7.3 MÜDEK önlemi: kabul edilen/düzenlenen öneri ya da öğretim elemanının kendi önlemi. Effect, önlemin alındığı
+/// dönemdeki çıktı başarısı (Baseline) ile sonraki dönemdeki başarı (NextRate) arasındaki fark (puan).
+/// </summary>
+public record MeasureDto(Guid Id, string TermLabel, string ExamName, string Text, string? OutcomeCode, decimal? Baseline,
+    string Status, string? DecidedBy, DateTime? DecidedAt, string? NextTermLabel, decimal? NextRate, decimal? Effect, string EffectNote);
 
 /// <param name="Label">"2025-2026 Güz" gibi.</param>
 public record TermColumnDto(Guid CourseId, string Label, bool IsCurrent, int StudentCount, decimal WeightedMean, decimal SuccessRate);
@@ -81,7 +88,36 @@ public class TermComparisonService(IAppDbContext db, CourseScope scope, TermRepo
         if (peers.Count == 1)
             notes.Add("Bu dersin önceki dönem kaydı yok.");
 
-        return new TermComparisonDto(current.Code, current.Name, columns, rows, notes);
+        // 7.3 Önlemler ve sonraki dönemdeki etkileri.
+        var actions = await db.ImprovementActions.AsNoTracking()
+            .Where(a => ids.Contains(a.CourseId) && (a.Status == "Accepted" || a.Status == "Edited" || a.Status == "Own"))
+            .Select(a => new { a.Id, a.CourseId, a.Text, a.OutcomeNumber, a.BaselineRate, a.Status, a.DecidedByUserId, a.DecidedAt, Exam = a.Exam.Name })
+            .ToListAsync(ct);
+        var deciders = await db.Users.AsNoTracking().Where(u => actions.Select(a => a.DecidedByUserId).Contains(u.Id))
+            .ToDictionaryAsync(u => u.Id, u => u.FullName, ct);
+        var measures = actions.Select(a =>
+        {
+            var index = peers.FindIndex(p => p.Id == a.CourseId);
+            var next = index + 1 < peers.Count ? peers[index + 1] : null;
+            var code = a.OutcomeNumber is { } n ? OutcomeService.Code(n) : null;
+            decimal? nextRate = next is not null && code is not null ? rates[next.Id].GetValueOrDefault(code) : null;
+            decimal? effect = nextRate is { } nr && a.BaselineRate is { } b ? decimal.Round(nr - b, 1) : null;
+            var changedDef = next is not null && a.OutcomeNumber is { } on
+                && definitions[next.Id].FirstOrDefault(o => o.Number == on)?.Description is { } nd
+                && definitions[a.CourseId].FirstOrDefault(o => o.Number == on)?.Description is { } od
+                && Normalize(nd) != Normalize(od);
+            var note = code is null ? "Önlem bir çıktıya bağlı değil; etki ölçülmez."
+                : next is null ? "Sonraki dönem verisi henüz yok."
+                : nextRate is null ? "Sonraki dönemde bu çıktı ölçülmedi."
+                : effect is null ? "Önlemin alındığı dönemde ölçüm yok."
+                : (effect > 0 ? $"{effect:0.#} puan arttı" : effect < 0 ? $"{-effect:0.#} puan azaldı" : "Değişmedi")
+                  + (changedDef ? " (çıktı tanımı değişti; dikkatle yorumlanmalı)" : "");
+            return new MeasureDto(a.Id, columns[index].Label, a.Exam, a.Text, code, a.BaselineRate, a.Status,
+                a.DecidedByUserId is { } d ? deciders.GetValueOrDefault(d) : null, a.DecidedAt,
+                next is null ? null : columns[index + 1].Label, nextRate, effect, note);
+        }).OrderBy(m => m.TermLabel).ThenBy(m => m.OutcomeCode).ToList();
+
+        return new TermComparisonDto(current.Code, current.Name, columns, rows, notes, measures);
     }
 
     private static string Normalize(string s) => string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();

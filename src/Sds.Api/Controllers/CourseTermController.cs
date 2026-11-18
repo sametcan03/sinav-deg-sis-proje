@@ -17,6 +17,19 @@ public class CourseTermController(TermReportService terms, CourseService courses
     public async Task<ActionResult<TermComparisonDto>> Compare(Guid courseId, CancellationToken ct) =>
         await comparison.CompareAsync(courseId, ct);
 
+    /// <summary>Dönem raporu Word (7.1).</summary>
+    [HttpGet("term-report/word")]
+    public async Task<IActionResult> GetWord(Guid courseId, [FromServices] IWordReportRenderer word, CancellationToken ct)
+    {
+        var report = await terms.BuildAsync(courseId, ct);
+        return File(word.TermReport(report), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", FormHeader.FileName($"{report.Course.Code}_Donem_Raporu.docx"));
+    }
+
+    /// <summary>Soru bankası (7.4): aynı kodlu dersin bütün dönemlerindeki sorular ve geçmiş başarıları.</summary>
+    [HttpGet("question-bank")]
+    public async Task<ActionResult<QuestionBankDto>> Bank(Guid courseId, [FromServices] QuestionBankService bank, CancellationToken ct) =>
+        await bank.BankAsync(courseId, ct);
+
     [HttpGet("term-report")]
     public async Task<ActionResult<TermReportDto>> Get(Guid courseId, CancellationToken ct) =>
         await terms.BuildAsync(courseId, ct);

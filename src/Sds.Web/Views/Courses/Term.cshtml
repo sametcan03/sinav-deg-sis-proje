@@ -31,8 +31,10 @@
         {
             <a class="btn btn-soft btn-sm" asp-controller="Exams" asp-action="Report" asp-route-id="@e.Id"><i class="bi bi-bar-chart me-1"></i>@Ui.ExamType(e.Type)</a>
         }
+        <a class="btn btn-soft btn-sm" asp-action="Bank" asp-route-id="@c.Id"><i class="bi bi-bank me-1"></i>Soru bankası</a>
         <a class="btn btn-soft btn-sm" asp-action="Compare" asp-route-id="@c.Id"><i class="bi bi-arrow-left-right me-1"></i>Önceki dönemler</a>
         <button class="btn btn-soft btn-sm" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>Yazdır</button>
+        <a class="btn btn-soft btn-sm" asp-action="TermWord" asp-route-id="@c.Id"><i class="bi bi-file-earmark-word me-1"></i>Word İndir</a>
         <a class="btn btn-primary btn-sm" asp-action="TermExcel" asp-route-id="@c.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel İndir</a>
     </div>
 </div>

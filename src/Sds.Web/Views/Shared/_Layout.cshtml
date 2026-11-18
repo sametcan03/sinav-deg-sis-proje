@@ -90,6 +90,13 @@
                                     {
                                         <li><a class="dropdown-item" asp-controller="OpticalTemplates" asp-action="Index"><i class="bi bi-upc-scan me-2"></i>Optik şablonlar</a></li>
                                     }
+                                    <li><hr class="dropdown-divider" /></li>
+                                    <li><a class="dropdown-item" asp-controller="OrgReports" asp-action="Department"><i class="bi bi-clipboard-data me-2"></i>Bölüm raporu</a></li>
+                                    @if (User.IsDean())
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="OrgReports" asp-action="Faculty"><i class="bi bi-buildings me-2"></i>Fakülte raporu</a></li>
+                                    }
+                                    <li><a class="dropdown-item" asp-controller="OrgReports" asp-action="Recycle"><i class="bi bi-recycle me-2"></i>Geri dönüşüm</a></li>
                                 </ul>
                             </li>
                         }

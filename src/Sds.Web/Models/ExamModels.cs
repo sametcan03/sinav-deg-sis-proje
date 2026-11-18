@@ -60,4 +60,5 @@ public record ResultDetailViewModel(ExamDto Exam, ExamResultDetailDto Detail);
 public record MappingPageViewModel(ExamDto Exam, ExamMappingDto Mapping, ExamPaperDto? Paper, List<LearningOutcomeDto> Outcomes);
 
 public record ReportPageViewModel(ExamDto Exam, ExamReportDto Report, bool AiConfigured,
-    List<Sds.Application.Improvements.ImprovementDto>? Improvements = null);
+    List<Sds.Application.Improvements.ImprovementDto>? Improvements = null,
+    Dictionary<int, List<QuestionUsageDto>>? History = null);

@@ -299,6 +299,11 @@ const ok = (cond, label, detail = '') => {
     ok(/Vize %\d+/.test(await main()), 'Dönem analizi açıldı (ağırlık dönemin not kurallarından)');
     await go(courseUrl.replace('/Details/', '/Compare/'));
     ok((await main()).includes('Önceki Dönemlerle Karşılaştırma'), 'Önceki dönemlerle karşılaştırma sayfası (5.4)');
+    ok((await main()).includes('MÜDEK önlemleri'), 'Karşılaştırmada MÜDEK önlemleri (7.3)');
+    await go(courseUrl.replace('/Details/', '/Bank/'));
+    ok((await main()).includes('Soru Bankası'), 'Soru bankası sayfası (7.4)');
+    const word = await page.request.get(BASE + courseUrl.replace('/Details/', '/TermWord/'));
+    ok(word.ok() && (await word.body()).subarray(0, 2).toString() === 'PK', 'Dönem raporu Word indirildi (7.1)');
     await go(courseUrl.replace('/Details/', '/Term/'));
     // 3.2 Değerlendirme planı: vize 30, proje 20, final 50
     await page.click('[data-bs-target="#weight-modal"]');
@@ -351,6 +356,11 @@ const ok = (cond, label, detail = '') => {
     ok((await page.textContent('body')).includes('Talebiniz alındı'), 'Şifre sıfırlama talebi gönderildi');
     await login(headEmail, headPassword);
     ok((await page.locator('nav .badge').count()) >= 1, 'Bölüm başkanının menüsünde bekleyen talep görünür');
+    await go('/OrgReports/Department');
+    const deptReport = await main();
+    ok(deptReport.includes('Bölüm Raporu') && deptReport.includes('Derslerin değerlendirme durumu'), 'Bölüm raporu ve tamamlanma takibi (7.2)');
+    await go('/OrgReports/Recycle');
+    ok((await main()).includes('Geri Dönüşüm'), 'Geri dönüşüm sayfası (7.5)');
     await go('/PasswordResets');
     await snap('sifre-talepleri');
     const row = page.locator('tr', { hasText: teacherEmail });

@@ -48,3 +48,24 @@
         </table>
     </div>
 </div>
+
+<div class="card mt-3">
+    <div class="card-header">MÜDEK önlemleri ve sonraki dönemdeki etkileri</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" id="measures">
+            <thead><tr><th>Dönem</th><th>Sınav</th><th>Önlem</th><th>Çıktı</th><th class="text-end">O dönem</th><th>Sonraki dönem</th><th class="text-end">Sonra</th><th>Etki</th><th>Karar</th></tr></thead>
+            <tbody>
+            @foreach (var m in Model.Measures ?? [])
+            {
+                <tr>
+                    <td class="small">@m.TermLabel</td><td class="small">@m.ExamName</td><td>@m.Text</td><td>@(m.OutcomeCode ?? "—")</td>
+                    <td class="text-end">@Ui.Pct(m.Baseline)</td><td class="small">@(m.NextTermLabel ?? "—")</td><td class="text-end">@Ui.Pct(m.NextRate)</td>
+                    <td class="small @(m.Effect > 0 ? "text-success" : m.Effect < 0 ? "text-danger" : "")">@m.EffectNote</td>
+                    <td class="small">@(m.Status switch { "Own" => "Öğretim elemanı", "Edited" => "Düzenlenerek kabul", _ => "Kabul" }) · @m.DecidedBy</td>
+                </tr>
+            }
+            @if ((Model.Measures ?? []).Count == 0) { <tr><td colspan="9" class="text-body-secondary">Kayıtlı önlem yok. Önlemler sınav raporundaki "İyileştirme önerileri" bölümünden kabul edilir ya da yazılır.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

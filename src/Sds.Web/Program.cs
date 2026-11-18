@@ -104,7 +104,7 @@ app.UseRequestLocalization(new Microsoft.AspNetCore.Builder.RequestLocalizationO
 app.UseForwardedHeaders();
 
 if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
-    await DbSeeder.MigrateAsync(app.Services);
+    await DbSeeder.MigrateAsync(app.Services, app.Configuration.GetConnectionString("Migrations"));
 
 await DbSeeder.SeedOrganizationAsync(app.Services, app.Configuration["Seed:OrganizationFile"]);
 await DbSeeder.SeedAdminAsync(
