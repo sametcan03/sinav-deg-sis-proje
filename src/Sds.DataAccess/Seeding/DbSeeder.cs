@@ -89,13 +89,16 @@ public static class DbSeeder
     public static async Task SeedDemoAccountsAsync(IServiceProvider services, string? adminEmail, string? password,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(password) || password.Length < 12 || string.IsNullOrWhiteSpace(adminEmail))
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 12)
             return;
         using var scope = services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHasher>();
-        var departmentId = await db.Users.Where(u => u.Email == adminEmail.Trim().ToLowerInvariant())
-            .Select(u => u.DepartmentId).FirstOrDefaultAsync(ct);
+        // Verilen Dekanlık hesabının bölümü; yoksa (ör. daha önce başka adresle kurulmuşsa) ilk Dekanlık hesabının bölümü.
+        var adminAddress = adminEmail?.Trim().ToLowerInvariant();
+        var departmentId = await db.Users.Where(u => u.Email == adminAddress).Select(u => u.DepartmentId).FirstOrDefaultAsync(ct)
+            ?? await db.Users.Where(u => u.DepartmentId != null && ((int)u.Roles & (int)UserRoles.Dean) != 0)
+                .OrderBy(u => u.CreatedAt).Select(u => u.DepartmentId).FirstOrDefaultAsync(ct);
         if (departmentId is null)
             return;
         foreach (var (email, name, roles) in DemoAccounts)
