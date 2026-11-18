@@ -59,3 +59,19 @@ psql -d sds -v owner=sds_owner -v app_password="'güçlü-şifre'" -f scripts/ki
 
 Kayıtlar kurumun öğrenci işleri saklama süresine göre tutulur. Arşivlenen dönemin verisi değişmez; süre dolduğunda
 yedekten de silinmesi BİDB'nin imha prosedürüne göre yapılır.
+
+## Tanıtım ortamı: rollerin hesapları
+
+Yayında ilk hesap Dekanlık Yönetimidir (`ADMIN_EMAIL` / `ADMIN_PASSWORD` sırları; ilk girişte şifre değiştirilir).
+Tanıtım için `DEMO_PASSWORD` sırrı (en az 12 karakter) verilirse, Dekanlığın bölümünde şu hesaplar açılır
+(şifre değiştirme zorunluluğu yok):
+
+| Rol | E-posta |
+| --- | --- |
+| Bölüm Başkanlığı | `demo.bolumbaskani@sds.local` |
+| Öğretim elemanı (sorumlu) | `demo.ogretim@sds.local` |
+| Yardımcı öğretim elemanı | `demo.yardimci@sds.local` |
+
+Yardımcılık bir rol değil, derse göre atanır: Bölüm Başkanı dersi tanımlayıp `demo.ogretim`'i sorumlu atar, sorumlu
+öğretim elemanı da ders sayfasından `demo.yardimci`'yi yardımcı ekler. Gerçek veriyle çalışan ortamda `DEMO_PASSWORD`
+verilmez.
