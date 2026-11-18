@@ -147,6 +147,49 @@ req GET "/api/exams/$E/report/students" "$H"; contains "Kimlikli görünüm" "$N
 req GET "/api/courses/$C/term-comparison" "$H"; check "Dönem karşılaştırması" 200
 contains "Önceki dönem yok notu" 'önceki dönem kaydı yok'
 
+
+echo; echo "== 6.1 İyileştirme önerileri"
+req POST "/api/exams/$E/report/analysis" "$H"; check "Yapay zekâ yorumu" 200
+req GET "/api/exams/$E/report/improvements" "$H"; check "Öneriler" 200
+[ "$(echo "$BODY" | python3 -c 'import sys,json;print([(a["status"],a["consistent"]) for a in json.load(sys.stdin)])')" = "[('Proposed', True), ('Proposed', False)]" ] \
+  && pass "İki öneri: biri tutarlı, biri sayılarla tutarsız" || fail "öneriler: ${BODY:0:300}"
+contains "Tutarsızlık açıklandı" 'ölçülen'
+A1=$(echo "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])'); A2=$(echo "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin)[1]["id"])')
+req POST "/api/exams/$E/report/improvements/$A2/decision" "$H" '{"decision":"Accept"}'; check "Tutarsız öneri olduğu gibi kabul edilemez" 400
+req POST "/api/exams/$E/report/improvements/$A2/decision" "$H" '{"decision":"Edit","text":"ÖÇ1 için bir ek uygulama dersi"}'; check "Düzenleyerek kabul" 200
+contains "Özgün metin saklandı" '"originalText":'
+req POST "/api/exams/$E/report/improvements/$A1/decision" "$H" '{"decision":"Accept","note":"Gelecek hafta"}'; check "Kabul" 200
+req POST "/api/exams/$E/report/improvements" "$H" '{"text":"Önermelerde başarı yeterli","outcomeNumber":2,"questionNumbers":[2]}'; check "Kendi değerlendirmesi" 200
+contains "Kaynak öğretim elemanı" '"source":"Instructor"'
+req POST "/api/exams/$E/report/improvements" "$BB" '{"text":"Başka dersin hocası değil"}'; check "Derse atanmamış kişi ekleyemez" 403
+
+echo; echo "== 6.2 İndirilen rapor = ekran"
+req GET "/api/exams/$E/report" "$H"; echo "$BODY" > "$OPTFILE.json"
+curl -s -o "$OPTFILE.pdf" "$BASE/api/exams/$E/report/pdf" -H "Authorization: Bearer $H"
+curl -s -o "$OPTFILE.xlsx" "$BASE/api/exams/$E/report/excel" -H "Authorization: Bearer $H"
+pdftotext -layout "$OPTFILE.pdf" "$OPTFILE.txt" 2>/dev/null
+R=$(python3 - "$OPTFILE.json" "$OPTFILE.txt" "$OPTFILE.xlsx" <<'PY'
+import json, sys, openpyxl
+r = json.load(open(sys.argv[1])); pdf = open(sys.argv[2], encoding="utf-8").read()
+def n(v): s = f"{float(v):.2f}".rstrip("0").rstrip("."); return s.replace(".", ",")
+want = [n(r["summary"]["mean"]), "%" + n(r["summary"]["successRate"])] + ["%" + n(o["successRate"]) for o in r["outcomes"] if o["successRate"] is not None] \
+     + ["%" + n(q["correctRate"]) for q in r["questions"]]
+missing_pdf = [w for w in want if w not in pdf]
+wb = openpyxl.load_workbook(sys.argv[3], data_only=True)
+vals = set()
+for ws in wb.worksheets:
+    for row in ws.iter_rows(values_only=True):
+        for v in row:
+            if isinstance(v, (int, float)): vals.add(round(v, 2)); vals.add(round(v * 100, 1))
+            elif v is not None: vals.add(str(v))
+nums = [float(r["summary"]["mean"])] + [float(o["successRate"]) for o in r["outcomes"] if o["successRate"] is not None]
+missing_xlsx = [x for x in nums if round(x, 2) not in vals and round(x, 1) not in vals and n(x) not in " ".join(map(str, vals))]
+print("OK" if not missing_pdf and not missing_xlsx else f"pdf:{missing_pdf} xlsx:{missing_xlsx}")
+PY
+)
+[ "$R" = "OK" ] && pass "PDF ve Excel ekrandaki (API) değerleri taşıyor" || fail "tutarlılık: $R"
+rm -f "$OPTFILE".*
+
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"
 [ "$FAIL" -eq 0 ]

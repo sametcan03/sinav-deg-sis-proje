@@ -280,6 +280,10 @@ const ok = (cond, label, detail = '') => {
     ok(report.includes('ÖÇ3') && report.includes('Yetersiz'), 'Analiz raporu açıldı (ÖÇ3 yetersiz)');
     ok(report.includes('Genel çıktı başarısı') && report.includes('her soru bir kez sayılır'), 'Raporda çıktı toplamı (çift sayım yok, 4.2)');
     ok(report.includes('Güvenirlik (KR-20)') && report.includes('Hesap: S'), 'Raporda KR-20 ve çıktı hesabının gösterimi (5.1, 5.2)');
+    await page.fill('#own-evaluation input[name=text]', 'Sayma konusu için ek uygulama yapılacak');
+    await page.fill('#own-evaluation input[name=outcomeNumber]', '3');
+    await submit(page.locator('#own-evaluation'));
+    ok((await main()).includes('Öğretim elemanı değerlendirmesi') && (await main()).includes('Sayma konusu için ek uygulama'), 'Kendi değerlendirmesi kaydedildi (6.1)');
     await page.waitForTimeout(500);
     await snap('rapor');
     const reportPath = new URL(page.url()).pathname;
