@@ -31,8 +31,7 @@ public class BolognaImportService(IAppDbContext db, OrgScope org, ISpreadsheetRe
         await EnsureAllowedAsync(departmentId, termId, ct);
         var (parsed, warnings) = Parse(fileName, data);
         var preview = await CompareAsync(departmentId, termId, parsed, warnings, ct);
-        var defaultWeight = (await db.AcademicTerms.Where(t => t.Id == termId).Select(t => t.GradingRuleSet).FirstAsync(ct))
-            .DefaultMidtermWeight;
+        var defaultPlan = await Courses.CourseService.DefaultPlanAsync(db, termId, ct);
 
         int created = 0, updated = 0, added = 0, changedOutcomes = 0, kept = 0;
         foreach (var change in preview.Courses.Where(c => c.Status != "Same"))
@@ -48,7 +47,8 @@ public class BolognaImportService(IAppDbContext db, OrgScope org, ISpreadsheetRe
             {
                 course = new Course
                 {
-                    Code = source.Code, DepartmentId = departmentId, AcademicTermId = termId, MidtermWeight = defaultWeight
+                    Code = source.Code, DepartmentId = departmentId, AcademicTermId = termId,
+                    MidtermWeight = AssessmentPlan.MidtermWeightOf(defaultPlan), AssessmentPlan = AssessmentPlan.Serialize(defaultPlan)
                 };
                 db.Courses.Add(course);
                 created++;

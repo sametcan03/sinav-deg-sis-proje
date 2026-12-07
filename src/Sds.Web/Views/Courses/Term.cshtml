@@ -53,7 +53,7 @@
             <div class="kpi-body"><div class="kpi-label">Değerlendirme Planı</div><div class="kpi-value" style="font-size:.95rem">@Ui.Plan(plan)</div></div>
             @if (Model.CanEditWeights)
             {
-                <button class="kpi-icon yellow border-0 no-print" type="button" data-bs-toggle="modal" data-bs-target="#weight-modal" title="Planı değiştir"><i class="bi bi-pencil"></i></button>
+                <a class="kpi-icon yellow border-0 no-print" href="@Url.Action("Details", new { id = c.Id })#plan" title="Planı değiştir (ders sayfası)" id="plan-edit-link"><i class="bi bi-pencil"></i></a>
             }
             else
             {
@@ -142,9 +142,9 @@
             <table class="table table-app mb-0" data-sortable>
                 <thead><tr>
                     <th data-sort="text">Öğrenci No</th><th data-sort="text">Ad Soyad</th>
-                    @if (hasMid) { <th data-sort="num" class="text-center">Vize</th> }
-                    @foreach (var o in others) { <th data-sort="num" class="text-center">@Ui.ExamType(o.Type)</th> }
-                    @if (hasFinal) { <th data-sort="num" class="text-center">Final</th> }
+                    @if (hasMid) { var mp = plan.First(p => p.Type == "Midterm"); <th data-sort="num" class="text-center">Vize@(mp.Count > 1 ? $" (ort. {mp.Count})" : "") <span class="fs-xs text-muted-app">%@mp.Weight</span></th> }
+                    @foreach (var o in others) { <th data-sort="num" class="text-center" title="@(o.Count > 1 ? $"{o.Count} sınavın eşit ağırlıklı ortalaması" : "")">@Ui.ExamType(o.Type)@(o.Count > 1 ? $" (ort. {o.Count})" : "") <span class="fs-xs text-muted-app">%@o.Weight</span></th> }
+                    @if (hasFinal) { <th data-sort="num" class="text-center">Final <span class="fs-xs text-muted-app">%@planWeights["Final"]</span></th> }
                     @if (makeup is not null) { <th data-sort="num" class="text-center">Bütünleme</th> }
                     <th data-sort="num" class="text-center">Ağırlıklı</th><th data-sort="text" class="text-center">Harf</th><th>Durum</th>
                 </tr></thead>
@@ -201,50 +201,9 @@
     </div>
 }
 
-@if (Model.CanEditWeights)
-{
-    <div class="modal fade" id="weight-modal" tabindex="-1" aria-labelledby="weight-title" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered modal-sm">
-            <form class="modal-content" asp-action="Plan" asp-route-id="@c.Id" method="post" style="border-radius:14px" id="plan-form">
-                <div class="modal-body p-4">
-                    <h2 class="h6 fw-bold mb-1" id="weight-title">Değerlendirme Planı</h2>
-                    <div class="form-text mt-0 mb-3">Bileşen ağırlıkları (%), toplam 100. Kullanılmayan bileşen 0. Bütünleme finalin yerine geçer.</div>
-                    @foreach (var t in Sds.Application.Grading.AssessmentPlan.Components)
-                    {
-                        var name = t.ToString();
-                        <div class="d-flex align-items-center gap-2 mb-2">
-                            <label class="form-label mb-0 flex-grow-1" for="w-@name">@Ui.ExamType(name)</label>
-                            <input class="form-control form-control-sm" style="max-width:90px" id="w-@name" name="weights[@name]" type="number" min="0" max="100" value="@planWeights.GetValueOrDefault(name)" data-plan-weight />
-                        </div>
-                    }
-                    <div class="small fw-semibold mt-2">Toplam: <span id="plan-total">100</span></div>
-                    <div class="form-text">Tek finalli ders: Final 100. Proje ağırlıklı ders: ör. Proje 60, Final 40.</div>
-                </div>
-                <div class="modal-footer border-0 pt-0">
-                    <button class="btn btn-soft" type="button" data-bs-dismiss="modal">İptal</button>
-                    <button class="btn btn-primary" type="submit">Kaydet</button>
-                </div>
-            </form>
-        </div>
-    </div>
-}
 
 @section Scripts {
     <script src="~/lib/chartjs/chart.umd.min.js"></script>
-    <script>
-        (function () {
-            const inputs = document.querySelectorAll('[data-plan-weight]');
-            const total = document.getElementById('plan-total');
-            if (!total) return;
-            const update = () => {
-                const sum = [...inputs].reduce((a, i) => a + (parseInt(i.value) || 0), 0);
-                total.textContent = sum;
-                total.className = sum === 100 ? 'text-success' : 'text-danger';
-            };
-            inputs.forEach(i => i.addEventListener('input', update));
-            update();
-        })();
-    </script>
     <script>
         (function () {
             const data = @Html.Raw(chart);

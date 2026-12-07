@@ -13,6 +13,14 @@
         (Type: "Quiz", Icon: "stopwatch")
     };
     var examsByType = Model.Exams.ToLookup(e => e.Type);
+    // 3.2 Kutucuklar değerlendirme planına göre: plandaki bileşenler (adet ve ağırlıkla), finalli planda bütünleme;
+    // planda olmayan türlerden yalnız sınavı girilmiş olanlar ("plan dışı").
+    var plan = c.Plan ?? [];
+    var planTypes = plan.ToDictionary(p => p.Type);
+    var shown = types.Where(t => planTypes.ContainsKey(t.Type)
+                                 || (t.Type == "Makeup" && planTypes.ContainsKey("Final"))
+                                 || examsByType[t.Type].Any()).ToList();
+    var hidden = types.Where(t => !shown.Contains(t)).ToList();
 }
 <div class="d-flex flex-wrap align-items-start gap-2">
     <div class="flex-grow-1">
@@ -40,8 +48,10 @@
 }
 
 <div class="row g-3 mb-4" id="type-cards">
-    @foreach (var (type, icon) in types)
+    @foreach (var (type, icon) in shown)
     {
+        planTypes.TryGetValue(type, out var part);
+        var partText = part is null ? (type == "Makeup" ? "finalin yerine" : "plan dışı") : $"%{part.Weight}" + (part.Count > 1 ? $" · {examsByType[type].Count()}/{part.Count}" : "");
         var list = examsByType[type].OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.CreatedAt).ToList();
         string? blocker = null;
         Model.Blockers?.TryGetValue(type, out blocker);
@@ -60,7 +70,7 @@
         <div class="col-sm-6 col-lg-3">
             <button class="type-card" type="button" data-type-card="@type" aria-expanded="false" aria-controls="menu-@type">
                 <span class="icon"><i class="bi bi-@icon"></i></span>
-                <span class="name">@Ui.ExamType(type) <i class="bi bi-chevron-down small ms-1"></i></span>
+                <span class="name">@Ui.ExamType(type) <span class="fs-xs text-muted-app fw-normal" data-plan-part="@type">@partText</span> <i class="bi bi-chevron-down small ms-1"></i></span>
                 <span class="count">@(list.Count == 0 ? "Sınav girilmedi" : list.Count == 1 ? Ui.Status(list[0].Status).Text : $"{list.Count} sınav")</span>
             </button>
             <div class="type-menu d-none" id="menu-@type">
@@ -98,6 +108,16 @@
         </a>
     </div>
 </div>
+@if (Model.CanManage && hidden.Count > 0)
+{
+    <div class="small text-muted-app mb-3">
+        Plan dışı sınav da girilebilir (dönem notuna katılmaz):
+        @foreach (var (type, _) in hidden)
+        {
+            <button class="btn btn-link btn-sm p-0 ms-2" type="button" data-bs-toggle="modal" data-bs-target="#new-exam" data-new-exam="@type">@Ui.ExamType(type)</button>
+        }
+    </div>
+}
 
 <div class="row g-3">
     <div class="col-xl-8">
@@ -173,6 +193,47 @@
     </div>
 
     <div class="col-xl-4">
+        <div class="card mb-3" id="plan">
+            <div class="card-header d-flex align-items-center">
+                <span class="flex-grow-1">Değerlendirme planı</span>
+                <span class="fs-xs text-muted-app">dönem notu</span>
+            </div>
+            @if (Model.IsResponsible)
+            {
+                <form asp-action="Plan" asp-route-id="@c.Id" method="post" class="card-body" id="plan-form">
+                    <table class="table table-sm align-middle mb-2">
+                        <thead><tr><th>Bileşen</th><th style="width:70px">Adet</th><th style="width:80px">Ağırlık %</th></tr></thead>
+                        <tbody>
+                        @foreach (var t in Sds.Application.Grading.AssessmentPlan.Components)
+                        {
+                            var name = t.ToString();
+                            planTypes.TryGetValue(name, out var cur);
+                            <tr>
+                                <td><label for="w-@name" class="mb-0">@Ui.ExamType(name)</label></td>
+                                <td><input class="form-control form-control-sm" id="n-@name" name="counts[@name]" type="number" min="1" max="10" value="@(cur?.Count ?? 1)" readonly="@(name == "Final")" aria-label="@Ui.ExamType(name) adedi" /></td>
+                                <td><input class="form-control form-control-sm" id="w-@name" name="weights[@name]" type="number" min="0" max="100" value="@(cur?.Weight ?? 0)" data-plan-weight aria-label="@Ui.ExamType(name) ağırlığı" /></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="small fw-semibold">Toplam: <span id="plan-total">100</span></span>
+                        <button class="btn btn-primary btn-sm ms-auto" type="submit">Planı kaydet</button>
+                    </div>
+                    <div class="form-text">Ağırlığı 0 olan bileşen plana girmez. Aynı türden sınavlar eşit ağırlıkla ortalanır. Bütünleme yalnızca finalin yerine geçer. Tek finalli ders: Final 100.</div>
+                </form>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var p in plan)
+                    {
+                        <li class="list-group-item d-flex"><span class="flex-grow-1">@Ui.ExamType(p.Type)@(p.Count > 1 ? $" ×{p.Count}" : "")</span><span class="fw-semibold">%@p.Weight</span></li>
+                    }
+                </ul>
+                <div class="card-body small text-muted-app pt-2">Planı dersin sorumlu öğretim elemanı@(c.TermStatus == "Open" ? "" : ", açık dönemde,") düzenler.</div>
+            }
+        </div>
         <div class="card mb-3">
             <div class="card-header">Tüm sınavlar</div>
             <div class="list-group list-group-flush">
@@ -295,6 +356,19 @@
 
 @section Scripts {
     <script>
+        (function () {
+            const inputs = document.querySelectorAll('[data-plan-weight]');
+            const total = document.getElementById('plan-total');
+            if (!total) return;
+            const update = () => {
+                const sum = [...inputs].reduce((a, i) => a + (parseInt(i.value) || 0), 0);
+                total.textContent = sum;
+                total.className = sum === 100 ? 'text-success' : 'text-danger';
+            };
+            inputs.forEach(i => i.addEventListener('input', update));
+            update();
+        })();
+
         // Sınav türü kartları: tıklanan kartın menüsü açılır, diğerleri kapanır.
         document.querySelectorAll('[data-type-card]').forEach(card => card.addEventListener('click', () => {
             const menu = document.getElementById('menu-' + card.dataset.typeCard);

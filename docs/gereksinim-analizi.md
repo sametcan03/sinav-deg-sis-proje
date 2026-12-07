@@ -167,16 +167,20 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 
 ### Aşama 3 — Sınav ve puanlama (kritik)
 - [x] **3.1 Sınav bileşenleri.** Ara sınav, final, bütünleme, proje, ödev, uygulama, kısa sınav.
-      *Yapıldı:* `ExamType` Proje, Ödev, Uygulama, Kısa Sınav (sınav sırası kuralı yalnızca vize/final/bütünleme için).
-      Ders sayfasında her bileşenin kartı ve sihirbazı; ana sayfada girilmiş bileşenler. Dönem notuna katılmaları 3.2'de.
-- [x] **3.2 Dersin değerlendirme planı.** Bileşen ağırlıkları; bütünlemenin finalin yerine geçmesi; tek finalli ve proje
-      ağırlıklı dersler. Dönem notu bu plana göre hesaplanır.
-      *Yapıldı:* `dersler.degerlendirme_plani` (jsonb): bileşen + yüzde ağırlık, toplam 100. Bütünleme plana girmez,
-      finalin yerine sayılır. Plan yoksa vize + final (eski ağırlık). Finalsiz planda (ör. proje 70 + ödev 30) en düşük
-      final puanı kuralı uygulanmaz. Proje/ödev/uygulama/kısa sınavda o türün bütün sınavlarının ortalaması alınır.
-      Plan yalnızca sorumlu öğretim elemanınca, açık dönemde değiştirilir (`PUT /api/courses/{id}/plan`, Dönem Analizi
-      ekranındaki "Değerlendirme Planı" penceresi). Raporda planda olup sınavı olmayan ve sınavı olup planda olmayan
-      bileşen için uyarı. Testler: `AssessmentPlanTests` (11), `test-assistants.sh` (+9), `test-web.js` (+3).
+      *Yapıldı:* `ExamType` yedi bileşen; bir derste aynı türden birden fazla sınav olabilir (final ve bütünlemede en son
+      yapılan kullanılır). Ders sayfasındaki kutucuklar plana göre çizilir: plandaki bileşenler ağırlık ve "yapılan/adet"
+      ile, finalli planda bütünleme; plan dışı türler kutucukların altındaki bağlantıdan girilir ve dönem notuna katılmaz.
+- [x] **3.2 Dersin değerlendirme planı.** Bileşen, adet, yüzde ağırlık; ağırlıklar toplamı 100. Bütünlemenin finalin yerine
+      geçmesi; tek finalli ve proje ağırlıklı dersler. Dönem notu bu plana göre hesaplanır.
+      *Yapıldı:* `dersler.degerlendirme_plani` (jsonb: tür, adet, ağırlık). Varsayılan plan Dekanlığın not kuralları
+      sürümünden gelir (`not_kurallari.varsayilan_degerlendirme_plani`, Not kuralları ekranı). Planı yalnız sorumlu öğretim
+      elemanı, açık dönemde, ders sayfasındaki "Değerlendirme planı" bölümünden değiştirir; kapalı/arşiv dönemde 409.
+      Aynı türden sınavlar eşit ağırlıkla ortalanır (bölen max(adet, yapılan sınav); girilmeyen sınav 0, uyarıyla).
+      Bütünleme yalnızca finalin yerine geçer; final/bütünleme alt sınırı ve finale girmeyene FF korunur; finalsiz planda
+      (ör. proje + ödev) harf ağırlıklı nota göre. Geçiş: `DegerlendirmePlaniGecisi` migration'ı her dersin
+      `vize_agirligi`'ni "vize %X, final %(100−X)" planına yazar; eski dönem notlarının değişmediği hem testle
+      (`TermPlanTests.Legacy_courses_keep_their_term_grades`) hem gerçek veriyle (`scripts/test-plan-migration.sh`:
+      12 ders, 20 öğrenci notu önce/sonra aynı) kanıtlandı. Testler: `TermPlanTests` (20), `AssessmentPlanTests`, `test-web.js`.
 - [x] **3.3 Karma sınav türü.** Aynı sınavda çoktan seçmeli ve açık uçlu sorular.
       *Yapıldı:* `ExamFormat.Mixed` + `sinavlar.coktan_secmeli_soru_sayisi` (k): 1..k optik ve cevap anahtarıyla, k+1..n
       puan tablosundan. Sınav puanı = optik + açık uçlu; optik yeniden puanlanınca açık uçlu puanlar korunur. Optikte olmayıp

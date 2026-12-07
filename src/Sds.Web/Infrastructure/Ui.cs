@@ -57,7 +57,7 @@ public static class Ui
     public static string Plan(IEnumerable<Sds.Application.Reports.PlanItemDto>? plan, int midtermWeight = 40) =>
         plan is null || !plan.Any()
             ? $"Vize %{midtermWeight} · Final %{100 - midtermWeight}"
-            : string.Join(" · ", plan.Select(p => $"{ExamType(p.Type)} %{p.Weight}"));
+            : string.Join(" · ", plan.Select(p => $"{ExamType(p.Type)}{(p.Count > 1 ? $" ({p.Count})" : "")} %{p.Weight}"));
 
     public static string Format(string format) => format switch
     {

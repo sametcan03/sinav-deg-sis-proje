@@ -33,6 +33,12 @@ public class GradingPolicy
     /// <summary>Yeni derslerde varsayılan vize ağırlığı (yüzde).</summary>
     public int DefaultMidtermWeight { get; set; } = 40;
 
+    /// <summary>Yeni derslerin varsayılan değerlendirme planı; boşsa vize <see cref="DefaultMidtermWeight"/> + final.</summary>
+    public IReadOnlyList<AssessmentComponent>? DefaultPlan { get; set; }
+
+    public IReadOnlyList<AssessmentComponent> EffectiveDefaultPlan =>
+        DefaultPlan is { Count: > 0 } p ? p : AssessmentPlan.Legacy(DefaultMidtermWeight);
+
     /// <summary>Öğrenme çıktısı başarısı bunun altındaysa "Yetersiz".</summary>
     public decimal OutcomeWeakThreshold { get; set; } = 50;
 
@@ -54,6 +60,7 @@ public class GradingPolicy
         PassingScore = r.PassingScore,
         MinFinalScore = r.MinFinalScore,
         DefaultMidtermWeight = r.DefaultMidtermWeight,
+        DefaultPlan = AssessmentPlan.Read(r.DefaultAssessmentPlan, r.DefaultMidtermWeight),
         OutcomeWeakThreshold = r.OutcomeWeakThreshold,
         OutcomeGoodThreshold = r.OutcomeGoodThreshold
     };
@@ -65,7 +72,9 @@ public class GradingPolicy
         r.PassingLetter = PassingLetter;
         r.PassingScore = PassingScore;
         r.MinFinalScore = MinFinalScore;
-        r.DefaultMidtermWeight = DefaultMidtermWeight;
+        var plan = EffectiveDefaultPlan;
+        r.DefaultAssessmentPlan = AssessmentPlan.Serialize(plan);
+        r.DefaultMidtermWeight = AssessmentPlan.MidtermWeightOf(plan);
         r.OutcomeWeakThreshold = OutcomeWeakThreshold;
         r.OutcomeGoodThreshold = OutcomeGoodThreshold;
     }

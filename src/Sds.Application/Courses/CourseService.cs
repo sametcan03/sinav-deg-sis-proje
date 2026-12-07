@@ -47,9 +47,12 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
             Semester = request.Semester,
             Credit = request.Credit,
             Ects = request.Ects,
-            MidtermWeight = request.MidtermWeight ?? await DefaultMidtermWeightAsync(request.AcademicTermId, ct),
             DepartmentId = department.Id
         };
+        // 3.2: plan dönemin not kuralları sürümündeki varsayılandan gelir; eski API'nin vize ağırlığı verilirse vize + final.
+        var plan = request.MidtermWeight is { } w ? AssessmentPlan.Legacy(w) : await DefaultPlanAsync(request.AcademicTermId, ct);
+        course.AssessmentPlan = AssessmentPlan.Serialize(plan);
+        course.MidtermWeight = AssessmentPlan.MidtermWeightOf(plan);
         db.Courses.Add(course);
         await db.SaveChangesAsync(ct);
         return await LoadAsync(course.Id, ct);
@@ -74,7 +77,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         course.Semester = request.Semester;
         course.Credit = request.Credit;
         course.Ects = request.Ects;
-        course.MidtermWeight = request.MidtermWeight ?? course.MidtermWeight;
+        // Değerlendirme planı burada değişmez: planı yalnız sorumlu öğretim elemanı açık dönemde düzenler (SetAssessmentPlanAsync).
         course.DepartmentId = department.Id;
         await db.SaveChangesAsync(ct);
         return await LoadAsync(course.Id, ct);
@@ -86,8 +89,10 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
         await scope.EnsureResponsibleAsync(id, ct, "Ağırlığı yalnızca dersin sorumlu öğretim elemanı değiştirebilir.");
 
         var course = await db.Courses.FirstAsync(c => c.Id == id, ct);
-        course.MidtermWeight = request.MidtermWeight;
-        course.AssessmentPlan = null; // plan vize + final'e döner
+        // Eski uç: "vize %X" → plan vize %X + final %(100−X).
+        var plan = AssessmentPlan.Validate(AssessmentPlan.Legacy(request.MidtermWeight));
+        course.AssessmentPlan = AssessmentPlan.Serialize(plan);
+        course.MidtermWeight = AssessmentPlan.MidtermWeightOf(plan);
         await db.SaveChangesAsync(ct);
         return await LoadAsync(id, ct);
     }
@@ -100,10 +105,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
     {
         await scope.EnsureResponsibleAsync(id, ct, "Değerlendirme planını yalnızca dersin sorumlu öğretim elemanı değiştirebilir.");
 
-        var plan = AssessmentPlan.Validate(request.Components.Select(c =>
-            Enum.TryParse<ExamType>(c.Type, true, out var t) && Enum.IsDefined(t)
-                ? new AssessmentComponent(t, c.Weight)
-                : throw new BadRequestException($"Bilinmeyen bileşen: {c.Type}.", "plan")));
+        var plan = AssessmentPlan.Validate(request.Components.Select(GradingRulesService.ToComponent));
         var course = await db.Courses.FirstAsync(c => c.Id == id, ct);
         course.AssessmentPlan = AssessmentPlan.Serialize(plan);
         course.MidtermWeight = AssessmentPlan.MidtermWeightOf(plan);
@@ -225,12 +227,14 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
 
     // ---------- Yardımcılar ----------
 
-    /// <summary>Dönemin not kuralları sürümündeki varsayılan vize ağırlığı.</summary>
-    private async Task<int> DefaultMidtermWeightAsync(Guid termId, CancellationToken ct)
+    /// <summary>Dönemin not kuralları sürümündeki varsayılan değerlendirme planı.</summary>
+    public static async Task<IReadOnlyList<AssessmentComponent>> DefaultPlanAsync(IAppDbContext db, Guid termId, CancellationToken ct)
     {
         var set = await db.AcademicTerms.AsNoTracking().Where(t => t.Id == termId).Select(t => t.GradingRuleSet).FirstOrDefaultAsync(ct);
-        return set?.DefaultMidtermWeight ?? 40;
+        return set is null ? AssessmentPlan.Legacy(40) : GradingPolicy.FromRuleSet(set).EffectiveDefaultPlan;
     }
+
+    private Task<IReadOnlyList<AssessmentComponent>> DefaultPlanAsync(Guid termId, CancellationToken ct) => DefaultPlanAsync(db, termId, ct);
 
     /// <summary>Görünmüyorsa 404, dönem açık değilse 409, bölüm başkanı değilse 403. Dönen ders izlenir.</summary>
     private async Task<Course> LoadVisibleForAdministrationAsync(Guid id, CancellationToken ct)
@@ -274,7 +278,7 @@ public class CourseService(IAppDbContext db, ICurrentUser currentUser, CourseSco
                 .Select(i => new CourseInstructorDto(i.UserId, i.FullName, i.Role.ToString()))
                 .ToList(),
             c.MidtermWeight, c.AcademicTermId, c.TermStatus.ToString(), c.Semester, c.Credit, c.Ects,
-            AssessmentPlan.Read(c.AssessmentPlan, c.MidtermWeight).Select(p => new PlanItemDto(p.Type.ToString(), p.Weight)).ToList())).ToList();
+            AssessmentPlan.Read(c.AssessmentPlan, c.MidtermWeight).Select(p => new PlanItemDto(p.Type.ToString(), p.Weight, p.Count)).ToList())).ToList();
     }
 
     private async Task EnsureUniqueAsync(string code, Guid termId, Guid? excludeId, CancellationToken ct)

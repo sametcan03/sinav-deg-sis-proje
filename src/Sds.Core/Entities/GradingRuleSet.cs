@@ -35,8 +35,14 @@ public class GradingRuleSet : BaseEntity
     /// <summary>Final/bütünleme sınavından alınması gereken en düşük puan; altı en düşük harf.</summary>
     public decimal MinFinalScore { get; set; } = 50;
 
-    /// <summary>Yeni derslerde varsayılan vize ağırlığı (yüzde).</summary>
+    /// <summary>Yeni derslerde varsayılan vize ağırlığı (yüzde); varsayılan plandaki vize payıyla aynı tutulur.</summary>
     public int DefaultMidtermWeight { get; set; } = 40;
+
+    /// <summary>
+    /// Yeni derslerin varsayılan değerlendirme planı (jsonb): [{"type":"Midterm","weight":40,"count":1},...].
+    /// Boşsa vize <see cref="DefaultMidtermWeight"/> + final.
+    /// </summary>
+    public string? DefaultAssessmentPlan { get; set; }
 
     /// <summary>Öğrenme çıktısı başarısı bu yüzdenin altındaysa "Yetersiz".</summary>
     public decimal OutcomeWeakThreshold { get; set; } = 50;

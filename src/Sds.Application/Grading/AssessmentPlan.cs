@@ -5,15 +5,21 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Grading;
 
-/// <summary>Değerlendirme planında bir bileşen: sınav türü ve dönem notundaki yüzde ağırlığı.</summary>
-public record AssessmentComponent(ExamType Type, int Weight);
+/// <summary>
+/// Değerlendirme planında bir bileşen: sınav türü, dönem notundaki yüzde ağırlığı ve kaç sınav yapılacağı (adet).
+/// Aynı türdeki sınavlar kendi içinde eşit ağırlıkla ortalanır.
+/// </summary>
+public record AssessmentComponent(ExamType Type, int Weight, int Count = 1);
 
 /// <summary>
-/// Dersin değerlendirme planı. Ağırlıklar toplamı 100'dür. Bütünleme plana girmez; öğrenci bütünlemeye girdiyse
-/// finalin yerine sayılır. Tek finalli ders: [Final 100]. Proje ağırlıklı ders: ör. [Proje 60, Final 40].
+/// 3.1–3.2 Dersin değerlendirme planı. Ağırlıklar toplamı 100'dür. Bütünleme plana girmez; öğrenci bütünlemeye
+/// girdiyse yalnızca finalin yerine sayılır. Tek finalli ders: [Final 100]. Proje ağırlıklı ders: ör. [Proje 60, Final 40].
+/// Varsayılan plan fakültenin not kuralları sürümünden gelir (<see cref="Core.Entities.GradingRuleSet.DefaultAssessmentPlan"/>).
 /// </summary>
 public static class AssessmentPlan
 {
+    public const int MaxCount = 10;
+
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter() }
@@ -23,17 +29,24 @@ public static class AssessmentPlan
     public static readonly IReadOnlyList<ExamType> Components =
         [ExamType.Midterm, ExamType.Quiz, ExamType.Homework, ExamType.Practice, ExamType.Project, ExamType.Final];
 
-    /// <summary>Kayıtlı plan; yoksa vize + final (dersin vize ağırlığı).</summary>
+    /// <summary>
+    /// Eski "vize %X, final %(100−X)" kuralının plan karşılığı (geçiş migration'ı ile aynı; bkz. DegerlendirmePlaniGecisi).
+    /// Ağırlığı 0 olan bileşen plana girmez.
+    /// </summary>
+    public static IReadOnlyList<AssessmentComponent> Legacy(int midtermWeight) =>
+        Ordered(new[] { new AssessmentComponent(ExamType.Midterm, midtermWeight), new AssessmentComponent(ExamType.Final, 100 - midtermWeight) }
+            .Where(c => c.Weight > 0));
+
+    /// <summary>Kayıtlı plan; yoksa eski kural (<see cref="Legacy"/>).</summary>
     public static IReadOnlyList<AssessmentComponent> Read(string? json, int midtermWeight)
     {
         if (!string.IsNullOrWhiteSpace(json))
         {
             var plan = JsonSerializer.Deserialize<List<AssessmentComponent>>(json, Json);
             if (plan is { Count: > 0 })
-                return Ordered(plan);
+                return Ordered(plan.Select(c => c with { Count = Math.Max(1, c.Count) }));
         }
-        return Ordered(new[] { new AssessmentComponent(ExamType.Midterm, midtermWeight), new AssessmentComponent(ExamType.Final, 100 - midtermWeight) }
-            .Where(c => c.Weight > 0));
+        return Legacy(midtermWeight);
     }
 
     public static string Serialize(IEnumerable<AssessmentComponent> plan) => JsonSerializer.Serialize(Ordered(plan), Json);
@@ -45,13 +58,17 @@ public static class AssessmentPlan
         if (plan.Count == 0)
             throw new BadRequestException("Değerlendirme planında en az bir bileşen olmalı.", "plan");
         if (plan.Any(c => c.Type == ExamType.Makeup))
-            throw new BadRequestException("Bütünleme plana girmez; finalin yerine sayılır.", "plan");
+            throw new BadRequestException("Bütünleme plana girmez; yalnızca finalin yerine sayılır.", "plan");
         if (plan.Any(c => !Components.Contains(c.Type)))
             throw new BadRequestException("Plandaki bileşen türü geçersiz.", "plan");
         if (plan.GroupBy(c => c.Type).Any(g => g.Count() > 1))
-            throw new BadRequestException("Bir bileşen planda bir kez yer alabilir.", "plan");
+            throw new BadRequestException("Bir bileşen planda bir kez yer alabilir; birden fazla sınav için adet girin.", "plan");
         if (plan.Any(c => c.Weight is < 0 or > 100))
             throw new BadRequestException("Ağırlıklar 0 ile 100 arasında olmalı.", "plan");
+        if (plan.Any(c => c.Count is < 1 or > MaxCount))
+            throw new BadRequestException($"Sınav adedi 1 ile {MaxCount} arasında olmalı.", "plan");
+        if (plan.Any(c => c.Type == ExamType.Final && c.Count != 1))
+            throw new BadRequestException("Final bir kez yapılır (adet 1); bütünleme finalin yerine geçer.", "plan");
         var total = plan.Sum(c => c.Weight);
         if (total != 100)
             throw new BadRequestException($"Ağırlıkların toplamı 100 olmalı (şu an {total}).", "plan");
@@ -62,9 +79,9 @@ public static class AssessmentPlan
     public static int MidtermWeightOf(IEnumerable<AssessmentComponent> plan) =>
         plan.FirstOrDefault(c => c.Type == ExamType.Midterm)?.Weight ?? 0;
 
-    /// <summary>"Vize %40 · Final %60" biçiminde kısa metin (Türkçe adlar çağırandan).</summary>
+    /// <summary>"Vize %40 · Ödev (2) %20 · Final %40" biçiminde kısa metin (Türkçe adlar çağırandan).</summary>
     public static string Describe(IEnumerable<AssessmentComponent> plan, Func<ExamType, string> name) =>
-        string.Join(" · ", plan.Select(c => $"{name(c.Type)} %{c.Weight}"));
+        string.Join(" · ", plan.Select(c => $"{name(c.Type)}{(c.Count > 1 ? $" ({c.Count})" : "")} %{c.Weight}"));
 
     private static List<AssessmentComponent> Ordered(IEnumerable<AssessmentComponent> plan) =>
         plan.OrderBy(c => Components.ToList().IndexOf(c.Type)).ToList();
