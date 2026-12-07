@@ -865,6 +865,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("olusturan_kullanici_id");
 
+                    b.Property<string>("DefaultAssessmentPlan")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("varsayilan_degerlendirme_plani");
+
                     b.Property<int>("DefaultMidtermWeight")
                         .HasColumnType("integer")
                         .HasColumnName("varsayilan_vize_agirligi");

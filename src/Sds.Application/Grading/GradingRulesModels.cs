@@ -6,7 +6,8 @@ namespace Sds.Application.Grading;
 public record GradingRuleSetDto(
     Guid Id, int Version, string Note, DateTime CreatedAt, string? CreatedBy, string? EffectiveFrom,
     List<LetterGradeBand> LetterGrades, string PassingLetter, decimal PassingScore, decimal MinFinalScore,
-    int DefaultMidtermWeight, decimal OutcomeWeakThreshold, decimal OutcomeGoodThreshold, List<string> Terms);
+    int DefaultMidtermWeight, decimal OutcomeWeakThreshold, decimal OutcomeGoodThreshold, List<string> Terms,
+    List<Reports.PlanItemDto>? DefaultPlan = null);
 
 /// <summary>Yeni not kuralları sürümü. Yürürlük dönemi ve sonraki açık dönemlere uygulanır.</summary>
 public class GradingRulesRequest
@@ -26,6 +27,9 @@ public class GradingRulesRequest
 
     [Range(0, 100)]
     public int DefaultMidtermWeight { get; init; } = 40;
+
+    /// <summary>Yeni derslerin varsayılan değerlendirme planı (bileşen, adet, ağırlık; toplam 100). Verilmezse vize + final.</summary>
+    public List<Reports.PlanItemDto>? DefaultPlan { get; init; }
 
     [Range(0, 100)]
     public decimal OutcomeWeakThreshold { get; init; } = 50;

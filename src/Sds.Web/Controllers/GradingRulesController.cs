@@ -16,7 +16,8 @@ public class GradingRulesController(GradingRulesService rules, AcademicTermServi
     public async Task<IActionResult> Index(CancellationToken ct) => View(await ModelAsync(ct));
 
     [HttpPost]
-    public async Task<IActionResult> Publish(GradingRulesRequest request, CancellationToken ct)
+    public async Task<IActionResult> Publish(GradingRulesRequest request, Dictionary<string, int>? planWeights,
+        Dictionary<string, int>? planCounts, CancellationToken ct)
     {
         // Boş bırakılan harf satırları gönderilmiş sayılmaz; aralıkların kuralları serviste doğrulanır.
         foreach (var key in ModelState.Keys.Where(k => k.StartsWith("LetterGrades[")).ToList())
@@ -25,7 +26,11 @@ public class GradingRulesController(GradingRulesService rules, AcademicTermServi
         {
             LetterGrades = request.LetterGrades.Where(b => !string.IsNullOrWhiteSpace(b.Letter)).ToList(),
             PassingLetter = request.PassingLetter, PassingScore = request.PassingScore, MinFinalScore = request.MinFinalScore,
-            DefaultMidtermWeight = request.DefaultMidtermWeight, OutcomeWeakThreshold = request.OutcomeWeakThreshold,
+            DefaultMidtermWeight = planWeights?.GetValueOrDefault("Midterm") ?? request.DefaultMidtermWeight,
+            DefaultPlan = planWeights is { Count: > 0 }
+                ? planWeights.Select(w => new Sds.Application.Reports.PlanItemDto(w.Key, w.Value, planCounts?.GetValueOrDefault(w.Key, 1) ?? 1)).ToList()
+                : null,
+            OutcomeWeakThreshold = request.OutcomeWeakThreshold,
             OutcomeGoodThreshold = request.OutcomeGoodThreshold, ApplyFromTermId = request.ApplyFromTermId, Note = request.Note
         };
         if (!ModelState.IsValid)

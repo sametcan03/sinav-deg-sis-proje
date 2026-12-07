@@ -19,7 +19,7 @@ public record TermCourseDto(
     int MidtermWeight, int FinalWeight, List<PlanItemDto>? Plan = null);
 
 /// <summary>Değerlendirme planı bileşeni: tür (Midterm, Final, Project, ...) ve yüzde ağırlık.</summary>
-public record PlanItemDto(string Type, int Weight);
+public record PlanItemDto(string Type, int Weight, int Count = 1);
 
 /// <param name="Type">Midterm, Final ya da Makeup.</param>
 /// <param name="PassRate">Sınav bazında geçme notunu (100 üzerinden) alanların oranı.</param>

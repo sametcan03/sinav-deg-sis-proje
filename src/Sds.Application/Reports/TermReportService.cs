@@ -9,8 +9,8 @@ namespace Sds.Application.Reports;
 
 /// <summary>
 /// Dönem değerlendirmesi, dersin değerlendirme planına göre (<see cref="AssessmentPlan"/>).
-/// Vize, final ve bütünlemede o türün en son sınavı; proje, ödev, uygulama ve kısa sınavda o türdeki bütün sınavların
-/// ortalaması kullanılır. Bütünlemeye giren öğrencinin bütünlemesi finalin yerine sayılır.
+/// Final ve bütünlemede en son yapılan sınav; vize, proje, ödev, uygulama ve kısa sınavda o türdeki bütün sınavların
+/// eşit ağırlıklı ortalaması (plandaki adede göre) kullanılır. Bütünleme yalnızca finalin yerine sayılır.
 /// Puanlar sınavın toplam puanından 100'e ölçeklenir.
 /// </summary>
 public class TermReportService(IAppDbContext db, CourseScope scope, GradingRulesService rules, ReportService reports)
@@ -36,9 +36,10 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
             .Where(e => e.CourseId == courseId)
             .OrderByDescending(e => e.ExamDate).ThenByDescending(e => e.CreatedAt)
             .ToListAsync(ct);
-        // Tür → kullanılan sınavlar (yeniden eskiye). Vize/final/bütünlemede yalnız en sonuncusu.
+        // Tür → kullanılan sınavlar. Final ve bütünlemede en son yapılan; diğer türlerde hepsi (eşit ağırlıkla ortalanır).
         var exams = allExams.GroupBy(e => e.Type).ToDictionary(g => g.Key,
-            g => g.Key is ExamType.Midterm or ExamType.Final or ExamType.Makeup ? g.Take(1).ToList() : g.ToList());
+            g => g.Key is ExamType.Final or ExamType.Makeup ? g.Take(1).ToList() : g.Reverse().ToList());
+        var counts = plan.ToDictionary(c => c.Type, c => c.Count);
         var ids = exams.Values.SelectMany(e => e).Select(e => e.Id).ToList();
 
         var results = await db.ExamResults.AsNoTracking()
@@ -46,11 +47,13 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
             .Select(r => new { r.ExamId, r.StudentId, r.Student.StudentNo, r.Student.FullName, r.Attendance, Score = r.FinalScore ?? r.RawScore })
             .ToListAsync(ct);
 
-        // 100 üzerinden puan; sınava girmediyse null. Birden çok sınavlı türde ortalama (girmediği sınav 0).
+        // 100 üzerinden bileşen puanı; o türün hiçbir sınavına girmediyse null. Aynı türden birden çok sınav eşit
+        // ağırlıkla ortalanır: bölen max(plandaki adet, yapılan sınav); girmediği ya da henüz yapılmamış sınav 0 sayılır.
         Dictionary<Guid, decimal?> ScoresOf(ExamType type)
         {
             if (!exams.TryGetValue(type, out var list))
                 return [];
+            var divisor = Math.Max(counts.GetValueOrDefault(type, 1), list.Count);
             decimal? Scaled(Guid examId, decimal max, Guid student) =>
                 results.FirstOrDefault(r => r.ExamId == examId && r.StudentId == student) is { Attendance: AttendanceStatus.Present, Score: { } s }
                     ? decimal.Round(max == 100 ? s : s * 100 / max, 2)
@@ -59,7 +62,7 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
                 .ToDictionary(id => id, id =>
                 {
                     var each = list.Select(e => Scaled(e.Id, e.MaxScore, id)).ToList();
-                    return each.All(x => x is null) ? null : (decimal?)decimal.Round(each.Average(x => x ?? 0), 2);
+                    return each.All(x => x is null) ? null : (decimal?)decimal.Round(each.Sum(x => x ?? 0) / divisor, 2);
                 });
         }
 
@@ -124,6 +127,14 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
             warnings.Add(c.Type == ExamType.Final
                 ? "Derste final sınavı yok; harf notları kesinleşmedi."
                 : $"Planda %{c.Weight} ağırlıklı {Ui(c.Type)} bileşeni için sınav yok; puanı 0 sayıldı.");
+        foreach (var c in plan.Where(c => exams.TryGetValue(c.Type, out var l) && c.Type != ExamType.Final && l.Count != c.Count))
+            warnings.Add(exams[c.Type].Count < c.Count
+                ? $"Planda {c.Count} {Ui(c.Type)} var, {exams[c.Type].Count} sınav girildi; girilmeyen {c.Count - exams[c.Type].Count} sınav 0 sayıldı."
+                : $"Planda {c.Count} {Ui(c.Type)} var, {exams[c.Type].Count} sınav girildi; hepsinin eşit ağırlıklı ortalaması alındı.");
+        if (allExams.Count(e => e.Type == ExamType.Final) > 1)
+            warnings.Add("Birden fazla final sınavı var; en son yapılanı kullanıldı.");
+        if (allExams.Count(e => e.Type == ExamType.Makeup) > 1)
+            warnings.Add("Birden fazla bütünleme sınavı var; en son yapılanı kullanıldı.");
         foreach (var t in exams.Keys.Where(t => t != ExamType.Makeup && plan.All(c => c.Type != t)))
             warnings.Add($"{Ui(t)} bileşeni değerlendirme planında yok; dönem notuna katılmadı.");
         if (students.Count == 0)
@@ -132,7 +143,7 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
         return new TermReportDto(
             new TermCourseDto(course.Id, course.Code, course.Name, course.AcademicYear, course.Term.ToString(),
                 course.Department, course.Faculty, midWeight, plan.FirstOrDefault(c => c.Type == ExamType.Final)?.Weight ?? 0,
-                plan.Select(c => new PlanItemDto(c.Type.ToString(), c.Weight)).ToList()),
+                plan.Select(c => new PlanItemDto(c.Type.ToString(), c.Weight, c.Count)).ToList()),
             examStats, summary, students, letters, histogram, outcomes, warnings, policy.Version);
     }
 

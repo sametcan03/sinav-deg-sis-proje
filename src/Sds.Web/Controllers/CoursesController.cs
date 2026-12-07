@@ -80,14 +80,14 @@ public class CoursesController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> Plan(Guid id, Dictionary<string, int> weights, CancellationToken ct)
+    public async Task<IActionResult> Plan(Guid id, Dictionary<string, int> weights, Dictionary<string, int>? counts, CancellationToken ct)
     {
         var course = await courses.SetAssessmentPlanAsync(id, new AssessmentPlanRequest
         {
-            Components = weights.Select(w => new PlanItemDto(w.Key, w.Value)).ToList()
+            Components = weights.Select(w => new PlanItemDto(w.Key, w.Value, counts?.GetValueOrDefault(w.Key, 1) ?? 1)).ToList()
         }, ct);
         TempData.Flash(FlashKind.Success, $"Değerlendirme planı: {Ui.Plan(course.Plan)}.");
-        return RedirectToAction(nameof(Term), new { id });
+        return Redirect(Url.Action(nameof(Details), new { id }) + "#plan");
     }
 
     /// <summary>7.1 Dönem raporu (Word).</summary>

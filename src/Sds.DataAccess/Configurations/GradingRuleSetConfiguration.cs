@@ -18,6 +18,7 @@ public class GradingRuleSetConfiguration : IEntityTypeConfiguration<GradingRuleS
 
         builder.Property(r => r.Note).IsRequired().HasMaxLength(500);
         builder.Property(r => r.LetterGrades).IsRequired().HasColumnType("jsonb");
+        builder.Property(r => r.DefaultAssessmentPlan).HasColumnType("jsonb");
         builder.Property(r => r.PassingLetter).IsRequired().HasMaxLength(4);
         builder.Property(r => r.PassingScore).HasPrecision(5, 2);
         builder.Property(r => r.MinFinalScore).HasPrecision(5, 2);

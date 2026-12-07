@@ -10,7 +10,7 @@ public static class TermGrade
 {
     /// <summary>Vize + final planı (eski çağrı biçimi).</summary>
     public static TermGradeResult Compute(decimal? midterm, decimal? final, decimal? makeup, decimal midtermWeight, GradingPolicy policy) =>
-        Compute(AssessmentPlan.Read(null, (int)midtermWeight),
+        Compute(AssessmentPlan.Legacy((int)midtermWeight),
             new Dictionary<ExamType, decimal?> { [ExamType.Midterm] = midterm, [ExamType.Final] = final, [ExamType.Makeup] = makeup },
             policy);
 

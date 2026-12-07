@@ -304,17 +304,21 @@ const ok = (cond, label, detail = '') => {
     ok((await main()).includes('Soru Bankası'), 'Soru bankası sayfası (7.4)');
     const word = await page.request.get(BASE + courseUrl.replace('/Details/', '/TermWord/'));
     ok(word.ok() && (await word.body()).subarray(0, 2).toString() === 'PK', 'Dönem raporu Word indirildi (7.1)');
-    await go(courseUrl.replace('/Details/', '/Term/'));
-    // 3.2 Değerlendirme planı: vize 30, proje 20, final 50
-    await page.click('[data-bs-target="#weight-modal"]');
+    // 3.1–3.2 Değerlendirme planı ders sayfasında: vize ×2 %30, proje %20, final %50
+    await go(courseUrl);
+    await page.fill('#n-Midterm', '2');
     await page.fill('#w-Midterm', '30');
     await page.fill('#w-Project', '20');
     await page.fill('#w-Final', '50');
     ok((await page.textContent('#plan-total')) === '100', 'Plan toplamı canlı hesaplanıyor');
     await Promise.all([page.waitForNavigation(), page.click('#plan-form button[type=submit]')]);
+    ok((await flash()).includes('Vize (2) %30') && (await flash()).includes('Proje %20'), 'Değerlendirme planı kaydedildi (adet ve ağırlık)', await flash());
+    ok((await page.textContent('[data-plan-part=Midterm]')).includes('%30') && (await page.textContent('[data-plan-part=Project]')).includes('%20'),
+      'Bileşen kutucukları plana göre (vize %30, proje %20)');
+    await go(courseUrl.replace('/Details/', '/Term/'));
     const planned = await main();
-    ok(planned.includes('Proje %20') && planned.includes('Final %50'), 'Değerlendirme planı kaydedildi');
-    ok(planned.includes('proje bileşeni için sınav yok'), 'Sınavı olmayan bileşen için uyarı');
+    ok(planned.includes('Vize (2) %30') && planned.includes('Final %50') && planned.includes('Vize (ort. 2)'), 'Dönem raporu plana göre');
+    ok(planned.includes('proje bileşeni için sınav yok') && planned.includes('Planda 2 vize var, 1 sınav girildi'), 'Eksik bileşen ve adet uyarıları');
     const termExcel = await page.request.get(BASE + courseUrl.replace('/Details/', '/TermExcel/'));
     ok(termExcel.ok(), 'Dönem analizi Excel indirildi');
 
@@ -326,8 +330,9 @@ const ok = (cond, label, detail = '') => {
     ok((await main()).includes('Soru dosyasından anahtar'), 'Cevap anahtarı sayfasında yapay zekâ ile ayrıştırma (4.1)');
     ok(hist.includes('Cevap anahtarı sürümleri') && /A\s+v1/.test(hist) && /B\s+v1/.test(hist), 'Sürümler sekmesi: A ve B anahtarlarının sürümleri');
     await go(courseUrl);
-    await page.click('[data-type-card=Quiz]');
-    await page.click('#menu-Quiz [data-new-exam=Quiz]');
+    // Kısa sınav planda yok: kutucuğu gösterilmez, "plan dışı" bağlantısından açılır.
+    ok((await page.locator('[data-type-card=Quiz]').count()) === 0, 'Planda olmayan türün kutucuğu yok');
+    await page.click('button.btn-link[data-new-exam=Quiz]');
     await page.waitForSelector('#new-exam.show');
     await Promise.all([page.waitForURL(/\/Exams\/Details\//), page.click('#new-exam form:nth-of-type(3) .choice')]);
     const mixed = await main();

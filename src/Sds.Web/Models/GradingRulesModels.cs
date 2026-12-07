@@ -17,6 +17,12 @@ public record GradingRulesViewModel(List<GradingRuleSetDto> Versions, List<Acade
     public decimal PassingScore => Posted?.PassingScore ?? Latest?.PassingScore ?? 50;
     public decimal MinFinalScore => Posted?.MinFinalScore ?? Latest?.MinFinalScore ?? 50;
     public int DefaultMidtermWeight => Posted?.DefaultMidtermWeight ?? Latest?.DefaultMidtermWeight ?? 40;
+
+    /// <summary>Varsayılan değerlendirme planı (tür → adet, ağırlık); formda her bileşenin satırı.</summary>
+    public Dictionary<string, Sds.Application.Reports.PlanItemDto> DefaultPlan =>
+        (Posted?.DefaultPlan ?? Latest?.DefaultPlan
+         ?? AssessmentPlan.Legacy(DefaultMidtermWeight).Select(p => new Sds.Application.Reports.PlanItemDto(p.Type.ToString(), p.Weight, p.Count)).ToList())
+        .ToDictionary(p => p.Type);
     public decimal OutcomeWeakThreshold => Posted?.OutcomeWeakThreshold ?? Latest?.OutcomeWeakThreshold ?? 50;
     public decimal OutcomeGoodThreshold => Posted?.OutcomeGoodThreshold ?? Latest?.OutcomeGoodThreshold ?? 70;
 }

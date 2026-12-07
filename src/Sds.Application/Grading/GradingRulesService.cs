@@ -73,7 +73,8 @@ public class GradingRulesService(IAppDbContext db, ICurrentUser currentUser, Org
                 terms.Where(t => t.GradingRuleSetId == s.Id)
                     .OrderByDescending(t => t.Year).ThenByDescending(t => t.Season)
                     .Select(t => $"{t.Year} {CourseScope.SeasonName(t.Season)} ({StatusName(t.Status)})")
-                    .ToList());
+                    .ToList(),
+                policy.EffectiveDefaultPlan.Select(p => new Reports.PlanItemDto(p.Type.ToString(), p.Weight, p.Count)).ToList());
         }).ToList();
     }
 
@@ -106,6 +107,7 @@ public class GradingRulesService(IAppDbContext db, ICurrentUser currentUser, Org
             PassingScore = request.PassingScore,
             MinFinalScore = request.MinFinalScore,
             DefaultMidtermWeight = request.DefaultMidtermWeight,
+            DefaultPlan = request.DefaultPlan is { Count: > 0 } dp ? AssessmentPlan.Validate(dp.Select(ToComponent)) : null,
             OutcomeWeakThreshold = request.OutcomeWeakThreshold,
             OutcomeGoodThreshold = request.OutcomeGoodThreshold
         }.WriteTo(version);
@@ -122,6 +124,12 @@ public class GradingRulesService(IAppDbContext db, ICurrentUser currentUser, Org
     }
 
     // ---------- Yardımcılar ----------
+
+    /// <summary>Plan satırı → bileşen; bilinmeyen tür 400.</summary>
+    public static AssessmentComponent ToComponent(Reports.PlanItemDto c) =>
+        Enum.TryParse<ExamType>(c.Type, true, out var t) && Enum.IsDefined(t)
+            ? new AssessmentComponent(t, c.Weight, c.Count)
+            : throw new BadRequestException($"Bilinmeyen bileşen: {c.Type}.", "plan");
 
     /// <summary>Dönem sırası: önce akademik yıl, sonra Güz → Bahar → Yaz.</summary>
     public static bool IsSameOrLater(AcademicTerm term, AcademicTerm from) =>
