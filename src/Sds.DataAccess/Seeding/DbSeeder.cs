@@ -35,6 +35,8 @@ public static class DbSeeder
     /// hiç fakülte/bölüm yoksa ayardaki adlarla oluşturulur. Daha önce bu yolla hesap oluşturulduysa ya da e-posta
     /// kayıtlıysa bir şey yapmaz. Kurum verisi dosyasından sonra çağrılır.
     /// </summary>
+    public const string AdminSeedSummary = "İlk Dekanlık Yönetimi hesabı oluşturuldu (seed)";
+
     public static async Task SeedAdminAsync(IServiceProvider services, string? email, string? password,
         string? facultyName = null, string? departmentName = null, CancellationToken ct = default)
     {
@@ -46,7 +48,9 @@ public static class DbSeeder
 
         email = email.Trim().ToLowerInvariant();
         if (await db.Users.AnyAsync(u => u.Email == email, ct)) return;
-        if (await db.AuditLogs.AnyAsync(l => l.UserEmail == "system" && l.EntityType == "User", ct)) return;
+        // Yalnız bu yolla (ilk Dekanlık) açılmış hesap varsa durulur; kurum verisi dosyasının ve demo hesaplarının
+        // "system" kayıtları bunu engellemez.
+        if (await db.AuditLogs.AnyAsync(l => l.UserEmail == "system" && l.EntityType == "User" && l.Summary == AdminSeedSummary, ct)) return;
 
         var department = await FindOrCreateDepartmentAsync(db, facultyName, departmentName, ct);
         var dean = new User
@@ -67,7 +71,7 @@ public static class DbSeeder
             Action = AuditActions.Create,
             EntityType = "User",
             EntityId = dean.Id.ToString(),
-            Summary = "İlk Dekanlık Yönetimi hesabı oluşturuldu (seed)"
+            Summary = AdminSeedSummary
         });
         await db.SaveChangesAsync(ct);
     }
