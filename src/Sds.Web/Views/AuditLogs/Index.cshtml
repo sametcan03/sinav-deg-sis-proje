@@ -50,7 +50,7 @@
             <tbody>
             @foreach (var a in Model.Result.Items)
             {
-                var css = a.Action switch { "LoginFailed" => "danger", "Delete" or "HardDelete" => "warning", "Create" => "success", _ => "secondary" };
+                var css = a.Action switch { "LoginFailed" or "Error" => "danger", "Delete" or "HardDelete" => "warning", "Create" => "success", _ => "secondary" };
                 <tr>
                     <td class="nowrap small">@Ui.DateTime(a.OccurredAt)</td>
                     <td class="small">@a.UserEmail</td>

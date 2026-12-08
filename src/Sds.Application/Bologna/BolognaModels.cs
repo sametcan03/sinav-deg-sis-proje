@@ -1,6 +1,10 @@
 namespace Sds.Application.Bologna;
 
 /// <summary>Bologna dosyasından okunan bir ders.</summary>
+/// <summary>
+/// Bologna'daki bir ders ve öğrenme çıktıları. Dosyadan okunur; üniversitenin Bologna API'si verildiğinde
+/// <see cref="IBolognaSource"/> uygulaması aynı kaydı üretir.
+/// </summary>
 public record BolognaCourse(string Code, string Name, int? Semester, decimal? Credit, decimal? Ects, List<BolognaOutcome> Outcomes);
 
 public record BolognaOutcome(int Number, string Description);
@@ -26,3 +30,13 @@ public record BolognaPreviewDto(
 /// <param name="OutcomesVersioned">Soruya bağlı olduğu için yeni sürümü açılan çıktı sayısı.</param>
 public record BolognaApplyResultDto(int CoursesCreated, int CoursesUpdated, int OutcomesAdded, int OutcomesUpdated,
     int OutcomesVersioned, List<string> Warnings);
+
+/// <summary>
+/// Bologna veri kaynağı (entegrasyon kararı: üniversite her sistem için ayrı API verecek). API istemcisi bu arayüzü
+/// uygular; dönen liste <c>BolognaImportService.PreviewAsync/ApplyAsync</c>'e verilir.
+/// </summary>
+public interface IBolognaSource
+{
+    Task<(List<BolognaCourse> Courses, List<string> Warnings)> FetchAsync(string departmentCode, string academicYear, string term,
+        CancellationToken ct);
+}

@@ -18,18 +18,34 @@ namespace Sds.Application.Bologna;
 /// </summary>
 public class BolognaImportService(IAppDbContext db, OrgScope org, ISpreadsheetReader reader, GradingRulesService rules)
 {
-    public async Task<BolognaPreviewDto> PreviewAsync(Guid departmentId, Guid termId, string fileName, byte[] data, CancellationToken ct)
+    public Task<BolognaPreviewDto> PreviewAsync(Guid departmentId, Guid termId, string fileName, byte[] data, CancellationToken ct)
+    {
+        var (courses, warnings) = Parse(fileName, data);
+        return PreviewAsync(departmentId, termId, courses, warnings, ct);
+    }
+
+    public Task<BolognaApplyResultDto> ApplyAsync(Guid departmentId, Guid termId, string fileName, byte[] data, CancellationToken ct)
+    {
+        var (courses, warnings) = Parse(fileName, data);
+        return ApplyAsync(departmentId, termId, courses, warnings, ct);
+    }
+
+    /// <summary>
+    /// Kaynaktan bağımsız karşılaştırma. Üniversitenin Bologna API'si geldiğinde, onun yanıtını <see cref="BolognaCourse"/>
+    /// listesine çeviren bir istemci buraya bağlanır; karşılaştırma, onay ve sürümleme kuralları dosyayla aynıdır.
+    /// </summary>
+    public async Task<BolognaPreviewDto> PreviewAsync(Guid departmentId, Guid termId, List<BolognaCourse> courses, List<string> warnings,
+        CancellationToken ct)
     {
         await EnsureAllowedAsync(departmentId, termId, ct);
-        var (courses, warnings) = Parse(fileName, data);
         return await CompareAsync(departmentId, termId, courses, warnings, ct);
     }
 
     /// <summary>Karşılaştırmayı yeniden yapar ve değişiklikleri uygular.</summary>
-    public async Task<BolognaApplyResultDto> ApplyAsync(Guid departmentId, Guid termId, string fileName, byte[] data, CancellationToken ct)
+    public async Task<BolognaApplyResultDto> ApplyAsync(Guid departmentId, Guid termId, List<BolognaCourse> parsed, List<string> warnings,
+        CancellationToken ct)
     {
         await EnsureAllowedAsync(departmentId, termId, ct);
-        var (parsed, warnings) = Parse(fileName, data);
         var preview = await CompareAsync(departmentId, termId, parsed, warnings, ct);
         var defaultPlan = await Courses.CourseService.DefaultPlanAsync(db, termId, ct);
 

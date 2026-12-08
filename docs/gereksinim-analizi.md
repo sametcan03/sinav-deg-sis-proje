@@ -18,7 +18,7 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Dekanlık: akademik yıl ve güz/bahar dönemi açar, kapatır, arşivler | ✓ | `AcademicTerm` + Dönemler sayfası (1.2) |
 | Dekanlık: harf notu aralıkları ve varsayılan sınav ağırlıkları | ✓ | Not kuralları ekranı (1.5) |
 | Dekanlık: optik form şablonu | ✓ | Optik şablonlar + satır önizlemesi |
-| Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ✓ | Fakülte/bölüm raporu (7.2), denetim kayıtları |
+| Dekanlık: fakülte/bölüm raporları, işlem ve hata kayıtları | ✓ | Fakülte/bölüm raporu (7.2), denetim kayıtları; beklenmeyen hatalar denetimde "Hata" (`ErrorLog`) |
 | Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama, hesap/şifre sıfırlama | ✓ | 1.3 |
 | Bölüm Başkanlığı: değerlendirmelerin tamamlanmasını izleme | ✓ | Bölüm raporu, tamamlanma (7.2) |
 | Yardımcı öğretim elemanı (öğretim elemanı atar/kaldırır; başkasını atayamaz, ayar değiştiremez) | ✓ | 1.4 |
@@ -365,6 +365,18 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 ---
 
 ## 3. Açık sorular
-1. **Bologna:** Veri nasıl alınacak? (API, Excel ya da sayfa çıktısı.) Bilinmiyorsa önce dosyadan aktarım yapılır.
+1. ~~**Bologna:** Veri nasıl alınacak?~~ — Karar: **API**. Üniversite her sistem için ayrı API verecek. Hazırlık:
+   karşılaştırma ve onay akışı kaynaktan bağımsız (`BolognaImportService.PreviewAsync/ApplyAsync(List<BolognaCourse>)`),
+   API istemcisi `IBolognaSource`'u uygulayacak. API gelene kadar dosyadan aktarım çalışır. Üniversiteden istenecek
+   alanlar: ders kodu, adı, yarıyıl, kredi, AKTS, öğrenme çıktısı numarası ve metni (bölüm ve dönem bazında).
 2. ~~**Roller**~~ — Karar: yönergeye birebir; Admin ve Rektör yok (1.3).
 3. **Yayın:** Render / Neon / MonsterASP yalnız sentetik veriyle mi kullanılacak?
+4. **Program çıktısı (hocaya sorulacak):** Yönerge "mimari ileride program çıktısı eşleştirmesine uygun olmalıdır"
+   diyor. Şu an sistemde yalnız ders öğrenme çıktısı var.
+   - Program çıktıları (PÇ) bölüm bazında mı tanımlanır, yoksa fakülte/MÜDEK ortak listesi mi kullanılır?
+   - ÖÇ–PÇ ilişkisi Bologna'dan mı gelecek (katkı matrisi), yoksa sistemde mi girilecek? Bologna API'si bunu verecek mi?
+   - İlişki ağırlıklı mı (ör. 1–5 katkı düzeyi) yoksa var/yok mu?
+   - PÇ başarısı nasıl hesaplanmalı: ÖÇ başarılarının katkı ağırlıklı ortalaması mı, ders kredisine/AKTS'ye göre mi?
+   - PÇ raporu hangi düzeyde istenir: ders, bölüm, dönem, mezun olan öğrenci bazında mı?
+   - PÇ'ler de sürümlenmeli mi (program güncellenince eski dönemler eski PÇ ile mi kalır)?
+   - Bu teslimde yalnız uygun mimari mi bekleniyor, yoksa basit bir PÇ eşleştirme ekranı da isteniyor mu?

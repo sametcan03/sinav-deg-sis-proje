@@ -12,4 +12,7 @@ public static class AuditActions
     public const string Lock = "Lock";
     public const string Unlock = "Unlock";
     public const string Archive = "Archive";
+
+    /// <summary>Beklenmeyen uygulama hatası (Dekanlık izler).</summary>
+    public const string Error = "Error";
 }

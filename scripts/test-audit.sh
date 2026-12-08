@@ -128,6 +128,17 @@ req GET /api/audit-logs "$INST";            check "Öğretim elemanı audit okuy
 req GET /api/courses "$INST";               check "Atanmamış hoca dersleri listeler" 200
 lacks "Atanmamış hoca hiçbir dersi görmez" "$C1"
 
+echo; echo "== Hata kayıtları (Dekanlık izler)"
+req POST /api/system/error-check "$INST";   check "Hata denemesi yalnız Dekanlık" 403
+req POST /api/system/error-check "$ADM";    check "Beklenmeyen hata 500 döner" 500
+ERRID=$(jget '["errorId"]')
+[ -n "$ERRID" ] && pass "Kullanıcıya hata kayıt numarası verilir" || fail "errorId yok: $BODY"
+lacks "Yanıtta hata ayrıntısı yok" "InvalidOperationException"
+req GET "/api/audit-logs?action=Error&entityId=$ERRID" "$ADM"; check "Hata kaydı okunur" 200
+contains "Hata kaydı yazıldı (yol ve tür)" "POST /api/system/error-check · InvalidOperationException"
+lacks "Kayıtta öğrenci numarası maskeli" "203302001"
+lacks "Kayıtta e-posta maskeli" "ogrenci@ornek"
+
 echo; echo "== denetim_kayitlari değiştirilemezliği (veritabanı seviyesi)"
 if command -v docker >/dev/null 2>&1 && docker ps --format '{{.Names}}' 2>/dev/null | grep -q '^sds-db$'; then
   dbq() { docker exec sds-db psql -U sds_user -d sds -v ON_ERROR_STOP=1 -c "$1" 2>&1; }
