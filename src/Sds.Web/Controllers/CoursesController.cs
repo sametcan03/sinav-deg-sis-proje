@@ -90,17 +90,27 @@ public class CoursesController(
         return Redirect(Url.Action(nameof(Details), new { id }) + "#plan");
     }
 
-    /// <summary>7.1 Dönem raporu (Word).</summary>
-    public async Task<IActionResult> TermWord(Guid id, CancellationToken ct)
+    /// <summary>5.3 Toplu rapor kimliksiz iner; kimlikli indirme açıkça istenir ve kayda geçer.</summary>
+    private async Task<TermReportDto> TermForDownloadAsync(Guid id, bool identified, string what, CancellationToken ct)
     {
         var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);
+        if (!identified)
+            return TermReportService.Anonymize(report);
+        await services.GetRequiredService<Sds.Application.Audit.ExportAudit>().IdentifiedAsync("Course", id, what, ct);
+        return report;
+    }
+
+    /// <summary>7.1 Dönem raporu (Word).</summary>
+    public async Task<IActionResult> TermWord(Guid id, bool kimlikli, CancellationToken ct)
+    {
+        var report = await TermForDownloadAsync(id, kimlikli, "dönem raporu (Word)", ct);
         var bytes = services.GetRequiredService<IWordReportRenderer>().TermReport(report);
         return File(bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ExcelForms.FileName($"{report.Course.Code}_Donem_Raporu.docx"));
     }
 
-    public async Task<IActionResult> TermExcel(Guid id, CancellationToken ct)
+    public async Task<IActionResult> TermExcel(Guid id, bool kimlikli, CancellationToken ct)
     {
-        var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);
+        var report = await TermForDownloadAsync(id, kimlikli, "dönem analizi (Excel)", ct);
         var forms = services.GetRequiredService<ExcelForms>();
         var bytes = services.GetRequiredService<IExcelExporter>().TermAnalysis(forms.Header(), report);
         return File(bytes, ExcelForms.ContentType, ExcelForms.FileName($"{report.Course.Code}_Donem_Analizi.xlsx"));

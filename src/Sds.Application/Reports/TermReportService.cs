@@ -18,6 +18,17 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
     public async Task<TermReportDto> BuildAsync(Guid courseId, CancellationToken ct) =>
         await BuildForAsync(await scope.VisibleCoursesAsync(ct), courseId, ct);
 
+    /// <summary>
+    /// 5.3 Toplu raporda (dönem Word/Excel) öğrenci kimliği gizlenir: numara ve ad yerine "Ö-001", "Öğrenci 1"
+    /// (başarı notuna göre sıralı). Değerler değişmez.
+    /// </summary>
+    public static TermReportDto Anonymize(TermReportDto report) => report with
+    {
+        Students = report.Students.OrderByDescending(s => s.Weighted).ThenBy(s => s.StudentNo)
+            .Select((s, i) => s with { StudentId = Guid.Empty, StudentNo = ReportService.AnonymousNo(i), FullName = ReportService.AnonymousName(i) })
+            .ToList()
+    };
+
     /// <summary>Yetki denetimi çağırana aittir: <paramref name="courses"/> hangi derslerin okunabileceğini belirler.</summary>
     internal async Task<TermReportDto> BuildForAsync(IQueryable<Core.Entities.Course> courses, Guid courseId, CancellationToken ct)
     {

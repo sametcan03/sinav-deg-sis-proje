@@ -36,6 +36,9 @@
         <button class="btn btn-soft btn-sm" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>Yazdır</button>
         <a class="btn btn-soft btn-sm" asp-action="TermWord" asp-route-id="@c.Id"><i class="bi bi-file-earmark-word me-1"></i>Word İndir</a>
         <a class="btn btn-primary btn-sm" asp-action="TermExcel" asp-route-id="@c.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel İndir</a>
+        <span class="small text-body-secondary" title="Toplu raporda öğrenci kimlikleri gizlidir">kimliksiz ·
+            <a asp-action="TermWord" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-word-identified">kimlikli Word</a> ·
+            <a asp-action="TermExcel" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-excel-identified">kimlikli Excel</a></span>
     </div>
 </div>
 

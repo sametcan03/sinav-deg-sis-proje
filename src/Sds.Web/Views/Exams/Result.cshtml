@@ -33,3 +33,26 @@
         </table>
     </div>
 </div>
+@if (Model.Outcomes is { Count: > 0 } outcomes)
+{
+    <div class="card mt-3" id="student-outcomes">
+        <div class="card-header">Öğrenme çıktılarına göre başarı</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Kod</th><th>Çıktı</th><th class="text-center">Başarı</th><th>Düzey</th></tr></thead>
+                <tbody>
+                @foreach (var o in outcomes)
+                {
+                    <tr data-student-outcome="@o.Code">
+                        <td class="fw-semibold">@o.Code</td>
+                        <td class="small">@o.Description</td>
+                        <td class="text-center text-@Ui.RateCss(o.SuccessRate)">@Ui.Pct(o.SuccessRate)</td>
+                        <td><span class="badge text-bg-@Ui.RateCss(o.SuccessRate)">@o.Level</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer small text-body-secondary">Sınav raporundaki hesapla aynı: çok çıktılı sorularda yalnızca bu çıktıya düşen pay sayılır.</div>
+    </div>
+}

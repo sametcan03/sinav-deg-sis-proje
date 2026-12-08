@@ -55,7 +55,7 @@ public record OpticalPageViewModel(
 
 public record ResultsPageViewModel(ExamDto Exam, List<ExamResultDto> Results, ScoreSummaryDto Summary);
 
-public record ResultDetailViewModel(ExamDto Exam, ExamResultDetailDto Detail);
+public record ResultDetailViewModel(ExamDto Exam, ExamResultDetailDto Detail, List<Sds.Application.Reports.StudentOutcomeDto>? Outcomes = null);
 
 public record MappingPageViewModel(ExamDto Exam, ExamMappingDto Mapping, ExamPaperDto? Paper, List<LearningOutcomeDto> Outcomes);
 

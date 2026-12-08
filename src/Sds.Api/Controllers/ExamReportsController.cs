@@ -1,3 +1,4 @@
+using Sds.Application.Audit;
 using Microsoft.AspNetCore.Mvc;
 using Sds.Application.Abstractions;
 using Sds.Application.Reports;
@@ -68,13 +69,21 @@ public class ExamReportsController(
 
     /// <summary>Sınav Başarısı Analiz ve Değerlendirme Formu (Excel).</summary>
     [HttpGet("excel")]
-    public async Task<IActionResult> GetExcel(Guid examId, CancellationToken ct)
+    /// <param name="identified">5.3 true: "Liste" sayfası öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
+    public async Task<IActionResult> GetExcel(Guid examId, [FromServices] ExportAudit audit, [FromQuery] bool identified, CancellationToken ct)
     {
         var report = await reports.BuildAsync(examId, ct);
-        var sheet = await reports.BuildScoreSheetAsync(examId, ct);
+        var sheet = await reports.BuildScoreSheetAsync(examId, !identified, ct);
+        if (identified)
+            await audit.IdentifiedAsync("Exam", examId, "sınav analiz formu (Excel)", ct);
         var bytes = excel.ExamAnalysis(FormHeader.From(config), report, sheet);
         return File(bytes, ExcelType, FormHeader.FileName($"{report.Exam.CourseCode}-{report.Exam.Name}-analiz.xlsx"));
     }
+
+    /// <summary>5.3 Bir öğrencinin çıktı başarısı (sonuç ayrıntısı için).</summary>
+    [HttpGet("students/{resultId:guid}/outcomes")]
+    public async Task<ActionResult<List<StudentOutcomeDto>>> StudentOutcomes(Guid examId, Guid resultId, CancellationToken ct) =>
+        await reports.StudentOutcomesAsync(examId, resultId, ct);
 
     /// <summary>İstatistiklerden yapay zeka yorumu üretir ve saklar; güncel raporu döner.</summary>
     [HttpPost("analysis")]

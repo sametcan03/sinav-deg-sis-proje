@@ -327,7 +327,8 @@ public class ExamsController(
     }
 
     public async Task<IActionResult> Result(Guid id, Guid resultId, CancellationToken ct) =>
-        View(new ResultDetailViewModel(await exams.GetAsync(id, ct), await results.GetAsync(id, resultId, ct)));
+        View(new ResultDetailViewModel(await exams.GetAsync(id, ct), await results.GetAsync(id, resultId, ct),
+            await reports.StudentOutcomesAsync(id, resultId, ct)));
 
     [HttpPost]
     public async Task<IActionResult> Regrade(Guid id, CancellationToken ct)
@@ -482,10 +483,14 @@ public class ExamsController(
     }
 
     /// <summary>Sınav Başarısı Analiz ve Değerlendirme Formu (Excel).</summary>
-    public async Task<IActionResult> ReportExcel(Guid id, CancellationToken ct)
+    /// <param name="kimlikli">5.3 Toplu raporda öğrenci kimliği gizlidir; kimlikli liste açıkça istenir ve kayda geçer.</param>
+    public async Task<IActionResult> ReportExcel(Guid id, bool kimlikli, CancellationToken ct)
     {
         var report = await reports.BuildAsync(id, ct);
-        var bytes = excel.ExamAnalysis(forms.Header(), report, await reports.BuildScoreSheetAsync(id, ct));
+        var bytes = excel.ExamAnalysis(forms.Header(), report, await reports.BuildScoreSheetAsync(id, !kimlikli, ct));
+        if (kimlikli)
+            await HttpContext.RequestServices.GetRequiredService<Sds.Application.Audit.ExportAudit>()
+                .IdentifiedAsync("Exam", id, "sınav analiz formu (Excel)", ct);
         return File(bytes, ExcelForms.ContentType, ExcelForms.FileName($"{report.Exam.CourseCode}-{report.Exam.Name}-analiz.xlsx"));
     }
 
