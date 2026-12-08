@@ -355,6 +355,12 @@ const ok = (cond, label, detail = '') => {
     await downloads('outcomes', 'Ders öğrenme çıktısı raporu');
     const termPdf = await page.request.get(BASE + await page.getAttribute('#term-pdf', 'href'));
     ok(termPdf.ok() && (await termPdf.body()).subarray(0, 4).toString() === '%PDF', 'Dönem raporu PDF indirildi (6.2)');
+    // Kimlikli indirmeler ayrı satırda, düğme görünümünde; üçü de iner.
+    ok((await page.locator('#identified-downloads a.btn').count()) === 3, 'Kimlikli PDF/Word/Excel düğme olarak ayrı satırda');
+    for (const [id, magic] of [['#term-pdf-identified', '%PDF'], ['#term-word-identified', 'PK'], ['#term-excel-identified', 'PK']]) {
+        const r = await page.request.get(BASE + await page.getAttribute(id, 'href'));
+        ok(r.ok() && (await r.body()).subarray(0, magic.length).toString() === magic, `Kimlikli indirme çalışır (${id.slice(6, -11)})`);
+    }
     await go(courseUrl.replace('/Details/', '/Compare/'));
     ok((await main()).includes('Önceki Dönemlerle Karşılaştırma'), 'Önceki dönemlerle karşılaştırma sayfası (5.4)');
     ok(/Vize|Final/.test(await page.locator('[data-term-plan]').first().textContent()), 'Karşılaştırmada dönemin değerlendirme planı (5.4)');
