@@ -274,6 +274,10 @@ public class RoleTests
         await faculties.UpdateAsync(_org.Tech.Id, new FacultyRequest { Name = "Teknoloji Fakültesi" }, default);
         await Assert.ThrowsAsync<ForbiddenException>(() =>
             faculties.UpdateAsync(_org.Eng.Id, new FacultyRequest { Name = "x" }, default));
+        // Listede yalnız kendi fakültesi düzenlenebilir işaretlenir (düzenle düğmesi yalnız onda).
+        var list = await faculties.ListAsync(default);
+        Assert.Equal([_org.Tech.Id], list.Where(f => f.IsMine).Select(f => f.Id));
+        Assert.Contains(list, f => f.Id == _org.Eng.Id && !f.IsMine);
     }
 
     [Fact]

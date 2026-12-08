@@ -10,11 +10,14 @@ namespace Sds.Application.Organization;
 /// </summary>
 public class FacultyService(IAppDbContext db, OrgScope org)
 {
-    public async Task<List<FacultyDto>> ListAsync(CancellationToken ct) =>
-        await db.Faculties.AsNoTracking()
+    public async Task<List<FacultyDto>> ListAsync(CancellationToken ct)
+    {
+        var mine = org.IsDean ? (await org.MeAsync(ct)).FacultyId : null;
+        return await db.Faculties.AsNoTracking()
             .OrderBy(f => f.Name)
-            .Select(f => new FacultyDto(f.Id, f.Name))
+            .Select(f => new FacultyDto(f.Id, f.Name, f.Id == mine))
             .ToListAsync(ct);
+    }
 
     public async Task<FacultyDto> UpdateAsync(Guid id, FacultyRequest request, CancellationToken ct)
     {
@@ -28,6 +31,6 @@ public class FacultyService(IAppDbContext db, OrgScope org)
 
         faculty.Name = name;
         await db.SaveChangesAsync(ct);
-        return new FacultyDto(faculty.Id, faculty.Name);
+        return new FacultyDto(faculty.Id, faculty.Name, true);
     }
 }
