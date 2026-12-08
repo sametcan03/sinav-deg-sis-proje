@@ -224,8 +224,16 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 - [x] **4.2 Birincil/ikincil çıktı ilişkisi ve puan dağılımı.** Çok çıktılı soruda puan paylaşımı açıkça tanımlanır, genel
       başarıda çift sayım olmaz. (Kabul 6)
       *Yapıldı:* `snv_soru_ciktilari.birincil` ve `puan_payi` (%). Pay girilmezse eşit bölünür, girilirse toplam 100.
-      Yapay zekâ önerisinde en yüksek güvenli çıktı birincil. Çıktı başarısı yalnız kendi payıyla hesaplanır; raporda
-      "dağıtılan puan = eşleştirilen puan" toplamı ve genel çıktı başarısı. Ekranda eşleştirmede birincil/pay girişi.
+      Çıktı başarısı yalnız kendi payıyla hesaplanır; raporda "dağıtılan puan = eşleştirilen puan" toplamı ve genel
+      çıktı başarısı. Ekranda eşleştirmede birincil/pay girişi.
+      *Yönergeye göre tamamlandı (S3 → ÖÇ2 birincil, ÖÇ3 ikincil):* Yapay zekâ her öneride `role` (primary/secondary)
+      ve tek cümlelik gerekçe döner (şema zorunlu kılar, istem "soru başına tam bir birincil" der). Birincil güvenden
+      değil rolden gelir; birden çok birincilde güveni yüksek olan, rol yoksa en güvenli öneri. Yeniden öneri öğretim
+      elemanının onayladığı birincili ezmez. Öneriler tek tek kabul edilir ya da silinir
+      (`POST .../questions/{n}/outcomes/{oc}/decision`, ekranda rozet + "Kabul et / Sil"); silinen birincilin yerine
+      kalan çıktı birincil olur, silinen öneri tekrar önerilmez. Sorunun çıktı kümesi değişince (tek soru ya da tablo
+      kaydı) eski puan payları sıfırlanır, eşit bölünür; reddedilen bağ birincil/pay taşımaz. Karma sınav istemde
+      "karma" olarak belirtilir. Testler: `MappingRoleTests` (3), `scripts/test-mapping.sh` (59), `test-web.js` (79).
 - [x] **4.3 Kimliksizleştirme güvencesi.** Yapay zekâya giden verinin kişisel alan içermediğini doğrulayan test.
       *Yapıldı:* `AiPrivacy`: yapay zekâya giden her istekte sınavın öğrenci numaraları ve adları (Türkçe büyük/küçük
       harf farkıyla), e-posta, 11 haneli kimlik ve 9-10 haneli numaralar yer tutucuyla değiştirilir. Test: öğrencinin

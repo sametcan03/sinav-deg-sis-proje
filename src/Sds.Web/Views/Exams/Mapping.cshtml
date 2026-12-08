@@ -137,9 +137,20 @@
                             {
                                 <div class="small text-body-secondary mt-1">Sorunun puanının tamamı @active[0].Code çıktısına sayılır.</div>
                             }
-                            @foreach (var l in q.Outcomes.Where(l => l.Rationale is not null && l.Status != nameof(LinkStatus.Rejected)))
+                            @foreach (var l in q.Outcomes.Where(l => (l.Rationale is not null || l.Status == nameof(LinkStatus.Suggested)) && l.Status != nameof(LinkStatus.Rejected)))
                             {
-                                <div class="small text-body-secondary mt-1"><strong>@l.Code:</strong> @l.Rationale</div>
+                                <div class="small text-body-secondary mt-1 d-flex flex-wrap align-items-center gap-1" data-suggestion="@q.Number-@l.Code" data-role="@(l.IsPrimary ? "primary" : "secondary")" data-status="@l.Status">
+                                    <strong>@l.Code</strong>
+                                    <span class="badge @(l.IsPrimary ? "text-bg-primary" : "text-bg-light border")">@(l.IsPrimary ? "birincil" : "ikincil")</span>
+                                    @if (l.Rationale is not null) { <span>@l.Rationale</span> }
+                                    @if (editable && l.Status == nameof(LinkStatus.Suggested))
+                                    {
+                                        <button class="btn btn-link btn-sm p-0 ms-1 text-success" type="submit" data-accept="@q.Number-@l.Code"
+                                                formaction="@Url.Action("DecideSuggestion", new { id = e.Id, number = q.Number, outcomeId = l.OutcomeId, accept = true })">Kabul et</button>
+                                        <button class="btn btn-link btn-sm p-0 ms-1 text-danger" type="submit" data-reject="@q.Number-@l.Code"
+                                                formaction="@Url.Action("DecideSuggestion", new { id = e.Id, number = q.Number, outcomeId = l.OutcomeId, accept = false })">Sil</button>
+                                    }
+                                </div>
                             }
                         </div>
                         <div class="col-lg-2 text-lg-end">

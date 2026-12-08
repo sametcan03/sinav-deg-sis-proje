@@ -414,6 +414,15 @@ public class ExamsController(
         return Redirect(Url.Action(nameof(Mapping), new { id }) + $"#q{number}");
     }
 
+    /// <summary>Tek bir yapay zekâ önerisini kabul eder ya da siler (4.2).</summary>
+    [HttpPost]
+    public async Task<IActionResult> DecideSuggestion(Guid id, int number, Guid outcomeId, bool accept, CancellationToken ct)
+    {
+        await mapping.DecideSuggestionAsync(id, number, outcomeId, accept, ct);
+        TempData.Flash(FlashKind.Success, accept ? $"{number}. sorunun önerisi kabul edildi." : $"{number}. sorunun önerisi silindi.");
+        return Redirect(Url.Action(nameof(Mapping), new { id }) + $"#q{number}");
+    }
+
     // ---------- Rapor ----------
 
     public async Task<IActionResult> Report(Guid id, CancellationToken ct) =>

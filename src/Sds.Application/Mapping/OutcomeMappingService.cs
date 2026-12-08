@@ -76,6 +76,7 @@ public class OutcomeMappingService(
             .Where(l => questionIds.Contains(l.ExamQuestionId))
             .ToDictionaryAsync(l => (l.ExamQuestionId, l.LearningOutcomeId), ct);
         var keep = new HashSet<(Guid, Guid)>();
+        var aiPrimary = new Dictionary<Guid, Guid>(); // soru → yapay zekânın birincil önerdiği çıktı
 
         foreach (var item in result.Questions)
         {
@@ -87,11 +88,20 @@ public class OutcomeMappingService(
             if (request.OverwriteTopics || question.Text is null)
                 question.Text = Clean(item.Text, 4000);
 
-            foreach (var suggestion in item.Outcomes
-                         .Where(o => byCode.ContainsKey(o.Code))
-                         .OrderByDescending(o => o.Confidence)
-                         .DistinctBy(o => o.Code.ToUpperInvariant())
-                         .Take(MaxOutcomesPerQuestion))
+            var picked = item.Outcomes
+                .Where(o => byCode.ContainsKey(o.Code))
+                .OrderByDescending(o => o.Confidence)
+                .DistinctBy(o => o.Code.ToUpperInvariant())
+                .Take(MaxOutcomesPerQuestion)
+                .ToList();
+            // 4.2 Birincil/ikincil ilişkiyi yapay zekâ önerir; birden çok "primary" gelirse en güvenlisi, hiç gelmezse en güvenli öneri.
+            var primary = picked.Where(o => string.Equals(o.Role, "primary", StringComparison.OrdinalIgnoreCase))
+                              .OrderByDescending(o => o.Confidence).FirstOrDefault()
+                          ?? picked.FirstOrDefault();
+            if (primary is not null)
+                aiPrimary[question.Id] = byCode[primary.Code].Id;
+
+            foreach (var suggestion in picked)
             {
                 var outcome = byCode[suggestion.Code];
                 var key = (question.Id, outcome.Id);
@@ -118,10 +128,23 @@ public class OutcomeMappingService(
             }
         }
 
-        // Birincil çıktısı olmayan soruda en yüksek güvenli öneri birincil olur.
-        foreach (var group in links.Values.Where(l => l.Status != LinkStatus.Rejected).GroupBy(l => l.ExamQuestionId))
-            if (!group.Any(l => l.IsPrimary))
-                group.OrderByDescending(l => l.Confidence ?? 0).First().IsPrimary = true;
+        // Birincil ilişki: öğretim elemanının onayladığı/elle seçtiği birincile dokunulmaz; yoksa yapay zekânın önerisi.
+        foreach (var group in links.Values.Where(l => l.Status != LinkStatus.Rejected
+                                                      && !(l.Status == LinkStatus.Suggested && l.Source == LinkSource.Ai
+                                                           && !keep.Contains((l.ExamQuestionId, l.LearningOutcomeId))))
+                     .GroupBy(l => l.ExamQuestionId))
+        {
+            if (group.Any(l => l.IsPrimary && l.Status == LinkStatus.Approved))
+            {
+                foreach (var l in group.Where(l => l.Status == LinkStatus.Suggested))
+                    l.IsPrimary = false;
+                continue;
+            }
+            var chosen = aiPrimary.TryGetValue(group.Key, out var p) ? group.FirstOrDefault(l => l.LearningOutcomeId == p) : null;
+            chosen ??= group.OrderByDescending(l => l.IsPrimary).ThenByDescending(l => l.Confidence ?? 0).First();
+            foreach (var l in group)
+                l.IsPrimary = l == chosen;
+        }
 
         // Yeni öneride yer almayan eski (onaylanmamış) yapay zeka önerileri kaldırılır.
         db.QuestionOutcomes.RemoveRange(links.Values.Where(l =>
@@ -157,9 +180,11 @@ public class OutcomeMappingService(
             if (w.Values.Any(v => v <= 0 || v > 100) || w.Values.Sum() != 100)
                 throw new BadRequestException($"Puan payları 0'dan büyük olmalı ve toplamı 100 olmalı (şu an {w.Values.Sum():0.##}).");
         }
-        var primary = request.PrimaryOutcomeId ?? (wanted.Count > 0 ? wanted[0] : (Guid?)null);
-
         var links = await db.QuestionOutcomes.Where(l => l.ExamQuestionId == question.Id).ToListAsync(ct);
+        // Birincil seçilmediyse mevcut (öğretim elemanının ya da yapay zekânın önerdiği) birincil korunur.
+        var primary = request.PrimaryOutcomeId
+                      ?? links.Where(l => l.IsPrimary && wanted.Contains(l.LearningOutcomeId)).Select(l => (Guid?)l.LearningOutcomeId).FirstOrDefault()
+                      ?? (wanted.Count > 0 ? wanted[0] : null);
         var now = DateTime.UtcNow;
         foreach (var outcomeId in wanted)
         {
@@ -175,6 +200,8 @@ public class OutcomeMappingService(
         }
         foreach (var link in links.Where(l => !wanted.Contains(l.LearningOutcomeId)))
         {
+            link.IsPrimary = false;
+            link.Weight = null;
             if (link.Source == LinkSource.Ai)
                 Review(link, LinkStatus.Rejected, now); // tekrar önerilmesin diye kayıt tutulur
             else
@@ -211,6 +238,11 @@ public class OutcomeMappingService(
                 continue;
             var wanted = wantedList.ToHashSet();
             var existing = links[question.Id].ToList();
+            // Çıktı kümesi değişen soruda eski puan payları geçersizdir (eşit bölünür); birincil kalırsa korunur.
+            var before = existing.Where(l => l.Status != LinkStatus.Rejected).Select(l => l.LearningOutcomeId).ToHashSet();
+            if (!before.SetEquals(wanted))
+                foreach (var l in existing)
+                    l.Weight = null;
             foreach (var outcomeId in wanted)
             {
                 var link = existing.FirstOrDefault(l => l.LearningOutcomeId == outcomeId);
@@ -224,6 +256,7 @@ public class OutcomeMappingService(
             }
             foreach (var link in existing.Where(l => !wanted.Contains(l.LearningOutcomeId)))
             {
+                link.IsPrimary = false;
                 if (link.Source == LinkSource.Ai)
                 {
                     if (link.Status != LinkStatus.Rejected)
@@ -232,6 +265,39 @@ public class OutcomeMappingService(
                 else
                     db.QuestionOutcomes.Remove(link);
             }
+            var kept = existing.Where(l => wanted.Contains(l.LearningOutcomeId)).ToList();
+            if (kept.Count > 0 && !kept.Any(l => l.IsPrimary))
+                kept.OrderByDescending(l => l.Confidence ?? 0).First().IsPrimary = true;
+        }
+        await db.SaveChangesAsync(ct);
+        return await LoadAsync(exam, ct);
+    }
+
+    /// <summary>
+    /// 4.2 Tek bir öneriyi kabul eder (onaylı olur; birincil/ikincil rolü ve gerekçesi korunur) ya da siler (reddedilir,
+    /// yeniden önerilmez). Silinen birincilin yerine kalan en güvenli çıktı birincil olur; sorunun puan payları eşitlenir.
+    /// </summary>
+    public async Task<ExamMappingDto> DecideSuggestionAsync(Guid examId, int number, Guid outcomeId, bool accept, CancellationToken ct)
+    {
+        var exam = await access.GetManageableAsync(examId, ct);
+        EnsureEditable(exam);
+        var question = await db.ExamQuestions.FirstOrDefaultAsync(q => q.ExamId == examId && q.Number == number, ct)
+            ?? throw new NotFoundException("Soru bulunamadı.");
+        var links = await db.QuestionOutcomes.Where(l => l.ExamQuestionId == question.Id).ToListAsync(ct);
+        var link = links.FirstOrDefault(l => l.LearningOutcomeId == outcomeId) ?? throw new NotFoundException("Öneri bulunamadı.");
+        var now = DateTime.UtcNow;
+        if (accept)
+            Review(link, LinkStatus.Approved, now);
+        else
+        {
+            Review(link, LinkStatus.Rejected, now);
+            var wasPrimary = link.IsPrimary;
+            link.IsPrimary = false;
+            foreach (var l in links)
+                l.Weight = null;
+            if (wasPrimary && links.Where(l => l.Status != LinkStatus.Rejected).OrderByDescending(l => l.Status == LinkStatus.Approved)
+                    .ThenByDescending(l => l.Confidence ?? 0).FirstOrDefault() is { } next)
+                next.IsPrimary = true;
         }
         await db.SaveChangesAsync(ct);
         return await LoadAsync(exam, ct);
@@ -354,7 +420,7 @@ public class OutcomeMappingService(
     {
         var prompt = new StringBuilder();
         prompt.AppendLine($"Ders: {courseCode} - {courseName}");
-        prompt.AppendLine($"Sınav: {exam.Name} ({(exam.Format == ExamFormat.MultipleChoice ? "çoktan seçmeli" : "klasik")}), soru sayısı: {questionCount}");
+        prompt.AppendLine($"Sınav: {exam.Name} ({exam.Format switch { ExamFormat.MultipleChoice => "çoktan seçmeli", ExamFormat.Mixed => "karma", _ => "klasik" }}), soru sayısı: {questionCount}");
         prompt.AppendLine();
         prompt.AppendLine("Dersin öğrenme çıktıları:");
         foreach (var o in outcomes)
@@ -374,7 +440,8 @@ public class OutcomeMappingService(
             - text: sorunun kısa metni (en fazla 300 karakter; formüller düz metin)
             - topic: sorunun konusu, kısa bir başlık (en fazla 80 karakter, ör. "Koşullu olasılık")
             - outcomes: ölçtüğü kazanımlar; code yukarıdaki kodlardan biri, confidence 0-1 arası güven,
-              rationale tek cümlelik gerekçe
+              rationale tek cümlelik gerekçe, role "primary" (sorunun asıl ölçtüğü çıktı; soru başına tam bir tane)
+              ya da "secondary" (ikincil olarak ölçtüğü çıktı). Örnek: S3 → ÖÇ2 primary, ÖÇ3 secondary.
             Kağıtta bulunamayan soru numarası için text ve topic boş, outcomes boş liste olsun.
             """);
         return prompt.ToString();
@@ -410,12 +477,13 @@ public class OutcomeMappingService(
                                 {
                                     type = "object",
                                     additionalProperties = false,
-                                    required = new[] { "code", "confidence", "rationale" },
+                                    required = new[] { "code", "confidence", "rationale", "role" },
                                     properties = new
                                     {
                                         code = new { type = "string", @enum = codes },
                                         confidence = new { type = "number" },
-                                        rationale = new { type = "string" }
+                                        rationale = new { type = "string" },
+                                        role = new { type = "string", @enum = new[] { "primary", "secondary" } }
                                     }
                                 }
                             }
@@ -431,5 +499,5 @@ public class OutcomeMappingService(
 
     private record QuestionSuggestion(int Number, string? Text, string? Topic, List<OutcomeSuggestion> Outcomes);
 
-    private record OutcomeSuggestion(string Code, double Confidence, string? Rationale);
+    private record OutcomeSuggestion(string Code, double Confidence, string? Rationale, string? Role = null);
 }

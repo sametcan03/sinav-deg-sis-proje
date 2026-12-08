@@ -31,10 +31,14 @@ def mapping_answer(text):
     questions = []
     for i in range(1, count + 1):
         code = codes[(i - 1) % len(codes)]
-        questions.append({
-            "number": i, "text": f"Soru {i} metni", "topic": f"Konu {i}",
-            "outcomes": [{"code": code, "confidence": 0.9, "rationale": f"Soru {i}, {code} kazanımını ölçüyor."}],
-        })
+        outcomes = [{"code": code, "confidence": 0.9, "role": "primary",
+                     "rationale": f"Soru {i}, {code} kazanımını ölçüyor."}]
+        # 1. soru iki çıktıyı ölçer: ikincilin güveni daha yüksek — birincili güven değil rol belirlemeli (4.2).
+        # Yalnızca adı "çok çıktılı" içeren sınavlarda; diğer betiklerin rapor beklentileri değişmesin.
+        if i == 1 and len(codes) > 1 and "çok çıktılı" in text:
+            outcomes.append({"code": codes[1], "confidence": 0.95, "role": "secondary",
+                             "rationale": f"Soru 1, {codes[1]} kazanımını ikincil olarak ölçüyor."})
+        questions.append({"number": i, "text": f"Soru {i} metni", "topic": f"Konu {i}", "outcomes": outcomes})
     return json.dumps({"questions": questions}, ensure_ascii=False)
 
 

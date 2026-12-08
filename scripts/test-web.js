@@ -335,6 +335,21 @@ const ok = (cond, label, detail = '') => {
         await page.fill('form[action*="/Paper/"] textarea[name=text]', fs.readFileSync(path.join(DATA, 'sinav-kagidi-vize.txt'), 'utf8'));
         await submit(page.locator('form[action*="/Paper/"]'));
       }
+      // 4.2 Yapay zekâ önerisi: birincil/ikincil rozetleri, tek öneriyi sil / kabul et
+      await submit(page.locator('form[action*="/Suggest/"]'));
+      ok((await page.locator('[data-role=primary]').count()) > 0 && (await main()).includes('birincil'), 'Eşleştirmede birincil rozeti ve gerekçe (4.2)');
+      const rejectBtn = page.locator('[data-reject]').first();
+      if (await rejectBtn.count() > 0) {
+        const tag = await rejectBtn.getAttribute('data-reject');
+        await Promise.all([page.waitForNavigation(), rejectBtn.click()]);
+        ok((await flash()).includes('önerisi silindi') && (await page.locator(`[data-suggestion="${tag}"]`).count()) === 0, 'Tek öneri silindi (4.2)', await flash());
+        const acceptBtn = page.locator('[data-accept]').first();
+        if (await acceptBtn.count() > 0) {
+          const acc = await acceptBtn.getAttribute('data-accept');
+          await Promise.all([page.waitForNavigation(), acceptBtn.click()]);
+          ok((await flash()).includes('kabul edildi') && (await page.locator(`[data-suggestion="${acc}"]`).getAttribute('data-status')) === 'Approved', 'Tek öneri kabul edildi (4.2)', await flash());
+        }
+      } else ok(false, 'Onay bekleyen öneri yok (Sil düğmesi bekleniyordu)');
       await go(keyUrl);
       await submit(page.locator('form[action*="/ParseKey/"]'));
       const draft = await main();
