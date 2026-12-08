@@ -141,7 +141,7 @@ internal static partial class TurkishNames
         {
             ["exam_id"] = "sinav_id", ["course_id"] = "ders_id", ["source"] = "kaynak", ["status"] = "durum", ["text"] = "metin",
             ["original_text"] = "ozgun_metin", ["rationale"] = "gerekce", ["outcome_number"] = "cikti_no",
-            ["question_numbers"] = "soru_nolari", ["cited_rate"] = "belirtilen_oran", ["baseline_rate"] = "olculen_oran",
+            ["question_numbers"] = "soru_nolari", ["cited_rate"] = "belirtilen_oran", ["baseline_rate"] = "olculen_oran", ["rate_kind"] = "oran_turu", ["rate_detail"] = "oran_ayrintisi",
             ["consistent"] = "tutarli", ["verification_note"] = "dogrulama_notu", ["decision_note"] = "karar_notu",
             ["decided_by_user_id"] = "karar_veren_kullanici_id", ["decided_at"] = "karar_zamani", ["ai_model"] = "yz_modeli",
             ["created_by_user_id"] = "olusturan_kullanici_id"

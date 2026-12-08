@@ -19,6 +19,8 @@ public class ImprovementActionConfiguration : IEntityTypeConfiguration<Improveme
         builder.Property(a => a.QuestionNumbers).IsRequired().HasMaxLength(500);
         builder.Property(a => a.CitedRate).HasPrecision(5, 1);
         builder.Property(a => a.BaselineRate).HasPrecision(5, 1);
+        builder.Property(a => a.RateKind).HasMaxLength(30);
+        builder.Property(a => a.RateDetail).HasMaxLength(200);
         builder.Property(a => a.VerificationNote).HasMaxLength(1000);
         builder.Property(a => a.DecisionNote).HasMaxLength(2000);
         builder.Property(a => a.AiModel).HasMaxLength(100);

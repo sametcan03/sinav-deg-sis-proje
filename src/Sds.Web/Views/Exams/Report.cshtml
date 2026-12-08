@@ -108,9 +108,9 @@
                             }
                             <strong class="flex-grow-1">@a.Text</strong>
                         </div>
-                        <div class="small text-body-secondary mt-1">
+                        <div class="small text-body-secondary mt-1" data-rate-kind="@a.RateKind">
                             Dayanak: @(a.OutcomeCode ?? "—")@(a.QuestionNumbers.Count > 0 ? $" · sorular {string.Join(", ", a.QuestionNumbers)}" : "")
-                            @(a.CitedRate is { } cr ? $" · belirtilen %{Ui.N(cr)}" : "")@(a.BaselineRate is { } br ? $" · ölçülen %{Ui.N(br)}" : "")
+                            @(a.RateBasis is { } rb ? $" · {rb}" : "")@(a.CitedRate is { } cr ? $" · belirtilen %{Ui.N(cr)}" : "")@(a.BaselineRate is { } br ? $" · ölçülen %{Ui.N(br)}" : "")
                             @(a.Rationale is { Length: > 0 } why ? $" · {why}" : "")
                         </div>
                         @if (a.VerificationNote is not null) { <div class="small text-danger">@a.VerificationNote</div> }

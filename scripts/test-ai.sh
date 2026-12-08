@@ -171,10 +171,20 @@ req GET "/api/audit-logs?action=AiCall&entityId=$E" "$ADM"
 contains "Rapor yorumu çağrısı kayıtlı (model ile)" 'Rapor yorumu ve iyileştirme önerisi · Claude claude-opus-5-5'
 contains "Anahtar ayrıştırma çağrısı kayıtlı" 'Cevap anahtarı ayrıştırma · Claude'
 req GET "/api/exams/$E/report/improvements" "$H"; check "Öneriler" 200
-[ "$(echo "$BODY" | python3 -c 'import sys,json;print([(a["status"],a["consistent"]) for a in json.load(sys.stdin)])')" = "[('Proposed', True), ('Proposed', False)]" ] \
-  && pass "İki öneri: biri tutarlı, biri sayılarla tutarsız" || fail "öneriler: ${BODY:0:300}"
+IMP=$(echo "$BODY" | python3 -c '
+import sys,json
+a = json.load(sys.stdin)
+def f(word): return next(x for x in a if word in x["text"])
+t, e, w, g = f("tekrar edilmeli"), f("ek ödev"), f("çeldiricisi"), f("Genel tekrar")
+print(len(a), t["consistent"], e["consistent"], w["consistent"], w["rateKind"], w["rateBasis"] is not None and "şıkkını seçen" in w["rateBasis"],
+      g["consistent"], "Gerekçe eksik" in (g["verificationNote"] or ""), t["id"], e["id"], g["id"])')
+read N C1 C2 C3 K3 B3 C4 G4 A1 A2 A4 <<< "$IMP"
+[ "$N $C1 $C2" = "4 True False" ] && pass "Öneriler: biri tutarlı, biri sayılarla tutarsız" || fail "öneriler: $IMP ${BODY:0:300}"
 contains "Tutarsızlık açıklandı" 'ölçülen'
-A1=$(echo "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])'); A2=$(echo "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin)[1]["id"])')
+[ "$C3 $K3 $B3" = "True wrongOption True" ] && pass "Yanlış şık oranına dayanan öneri doğrulandı (6.1 aynı yanlış seçenek)" || fail "yanlış şık: $IMP"
+[ "$C4 $G4" = "False True" ] && pass "Soru ve oran vermeyen öneri gerekçe eksik işaretlendi" || fail "gerekçe: $IMP"
+req POST "/api/exams/$E/report/improvements/$A4/decision" "$H" '{"decision":"Accept"}'; check "Gerekçesi eksik öneri olduğu gibi kabul edilemez" 400
+req POST "/api/exams/$E/report/improvements/$A4/decision" "$H" '{"decision":"Reject"}'; check "Gerekçesi eksik öneri reddedildi" 200
 req POST "/api/exams/$E/report/improvements/$A2/decision" "$H" '{"decision":"Accept"}'; check "Tutarsız öneri olduğu gibi kabul edilemez" 400
 req POST "/api/exams/$E/report/improvements/$A2/decision" "$H" '{"decision":"Edit","text":"ÖÇ1 için bir ek uygulama dersi"}'; check "Düzenleyerek kabul" 200
 contains "Özgün metin saklandı" '"originalText":'

@@ -296,6 +296,19 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       rapordaki sayılarla karşılaştırır (çıktı/soru var mı, soru o çıktıya bağlı mı, oran ±1 puan içinde mi). Tutarsız
       öneri işaretlenir, olduğu gibi kabul edilemez. Kabul / düzenle (özgün metin saklanır) / reddet / kendi değerlendirmesi;
       karar kişi, zaman ve notla `snv_iyilestirme_onerileri`'nde. Raporda "İyileştirme önerileri" bölümü.
+      *Yönergeye göre tamamlandı ("aynı yanlış seçeneği işaretleyen öğrenci oranı yüksek sorular", "başarısı düşük
+      konular", "Her öneri ilgili soru, oran ve çıktıyla gerekçelendirilir"):*
+      - Önceden doğrulama oranı yalnız çıktı başarısı ya da sorunun doğru oranıyla karşılaştırabiliyordu. Bu yüzden
+        yönergenin kendi örneği olan yanlış şık oranına ya da konu başarısına dayanan doğru öneri "tutarsız" sayılıyordu.
+      - Öneriye oran türü eklendi (`RateKinds`): çıktı başarısı, eşiğin altındaki öğrenci oranı, sorunun doğru / yanlış /
+        boş oranı, bir şıkkı seçenlerin oranı (şıkla) ve konu başarısı (konuyla).
+      - Doğrulama her türü kendi ölçümüyle karşılaştırır; şık, konu ve sorunun o konuda olup olmadığı da denetlenir.
+      - Soru, oran ya da (soru bir çıktıya bağlıysa) çıktı belirtmeyen yapay zekâ önerisi "Gerekçe eksik" diye işaretlenir
+        ve olduğu gibi kabul edilemez. Öğretim elemanının kendi değerlendirmesinde gerekçe zorunlu değildir.
+      - Ekranda ve Word raporunda dayanak tür adıyla yazılır (ör. "3. soruda B şıkkını seçen öğrenci").
+      - Migration `IyilestirmeOranTuru` iki boş sütun ekler (`oran_turu`, `oran_ayrintisi`). Gerçek veride 92 eski kayıt
+        aynı kaldı (sayı ve özet aynı); eski kayıtların dayanağı çıktı ya da soru oranı olarak gösterilir.
+      - Testler: `ImprovementTests` (+2), `test-ai.sh` (106), `test-web.js` (90).
 - [x] **6.2 Rapor–ekran tutarlılığı testleri.** (Kabul 9)
       *Yapıldı:* `ImprovementTests`: Excel formu ve PDF (PdfPig ile okunur) ekrandaki rapor değerlerini (ortalama, medyan,
       başarı, çıktı ve soru oranları, güvenirlik, çıktı toplamı) taşır; PDF'te öğrenci kimliği yoktur. `test-ai.sh`
