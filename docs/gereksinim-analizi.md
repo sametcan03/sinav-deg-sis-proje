@@ -200,9 +200,15 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       geçmiş, buradan geri alma. Testler: `ScoreEntryTests` (3), `MixedExamTests`, `scripts/test-mixed.sh` (54), `test-web.js`.
 - [x] **3.5 Cevap anahtarı ve optik şablon sürümleri.** Değişiklikler sürüm olarak saklanır.
       *Yapıldı:* `surum_kayitlari` (jsonb içerik): anahtarın her kitapçık kaydı ve şablonun her kaydı yeni sürüm; aynı
-      içerik yeni sürüm açmaz, eski sürüm değişmez. `GET /api/exams/{id}/answer-keys/versions`,
-      `GET /api/optical-templates/{id}/versions`; ekranda "Sürümler" sekmesi ve şablon sayfasında sürüm listesi.
-      Testler: `MixedExamTests` (6), `scripts/test-mixed.sh` (45), `test-web.js` (+3).
+      içerik yeni sürüm açmaz, eski sürüm değişmez. Kurulumdaki standart şablonun da 1. sürümü olur (kaydeden "Sistem").
+      Her puanlamada kullanılan anahtar sürümleri (`sinavlar.puanlama_anahtar_surumleri`, ör. A v2, B v1) ve optik verinin
+      okunduğu şablon sürümü (`optik_sablon_surumu`) sınava yazılır; "Sürümler" sekmesinde görünür. Anahtar eski bir
+      sürüme döndürülür (yeni sürüm olarak; tamamlanmış sınav yeniden puanlanır). Arşivdeki/kilitli sınav yeni
+      ayarlardan etkilenmez: anahtarı ve sürüm dönüşü 409; kullandığı şablonun alan düzeni değişmez (ad değişebilir).
+      Geçiş: `SurumGecisi` migration'ı 3.5'ten önceki anahtar ve şablonlara bugünkü içerikle 1. sürüm yazar. Gerçek
+      verinin kopyasında kanıtlandı: 29 anahtar + 22 şablon, sürüm = güncel içerik (`scripts/test-surum-gecisi.py`);
+      269 sonuç ve 3860 cevap migration'dan önce/sonra aynı; migration geri alınabilir.
+      Testler: `VersionTests` (5), `scripts/test-mixed.sh` (62), `test-web.js`.
 
 ### Aşama 4 — Yapay zekâ ile ayrıştırma ve eşleştirme (kritik)
 - [x] **4.1 Soru dosyasından cevap anahtarı ayrıştırma.** Numara, metin, şıklar, cevap, puan. Okunamayan kısım boş

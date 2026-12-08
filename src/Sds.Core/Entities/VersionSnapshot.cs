@@ -18,5 +18,6 @@ public class VersionSnapshot : BaseEntity
 
     public int Version { get; set; }
     public string Content { get; set; } = "{}";
-    public Guid CreatedByUserId { get; set; }
+    /// <summary>Kaydeden; null: sistem (kurulum ya da geçiş migration'ı).</summary>
+    public Guid? CreatedByUserId { get; set; }
 }

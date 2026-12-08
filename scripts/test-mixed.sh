@@ -149,8 +149,17 @@ req GET "/api/exams/$E/answer-keys/versions" "$H"; check "Anahtar sürümleri" 2
 [ "$(echo "$BODY" | python3 -c 'import sys,json;print([(v["label"],v["version"]) for v in json.load(sys.stdin)])')" = "[('A', 2), ('A', 1)]" ] && pass "A kitapçığı 2 sürüm" || fail "sürümler: ${BODY:0:200}"
 [ "$(echo "$BODY" | python3 -c 'import sys,json;print([json.loads(v["content"])["answers"] for v in json.load(sys.stdin)])')" = "[['A', 'B'], ['A', 'C']]" ] && pass "1. sürüm eski cevaplarla duruyor" || fail "içerik: ${BODY:0:200}"
 
+req GET "/api/exams/$E" "$H"; contains "Puanlamada kullanılan anahtar sürümü işlendi" '"answerKeyVersions":{"A":2}'
+contains "Optik şablon sürümü işlendi (v3)" '"opticalTemplateVersion":3'
+req POST "/api/exams/$E/answer-keys/A/versions/1/restore" "$H"; check "Eski sürüme dön (3.5)" 200
+req GET "/api/exams/$E/results" "$H"
+[ "$(score_of "$N1")/$(score_of "$N2")" = "57.00/70.00" ] && pass "1. sürümle yeniden puanlandı (57, 70)" || fail "puanlar: $(score_of "$N1")/$(score_of "$N2")"
+req GET "/api/exams/$E" "$H"; contains "Dönüş yeni sürüm (v3)" '"answerKeyVersions":{"A":3}'
+req POST "/api/exams/$E/answer-keys/A/versions/2/restore" "$H"; check "Düzeltilmiş sürüme geri dön" 200
 echo; echo "== Yetki"
 req POST "/api/exams/$E/lock" "$H"; check "Kilitle" 200
+req POST "/api/exams/$E/answer-keys/A/versions/1/restore" "$H"; check "Kilitli sınavda eski sürüme dönülemez" 409
+req PUT "/api/optical-templates/$T" "$ADM" "$(printf "$TPL" "$SUF" 4)"; check "Kilitli sınavın şablon düzeni değişmez" 409
 req PUT "/api/exams/$E/score-grid" "$H" "$(grid '1,1' '1,1' ',"reason":"kilitliyken deneme"')"; check "Kilitli sınavda puan değişmez" 409
 req GET "/api/exams/$E/score-grid" "$BB"; check "Bölüm başkanı tabloyu görür" 200
 

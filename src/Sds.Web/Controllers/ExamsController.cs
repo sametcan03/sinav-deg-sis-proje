@@ -284,6 +284,15 @@ public class ExamsController(
         return RedirectToAction(nameof(Scores), new { id });
     }
 
+    /// <summary>Cevap anahtarını eski bir sürüme döndürür (3.5).</summary>
+    [HttpPost]
+    public async Task<IActionResult> RestoreKey(Guid id, string booklet, int version, CancellationToken ct)
+    {
+        await answerKeys.RestoreVersionAsync(id, booklet, version, ct);
+        TempData.Flash(FlashKind.Success, $"{booklet} kitapçığı v{version} cevaplarına döndü (yeni sürüm olarak kaydedildi).");
+        return RedirectToAction(nameof(History), new { id });
+    }
+
     /// <summary>Cevap anahtarı sürümleri ve puan değişikliği geçmişi.</summary>
     public async Task<IActionResult> History(Guid id, CancellationToken ct)
     {

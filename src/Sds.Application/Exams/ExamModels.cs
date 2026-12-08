@@ -15,7 +15,8 @@ public record ExamDto(
     string CreatedByName, DateTime CreatedAt, DateTime? LockedAt,
     DateTime? ArchivedAt, string? ArchiveReference,
     bool QuestionsReady, bool CanManage,
-    List<ExamQuestionDto>? Questions, int? MultipleChoiceCount = null);
+    List<ExamQuestionDto>? Questions, int? MultipleChoiceCount = null,
+    Dictionary<string, int>? AnswerKeyVersions = null, int? OpticalTemplateVersion = null);
 
 public class ExamRequest
 {

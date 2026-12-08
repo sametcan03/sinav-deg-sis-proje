@@ -25,6 +25,12 @@ public class Exam : BaseEntity, ISoftDeletable
     public bool AllowMultipleCorrectOptions { get; set; }
 
     public Guid? OpticalTemplateId { get; set; }
+
+    /// <summary>3.5 Son puanlamada kullanılan cevap anahtarı sürümleri (jsonb): {"A":2,"B":1}.</summary>
+    public string? AnswerKeyVersions { get; set; }
+
+    /// <summary>3.5 Optik verinin okunduğu şablon sürümü.</summary>
+    public int? OpticalTemplateVersion { get; set; }
     public OpticalTemplate? OpticalTemplate { get; set; }
 
     public Guid CreatedByUserId { get; set; }

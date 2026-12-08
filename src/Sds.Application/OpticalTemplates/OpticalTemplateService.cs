@@ -103,11 +103,14 @@ public class OpticalTemplateService(IAppDbContext db, ICurrentUser currentUser)
 
     // 3.5: alan düzeni ve ayarların her değişikliği bir sürüm.
     private Task SnapshotAsync(OpticalTemplate t, CancellationToken ct) =>
-        Versioning.AddAsync(db, Versioning.OpticalTemplate, t.Id, "", new
-        {
-            t.Name, t.IsActive, t.StudentNoStart, t.StudentNoEnd, t.FullNameStart, t.FullNameEnd, t.BookletStart, t.BookletEnd,
-            t.ExamTypeStart, t.ExamTypeEnd, t.AnswersStart, t.OptionCount, t.BlankMarker, t.MultipleMarker, t.Encoding
-        }, currentUser.UserId ?? throw new UnauthorizedException(), ct);
+        Versioning.AddAsync(db, Versioning.OpticalTemplate, t.Id, "", SnapshotContent(t), currentUser.UserId ?? throw new UnauthorizedException(), ct);
+
+    /// <summary>Sürüm içeriği (geçiş migration'ı aynı alanları yazar).</summary>
+    public static object SnapshotContent(OpticalTemplate t) => new
+    {
+        t.Name, t.IsActive, t.StudentNoStart, t.StudentNoEnd, t.FullNameStart, t.FullNameEnd, t.BookletStart, t.BookletEnd,
+        t.ExamTypeStart, t.ExamTypeEnd, t.AnswersStart, t.OptionCount, t.BlankMarker, t.MultipleMarker, t.Encoding
+    };
 
     private IQueryable<OpticalTemplate> VisibleTemplates()
     {

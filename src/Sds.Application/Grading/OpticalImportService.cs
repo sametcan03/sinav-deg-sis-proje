@@ -76,6 +76,7 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
                 RawAnswers = line.Answers
             });
         }
+        await StampTemplateVersionAsync(exam, templateId, ct);
         await db.SaveChangesAsync(ct);
 
         var match = await MatchAsync(exam, ct);
@@ -234,7 +235,17 @@ public class OpticalImportService(IAppDbContext db, ICurrentUser currentUser, Ex
         foreach (var record in records)
             if (lines.TryGetValue(record.RowNumber, out var text))
                 record.RawAnswers = OpticalLineParser.Parse(template, text, ExamRules.McCount(exam)).Answers;
+        await StampTemplateVersionAsync(exam, templateId, ct);
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>3.5 Optik verinin hangi şablon sürümüyle okunduğu sınava yazılır.</summary>
+    private async Task StampTemplateVersionAsync(Exam exam, Guid templateId, CancellationToken ct)
+    {
+        var version = (await Versioning.LatestAsync(db, Versioning.OpticalTemplate, templateId, ct)).GetValueOrDefault("");
+        var tracked = await db.Exams.IgnoreQueryFilters().FirstAsync(e => e.Id == exam.Id, ct);
+        tracked.OpticalTemplateVersion = version == 0 ? null : version;
+        exam.OpticalTemplateVersion = tracked.OpticalTemplateVersion;
     }
 
     /// <summary>

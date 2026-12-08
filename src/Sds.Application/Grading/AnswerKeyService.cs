@@ -102,6 +102,24 @@ public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingServic
         await RegradeIfNeededAsync(exam, ct);
     }
 
+    /// <summary>
+    /// 3.5 Eski bir sürüme dönüş: o sürümün cevapları ve soru sırası yeniden kaydedilir (yeni sürüm olarak; eski sürümler
+    /// değişmez). Tamamlanmış sınavda sonuçlar yeniden puanlanır. Kilitli/arşivdeki sınavda yapılamaz.
+    /// </summary>
+    public async Task<AnswerKeyDto> RestoreVersionAsync(Guid examId, string booklet, int version, CancellationToken ct)
+    {
+        var exam = await access.GetManageableAsync(examId, ct);
+        EnsureEditable(exam);
+        booklet = NormalizeBooklet(exam, booklet);
+        var content = System.Text.Json.JsonDocument.Parse(await Versioning.ContentAsync(db, Versioning.AnswerKey, examId, booklet, version, ct)).RootElement;
+        if (content.TryGetProperty("deleted", out _))
+            throw new BadRequestException("Bu sürüm anahtarın silinmesidir; geri dönülecek cevap yok.");
+        var answers = content.GetProperty("answers").EnumerateArray().Select(a => a.GetString() ?? "").ToList();
+        var order = content.TryGetProperty("order", out var o) && o.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? o.EnumerateArray().Select(x => x.GetInt32()).ToList() : null;
+        return await SetAsync(examId, booklet, new AnswerKeyRequest { Answers = answers, QuestionOrder = order }, ct);
+    }
+
     /// <summary>Cevap anahtarının bütün sürümleri (kitapçık, yeniden eskiye).</summary>
     public async Task<List<VersionDto>> VersionsAsync(Guid examId, CancellationToken ct)
     {

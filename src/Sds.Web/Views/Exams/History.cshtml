@@ -3,6 +3,7 @@
 @{
     var e = Model.Exam;
     ViewData["Title"] = $"{e.Name} · Sürümler";
+    var canRestore = e.CanManage && e.Status is "Draft" or "Completed";
     static string Answers(string json)
     {
         try
@@ -22,16 +23,30 @@
     {
         <div class="col-12">
             <div class="card">
-                <div class="card-header">Cevap anahtarı sürümleri</div>
+                <div class="card-header d-flex flex-wrap gap-2">
+                    <span class="flex-grow-1">Cevap anahtarı sürümleri</span>
+                    <span class="small text-body-secondary" id="graded-with">
+                        Puanlamada kullanılan: @(e.AnswerKeyVersions is { Count: > 0 } used ? string.Join(", ", used.Select(u => $"{u.Key} v{u.Value}")) : "—")
+                        @if (e.OpticalTemplateVersion is { } tv) { <text>· optik şablon v@(tv)</text> }
+                    </span>
+                </div>
                 <div class="table-responsive">
                     <table class="table table-sm mb-0" id="key-versions">
-                        <thead><tr><th>Kitapçık</th><th>Sürüm</th><th>Cevaplar</th><th>Kaydeden</th><th>Zaman</th></tr></thead>
+                        <thead><tr><th>Kitapçık</th><th>Sürüm</th><th>Cevaplar</th><th>Kaydeden</th><th>Zaman</th><th></th></tr></thead>
                         <tbody>
                         @foreach (var v in Model.KeyVersions)
                         {
-                            <tr><td>@v.Label</td><td>v@(v.Version)</td><td class="mono small">@Answers(v.Content)</td><td>@v.CreatedBy</td><td class="small">@Ui.DateTime(v.CreatedAt)</td></tr>
+                            var latest = Model.KeyVersions.Where(x => x.Label == v.Label).Max(x => x.Version) == v.Version;
+                            <tr><td>@v.Label</td><td>v@(v.Version)@(latest ? " (güncel)" : "")</td><td class="mono small">@Answers(v.Content)</td><td>@v.CreatedBy</td><td class="small">@Ui.DateTime(v.CreatedAt)</td>
+                                <td class="text-end">@if (canRestore && !latest && !v.Content.Contains("deleted"))
+                                {
+                                    <form asp-action="RestoreKey" asp-route-id="@e.Id" method="post" data-confirm="@v.Label kitapçığı v@(v.Version) cevaplarına dönülsün mü? Yeni sürüm olarak kaydedilir; tamamlanmış sınav yeniden puanlanır.">
+                                        <input type="hidden" name="booklet" value="@v.Label" /><input type="hidden" name="version" value="@v.Version" />
+                                        <button class="btn btn-sm btn-link p-0">Bu sürüme dön</button>
+                                    </form>
+                                }</td></tr>
                         }
-                        @if (Model.KeyVersions.Count == 0) { <tr><td colspan="5" class="text-body-secondary">Henüz cevap anahtarı kaydedilmedi.</td></tr> }
+                        @if (Model.KeyVersions.Count == 0) { <tr><td colspan="6" class="text-body-secondary">Henüz cevap anahtarı kaydedilmedi.</td></tr> }
                         </tbody>
                     </table>
                 </div>

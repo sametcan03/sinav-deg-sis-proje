@@ -329,6 +329,7 @@ const ok = (cond, label, detail = '') => {
     await go(wizardExamUrl.replace('/History/', '/AnswerKey/'));
     ok((await main()).includes('Soru dosyasından anahtar'), 'Cevap anahtarı sayfasında yapay zekâ ile ayrıştırma (4.1)');
     ok(hist.includes('Cevap anahtarı sürümleri') && /A\s+v1/.test(hist) && /B\s+v1/.test(hist), 'Sürümler sekmesi: A ve B anahtarlarının sürümleri');
+    ok(/Puanlamada kullanılan: A v\d+, B v\d+ · optik şablon v\d+/.test(hist), 'Puanlamada kullanılan anahtar ve şablon sürümü görünür (3.5)', hist.match(/Puanlamada kullanılan[^·]*·?[^C]*/)?.[0]);
     await go(courseUrl);
     // Kısa sınav planda yok: kutucuğu gösterilmez, "plan dışı" bağlantısından açılır.
     ok((await page.locator('[data-type-card=Quiz]').count()) === 0, 'Planda olmayan türün kutucuğu yok');

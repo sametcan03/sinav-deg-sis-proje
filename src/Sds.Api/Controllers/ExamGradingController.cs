@@ -48,6 +48,11 @@ public class ExamGradingController(
     public async Task<ActionResult<Sds.Application.Mapping.AnswerKeyDraftDto>> ApproveDraft(Guid examId, CancellationToken ct) =>
         await parser.ApproveAsync(examId, ct);
 
+    /// <summary>Cevap anahtarını eski bir sürüme döndürür (3.5); yeni sürüm olarak kaydedilir.</summary>
+    [HttpPost("answer-keys/{booklet}/versions/{version:int}/restore")]
+    public async Task<ActionResult<AnswerKeyDto>> RestoreAnswerKey(Guid examId, string booklet, int version, CancellationToken ct) =>
+        await answerKeys.RestoreVersionAsync(examId, booklet, version, ct);
+
     [HttpPut("answer-keys/{booklet}")]
     public async Task<ActionResult<AnswerKeyDto>> SetAnswerKey(
         Guid examId, string booklet, AnswerKeyRequest request, CancellationToken ct) =>

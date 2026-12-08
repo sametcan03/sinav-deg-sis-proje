@@ -159,7 +159,7 @@ public static class DbSeeder
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         if (await db.OpticalTemplates.AnyAsync(ct))
             return;
-        db.OpticalTemplates.Add(new OpticalTemplate
+        var template = new OpticalTemplate
         {
             Name = "Standart Optik Form",
             StudentNoStart = 1, StudentNoEnd = 12,
@@ -169,7 +169,11 @@ public static class DbSeeder
             BlankMarker = " ", MultipleMarker = "*",
             Encoding = "UTF-8",
             IsActive = true
-        });
+        };
+        db.OpticalTemplates.Add(template);
+        // 3.5: kurulumdaki şablonun da 1. sürümü olur (kaydeden: sistem).
+        await Sds.Application.Common.Versioning.AddAsync(db, Sds.Application.Common.Versioning.OpticalTemplate, template.Id, "",
+            Sds.Application.OpticalTemplates.OpticalTemplateService.SnapshotContent(template), null, ct);
         await db.SaveChangesAsync(ct);
     }
 
