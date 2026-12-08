@@ -1,7 +1,10 @@
 @model OpticalTemplateFormViewModel
 @{
     var isNew = Model.Template is null;
-    ViewData["Title"] = isNew ? "Yeni optik şablon" : "Şablon düzenle";
+    var requestMode = ViewData["RequestMode"] is true;
+    ViewData["Title"] = requestMode ? (isNew ? "Yeni optik form talebi" : "Optik form değişiklik talebi") : isNew ? "Yeni optik şablon" : "Şablon düzenle";
+    var formController = ViewData["FormController"] as string ?? "OpticalTemplates";
+    var formAction = ViewData["FormAction"] as string ?? (isNew ? "Create" : "Edit");
     var pairs = new (string Label, string StartName, int? Start, string EndName, int? End, bool Optional)[]
     {
         ("Öğrenci numarası", "StudentNoStart", Model.StudentNoStart, "StudentNoEnd", Model.StudentNoEnd, false),
@@ -10,8 +13,12 @@
         ("Sınav türü (isteğe bağlı)", "ExamTypeStart", Model.ExamTypeStart, "ExamTypeEnd", Model.ExamTypeEnd, true),
     };
 }
-<partial name="_PageHeader" model="@(new PageHeader((string)ViewData["Title"]!, Model.Template?.Name) { Breadcrumbs = [("Optik şablonlar", Url.Action("Index")!)] })" />
-<form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Template?.Id" method="post">
+<partial name="_PageHeader" model="@(new PageHeader((string)ViewData["Title"]!, Model.Template?.Name) { Breadcrumbs = requestMode ? [("Onaylar", Url.Action("Index", "Approvals")!)] : [("Optik şablonlar", Url.Action("Index")!)] })" />
+@if (requestMode)
+{
+    <div class="note note-info mb-3"><i class="bi bi-info-circle"></i><span>Talep fakültenin Dekanlığının <strong>Onaylar</strong> sayfasına düşer; onaylanınca şablon @(isNew ? "oluşturulur" : "güncellenir").</span></div>
+}
+<form asp-controller="@formController" asp-action="@formAction" asp-route-id="@(requestMode ? null : Model.Template?.Id)" asp-route-templateId="@(requestMode ? Model.Template?.Id : null)" method="post" id="optical-form">
     <div class="row g-3">
         <div class="col-lg-7">
             <div class="card mb-3">
@@ -96,9 +103,23 @@
                     </div>
                 </div>
             </div>
+            @if (requestMode)
+            {
+                <div class="card mb-3"><div class="card-body">
+                    <label class="form-label" for="requestNote">Talep notu (isteğe bağlı)</label>
+                    <textarea class="form-control" id="requestNote" name="requestNote" rows="2" maxlength="1000" placeholder="Değişikliğin nedeni"></textarea>
+                </div></div>
+            }
             <div class="d-flex gap-2">
-                <button class="btn btn-primary" type="submit">@(isNew ? "Oluştur" : "Kaydet")</button>
-                <a class="btn btn-outline-secondary" asp-action="Index">Vazgeç</a>
+                <button class="btn btn-primary" type="submit">@(requestMode ? "Onaya gönder" : isNew ? "Oluştur" : "Kaydet")</button>
+                @if (requestMode)
+                {
+                    <a class="btn btn-outline-secondary" asp-controller="Approvals" asp-action="Index">Vazgeç</a>
+                }
+                else
+                {
+                    <a class="btn btn-outline-secondary" asp-action="Index">Vazgeç</a>
+                }
             </div>
         </div>
     </div>

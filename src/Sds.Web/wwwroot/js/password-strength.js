@@ -2,7 +2,7 @@
 (() => {
     const form = document.querySelector('[data-password-form]');
     if (!form) return;
-    const current = form.querySelector('#CurrentPassword');
+    const current = form.querySelector('#CurrentPassword') || form.querySelector('#Code'); // kodla sıfırlamada kod alanı
     const next = form.querySelector('#NewPassword');
     const confirm = form.querySelector('#ConfirmPassword');
     const submit = form.querySelector('button[type=submit]');

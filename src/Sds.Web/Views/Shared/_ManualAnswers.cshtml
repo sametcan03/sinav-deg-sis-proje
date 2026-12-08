@@ -1,0 +1,70 @@
+@model ManualAnswersViewModel
+@{
+    var e = Model.Exam;
+    var mcCount = e.Format == "Mixed" ? e.MultipleChoiceCount ?? 0 : e.QuestionCount;
+    var last = (char)('A' + Model.OptionCount - 1);
+}
+<div class="inner-card mt-4" id="manual-answers">
+    <div class="fw-semibold mb-1"><i class="bi bi-pencil-square me-1"></i>Optikte okunmayan öğrenci için cevap gir</div>
+    <div class="small text-muted-app mb-2">
+        Kağıdı okutulamayan ya da optikte satırı çıkmayan öğrencinin cevaplarını soru sırasıyla yazın
+        (A-@last, boş için <span class="mono">-</span>). Eksik kalan sorular boş sayılır; kayıt yeni optik dosya yüklense de korunur.
+    </div>
+    <form asp-controller="@Model.Controller" asp-action="ManualAnswers" asp-route-id="@e.Id" method="post" class="row g-2 align-items-end" id="manual-answers-form">
+        <div class="col-md-3">
+            <label class="form-label small" for="manual-studentNo">Öğrenci no</label>
+            <input class="form-control form-control-sm mono" id="manual-studentNo" name="StudentNo" maxlength="20" required list="manual-students" autocomplete="off" />
+            @if (Model.Students.Count > 0)
+            {
+                <datalist id="manual-students">
+                    @foreach (var s in Model.Students) { <option value="@s.No">@s.Name</option> }
+                </datalist>
+            }
+        </div>
+        <div class="col-md-3">
+            <label class="form-label small" for="manual-fullName">Ad soyad (kayıtlı değilse)</label>
+            <input class="form-control form-control-sm" id="manual-fullName" name="FullName" maxlength="200" />
+        </div>
+        @if (e.BookletCount > 1)
+        {
+            <div class="col-md-1">
+                <label class="form-label small" for="manual-booklet">Kitapçık</label>
+                <select class="form-select form-select-sm" id="manual-booklet" name="Booklet" required>
+                    @for (var i = 0; i < e.BookletCount; i++) { <option>@((char)('A' + i))</option> }
+                </select>
+            </div>
+        }
+        <div class="col">
+            <label class="form-label small" for="manual-answers-input">Cevaplar (@mcCount soru)</label>
+            <input class="form-control form-control-sm mono text-uppercase" id="manual-answers-input" name="Answers" maxlength="@mcCount"
+                   placeholder="@(new string('-', Math.Min(mcCount, 10)))..." pattern="[A-@(last)a-@(char.ToLowerInvariant(last))\-]*" />
+        </div>
+        <div class="col-auto">
+            <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-check2 me-1"></i>Kaydet ve puanla</button>
+        </div>
+    </form>
+    @if (Model.Entered.Count > 0)
+    {
+        <div class="table-responsive mt-3">
+            <table class="table table-sm mb-0" id="manual-answers-list">
+                <thead><tr><th>Öğrenci</th><th>Kitapçık</th><th>Cevaplar</th><th></th></tr></thead>
+                <tbody>
+                @foreach (var r in Model.Entered)
+                {
+                    <tr>
+                        <td><span class="mono">@r.StudentNo</span> @r.StudentName</td>
+                        <td>@(r.Booklet ?? "—")</td>
+                        <td class="mono small">@r.Answers</td>
+                        <td class="text-end">
+                            <form asp-controller="@Model.Controller" asp-action="@(Model.Controller == "Wizard" ? "ResetMatch" : "DeleteManualAnswers")" asp-route-id="@e.Id" method="post" data-confirm="@r.StudentNo için girilen cevaplar silinsin mi?">
+                                <input type="hidden" name="recordId" value="@r.Id" />
+                                <button class="btn btn-sm btn-link text-danger p-0" type="submit">Sil</button>
+                            </form>
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>

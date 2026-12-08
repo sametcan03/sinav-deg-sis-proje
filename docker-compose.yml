@@ -11,6 +11,44 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - sds_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Tam sistem (isteğe bağlı): docker compose --profile tam up -d --build
+  # Varsayılan "docker compose up -d" yalnızca veritabanını başlatır; web uygulaması profil verilince çalışır.
+  web:
+    profiles: ["tam"]
+    build: .
+    container_name: sds-web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
+      Database__AutoMigrate: "true"
+      Seed__OrganizationFile: "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json"
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-dekan@ornek.edu.tr}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-GeciciSifre12345}
+      Seed__DemoPassword: ${SEED_DEMO_PASSWORD:-}
+      Seed__DemoData: ${SEED_DEMO_DATA:-false}
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-docker-yerel-anahtar-en-az-32-karakter-0123456789}
+      Email__PickupDirectory: /app/mail-outbox
+      Email__Smtp__Host: ${SMTP_HOST:-}
+      Email__Smtp__Port: ${SMTP_PORT:-587}
+      Email__Smtp__UserName: ${SMTP_USER:-}
+      Email__Smtp__Password: ${SMTP_PASSWORD:-}
+      Email__From: ${SMTP_FROM:-sds@localhost}
+      Ai__Provider: ${AI_PROVIDER:-None}
+      Ai__Claude__ApiKey: ${CLAUDE_API_KEY:-}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    volumes:
+      - sds_mail:/app/mail-outbox
 
 volumes:
   sds_pgdata:
+  sds_mail:

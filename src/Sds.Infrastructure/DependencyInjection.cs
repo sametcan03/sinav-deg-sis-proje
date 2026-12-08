@@ -16,6 +16,12 @@ public static class DependencyInjection
     {
         services.Configure<JwtOptions>(config.GetSection("Jwt"));
         services.AddSingleton<IPasswordHasher, BcryptPasswordHasher>();
+        var emailOptions = config.GetSection("Email").Get<Email.EmailOptions>() ?? new Email.EmailOptions();
+        services.AddSingleton(emailOptions);
+        if (string.IsNullOrWhiteSpace(emailOptions.Smtp.Host))
+            services.AddSingleton<IEmailSender, Email.PickupEmailSender>();
+        else
+            services.AddSingleton<IEmailSender, Email.SmtpEmailSender>();
         services.AddSingleton<ITokenService, JwtTokenService>();
         services.AddSingleton<IDocumentTextExtractor, DocumentTextExtractor>();
         services.AddSingleton<IReportPdfRenderer, QuestPdfReportRenderer>();

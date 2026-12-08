@@ -7,8 +7,9 @@ public class OpticalRecord : BaseEntity
 {
     public Guid ExamId { get; set; }
 
-    public Guid ExamFileId { get; set; }
-    public ExamFile ExamFile { get; set; } = null!;
+    /// <summary>Okunduğu optik dosya; optikte okunmayan öğrenci için ekrandan girilen kayıtta null.</summary>
+    public Guid? ExamFileId { get; set; }
+    public ExamFile? ExamFile { get; set; }
 
     public int RowNumber { get; set; }
     public string RawStudentNo { get; set; } = string.Empty;

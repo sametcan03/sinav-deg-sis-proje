@@ -7,8 +7,14 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Reports;
 
+/// <param name="TermOptions">Seçilebilir dönemler (fakültenin veritabanındaki dönemleri, yeniden eskiye).</param>
+/// <param name="SelectedTermId">Seçilen önceki dönem; boşsa bütün dönemler.</param>
 public record TermComparisonDto(string CourseCode, string CourseName, List<TermColumnDto> Terms, List<OutcomeComparisonRowDto> Outcomes,
-    List<string> Notes, List<MeasureDto>? Measures = null);
+    List<string> Notes, List<MeasureDto>? Measures = null, List<TermOptionDto>? TermOptions = null, Guid? SelectedTermId = null);
+
+/// <param name="CourseId">Dersin o dönemdeki kaydı; o dönemde ders yoksa boş.</param>
+/// <param name="CanOpen">Kullanıcı o dönemin ders raporunu açabilir (derse erişimi var).</param>
+public record TermOptionDto(Guid TermId, string Label, Guid? CourseId, bool IsCurrent, bool CanOpen = false);
 
 /// <summary>
 /// 7.3 MÜDEK önlemi: kabul edilen/düzenlenen öneri ya da öğretim elemanının kendi önlemi. Effect, önlemin alındığı
@@ -39,17 +45,18 @@ public record OutcomeTermCellDto(decimal? SuccessRate, string? Description, stri
 /// </summary>
 public class TermComparisonService(IAppDbContext db, CourseScope scope, TermReportService terms)
 {
-    public async Task<TermComparisonDto> CompareAsync(Guid courseId, CancellationToken ct)
+    /// <param name="termId">Seçilen dönem: yalnız bu dönem ile dersin bu dönemi karşılaştırılır (boşsa hepsi).</param>
+    public async Task<TermComparisonDto> CompareAsync(Guid courseId, CancellationToken ct, Guid? termId = null)
     {
         var visible = await scope.VisibleCoursesAsync(ct);
         var current = await visible.Where(c => c.Id == courseId)
-                .Select(c => new { c.Id, c.Code, c.Name, c.DepartmentId })
+                .Select(c => new { c.Id, c.Code, c.Name, c.DepartmentId, c.AcademicTermId, c.Department.FacultyId })
                 .FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Ders bulunamadı.");
 
         var peers = (await db.Courses.AsNoTracking()
                 .Where(c => c.Code == current.Code && c.DepartmentId == current.DepartmentId)
-                .Select(c => new { c.Id, c.AcademicTerm.Year, c.AcademicTerm.Season })
+                .Select(c => new { c.Id, c.AcademicTermId, c.AcademicTerm.Year, c.AcademicTerm.Season })
                 .ToListAsync(ct))
             .OrderBy(c => c.Year).ThenBy(c => c.Season).ToList();
         var ids = peers.Select(p => p.Id).ToList();
@@ -137,7 +144,30 @@ public class TermComparisonService(IAppDbContext db, CourseScope scope, TermRepo
                 next is null ? null : columns[index + 1].Label, nextRate, effect, note, effects);
         }).OrderBy(m => m.TermLabel).ThenBy(m => m.OutcomeCode).ToList();
 
-        return new TermComparisonDto(current.Code, current.Name, columns, rows, notes, measures);
+        // Dönem seçici: fakültenin veritabanındaki bütün dönemleri; seçilen dönem bu dönemle yan yana gösterilir.
+        var openable = (await visible.Where(c => ids.Contains(c.Id)).Select(c => c.Id).ToListAsync(ct)).ToHashSet();
+        var options = (await db.AcademicTerms.AsNoTracking().Where(t => t.FacultyId == current.FacultyId)
+                .Select(t => new { t.Id, t.Year, t.Season }).ToListAsync(ct))
+            .OrderByDescending(t => t.Year).ThenByDescending(t => t.Season)
+            .Select(t => new TermOptionDto(t.Id, $"{t.Year} {Season(t.Season)}", peers.FirstOrDefault(p => p.AcademicTermId == t.Id)?.Id,
+                t.Id == current.AcademicTermId))
+            .Select(o => o with { CanOpen = o.CourseId is { } cid && openable.Contains(cid) })
+            .ToList();
+        if (termId is { } selected && selected != current.AcademicTermId)
+        {
+            var option = options.FirstOrDefault(o => o.TermId == selected) ?? throw new NotFoundException("Dönem bulunamadı.");
+            var keep = peers.Select((p, i) => (p, i)).Where(x => x.p.Id == current.Id || x.p.AcademicTermId == selected).Select(x => x.i).ToList();
+            var labels = keep.Select(i => columns[i].Label).ToHashSet();
+            columns = keep.Select(i => columns[i]).ToList();
+            rows = rows.Select(r => r with { Cells = keep.Select(i => r.Cells[i]).ToList() }).ToList();
+            notes = notes.Where(n => n == "Bu dersin önceki dönem kaydı yok." || labels.Any(l => n.Contains(l))).ToList();
+            if (option.CourseId is null)
+                notes.Insert(0, $"{option.Label} döneminde bu ders ({current.Code}) yok.");
+            measures = measures.Where(m => labels.Contains(m.TermLabel)).ToList();
+        }
+
+        return new TermComparisonDto(current.Code, current.Name, columns, rows, notes, measures, options,
+            termId is { } sid && sid != current.AcademicTermId ? sid : null);
     }
 
     private static string Normalize(string s) => string.Join(' ', s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)).ToLowerInvariant();

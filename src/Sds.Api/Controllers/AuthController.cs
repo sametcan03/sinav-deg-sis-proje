@@ -9,7 +9,7 @@ namespace Sds.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(AuthService auth, PasswordResetRequestService resets) : ControllerBase
+public class AuthController(AuthService auth, PasswordResetRequestService resets, PasswordResetCodeService codes) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -37,6 +37,31 @@ public class AuthController(AuthService auth, PasswordResetRequestService resets
     {
         await resets.SubmitAsync(request, ct);
         return Accepted(new { message = "Bu e-posta kayıtlıysa talebiniz yöneticiye iletildi." });
+    }
+
+    public record ResetCodeRequest(string Email);
+    public record ResetWithCodeBody(string Email, string Code, string NewPassword, string ConfirmPassword);
+
+    /// <summary>E-postaya 6 haneli şifre sıfırlama kodu gönderir (15 dk geçerli). Yanıt her durumda 202'dir.</summary>
+    [HttpPost("password-reset-code")]
+    [AllowAnonymous]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> SendResetCode(ResetCodeRequest request, CancellationToken ct)
+    {
+        await codes.SendAsync(request.Email ?? "", ct);
+        return Accepted(new { message = "Bu e-posta kayıtlıysa sıfırlama kodu gönderildi." });
+    }
+
+    /// <summary>Koda göre yeni şifre belirler.</summary>
+    [HttpPost("reset-with-code")]
+    [AllowAnonymous]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> ResetWithCode(ResetWithCodeBody body, CancellationToken ct)
+    {
+        var outcome = await codes.ResetAsync(body.Email ?? "", body.Code ?? "", body.NewPassword ?? "", body.ConfirmPassword ?? "", ct);
+        return outcome.Status == CodeResetStatus.Success
+            ? NoContent()
+            : Problem(statusCode: 400, title: outcome.Error);
     }
 
     [HttpPost("change-password")]

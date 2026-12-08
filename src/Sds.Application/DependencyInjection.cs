@@ -34,6 +34,9 @@ public static class DependencyInjection
         services.AddScoped<OrgScope>();
         services.AddScoped<CourseScope>();
         services.AddScoped<CourseService>();
+        services.AddScoped<CourseFailureService>();
+        services.AddScoped<Auth.PasswordResetCodeService>();
+        services.AddScoped<Approvals.ApprovalService>();
         services.AddScoped<Terms.AcademicTermService>();
         services.AddScoped<ExamAccess>();
         services.AddScoped<ExamService>();

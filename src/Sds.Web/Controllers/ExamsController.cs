@@ -260,6 +260,23 @@ public class ExamsController(
         return this.ReturnOr(RedirectToAction(nameof(Optical), new { id }));
     }
 
+    /// <summary>Optikte okunmayan öğrencinin cevapları ekrandan girilir.</summary>
+    [HttpPost]
+    public async Task<IActionResult> ManualAnswers(Guid id, ManualAnswerRequest request, CancellationToken ct)
+    {
+        var record = await results.AddManualRecordAsync(id, request, ct);
+        TempData.Flash(FlashKind.Success, $"{record.StudentNo} {record.StudentName} için cevaplar girildi ve puanlandı.");
+        return this.ReturnOr(RedirectToAction(nameof(Optical), new { id }));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteManualAnswers(Guid id, Guid recordId, CancellationToken ct)
+    {
+        var record = await results.ResetRecordAsync(id, recordId, ct);
+        TempData.Flash(FlashKind.Success, $"{record.RawStudentNo} için ekrandan girilen cevaplar silindi.");
+        return this.ReturnOr(RedirectToAction(nameof(Optical), new { id }));
+    }
+
     // ---------- Puan tablosu (açık uçlu ve karma) ----------
 
     public async Task<IActionResult> Scores(Guid id, CancellationToken ct) =>

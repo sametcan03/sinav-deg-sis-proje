@@ -91,6 +91,11 @@ public class ExamGradingController(
         Guid examId, Guid recordId, OpticalRecordMatchRequest request, CancellationToken ct) =>
         await results.MatchRecordAsync(examId, recordId, request, ct);
 
+    /// <summary>Optikte okunmayan öğrencinin cevapları ekrandan girilir (elle eşleşmiş kayıt; sınav yeniden puanlanır).</summary>
+    [HttpPost("optical-records/manual")]
+    public async Task<ActionResult<OpticalRecordDto>> AddManualRecord(Guid examId, ManualAnswerRequest request, CancellationToken ct) =>
+        await results.AddManualRecordAsync(examId, request, ct);
+
     // ---------- Sonuçlar ----------
 
     [HttpPost("grade")]

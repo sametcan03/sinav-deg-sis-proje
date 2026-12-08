@@ -83,6 +83,26 @@ dotnet user-secrets set "Seed:OrganizationFile" "Seeding/Data/selcuk-teknoloji-b
   açılır: yönetici **Şifreyi sıfırla** ile geçici şifre verir ya da kişi **Şifremi Unuttum** ile talep gönderir.
 - Dersler ve hoca–ders atamaları görev dağılımında olmadığı için **Yönetim → Dersler** ekranından girilir.
 
+### Tam sistem (Docker) ve demo verisi
+
+Veritabanı ve web arayüzü birlikte:
+
+```bash
+cp .env.example .env   # POSTGRES_PASSWORD ve SEED_* alanlarını doldurun
+docker compose --profile tam up -d --build   # Arayüz: http://localhost:8080
+```
+
+Profilsiz `docker compose up -d` yalnızca PostgreSQL'i başlatır. `Seed:DemoPassword` verilirse her rol için
+demo hesapları (`demo.bolumbaskani@sds.local`, `demo.ogretim@sds.local`, `demo.yardimci@sds.local` …) açılır;
+`Seed:DemoData=true` ise bir kez dolu demo verisi yüklenir: açık ve kapanmış dönem, DEMO101/DEMO205 dersleri,
+öğrenciler, kazanımlar, puanlanmış sınavlar, iyileştirme eylemleri, devamsızlık işareti ve bekleyen onay talepleri.
+
+### E-posta
+
+Şifre sıfırlama kodu e-postayla gider. `Email:Smtp:Host` (ve `Port`, `EnableSsl`, `UserName`, `Password`,
+`Email:From`) verilirse SMTP kullanılır; verilmezse iletiler `Email:PickupDirectory` klasörüne `.eml` olarak yazılır
+(geliştirmede `mail-outbox/`).
+
 ### Yapay zeka
 
 Soru–kazanım eşleştirmesi ve rapor yorumu için kullanılır; kapalıyken de sistem çalışır
@@ -120,6 +140,28 @@ Kullanıcı giriş ekranındaki "Şifremi Unuttum" ile talep gönderir (`POST /a
 hesabın var olup olmadığı belli edilmez. Hesabı yöneten Dekanlık Yönetimi ya da Bölüm Başkanlığı talepleri
 **Şifre talepleri** menüsünden (`GET /api/password-reset-requests`) onaylar ya da reddeder. Onayda yeni bir geçici
 şifre üretilir ve bir kez gösterilir; bu kullanıcıya iletilir, kullanıcı ilk girişte kendi şifresini belirler.
+
+Ya da **Şifremi Unuttum → Kod gönder** ile e-posta adresine 6 haneli bir kod gider (15 dakika geçerli, 5 deneme);
+kod ve yeni şifre **Kodla sıfırla** ekranına girilir (`POST /api/auth/password-reset-code`,
+`POST /api/auth/reset-with-code`).
+
+### Onay akışları
+
+Öğretim elemanı **Onaylar → Ders açma talebi** ile ders ister; talep bölüm başkanının onay sayfasına düşer.
+Optik form ekleme/değiştirme talebi dekanın onay sayfasına düşer. Onaylayan talebi onaylar (ders açılır ve isteyen
+derse atanır / şablon kaydedilir) ya da gerekçe yazarak reddeder. API: `/api/approvals` (`inbox`, `mine`, `course`,
+`optical-template`, `{id}/approve`, `{id}/reject`, `{id}/cancel`).
+
+### Devamsızlık ve imza eksikliği
+
+Dersin dönem sayfasında sorumlu öğretim elemanı öğrenciyi **devamsızlıktan** ya da **imza kağıdında eksik** diye
+işaretler (tek tek ya da numara listesiyle); işaretli öğrenci FF ile "kaldı" görünür. Devamsızlık sistemi bağlandığında
+aynı uç kullanılır: `GET/POST /api/courses/{id}/attendance-failures`, `POST .../import`, `DELETE .../{kayıtId}`.
+
+### Ekrandan cevap girme
+
+Optik okuyucunun okumadığı öğrencinin cevapları sihirbazın optik adımında ya da sınavın **Optik veri** sekmesinde
+elle girilir ve puanlanır (`POST /api/exams/{id}/optical-records/manual`).
 
 ## Testler
 

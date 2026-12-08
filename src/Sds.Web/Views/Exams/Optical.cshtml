@@ -76,7 +76,7 @@
             {
                 var (text, css) = Ui.MatchStatus(rec.MatchStatus);
                 <tr class="@(problems.Contains(rec.MatchStatus) ? "table-warning" : "")">
-                    <td>@rec.RowNumber</td>
+                    <td>@(rec.IsManual ? "Elle" : rec.RowNumber)</td>
                     <td class="mono">@(rec.RawStudentNo.Length == 0 ? "—" : rec.RawStudentNo)</td>
                     <td class="small">@rec.RawFullName</td>
                     <td>@(rec.Booklet ?? "—")</td>
@@ -110,3 +110,8 @@
     </div>
     <div class="card-footer small text-body-secondary">Cevaplarda <span class="mono">-</span> boş, <span class="mono">*</span> çoklu işaret, <span class="mono">?</span> tanınmayan işarettir.</div>
 </div>
+
+@if (canUpload)
+{
+    <partial name="_ManualAnswers" model="@(new ManualAnswersViewModel(e, "Exams", [], 5, Model.Records.Where(r => r.IsManual).ToList()))" />
+}

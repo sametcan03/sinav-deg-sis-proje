@@ -43,7 +43,10 @@ internal static partial class TurkishNames
         ["optical_templates"] = "optik_sablonlar",
         ["optical_records"] = "opt_kayitlar",
         ["students"] = "ogrenciler",
-        ["audit_logs"] = "denetim_kayitlari"
+        ["audit_logs"] = "denetim_kayitlari",
+        ["course_student_failures"] = "drs_ogrenci_kalmalar",
+        ["password_reset_codes"] = "kul_sifre_kodlari",
+        ["approval_requests"] = "onay_talepleri"
     };
 
     /// <summary>Bütün tablolarda ortak sütunlar.</summary>
@@ -208,6 +211,24 @@ internal static partial class TurkishNames
             ["action"] = "islem", ["entity_type"] = "kayit_turu", ["entity_id"] = "kayit_id",
             ["old_values"] = "eski_degerler", ["new_values"] = "yeni_degerler", ["summary"] = "ozet",
             ["ip_address"] = "ip_adresi"
+        },
+        ["course_student_failures"] = new()
+        {
+            ["course_id"] = "ders_id", ["student_id"] = "ogrenci_id", ["kind"] = "tur", ["note"] = "aciklama",
+            ["source"] = "kaynak", ["marked_by_user_id"] = "isaretleyen_kullanici_id"
+        },
+        ["password_reset_codes"] = new()
+        {
+            ["user_id"] = "kullanici_id", ["code_hash"] = "kod_ozeti", ["expires_at"] = "gecerlilik_bitis",
+            ["attempt_count"] = "deneme_sayisi", ["used_at"] = "kullanilma_zamani"
+        },
+        ["approval_requests"] = new()
+        {
+            ["kind"] = "tur", ["status"] = "durum", ["requested_by_user_id"] = "talep_eden_kullanici_id",
+            ["department_id"] = "bolum_id", ["faculty_id"] = "fakulte_id", ["target_id"] = "hedef_id",
+            ["title"] = "baslik", ["payload"] = "icerik", ["request_note"] = "talep_notu",
+            ["decided_by_user_id"] = "karar_veren_kullanici_id", ["decided_at"] = "karar_zamani",
+            ["rejection_reason"] = "red_gerekcesi", ["result_id"] = "sonuc_id"
         }
     };
 

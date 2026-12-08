@@ -2,7 +2,7 @@
 @{
     var e = Model.Exam;
     var pending = Model.Records.Where(r => r.MatchStatus is nameof(MatchStatus.Unmatched) or nameof(MatchStatus.SuggestedMatch)).ToList();
-    var manual = Model.Records.Where(r => r.MatchStatus is nameof(MatchStatus.ManuallyMatched) or nameof(MatchStatus.Ignored)).ToList();
+    var manual = Model.Records.Where(r => !r.IsManual && r.MatchStatus is nameof(MatchStatus.ManuallyMatched) or nameof(MatchStatus.Ignored)).ToList();
     var roster = Model.ClassList!.Students;
     var hasRoster = roster.Count > 0;
     var free = roster.Where(s => !s.HasOpticalRecord).ToList();
@@ -13,7 +13,7 @@
     <span class="small text-muted-app">@Model.Records.Count(r => r.MatchStatus is nameof(MatchStatus.AutoMatched) or nameof(MatchStatus.ManuallyMatched)) / @Model.Records.Count satır eşleşti</span>
 </div>
 
-@if (Model.Records.Count == 0)
+@if (Model.Records.Count(r => !r.IsManual) == 0)
 {
     <div class="empty-panel">Önce <a href="@Model.Url(1)">1. adımda</a> optik dosyayı yükleyin.</div>
 }
@@ -163,4 +163,9 @@ else
     {
         <div class="note note-warning mt-3"><i class="bi bi-exclamation-triangle"></i><span>@duplicates satırda öğrenci numarası tekrar ediyor; yalnızca ilk satır puanlandı.</span></div>
     }
+}
+
+@if (Model.Editable)
+{
+    <partial name="_ManualAnswers" model="@(new ManualAnswersViewModel(e, "Wizard", free.Select(s => (s.StudentNo, s.FullName)).ToList(), Model.Template?.OptionCount ?? 5, Model.Records.Where(r => r.IsManual).ToList()))" />
 }
