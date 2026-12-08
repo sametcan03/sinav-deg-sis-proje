@@ -181,6 +181,9 @@ const ok = (cond, label, detail = '') => {
     ok(await page.locator('main form button[type=submit]').first().isDisabled(), 'Tekrar eşleşmeden Kaydet pasif');
     await changePassword(headTemp, headPassword);
     ok((await flash()).includes('Şifreniz değiştirildi'), 'Şifre değiştirildi');
+    ok(await page.locator('[data-flash]').first().isVisible(), 'Uyarı mesajı görünür');
+    await page.waitForTimeout(5600);
+    ok(!(await page.locator('[data-flash]').first().isVisible()), 'Uyarı mesajı 5 sn sonra kendiliğinden kapanır');
 
     await go('/Users/Create');
     const roleText = await main();
