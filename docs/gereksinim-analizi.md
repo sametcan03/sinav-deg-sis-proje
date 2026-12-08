@@ -173,8 +173,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       dönemdeki dersleriyle karşılaştırır (yeni ders, değişen alan, eklenen/değişen/kalkan çıktı); onaylanınca uygular.
       Eski kayıtlar bozulmaz: soruya bağlı çıktının metni değişmez, Bologna'da olmayan çıktı silinmez, başka bölümdeki
       aynı kodlu ders atlanır. Örnek: `ornek-veri/bologna-dersler.xlsx`. Testler: `BolognaTests` (7), `test-web.js`.
-      *Yönergeye göre tamamlandı (2026-12-08):* Karşılaştırma ve onayla uygulama yönergedeki gibi; kaynak artık API
-      olacak (açık soru 1, `IBolognaSource`).
+      *Yönergeye göre tamamlandı (2026-12-08):* Karşılaştırma ve onayla uygulama yönergedeki gibi; Bologna API'si
+      yok, veri Bologna'dan alınan dosyayla (Excel/CSV) aktarılır (açık soru 1).
 - [x] **2.3 Öğrenme çıktısı sürümleri.** Değişen çıktı yeni sürüm olur; eski sınavlar eski sürüme bağlı kalır. (Kabul 3)
       *Yapıldı:* `drs_ogrenme_ciktilari.surum/yeni_surum_id/degistirilme_zamani`. Soruya bağlı çıktının metni (elle ya da
       Bologna'dan) değişince yeni sürüm açılır; eski kayıt eski sınavların sorularına bağlı kalır. Ders sayfası, yeni
@@ -414,16 +414,15 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 ---
 
 ## 3. Açık sorular
-1. ~~**Bologna:** Veri nasıl alınacak?~~ — Karar: **API**. Üniversite her sistem için ayrı API verecek. Hazırlık:
-   karşılaştırma ve onay akışı kaynaktan bağımsız (`BolognaImportService.PreviewAsync/ApplyAsync(List<BolognaCourse>)`),
-   API istemcisi `IBolognaSource`'u uygulayacak. API gelene kadar dosyadan aktarım çalışır. Üniversiteden istenecek
-   alanlar: ders kodu, adı, yarıyıl, kredi, AKTS, öğrenme çıktısı numarası ve metni (bölüm ve dönem bazında).
+1. ~~**Bologna:** Veri nasıl alınacak?~~ — Karar: **dosyadan**. Bologna API'si yok. Bölüm Başkanlığı Bologna'dan
+   alınan Excel/CSV dosyasını "Bologna'dan Dersleri Getir" ile yükler (sütunlar: Ders Kodu | Ders Adı | Yarıyıl | Kredi |
+   AKTS | ÖÇ No | Öğrenme Çıktısı); sistem karşılaştırır, onayla uygular. Örnek: `ornek-veri/bologna-dersler.xlsx`.
 2. ~~**Roller**~~ — Karar: yönergeye birebir; Admin ve Rektör yok (1.3).
 3. **Yayın:** Render / Neon / MonsterASP yalnız sentetik veriyle mi kullanılacak?
 4. **Program çıktısı (hocaya sorulacak):** Yönerge "mimari ileride program çıktısı eşleştirmesine uygun olmalıdır"
    diyor. Şu an sistemde yalnız ders öğrenme çıktısı var.
    - Program çıktıları (PÇ) bölüm bazında mı tanımlanır, yoksa fakülte/MÜDEK ortak listesi mi kullanılır?
-   - ÖÇ–PÇ ilişkisi Bologna'dan mı gelecek (katkı matrisi), yoksa sistemde mi girilecek? Bologna API'si bunu verecek mi?
+   - ÖÇ–PÇ ilişkisi Bologna'dan mı gelecek (katkı matrisi), yoksa sistemde mi girilecek? Bologna dosyasında bu bilgi var mı?
    - İlişki ağırlıklı mı (ör. 1–5 katkı düzeyi) yoksa var/yok mu?
    - PÇ başarısı nasıl hesaplanmalı: ÖÇ başarılarının katkı ağırlıklı ortalaması mı, ders kredisine/AKTS'ye göre mi?
    - PÇ raporu hangi düzeyde istenir: ders, bölüm, dönem, mezun olan öğrenci bazında mı?

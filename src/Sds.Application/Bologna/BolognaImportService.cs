@@ -31,8 +31,7 @@ public class BolognaImportService(IAppDbContext db, OrgScope org, ISpreadsheetRe
     }
 
     /// <summary>
-    /// Kaynaktan bağımsız karşılaştırma. Üniversitenin Bologna API'si geldiğinde, onun yanıtını <see cref="BolognaCourse"/>
-    /// listesine çeviren bir istemci buraya bağlanır; karşılaştırma, onay ve sürümleme kuralları dosyayla aynıdır.
+    /// Okunmuş <see cref="BolognaCourse"/> listesiyle karşılaştırma; dosya yüklemesi de bunu kullanır.
     /// </summary>
     public async Task<BolognaPreviewDto> PreviewAsync(Guid departmentId, Guid termId, List<BolognaCourse> courses, List<string> warnings,
         CancellationToken ct)
