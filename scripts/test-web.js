@@ -129,6 +129,10 @@ const ok = (cond, label, detail = '') => {
     await go('/GradingRules');
     ok((await main()).includes('Sürüm 1') || (await main()).includes('Sürüm '), 'Not kuralları sürümleri listelenir');
     ok((await page.locator('#bands tbody tr').count()) >= 9, 'Harf aralıkları formda');
+    await go('/Faculties');
+    ok((await page.locator('tr:has(.badge:has-text("Sizin fakülteniz")) a[href*="/Faculties/Edit/"]').count()) === 1
+        && (await page.locator('a[href*="/Faculties/Edit/"]').count()) === 1, 'Fakülte listesinde yalnız kendi fakültesi düzenlenir');
+    await go('/GradingRules');
     ok((await page.inputValue('#EffectiveDate')).length === 10, 'Yürürlük tarihi formda (yönerge: tarih ve dönem)');
     await page.fill('#OutcomeWeakThreshold', '80');
     await page.fill('#OutcomeGoodThreshold', '70');

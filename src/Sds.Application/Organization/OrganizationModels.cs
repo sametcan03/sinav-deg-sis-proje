@@ -2,7 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Sds.Application.Organization;
 
-public record FacultyDto(Guid Id, string Name);
+/// <param name="IsMine">Kullanıcının (Dekanlık) kendi fakültesi; yalnız bunun adı düzenlenebilir.</param>
+public record FacultyDto(Guid Id, string Name, bool IsMine = false);
 
 public class FacultyRequest
 {
