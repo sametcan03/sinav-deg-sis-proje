@@ -119,6 +119,12 @@ req GET "/api/exams/$E/score-changes" "$H"; check "Değişiklik geçmişi" 200
 req GET "/api/exams/$E/results" "$H"
 [ "$(score_of "$N1")" = "57.00" ] && pass "Toplam güncellendi (57)" || fail "Ali: $(score_of "$N1")"
 
+req PUT "/api/exams/$E" "$H" "$(printf '{"name":"Karma Vize","examDate":"2026-11-20","type":"Midterm","format":"Mixed","questionCount":4,"multipleChoiceCount":3,"maxScore":100,"bookletCount":1,"opticalTemplateId":"%s"}' "$T")"
+check "Veri varken çoktan seçmeli kısım değiştirilemez" 400
+req GET "/api/exams/$E/results" "$H"
+[ "$(echo "$BODY" | python3 -c 'import sys,json;r=[x for x in json.load(sys.stdin) if x["studentNo"]==sys.argv[1]][0];print(r["correctCount"]+r["wrongCount"]+r["blankCount"])' "$N1")" = "2" ] \
+  && pass "Doğru/yanlış/boş yalnız çoktan seçmeli kısımda (2 soru)" || fail "sayılar: ${BODY:0:200}"
+
 echo; echo "== 3.5 Cevap anahtarı sürümleri"
 req PUT "/api/exams/$E/answer-keys/A" "$H" '{"answers":["A","B"]}'; check "Anahtarı düzelt (tamamlanmışta yeniden puanlar)" 200
 req GET "/api/exams/$E/results" "$H"
