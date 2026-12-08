@@ -105,6 +105,7 @@ req POST /api/grading-rules "$ADM" "$(rules_json "$NEW" 95 DD 30 "Test: AA alt s
 V2=$(jget '["version"]')
 [ "$V2" = "$((V1+1))" ] && pass "Sürüm numarası arttı ($V1 → $V2)" || fail "Sürüm $((V1+1)) olmalı (gelen: $V2)"
 contains "Yeni dönem yeni sürüme bağlandı" "$((Y+1))-$((Y+2)) Güz (Açık)"
+contains "Sürümde yürürlük tarihi (yönerge: tarih ve dönem)" "\"effectiveDate\":\"$(date -u +%Y-%m-%d)\""
 
 version_of "$CO"; [ "$RV" = "$V1" ] && pass "Arşivdeki dönemin dersi eski kuralda (sürüm $RV)" || fail "Arşiv sürümü $V1 olmalı (gelen: $RV)"
 version_of "$CN"; [ "$RV" = "$V2" ] && pass "Açık dönemin dersi yeni kuralda (sürüm $RV)" || fail "Açık dönem sürümü $V2 olmalı (gelen: $RV)"

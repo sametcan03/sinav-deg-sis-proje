@@ -1,3 +1,4 @@
+using Sds.Application.Abstractions;
 using Microsoft.EntityFrameworkCore;
 using Sds.Application.Common;
 using Sds.Application.Exams;
@@ -119,6 +120,35 @@ public class MixedExamRulesTests
         Assert.Equal((58m, 60m), (Result(0).RawScore!.Value, Result(0).FinalScore!.Value)); // 58 + 5 → 60 tavan
         Assert.Equal((12m, 17m), (Result(1).RawScore!.Value, Result(1).FinalScore!.Value));
         Assert.Equal(AttendanceStatus.Absent, Result(2).Attendance); // sınıf listesinde, optikte ve tabloda yok
+    }
+
+    private sealed class AuditWriter : IAuditLogWriter
+    {
+        public List<AuditEntry> Entries { get; } = [];
+        public Task WriteAsync(AuditEntry entry, CancellationToken ct) { Entries.Add(entry); return Task.CompletedTask; }
+    }
+
+    [Fact]
+    public async Task Removing_bonus_from_completed_exam_needs_a_reason_and_is_audited()
+    {
+        await KeysAsync();
+        Sheet(0, "A", "ABCD");
+        await _org.Db.SaveChangesAsync();
+        await Grading.GradeAsync(_exam, default);
+        await Open((0, 2, 0));
+        var audit = new AuditWriter();
+        var service = new AdjustmentService(_org.Db, _org.Current, _org.Access, null!, Grading, audit);
+        await service.AddBonusAsync(_exam.Id, new BonusRequest { Amount = 5, Reason = "Katılım" }, default);
+        _exam.Status = ExamStatus.Completed;
+        await _org.Db.SaveChangesAsync();
+
+        // Yönerge 3: her not değişikliğinde gerekçe saklanır.
+        await Assert.ThrowsAsync<BadRequestException>(() => service.ClearAsync(_exam.Id, null, default));
+        Assert.Equal(47m, Result(0).FinalScore);
+        await service.ClearAsync(_exam.Id, null, default, "Yanlış öğrenciye verilmişti");
+        Assert.Equal(42m, Result(0).FinalScore);
+        var entry = Assert.Single(audit.Entries);
+        Assert.Contains("Yanlış öğrenciye verilmişti", entry.Summary);
     }
 
     [Fact]

@@ -136,6 +136,15 @@ req GET "/api/exams/$E/results" "$H"; check "Sonuçlar" 200
   && pass "Can: 2 doğru, 2 yanlış (çoklu + tanınmayan), 1 boş" || fail "Can sayıları yanlış"
 [ "$(score_of "$N4")" = "80.00" ] && pass "Deniz (B kitapçığı) 80" || fail "Deniz: $(score_of "$N4")"
 
+echo; echo "== Ek puan kaldırma gerekçesi (yönerge 3: her değişiklikte gerekçe)"
+req POST "/api/exams/$E/adjustments/bonus" "$H" '{"amount":5,"reason":"Katılım"}'; check "Bonus 5 puan" 200
+req GET "/api/exams/$E/results" "$H"; [ "$(score_of "$N3")" = "45.00" ] && pass "Can 40 + 5 = 45" || fail "Can: $(score_of "$N3")"
+req DELETE "/api/exams/$E/adjustments" "$H"; check "Tamamlanmış sınavda gerekçesiz kaldırma reddedilir" 400
+req DELETE "/api/exams/$E/adjustments?reason=Yanl%C4%B1%C5%9F%20verildi" "$H"; check "Gerekçeyle kaldırılır" 204
+req GET "/api/exams/$E/results" "$H"; [ "$(score_of "$N3")" = "40.00" ] && pass "Can yeniden 40" || fail "Can: $(score_of "$N3")"
+req GET "/api/audit-logs?entityType=ScoreAdjustment&action=Delete" "$ADM"
+echo "$BODY" | grep -q "Gerekçe: Yanlış verildi" && pass "Gerekçe denetim kaydında" || fail "Denetimde gerekçe yok: ${BODY:0:200}"
+
 echo; echo "== İptal edilen soru (dinamik puan: kalan sorulara dağıtılır)"
 req PUT "/api/exams/$E/answer-keys/A" "$H" "$(key '["A","B","","D","E"]')"; check "3. soru iptal" 200
 req GET "/api/exams/$E/results" "$H"

@@ -31,7 +31,8 @@ public class GradingRulesController(GradingRulesService rules, AcademicTermServi
                 ? planWeights.Select(w => new Sds.Application.Reports.PlanItemDto(w.Key, w.Value, planCounts?.GetValueOrDefault(w.Key, 1) ?? 1)).ToList()
                 : null,
             OutcomeWeakThreshold = request.OutcomeWeakThreshold,
-            OutcomeGoodThreshold = request.OutcomeGoodThreshold, ApplyFromTermId = request.ApplyFromTermId, Note = request.Note
+            OutcomeGoodThreshold = request.OutcomeGoodThreshold, ApplyFromTermId = request.ApplyFromTermId, Note = request.Note,
+            EffectiveDate = request.EffectiveDate
         };
         if (!ModelState.IsValid)
             return View(nameof(Index), await ModelAsync(ct, request));

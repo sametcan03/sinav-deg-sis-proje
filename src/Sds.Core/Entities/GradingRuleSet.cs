@@ -18,6 +18,9 @@ public class GradingRuleSet : BaseEntity
     /// <summary>Yürürlük dönemi: bu dönem ve sonraki açık dönemler bu sürümü kullanır (ilk sürümde boş).</summary>
     public Guid? EffectiveFromTermId { get; set; }
 
+    /// <summary>Yürürlük tarihi (yönerge: "yürürlük tarihi ve dönem belirtilerek sürümlenir"). İlk sürümde boş.</summary>
+    public DateOnly? EffectiveDate { get; set; }
+
     /// <summary>Değişikliğin gerekçesi.</summary>
     public string Note { get; set; } = string.Empty;
 

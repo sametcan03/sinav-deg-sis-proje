@@ -110,6 +110,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       *Yapıldı:* `tests/Sds.Application.Tests` (xUnit + EF Core InMemory), 64 test: harf notu ve yuvarlama, dönem notu
       (`TermGrade`, `TermReportService`'ten ayrıldı), soru puanları ve iptal, kitapçık sırası, optik satır ayrıştırma,
       öğrenci eşleştirme, `GradingService` uçtan uca puanlama ve ek puan. CI: `.github/workflows/test.yml`.
+      *Yönergeye göre tamamlandı (2026-12-08):* Yönerge test altyapısı istemiyor ama kabul kriterlerinin hepsi testle
+      gösteriliyor (sentetik veri): birim 265, API betikleri ve tarayıcı testi CI'da.
 - [x] **1.2 Akademik dönem.** `AcademicTerm` (yıl, güz/bahar/yaz, durum: açık/kapalı/arşiv). Dersler döneme bağlanır;
       Dekanlık dönemi açar, kapatır, arşivler. Kapalı ve arşivdeki dönemde veri değişmez.
       *Yapıldı:* `akademik_donemler` tablosu; `AkademikDonemler` migration'ı derslerdeki yıl/dönem metnini veri kaybı
@@ -119,6 +121,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       dönemin dersi kimse için "yönetilebilir" sayılmaz, ders yalnızca açık döneme eklenir. Okuma ve raporlar serbest.
       Web: "Dönemler" sayfası, ders formunda dönem seçimi, kapalı/arşiv dersinde uyarı. API: `/api/terms`.
       Testler: `AcademicTermTests` (25), `scripts/test-terms.sh`.
+      *Yönergeye göre tamamlandı (2026-12-08):* "Akademik yıl ve güz/bahar dönemlerini açar, kapatır, arşivler"
+      karşılanıyor; arşivdeki dönem yeni ayarlardan etkilenmez (`test-terms.sh`, `test-rules.sh`).
 - [x] **1.3 Rol düzeni.** Dekanlık Yönetimi, Bölüm Başkanlığı (kendi bölümünde ders tanımlama, öğretim elemanı atama,
       hesap ve şifre sıfırlama), Öğretim Elemanı. Mevcut Admin, Rektör ve Dekan rollerinin bu düzene nasıl
       karşılık geleceği karara bağlanır (açık soru 2).
@@ -129,6 +133,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       öğretim elemanı hesapları; Öğretim Elemanı → atandığı dersin içeriği. Dekanlık ders içeriğini değiştirmez.
       Yönergede fakülte tanımlayan rol olmadığından fakülteler kurulumda oluşur. Kapsam tek yerde: `OrgScope`,
       `CourseScope`. Migration `RolDuzeni` (geri alma denendi). Testler: `RoleTests` (kabul 1), betikler uyarlandı.
+      *Yönergeye göre tamamlandı (2026-12-08):* Yönergedeki dört rol ve yetkileri birebir; "her kullanıcı yalnızca
+      yetkili olduğu ders ve bölümlere erişir" (Kabul 1) `RoleTests` ve betiklerle.
 - [x] **1.4 Yardımcı öğretim elemanı.** Ders atamasında görev: Sorumlu / Yardımcı. Sorumlu, yardımcı atar ve kaldırır;
       yardımcı aynı sınav işlemlerini yapar ama atama ve ayar değiştiremez. Denetim kaydına yazılır. (Kabul 2)
       *Yapıldı:* Atamada görev (`CourseRole`: Sorumlu/Yardımcı, `drs_ogretim_uyeleri.gorev`; mevcut atamalar sorumlu).
@@ -136,6 +142,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       Yardımcı sınav, cevap anahtarı, optik, not, eşleştirme ve rapor işlerini yapar; yardımcı atayamaz, ders ayarlarını
       (vize ağırlığı, öğrenme çıktısı tanımları) değiştiremez. Yetkisi kalkınca derse erişemez. Atamalar denetimde.
       API: `POST/DELETE /api/courses/{id}/assistants`. Testler: `AssistantTests` (9), `scripts/test-assistants.sh` (32).
+      *Yönergeye göre tamamlandı (2026-12-08):* "Başka yardımcı atayamaz; bölüm ve fakülte ayarlarını değiştiremez",
+      atama denetimde (Kabul 2); değişiklik gerekmedi.
 - [x] **1.5 Sürümlenen not kuralları ve Dekanlık ayar ekranı.** Harf aralıkları, geçme notu, final/bütünleme alt sınırı,
       varsayılan ağırlıklar, çıktı başarı eşikleri; yürürlük dönemiyle sürümlenir. Sınav kesinleşince kullanılan
       kural sürümü sınava bağlanır; arşivdeki dönem yeni kurallardan etkilenmez. (Kabul 7)
@@ -148,9 +156,16 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       (sonuçlar değişmez). Kural sürümü sınav yerine döneme bağlandı: kapalı dönemde sınav değişemediğinden aynı
       güvenceyi verir. Web: Yönetim → Not kuralları; API: `/api/grading-rules`. Testler: `GradingRulesTests` (15),
       `scripts/test-rules.sh` (24).
+      *Yönergeye göre tamamlandı (2026-12-08):* Eksik kapatıldı: yönerge "yürürlük tarihi ve dönem belirtilerek
+      sürümlenir" diyor; sürüme **yürürlük tarihi** eklendi (`not_kurallari.yururluk_tarihi`, formda zorunlu, API'de
+      verilmezse yayım günü, listede görünür). Migration `NotKuraliYururlukTarihi` önceki sürümlere yayım gününü
+      yazar; gerçek veride 13 sürümden yürürlük dönemi olan 12'sine yazıldı, ilk sürümler boş kaldı. Testler:
+      `GradingRulesTests`, `test-rules.sh` (25), `test-web.js`.
 
 ### Aşama 2 — Bologna ve dersler (kritik)
 - [x] **2.1 Ders bilgileri.** Yarıyıl, kredi, AKTS alanları. *Yapıldı:* `dersler.yariyil/kredi/akts`; ders formu ve sayfası.
+      *Yönergeye göre tamamlandı (2026-12-08):* "Kod, ad, yarıyıl, kredi/AKTS bilgilerini kontrol eder" Bologna
+      karşılaştırma ekranında; değişiklik gerekmedi.
 - [x] **2.2 Bologna'dan aktarım.** Ders ve öğrenme çıktılarının aktarılması (kaynak: açık soru 1), eski/yeni karşılaştırma
       ekranı, onayla uygulama.
       *Yapıldı (kaynak bilinmediği için dosyadan):* Bölüm Başkanlığı Dersler → "Bologna'dan Dersleri Getir" ile Excel/CSV
@@ -158,18 +173,24 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       dönemdeki dersleriyle karşılaştırır (yeni ders, değişen alan, eklenen/değişen/kalkan çıktı); onaylanınca uygular.
       Eski kayıtlar bozulmaz: soruya bağlı çıktının metni değişmez, Bologna'da olmayan çıktı silinmez, başka bölümdeki
       aynı kodlu ders atlanır. Örnek: `ornek-veri/bologna-dersler.xlsx`. Testler: `BolognaTests` (7), `test-web.js`.
+      *Yönergeye göre tamamlandı (2026-12-08):* Karşılaştırma ve onayla uygulama yönergedeki gibi; kaynak artık API
+      olacak (açık soru 1, `IBolognaSource`).
 - [x] **2.3 Öğrenme çıktısı sürümleri.** Değişen çıktı yeni sürüm olur; eski sınavlar eski sürüme bağlı kalır. (Kabul 3)
       *Yapıldı:* `drs_ogrenme_ciktilari.surum/yeni_surum_id/degistirilme_zamani`. Soruya bağlı çıktının metni (elle ya da
       Bologna'dan) değişince yeni sürüm açılır; eski kayıt eski sınavların sorularına bağlı kalır. Ders sayfası, yeni
       eşleştirmeler ve Bologna karşılaştırması yalnız güncel sürümü kullanır; eski sınavın raporu bağlı olduğu sürümün
       metniyle çıkar. Bağlı çıktının numarası değişmez. Numara tekliği yalnız güncel sürümlerde (kısmi benzersiz indeks).
       Testler: `OutcomeVersionTests` (5), `BolognaTests`.
+      *Yönergeye göre tamamlandı (2026-12-08):* "Bologna değişiklikleri eski kayıtları bozmaz" (Kabul 3)
+      `OutcomeVersionTests`, `BolognaTests` ile.
 
 ### Aşama 3 — Sınav ve puanlama (kritik)
 - [x] **3.1 Sınav bileşenleri.** Ara sınav, final, bütünleme, proje, ödev, uygulama, kısa sınav.
       *Yapıldı:* `ExamType` yedi bileşen; bir derste aynı türden birden fazla sınav olabilir (final ve bütünlemede en son
       yapılan kullanılır). Ders sayfasındaki kutucuklar plana göre çizilir: plandaki bileşenler ağırlık ve "yapılan/adet"
       ile, finalli planda bütünleme; plan dışı türler kutucukların altındaki bağlantıdan girilir ve dönem notuna katılmaz.
+      *Yönergeye göre tamamlandı (2026-12-08):* Üç sınav türü, yedi bileşen; soru dosyası PDF/Word, optik .txt,
+      öğrenci listesi .xlsx yüklenir; değişiklik gerekmedi.
 - [x] **3.2 Dersin değerlendirme planı.** Bileşen, adet, yüzde ağırlık; ağırlıklar toplamı 100. Bütünlemenin finalin yerine
       geçmesi; tek finalli ve proje ağırlıklı dersler. Dönem notu bu plana göre hesaplanır.
       *Yapıldı:* `dersler.degerlendirme_plani` (jsonb: tür, adet, ağırlık). Varsayılan plan Dekanlığın not kuralları
@@ -181,6 +202,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       `vize_agirligi`'ni "vize %X, final %(100−X)" planına yazar; eski dönem notlarının değişmediği hem testle
       (`TermPlanTests.Legacy_courses_keep_their_term_grades`) hem gerçek veriyle (`scripts/test-plan-migration.sh`:
       12 ders, 20 öğrenci notu önce/sonra aynı) kanıtlandı. Testler: `TermPlanTests` (20), `AssessmentPlanTests`, `test-web.js`.
+      *Yönergeye göre tamamlandı (2026-12-08):* "Sınav ağırlıkları (bütünlemenin finalin yerine geçmesi dâhil)
+      ayarlanabilir" karşılanıyor; değişiklik gerekmedi.
 - [x] **3.3 Karma sınav türü.** Aynı sınavda çoktan seçmeli ve açık uçlu sorular.
       *Yapıldı:* `ExamFormat.Mixed` + `sinavlar.coktan_secmeli_soru_sayisi` (k): 1..k optik ve cevap anahtarıyla, k+1..n
       puan tablosundan. Ham not soru puanlarından: optik + açık uçlu; optik yeniden puanlanınca açık uçlu puanlar korunur.
@@ -190,6 +213,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       sayılır. Veri yüklendikten sonra soru sayısı ve k değiştirilemez (puanlar başka sorulara kaymasın). Raporda optik
       sorular şık dağılımıyla, açık uçlu sorular puan dağılımıyla; güvenirlik puan üzerinden (Cronbach alfa).
       Testler: `MixedExamRulesTests` (6), `MixedExamTests`, `scripts/test-mixed.sh` (47), `test-web.js`.
+      *Yönergeye göre tamamlandı (2026-12-08):* İptal soru, çoklu doğru şık, farklı kitapçık, proje ve bonus karma
+      sınavda da destekleniyor; değişiklik gerekmedi.
 - [x] **3.4 Açık uçlu puanların ekrandan girilmesi.** Öğrenci × soru tablosu; sonradan değişiklikte gerekçe.
       *Yapıldı:* "Puan tablosu" sekmesi (`GET/PUT /api/exams/{id}/score-grid`): açık uçlu sınavda bütün sorular, karma
       sınavda açık uçlu kısım. Aynı tablo Excel'den de yüklenir (S sütunları; açık uçluda SINAVNOTU da olur). İlk giriş
@@ -198,6 +223,11 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       zaman ve gerekçeyle yazılır. Gerekçe yoksa hiçbir puan değişmez; hata kaç puanın değiştiğini söyler. Dosyada
       olmayan öğrencinin silinen puanı ve yalnız toplamı girilmiş notun değişmesi de kayda geçer. "Sürümler" sekmesinde
       geçmiş, buradan geri alma. Testler: `ScoreEntryTests` (3), `MixedExamTests`, `scripts/test-mixed.sh` (54), `test-web.js`.
+      *Yönergeye göre tamamlandı (2026-12-08):* Eksik kapatıldı: yönerge "her değişiklikte eski/yeni değer, kullanıcı,
+      tarih ve gerekçe saklanır" diyor; tamamlanmış sınavda ek puan (bonus/proje) kaldırmak notu değiştirdiği hâlde
+      gerekçe istemiyordu. Artık gerekçe zorunlu (en az 5 karakter; API `?reason=`, sihirbazda gerekçe alanı);
+      eski/yeni değer denetimde, gerekçe ayrı denetim satırında. Testler: `MixedExamRulesTests`, `test-grading.sh`
+      (58).
 - [x] **3.5 Cevap anahtarı ve optik şablon sürümleri.** Değişiklikler sürüm olarak saklanır.
       *Yapıldı:* `surum_kayitlari` (jsonb içerik): anahtarın her kitapçık kaydı ve şablonun her kaydı yeni sürüm; aynı
       içerik yeni sürüm açmaz, eski sürüm değişmez. Kurulumdaki standart şablonun da 1. sürümü olur (kaydeden "Sistem").
@@ -209,6 +239,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       verinin kopyasında kanıtlandı: 29 anahtar + 22 şablon, sürüm = güncel içerik (`scripts/test-surum-gecisi.py`);
       269 sonuç ve 3860 cevap migration'dan önce/sonra aynı; migration geri alınabilir.
       Testler: `VersionTests` (5), `scripts/test-mixed.sh` (62), `test-web.js`.
+      *Yönergeye göre tamamlandı (2026-12-08):* Cevap anahtarı ve optik şablon sürümleri; arşivdeki/kilitli sınav yeni
+      ayarlardan etkilenmez; değişiklik gerekmedi.
 
 ### Aşama 4 — Yapay zekâ ile ayrıştırma ve eşleştirme (kritik)
 - [x] **4.1 Soru dosyasından cevap anahtarı ayrıştırma.** Numara, metin, şıklar, cevap, puan. Okunamayan kısım boş
@@ -221,6 +253,8 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       puanlı sınavda toplamı tutmayan puanlarla onay reddedilir. Onayla A kitapçığının anahtarı yazılır; taslakta
       kullanılan model ve yazılan anahtar sürümü saklanır. Testler: `KeyParseTests` (3), `AiStageTests`,
       `scripts/test-ai.sh` (85), `test-web.js`.
+      *Yönergeye göre tamamlandı (2026-12-08):* Görsel, denklem, kod ve tablo korunur; okunamayan kısım uydurulmaz,
+      bildirilir; onaysız kesinleşmez; yanlış ayrıştırma düzeltilir (Kabul 5). Değişiklik gerekmedi.
 - [x] **4.2 Birincil/ikincil çıktı ilişkisi ve puan dağılımı.** Çok çıktılı soruda puan paylaşımı açıkça tanımlanır, genel
       başarıda çift sayım olmaz. (Kabul 6)
       *Yapıldı:* `snv_soru_ciktilari.birincil` ve `puan_payi` (%). Pay girilmezse eşit bölünür, girilirse toplam 100.

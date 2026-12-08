@@ -109,7 +109,8 @@ else
             </form>
             @if (Model.Adjustments.Count > 0)
             {
-                <form asp-action="ClearAdjustments" asp-route-id="@e.Id" method="post" data-confirm="Tüm ek puanlar (bonus ve proje) kaldırılsın mı?">
+                <form asp-action="ClearAdjustments" asp-route-id="@e.Id" method="post" class="d-flex gap-1 align-items-center" data-confirm="Tüm ek puanlar (bonus ve proje) kaldırılsın mı?">
+                    @if (e.Status != "Draft") { <input class="form-control form-control-sm d-inline-block w-auto" name="reason" placeholder="Gerekçe (not değişir)" required minlength="5" data-adjustment-reason /> }
                     <button class="btn-link-muted ms-2" type="submit">Ek puanları kaldır</button>
                 </form>
             }

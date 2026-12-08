@@ -55,6 +55,18 @@ public class GradingRulesTests
         Assert.Equal(_org.TechRules.Id, RulesOf(closed));
         Assert.Equal(_org.TechRules.Id, RulesOf(archived));
         Assert.Equal(_org.EngRules.Id, RulesOf(_org.EngTerm)); // başka fakülte etkilenmez
+        Assert.Equal(DateOnly.FromDateTime(DateTime.UtcNow), v2.EffectiveDate); // tarih verilmezse yayım günü
+
+        // Yönerge: "yürürlük tarihi ve dönem belirtilerek sürümlenir".
+        var r = Request(_org.TechTerm, aaMin: 96);
+        var v3 = await Rules.PublishAsync(new GradingRulesRequest
+        {
+            LetterGrades = r.LetterGrades, PassingLetter = r.PassingLetter, PassingScore = r.PassingScore, MinFinalScore = r.MinFinalScore,
+            DefaultMidtermWeight = r.DefaultMidtermWeight, OutcomeWeakThreshold = r.OutcomeWeakThreshold,
+            OutcomeGoodThreshold = r.OutcomeGoodThreshold, ApplyFromTermId = r.ApplyFromTermId, Note = r.Note,
+            EffectiveDate = new DateOnly(2027, 2, 1)
+        }, default);
+        Assert.Equal(new DateOnly(2027, 2, 1), v3.EffectiveDate);
     }
 
     [Fact]

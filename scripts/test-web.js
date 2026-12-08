@@ -129,6 +129,7 @@ const ok = (cond, label, detail = '') => {
     await go('/GradingRules');
     ok((await main()).includes('Sürüm 1') || (await main()).includes('Sürüm '), 'Not kuralları sürümleri listelenir');
     ok((await page.locator('#bands tbody tr').count()) >= 9, 'Harf aralıkları formda');
+    ok((await page.inputValue('#EffectiveDate')).length === 10, 'Yürürlük tarihi formda (yönerge: tarih ve dönem)');
     await page.fill('#OutcomeWeakThreshold', '80');
     await page.fill('#OutcomeGoodThreshold', '70');
     await page.fill('#Note', 'Web testi (hatalı eşik)');

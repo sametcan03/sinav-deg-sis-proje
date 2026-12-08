@@ -12,7 +12,8 @@ namespace Sds.Application.Grading;
 /// düzeltilmiş puan sınavın toplam puanını aşmaz. Devamsız öğrenciye ek puan verilmez.
 /// </summary>
 public class AdjustmentService(
-    IAppDbContext db, ICurrentUser currentUser, ExamAccess access, ISpreadsheetReader reader, GradingService grading)
+    IAppDbContext db, ICurrentUser currentUser, ExamAccess access, ISpreadsheetReader reader, GradingService grading,
+    IAuditLogWriter? audit = null)
 {
     public static readonly string[] ProjectScoreColumns = ["PROJENOTU", "PROJE NOTU", "PROJE", "PROJEPUANI", "EKPUAN", "PUAN", "NOT"];
 
@@ -92,30 +93,55 @@ public class AdjustmentService(
         return new AdjustmentResultDto(scores.Count, warnings);
     }
 
-    public async Task DeleteAsync(Guid examId, Guid adjustmentId, CancellationToken ct)
+    public async Task DeleteAsync(Guid examId, Guid adjustmentId, CancellationToken ct, string? reason = null)
     {
         var exam = await access.GetManageableAsync(examId, ct);
         ExamRules.EnsureGradable(exam);
+        var why = RemovalReason(exam, reason);
         var adjustment = await db.ScoreAdjustments
                 .FirstOrDefaultAsync(a => a.Id == adjustmentId && a.ExamResult.ExamId == examId, ct)
             ?? throw new NotFoundException("Ek puan bulunamadı.");
         db.ScoreAdjustments.Remove(adjustment);
         await db.SaveChangesAsync(ct);
         await grading.RecalculateFinalScoresAsync(exam, ct);
+        await AuditRemovalAsync(examId, 1, why, ct);
     }
 
     /// <summary>Sınavdaki tüm ek puanları (ya da yalnızca bir türü) kaldırır.</summary>
-    public async Task ClearAsync(Guid examId, AdjustmentKind? kind, CancellationToken ct)
+    public async Task ClearAsync(Guid examId, AdjustmentKind? kind, CancellationToken ct, string? reason = null)
     {
         var exam = await access.GetManageableAsync(examId, ct);
         ExamRules.EnsureGradable(exam);
         var query = db.ScoreAdjustments.Where(a => a.ExamResult.ExamId == examId);
         if (kind is { } k)
             query = query.Where(a => a.Kind == k);
-        db.ScoreAdjustments.RemoveRange(await query.ToListAsync(ct));
+        var removed = await query.ToListAsync(ct);
+        if (removed.Count == 0)
+            return;
+        var why = RemovalReason(exam, reason);
+        db.ScoreAdjustments.RemoveRange(removed);
         await db.SaveChangesAsync(ct);
         await grading.RecalculateFinalScoresAsync(exam, ct);
+        await AuditRemovalAsync(examId, removed.Count, why, ct);
     }
+
+    /// <summary>
+    /// Yönerge 3: "Her değişiklikte eski/yeni değer, kullanıcı, tarih ve gerekçe saklanır." Kesinleşmiş (taslak olmayan)
+    /// sınavda ek puan kaldırmak notu değiştirir; gerekçe zorunludur. Eski/yeni değer denetim kaydında (silinen ek puan ve
+    /// sonucun düzeltilmiş puanı), gerekçe ayrı bir denetim satırında saklanır.
+    /// </summary>
+    private static string? RemovalReason(Exam exam, string? reason)
+    {
+        var text = reason?.Trim();
+        if (exam.Status != ExamStatus.Draft && (text is null || text.Length < 5))
+            throw new BadRequestException("Tamamlanmış sınavda ek puan kaldırmak notu değiştirir; gerekçe yazın (en az 5 karakter).");
+        return string.IsNullOrEmpty(text) ? null : text.Truncate(500);
+    }
+
+    private Task AuditRemovalAsync(Guid examId, int count, string? reason, CancellationToken ct) =>
+        audit is null || reason is null ? Task.CompletedTask
+            : audit.WriteAsync(new AuditEntry(currentUser.UserId, currentUser.Email ?? "system", AuditActions.Delete, nameof(ScoreAdjustment),
+                examId, $"{count} ek puan kaldırıldı. Gerekçe: {reason}", currentUser.IpAddress), ct);
 
     private ScoreAdjustment New(Guid resultId, AdjustmentKind kind, decimal amount, string reason) => new()
     {

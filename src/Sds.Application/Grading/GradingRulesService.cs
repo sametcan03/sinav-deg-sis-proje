@@ -74,7 +74,8 @@ public class GradingRulesService(IAppDbContext db, ICurrentUser currentUser, Org
                     .OrderByDescending(t => t.Year).ThenByDescending(t => t.Season)
                     .Select(t => $"{t.Year} {CourseScope.SeasonName(t.Season)} ({StatusName(t.Status)})")
                     .ToList(),
-                policy.EffectiveDefaultPlan.Select(p => new Reports.PlanItemDto(p.Type.ToString(), p.Weight, p.Count)).ToList());
+                policy.EffectiveDefaultPlan.Select(p => new Reports.PlanItemDto(p.Type.ToString(), p.Weight, p.Count)).ToList(),
+                s.EffectiveDate);
         }).ToList();
     }
 
@@ -97,6 +98,7 @@ public class GradingRulesService(IAppDbContext db, ICurrentUser currentUser, Org
             FacultyId = facultyId,
             Version = latest.Version + 1,
             EffectiveFromTermId = from.Id,
+            EffectiveDate = request.EffectiveDate ?? DateOnly.FromDateTime(DateTime.UtcNow),
             Note = request.Note.Trim(),
             CreatedByUserId = currentUser.UserId
         };

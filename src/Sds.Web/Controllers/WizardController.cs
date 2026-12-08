@@ -281,9 +281,9 @@ public class WizardController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> ClearAdjustments(Guid id, CancellationToken ct)
+    public async Task<IActionResult> ClearAdjustments(Guid id, string? reason, CancellationToken ct)
     {
-        await adjustments.ClearAsync(id, null, ct);
+        await adjustments.ClearAsync(id, null, ct, reason);
         TempData.Flash(FlashKind.Success, "Tüm ek puanlar kaldırıldı.");
         return Step(id, 4);
     }
@@ -375,7 +375,7 @@ public class WizardController(
 
     /// <summary>Adımın verisini temizler (onaylı).</summary>
     [HttpPost]
-    public async Task<IActionResult> Reset(Guid id, int step, CancellationToken ct)
+    public async Task<IActionResult> Reset(Guid id, int step, string? reason, CancellationToken ct)
     {
         var exam = await exams.GetAsync(id, ct);
         var mc = exam.Format == nameof(ExamFormat.MultipleChoice);
@@ -396,7 +396,7 @@ public class WizardController(
                 break;
             case 4:
             case 14:
-                await adjustments.ClearAsync(id, null, ct);
+                await adjustments.ClearAsync(id, null, ct, reason);
                 break;
             case 5:
             case 15:
