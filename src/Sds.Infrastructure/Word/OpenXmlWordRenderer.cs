@@ -70,7 +70,7 @@ public sealed class OpenXmlWordRenderer : IWordReportRenderer
             Heading(body, "İyileştirme önerileri ve kararlar", 2);
             Table(body, ["Öneri", "Dayanak", "Doğrulama", "Karar"], improvements.Select(a => new[]
             {
-                a.Text, $"{a.OutcomeCode} {string.Join(",", a.QuestionNumbers)} {(a.BaselineRate is { } br ? $"(ölçülen {P(br)})" : "")}".Trim(),
+                a.Text, $"{a.OutcomeCode} {string.Join(",", a.QuestionNumbers)} {(a.BaselineRate is { } br ? $"({a.RateBasis ?? "ölçülen"} {P(br)})" : "")}".Trim(),
                 a.Source == "Instructor" ? "Öğretim elemanı" : a.Consistent ? "Tutarlı" : $"Tutarsız: {a.VerificationNote}",
                 a.Status switch { "Accepted" => "Kabul", "Edited" => "Düzenlenerek kabul", "Rejected" => "Red", "Own" => "Kendi değerlendirmesi", _ => "Bekliyor" }
                     + (a.DecisionNote is { } dn ? $" — {dn}" : "")

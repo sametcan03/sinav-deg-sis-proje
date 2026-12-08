@@ -535,10 +535,19 @@ public class ReportService(
           olabilir. outcomeCodes ve questionNumbers alanlarına bulgunun dayandığı kodları ve soruları yaz.
         - recommendations: öğretim üyesi için 3-5 somut öneri (hangi konu tekrar edilmeli, hangi soru
           gözden geçirilmeli vb.).
-        - suggestions: recommendations'daki her öneri için gerekçeli kayıt: action (öneri metni), rationale (hangi
-          sayıya dayandığı), outcomeCode (ilgili çıktı kodu, yoksa boş), questionNumbers (ilgili sorular), citedRate
-          (dayandığın oran: outcomeCode verdiysen o çıktının successRate değeri, yoksa ilk sorunun correctRate değeri;
-          istatistiklerdeki değeri aynen yaz).
+        - suggestions: recommendations'daki her öneri için gerekçeli kayıt. Her öneri ilgili soru, oran ve çıktıyla
+          gerekçelendirilir; soru ya da oran vermediğin öneri kabul edilmez. Alanlar: action (öneri metni), rationale
+          (hangi sayıya dayandığı), outcomeCode (ilgili çıktı kodu; sorular bir çıktıya bağlıysa boş bırakma),
+          questionNumbers (ilgili sorular, en az bir), rateKind (dayandığın oranın türü), citedRate (o oranın
+          istatistiklerdeki değeri, aynen), option (rateKind wrongOption ise şık harfi, değilse boş), topic (rateKind
+          topicSuccess ise konu adı, değilse boş). rateKind değerleri:
+            outcomeSuccess  → outcomeCode çıktısının successRate değeri
+            belowThreshold  → outcomeCode çıktısının studentsBelowThresholdRate değeri
+            questionCorrect / questionWrong / questionBlank → ilk sorunun correctRate / wrongRate / blankRate değeri
+            wrongOption     → ilk soruda option şıkkını seçenlerin oranı (optionRates; çoğu zaman mostCommonWrongOption)
+            topicSuccess    → topics içindeki topic konusunun successRate değeri
+          Örnek: "Öğrencilerin çoğu 7. soruda aynı yanlış seçeneği işaretledi" önerisi için rateKind wrongOption,
+          questionNumbers [7], option "B", citedRate o şıkkın oranı.
         """;
 
     private static readonly string AnalysisSchema = JsonSerializer.Serialize(new
@@ -574,14 +583,17 @@ public class ReportService(
                 {
                     type = "object",
                     additionalProperties = false,
-                    required = new[] { "action", "rationale", "outcomeCode", "questionNumbers", "citedRate" },
+                    required = new[] { "action", "rationale", "outcomeCode", "questionNumbers", "rateKind", "citedRate", "option", "topic" },
                     properties = new
                     {
                         action = new { type = "string" },
                         rationale = new { type = "string" },
                         outcomeCode = new { type = "string" },
                         questionNumbers = new { type = "array", items = new { type = "integer" } },
-                        citedRate = new { type = "number" }
+                        rateKind = new { type = "string", @enum = Improvements.RateKinds.All },
+                        citedRate = new { type = "number" },
+                        option = new { type = "string" },
+                        topic = new { type = "string" }
                     }
                 }
             }

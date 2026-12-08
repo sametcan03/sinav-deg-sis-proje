@@ -68,9 +68,23 @@ def analysis_answer(text):
         if measured:
             weak = min(measured, key=lambda o: o["successRate"])
             suggestions.append({"action": f"{weak['code']} konuları tekrar edilmeli.", "rationale": f"{weak['code']} başarısı %{weak['successRate']}.",
-                                "outcomeCode": weak["code"], "questionNumbers": weak["questionNumbers"][:2], "citedRate": weak["successRate"]})
+                                "outcomeCode": weak["code"], "questionNumbers": weak["questionNumbers"][:2], "rateKind": "outcomeSuccess",
+                                "citedRate": weak["successRate"], "option": "", "topic": ""})
             suggestions.append({"action": f"{weak['code']} için ek ödev verilmeli.", "rationale": "Başarı düşük.",
-                                "outcomeCode": weak["code"], "questionNumbers": weak["questionNumbers"][:1], "citedRate": weak["successRate"] + 20})
+                                "outcomeCode": weak["code"], "questionNumbers": weak["questionNumbers"][:1], "rateKind": "outcomeSuccess",
+                                "citedRate": weak["successRate"] + 20, "option": "", "topic": ""})
+            # 6.1 Yönerge örneği: aynı yanlış şıkkı işaretleyen öğrenci oranı yüksek soru (oran türü wrongOption).
+            wrong = [q for q in stats.get("questions", []) if not q.get("canceled") and q.get("mostCommonWrongOption")]
+            if wrong:
+                q = max(wrong, key=lambda q: q["mostCommonWrongRate"])
+                suggestions.append({"action": f"{q['number']}. sorudaki {q['mostCommonWrongOption']} çeldiricisi derste ele alınmalı.",
+                                    "rationale": f"Öğrencilerin %{q['mostCommonWrongRate']}'i {q['mostCommonWrongOption']} şıkkını seçti.",
+                                    "outcomeCode": (q.get("outcomeCodes") or [""])[0], "questionNumbers": [q["number"]],
+                                    "rateKind": "wrongOption", "citedRate": q["mostCommonWrongRate"],
+                                    "option": q["mostCommonWrongOption"], "topic": ""})
+            # Gerekçesi eksik öneri (soru ve oran yok): sistem işaretlemeli.
+            suggestions.append({"action": "Genel tekrar yapılmalı.", "rationale": "", "outcomeCode": weak["code"],
+                                "questionNumbers": [], "rateKind": "outcomeSuccess", "citedRate": None, "option": "", "topic": ""})
     return json.dumps({
         "summary": "Sınav genelinde başarı orta düzeyde.",
         "findings": [{"title": "ÖÇ2 eksik", "detail": "Öğrencilerin çoğu ÖÇ2 sorularını yanlış yapmış.",

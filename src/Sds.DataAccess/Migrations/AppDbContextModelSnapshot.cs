@@ -1021,6 +1021,16 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("soru_nolari");
 
+                    b.Property<string>("RateDetail")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("oran_ayrintisi");
+
+                    b.Property<string>("RateKind")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("oran_turu");
+
                     b.Property<string>("Rationale")
                         .HasMaxLength(2000)
                         .HasColumnType("character varying(2000)")

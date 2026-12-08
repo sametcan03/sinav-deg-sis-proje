@@ -33,7 +33,14 @@ public class ImprovementAction : BaseEntity
     /// <summary>Önerinin dayandığını söylediği oran (%).</summary>
     public decimal? CitedRate { get; set; }
 
-    /// <summary>İstatistikteki gerçek oran (çıktı başarısı ya da soru doğru oranı).</summary>
+    /// <summary>Belirtilen oranın türü (outcomeSuccess, belowThreshold, questionCorrect, questionWrong, questionBlank,
+    /// wrongOption, topicSuccess); eski kayıtlarda null.</summary>
+    public string? RateKind { get; set; }
+
+    /// <summary>wrongOption'da şık, topicSuccess'te konu.</summary>
+    public string? RateDetail { get; set; }
+
+    /// <summary>İstatistikteki gerçek oran (türüne göre çıktı/konu başarısı, soru ya da şık oranı).</summary>
     public decimal? BaselineRate { get; set; }
 
     public bool Consistent { get; set; } = true;

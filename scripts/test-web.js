@@ -288,6 +288,14 @@ const ok = (cond, label, detail = '') => {
     await page.fill('#own-evaluation input[name=outcomeNumber]', '3');
     await submit(page.locator('#own-evaluation'));
     ok((await main()).includes('Öğretim elemanı değerlendirmesi') && (await main()).includes('Sayma konusu için ek uygulama'), 'Kendi değerlendirmesi kaydedildi (6.1)');
+    // 6.1 Yapay zekâ önerileri: oran türü (yanlış şık) dayanakta yazılır; gerekçesi eksik öneri kabul edilemez.
+    await submit(page.locator('form[action*="/Analysis/"]'));
+    const wrongOpt = page.locator('[data-improvement]').filter({ has: page.locator('[data-rate-kind="wrongOption"]') });
+    ok((await wrongOpt.count()) === 1 && (await wrongOpt.textContent()).includes('şıkkını seçen öğrenci') && (await wrongOpt.textContent()).includes('Sayılarla tutarlı'),
+      'Yanlış şık oranına dayanan öneri dayanağıyla gösterildi (6.1)', (await wrongOpt.count()) ? await wrongOpt.textContent() : '');
+    const general = page.locator('[data-improvement]').filter({ hasText: 'Genel tekrar yapılmalı' });
+    ok((await general.textContent()).includes('Gerekçe eksik') && await general.locator('button[value=Accept]').isDisabled(),
+      'Gerekçesi eksik öneri işaretli ve Kabul kapalı (6.1)', await general.textContent());
     await page.waitForTimeout(500);
     await snap('rapor');
     const reportPath = new URL(page.url()).pathname;

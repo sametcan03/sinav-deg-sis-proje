@@ -87,9 +87,67 @@ public class ImprovementTests
         Assert.False(ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [1], 30)).Consistent); // S1 ÖÇ2'ye bağlı değil
         Assert.False(ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ9", [], null)).Consistent);
         Assert.False(ImprovementService.Verify(report, new AiSuggestion("x", "", null, [], null)).Consistent); // dayanaksız
-        var byQuestion = ImprovementService.Verify(report, new AiSuggestion("x", "", null, [4], 20));
+        var byQuestion = ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [4], 20, RateKinds.QuestionCorrect));
         Assert.True(byQuestion.Consistent);
         Assert.Equal(20m, byQuestion.Actual); // S4 doğru oranı
+    }
+
+    [Fact]
+    public async Task Rate_kinds_from_the_directive_are_verified()
+    {
+        var report = await Reports().BuildAsync(_exam.Id, default);
+        // S3: A A B B B → B şıkkını seçenler %60 ("aynı yanlış seçeneği işaretleyen öğrenci oranı yüksek soru").
+        var option = ImprovementService.Verify(report, new AiSuggestion("Çeldirici B ele alınmalı", "", "ÖÇ2", [3], 60, RateKinds.WrongOption, "b"));
+        Assert.Equal((true, 60m), (option.Consistent, option.Actual));
+        var otherOption = ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [3], 60, RateKinds.WrongOption, "C"));
+        Assert.False(otherOption.Consistent); // C seçen yok
+        Assert.False(ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [3], 60, RateKinds.WrongOption)).Consistent); // şık yok
+
+        // "Başarısı düşük konu": Sayma (S3, S4) %30.
+        var topic = ImprovementService.Verify(report, new AiSuggestion("Sayma tekrar", "", "ÖÇ2", [3, 4], 30, RateKinds.TopicSuccess, Topic: "sayma"));
+        Assert.Equal((true, 30m), (topic.Consistent, topic.Actual));
+        var topicWrongQ = ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ1", [1], 30, RateKinds.TopicSuccess, Topic: "Sayma"));
+        Assert.Contains("1. soru Sayma konusunda değil", topicWrongQ.Note);
+        Assert.False(ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [3], 30, RateKinds.TopicSuccess, Topic: "Olasılık")).Consistent);
+
+        // Boş bırakma ve yanlış oranı: S4 boş %20, yanlış %60.
+        Assert.True(ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [4], 20, RateKinds.QuestionBlank)).Consistent);
+        Assert.True(ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [4], 60, RateKinds.QuestionWrong)).Consistent);
+        // Çıktı başarısı yerine soru oranı yazılmışsa tür sayesinde yanlışlıkla "tutarsız" denmez; tür yanlışsa yakalanır.
+        Assert.False(ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [4], 60, RateKinds.OutcomeSuccess)).Consistent);
+        // ÖÇ2 öğrenci başarıları 100, 50, 0, 0, 0 → eşiğin altında %60.
+        var below = ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [3], 60, RateKinds.BelowThreshold));
+        Assert.Equal((true, 60m), (below.Consistent, below.Actual));
+        Assert.Contains("tanınmadı", ImprovementService.Verify(report, new AiSuggestion("x", "", "ÖÇ2", [3], 40, "guess")).Note);
+    }
+
+    [Fact]
+    public async Task Suggestion_without_question_rate_or_outcome_is_flagged()
+    {
+        var report = await Reports().BuildAsync(_exam.Id, default);
+        var noQuestion = ImprovementService.Verify(report, new AiSuggestion("Genel tekrar", "", "ÖÇ2", [], 30));
+        Assert.False(noQuestion.Consistent);
+        Assert.Contains("Gerekçe eksik: ilgili soru belirtilmemiş", noQuestion.Note);
+        var noRate = ImprovementService.Verify(report, new AiSuggestion("Sayma tekrar", "", "ÖÇ2", [3], null));
+        Assert.Contains("Gerekçe eksik: oran belirtilmemiş", noRate.Note);
+        var noOutcome = ImprovementService.Verify(report, new AiSuggestion("S4 gözden geçirilmeli", "", null, [4], 20));
+        Assert.False(noOutcome.Consistent);
+        Assert.Contains("çıktı (ÖÇ2)", noOutcome.Note);
+        // Öğretim elemanının kendi değerlendirmesinde gerekçe zorunlu değildir.
+        Assert.True(ImprovementService.Verify(report, new AiSuggestion("Not", "", null, [4], null), requireJustification: false).Consistent);
+
+        // Gerekçesi eksik yapay zekâ önerisi olduğu gibi kabul edilemez; dayanak ekranda tür adıyla gösterilir.
+        var ai = new RecordingAi(AnalysisJson(
+            new { action = "Genel tekrar yapılmalı", rationale = "", outcomeCode = "ÖÇ2", questionNumbers = Array.Empty<int>(), rateKind = "outcomeSuccess", citedRate = (decimal?)null, option = "", topic = "" },
+            new { action = "3. sorudaki B çeldiricisi ele alınmalı", rationale = "", outcomeCode = "ÖÇ2", questionNumbers = new[] { 3 }, rateKind = "wrongOption", citedRate = (decimal?)60, option = "B", topic = "" }));
+        await Reports(ai).GenerateAnalysisAsync(_exam.Id, default);
+        var list = await Improvements.ListAsync(_exam.Id, default);
+        Assert.False(list[0].Consistent);
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            Improvements.DecideAsync(_exam.Id, list[0].Id, new ImprovementDecisionRequest { Decision = "Accept" }, default));
+        Assert.Equal((true, "wrongOption", "B", 60m), (list[1].Consistent, list[1].RateKind, list[1].RateDetail, list[1].BaselineRate!.Value));
+        Assert.Equal("3. soruda B şıkkını seçen öğrenci", list[1].RateBasis);
+        Assert.Contains("rateKind", ai.Requests.Single().JsonSchema);
     }
 
     [Fact]
@@ -98,7 +156,7 @@ public class ImprovementTests
         var ai = new RecordingAi(AnalysisJson(
             new { action = "Sayma konusu tekrar edilmeli", rationale = "ÖÇ2 %30", outcomeCode = "ÖÇ2", questionNumbers = new[] { 3, 4 }, citedRate = 30 },
             new { action = "Sayma için ek ödev", rationale = "", outcomeCode = "ÖÇ2", questionNumbers = new[] { 3 }, citedRate = 70 },
-            new { action = "S4 gözden geçirilmeli", rationale = "", outcomeCode = "", questionNumbers = new[] { 4 }, citedRate = 20 }));
+            new { action = "S4 gözden geçirilmeli", rationale = "", outcomeCode = "ÖÇ2", questionNumbers = new[] { 4 }, rateKind = "questionCorrect", citedRate = 20 }));
         await Reports(ai).GenerateAnalysisAsync(_exam.Id, default);
 
         var list = await Improvements.ListAsync(_exam.Id, default);
