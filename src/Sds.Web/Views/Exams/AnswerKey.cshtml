@@ -26,7 +26,8 @@
             <span class="flex-grow-1"><i class="bi bi-stars me-1"></i>Soru dosyasından anahtar (yapay zekâ)
                 @if (d is not null)
                 {
-                    <span class="badge text-bg-@(d.Status == "Approved" ? "success" : "warning") ms-1">@(d.Status == "Approved" ? "Onaylandı" : "Onay bekliyor") · v@(d.Version)</span>
+                    <span class="badge text-bg-@(d.Status == "Approved" ? "success" : "warning") ms-1" id="draft-status">@(d.Status == "Approved" ? $"Onaylandı{(d.KeyVersion is { } kv ? $" → anahtar A v{kv}" : "")}" : "Onay bekliyor") · taslak v@(d.Version)</span>
+                    @if (d.Model is not null) { <span class="small text-body-secondary ms-1" id="draft-model">Model: @d.Model</span> }
                 }
             </span>
             @if (editable)
@@ -57,7 +58,18 @@
                         {
                             <tr class="@(q.Issues.Count > 0 ? "table-warning" : "")" data-draft-q="@q.Number">
                                 <td>@q.Number</td>
-                                <td class="small">@(q.Text ?? "—")@if (q.Options.Count > 0) { <div class="text-body-secondary">@string.Join(" · ", q.Options.Select((o, i) => $"{(char)('A' + i)}) {o}"))</div> }</td>
+                                <td class="small">
+                                    <div style="white-space:pre-wrap">@(q.Text ?? "—")</div>
+                                    @foreach (var m in q.Media ?? []) { <span class="badge text-bg-light border me-1" data-media="@m">@m</span> }
+                                    @if (editable && d.Status != "Approved")
+                                    {
+                                        <input class="form-control form-control-sm mt-1" name="options[@q.Number]" value="@string.Join(" | ", q.Options)" placeholder="Şıklar: A | B | C ..." aria-label="@q.Number. soru şıkları" />
+                                    }
+                                    else if (q.Options.Count > 0)
+                                    {
+                                        <div class="text-body-secondary">@string.Join(" · ", q.Options.Select((o, i) => $"{(char)('A' + i)}) {o}"))</div>
+                                    }
+                                </td>
                                 <td><input class="form-control form-control-sm text-center" name="answers[@q.Number]" value="@q.Answer" maxlength="1" disabled="@(!editable || d.Status == "Approved")" aria-label="@q.Number. soru cevabı" /></td>
                                 <td><input class="form-control form-control-sm" name="points[@q.Number]" type="number" min="0" step="0.01" value="@q.Points?.ToString(System.Globalization.CultureInfo.InvariantCulture)" placeholder="@(e.DistributePointsDynamically ? "eşit" : "")" disabled="@(!editable || d.Status == "Approved")" aria-label="@q.Number. soru puanı" /></td>
                                 <td class="small text-danger">@string.Join(" ", q.Issues)</td>

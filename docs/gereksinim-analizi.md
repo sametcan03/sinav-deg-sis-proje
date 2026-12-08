@@ -213,10 +213,14 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 ### Aşama 4 — Yapay zekâ ile ayrıştırma ve eşleştirme (kritik)
 - [x] **4.1 Soru dosyasından cevap anahtarı ayrıştırma.** Numara, metin, şıklar, cevap, puan. Okunamayan kısım boş
       bırakılıp bildirilir. Anahtar öğretim elemanı onaylamadan kesinleşmez; yanlış ayrıştırma düzeltilebilir. (Kabul 5)
-      *Yapıldı:* `AnswerKeyParseService`: yapay zekâ çıktısı taslaktır, puanlamayı etkilemez. Geçersiz/boş cevap, eksik
-      metin/şık/puan soruda işaretlenir. Düzeltme ve onay ayrı taslak sürümü (`surum_kayitlari`); eksik cevapla onay
-      reddedilir, onayla A kitapçığının anahtarı yazılır. API `answer-key-draft` (parse/düzelt/onayla), ekranda
-      Cevap anahtarı sekmesi. Testler: `AiStageTests`, `scripts/test-ai.sh`.
+      *Yapıldı:* `AnswerKeyParseService`: yapay zekâ çıktısı taslaktır, puanlamayı etkilemez. Özel içerik korunur:
+      denklem LaTeX, kod blok, tablo Markdown, görsel "[Görsel: açıklama]"; türleri etiketlenir, görselli soru kâğıtla
+      karşılaştırılsın diye işaretlenir. Uydurma önlemi: sınavda olmayan ya da tekrar eden soru numaraları alınmaz,
+      bildirilir; geçersiz/boş cevap, eksik metin/şık/puan soruda işaretlenir. Öğretim elemanı cevap, puan, metin ve
+      şıkları düzeltir (her düzeltme ayrı taslak sürümü); eksik cevapla, soru sayısı değişmiş (bayat) taslakla ya da sabit
+      puanlı sınavda toplamı tutmayan puanlarla onay reddedilir. Onayla A kitapçığının anahtarı yazılır; taslakta
+      kullanılan model ve yazılan anahtar sürümü saklanır. Testler: `KeyParseTests` (3), `AiStageTests`,
+      `scripts/test-ai.sh` (85), `test-web.js`.
 - [x] **4.2 Birincil/ikincil çıktı ilişkisi ve puan dağılımı.** Çok çıktılı soruda puan paylaşımı açıkça tanımlanır, genel
       başarıda çift sayım olmaz. (Kabul 6)
       *Yapıldı:* `snv_soru_ciktilari.birincil` ve `puan_payi` (%). Pay girilmezse eşit bölünür, girilirse toplam 100.

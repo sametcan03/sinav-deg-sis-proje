@@ -163,12 +163,16 @@ public class ExamsController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> EditKeyDraft(Guid id, Dictionary<int, string?> answers, Dictionary<int, decimal?> points, string? approve,
-        CancellationToken ct)
+    public async Task<IActionResult> EditKeyDraft(Guid id, Dictionary<int, string?> answers, Dictionary<int, decimal?> points,
+        Dictionary<int, string?>? options, string? approve, CancellationToken ct)
     {
         await parser.UpdateAsync(id, new AnswerKeyDraftRequest
         {
-            Questions = answers.Select(a => new DraftQuestionEdit { Number = a.Key, Answer = a.Value, Points = points.GetValueOrDefault(a.Key) }).ToList()
+            Questions = answers.Select(a => new DraftQuestionEdit
+            {
+                Number = a.Key, Answer = a.Value, Points = points.GetValueOrDefault(a.Key),
+                Options = options?.GetValueOrDefault(a.Key) is { } o ? o.Split('|', StringSplitOptions.TrimEntries).ToList() : null
+            }).ToList()
         }, ct);
         if (approve is not null)
         {
