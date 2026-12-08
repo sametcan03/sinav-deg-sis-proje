@@ -60,7 +60,13 @@
                 <tr>
                     <td class="small">@m.TermLabel</td><td class="small">@m.ExamName</td><td>@m.Text</td><td>@(m.OutcomeCode ?? "—")</td>
                     <td class="text-end">@Ui.Pct(m.Baseline)</td><td class="small">@(m.NextTermLabel ?? "—")</td><td class="text-end">@Ui.Pct(m.NextRate)</td>
-                    <td class="small @(m.Effect > 0 ? "text-success" : m.Effect < 0 ? "text-danger" : "")">@m.EffectNote</td>
+                    <td class="small @(m.Effect > 0 ? "text-success" : m.Effect < 0 ? "text-danger" : "")">@m.EffectNote
+                        @if ((m.Effects ?? []).Count > 1)
+                        {
+                            <div class="text-body-secondary" data-later-effects>Sonraki dönemler:
+                                @string.Join("; ", m.Effects!.Select(e => $"{e.TermLabel} {Ui.Pct(e.Rate)}" + (e.Effect is { } ef ? $" ({(ef > 0 ? "+" : "")}{ef:0.#})" : "")))</div>
+                        }
+                    </td>
                     <td class="small">@(m.Status switch { "Own" => "Öğretim elemanı", "Edited" => "Düzenlenerek kabul", _ => "Kabul" }) · @m.DecidedBy</td>
                 </tr>
             }

@@ -15,7 +15,12 @@ public record TermComparisonDto(string CourseCode, string CourseName, List<TermC
 /// dönemdeki çıktı başarısı (Baseline) ile sonraki dönemdeki başarı (NextRate) arasındaki fark (puan).
 /// </summary>
 public record MeasureDto(Guid Id, string TermLabel, string ExamName, string Text, string? OutcomeCode, decimal? Baseline,
-    string Status, string? DecidedBy, DateTime? DecidedAt, string? NextTermLabel, decimal? NextRate, decimal? Effect, string EffectNote);
+    string Status, string? DecidedBy, DateTime? DecidedAt, string? NextTermLabel, decimal? NextRate, decimal? Effect, string EffectNote,
+    List<MeasureEffectDto>? Effects = null);
+
+/// <summary>7.3 "sonraki dönemlerdeki etkileri": önlemin alındığı dönemden sonraki her dönemde çıktı başarısı ve önlem
+/// dönemine göre fark (puan). Çıktı o dönemde ölçülmediyse Rate/Effect boştur.</summary>
+public record MeasureEffectDto(string TermLabel, decimal? Rate, decimal? Effect);
 
 /// <param name="Label">"2025-2026 Güz" gibi.</param>
 /// <param name="Plan">5.4 O dönemin değerlendirme planı ("Vize %40 · Final %60"); dönem sonu başarısı bu planla hesaplandı.</param>
@@ -121,9 +126,15 @@ public class TermComparisonService(IAppDbContext db, CourseScope scope, TermRepo
                 : effect is null ? "Önlemin alındığı dönemde ölçüm yok."
                 : (effect > 0 ? $"{effect:0.#} puan arttı" : effect < 0 ? $"{-effect:0.#} puan azaldı" : "Değişmedi")
                   + (changedDef ? " (çıktı tanımı değişti; dikkatle yorumlanmalı)" : "");
+            var effects = code is null ? [] : peers.Skip(index + 1).Select((p, i) =>
+            {
+                decimal? r = rates[p.Id].TryGetValue(code, out var v) ? v : null;
+                return new MeasureEffectDto(columns[index + 1 + i].Label, r,
+                    r is { } rv && a.BaselineRate is { } bv ? decimal.Round(rv - bv, 1) : null);
+            }).ToList();
             return new MeasureDto(a.Id, columns[index].Label, a.Exam, a.Text, code, a.BaselineRate, a.Status,
                 a.DecidedByUserId is { } d ? deciders.GetValueOrDefault(d) : null, a.DecidedAt,
-                next is null ? null : columns[index + 1].Label, nextRate, effect, note);
+                next is null ? null : columns[index + 1].Label, nextRate, effect, note, effects);
         }).OrderBy(m => m.TermLabel).ThenBy(m => m.OutcomeCode).ToList();
 
         return new TermComparisonDto(current.Code, current.Name, columns, rows, notes, measures);
