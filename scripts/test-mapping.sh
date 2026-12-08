@@ -112,7 +112,7 @@ activate "ehoca.$SUF@test.local" "$PWH"; H=$TOKEN
 req POST "/api/courses/$C/outcomes/import" "$H" '{"text":"1. Olasılık kavramını tanımlar.\n2. Koşullu olasılık hesaplar.\n3. Rastgele değişkenleri yorumlar."}'
 check "3 kazanım" 200
 OC=$(echo "$BODY" | python3 -c 'import sys,json;print(" ".join(o["id"] for o in json.load(sys.stdin)["outcomes"]))'); read -r OC1 OC2 OC3 <<< "$OC"
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Olasılık Vize","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":4,"maxScore":100}' "$C")"
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Olasılık Vize (çok çıktılı)","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":4,"maxScore":100}' "$C")"
 check "Sınav (4 soru)" 201; E=$(jget '["id"]')
 
 echo; echo "== Sınav kağıdı"
@@ -128,7 +128,10 @@ req GET "/api/exams/$E/paper" "$H"; check "Kağıt bilgisi" 200
 echo; echo "== Yapay zeka önerisi (PDF)"
 : > "$FAKE_LOG"
 req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Öneri iste" 200
-[ "$(jget '["suggestedCount"]')/$(jget '["approvedCount"]')" = "4/0" ] && pass "4 öneri, onaylı yok" || fail "sayılar: ${BODY:0:300}"
+[ "$(jget '["suggestedCount"]')/$(jget '["approvedCount"]')" = "5/0" ] && pass "5 öneri (1. soru iki çıktılı), onaylı yok" || fail "sayılar: ${BODY:0:300}"
+roles() { q "$1" '",".join(f"{o["code"]}:{"B" if o["isPrimary"] else "İ"}:{o["share"]:g}" for o in q["outcomes"] if o["status"]!="Rejected")'; }
+[ "$(roles 1)" = "ÖÇ1:B:50,ÖÇ2:İ:50" ] && pass "S1 → ÖÇ1 birincil, ÖÇ2 ikincil (güveni yüksek olsa da), pay %50/%50 (4.2)" || fail "soru 1: $(roles 1)"
+[ "$(q 1 '[o["rationale"] for o in q["outcomes"] if o["code"]=="ÖÇ2"][0]')" = "Soru 1, ÖÇ2 kazanımını ikincil olarak ölçüyor." ] && pass "İkincil ilişkinin gerekçesi saklandı" || fail "gerekçe: $(q 1 'q["outcomes"]')"
 [ "$(q 1 'q["topic"]')" = "Konu 1" ] && pass "Soru konusu kaydedildi" || fail "konu: $(q 1 'q["topic"]')"
 [ "$(q 2 'q["outcomes"][0]["code"]+"/"+q["outcomes"][0]["status"]+"/"+q["outcomes"][0]["source"]')" = "ÖÇ2/Suggested/Ai" ] && pass "Soru 2 -> ÖÇ2 önerisi" || fail "soru 2: $(q 2 'q["outcomes"]')"
 [ "$(q 4 'q["outcomes"][0]["code"]')" = "ÖÇ1" ] && pass "Soru 4 -> ÖÇ1 önerisi" || fail "soru 4"
@@ -142,11 +145,21 @@ req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Öneri iste" 
 [ "$(last_request 'r["body"].get("fallbacks")')" = "default" ] && pass "Sunucu tarafı yedek model: fallbacks=default" || fail "fallbacks: $(last_request 'r["body"].get("fallbacks")')"
 case "$(last_request 'r["beta"]')" in *server-side-fallback-2026-07-01*) pass "Beta başlığı gönderildi";; *) fail "beta: $(last_request 'r["beta"]')";; esac
 [ "$(last_request 'r["body"]["output_config"]["effort"]')" = "high" ] && pass "Effort high" || fail "effort: $(last_request 'r["body"]["output_config"].get("effort")')"
+[ "$(last_request '",".join(r["body"]["output_config"]["format"]["schema"]["properties"]["questions"]["items"]["properties"]["outcomes"]["items"]["properties"]["role"]["enum"])')" = "primary,secondary" ] \
+  && pass "Şema birincil/ikincil rol istiyor" || fail "role şeması yok"
+
+echo; echo "== Öneriyi tek tek kabul et / sil (4.2)"
+req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?accept=false" "$H"; check "S1'in birincil önerisi (ÖÇ1) silinir" 200
+[ "$(roles 1)" = "ÖÇ2:B:100" ] && pass "Kalan ÖÇ2 birincil, puanın tamamı" || fail "soru 1: $(roles 1)"
+req POST "/api/exams/$E/questions/1/outcomes/$OC2/decision?accept=true" "$H"; check "S1'in ÖÇ2 önerisi kabul" 200
+[ "$(q 1 '[o["status"] for o in q["outcomes"] if o["code"]=="ÖÇ2"][0]')/$(jget '["suggestedCount"]')" = "Approved/3" ] && pass "Yalnızca bu öneri onaylandı (3 öneri bekliyor)" || fail "durum: $(q 1 'q["outcomes"]')"
+req POST "/api/exams/$E/questions/1/outcomes/$OC3/decision?accept=true" "$H"; check "Olmayan öneri 404" 404
+req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?accept=true" "$BB"; check "Bölüm başkanı (hoca değil) karar veremez" 403
 
 echo; echo "== Onay / red / elle eşleştirme"
 req PUT "/api/exams/$E/questions/2/outcomes" "$H" "$(printf '{"outcomeIds":["%s"],"topic":"Koşullu olasılık"}' "$OC3")"
 check "Soru 2'yi elle ÖÇ3'e bağla" 200
-[ "$(q 2 '",".join(f"{o["code"]}:{o["status"]}:{o["source"]}" for o in q["outcomes"])')" = "ÖÇ2:Rejected:Ai,ÖÇ3:Approved:Manual" ] \
+[ "$(q 2 '",".join(sorted(f"{o["code"]}:{o["status"]}:{o["source"]}" for o in q["outcomes"]))')" = "ÖÇ2:Rejected:Ai,ÖÇ3:Approved:Manual" ] \
   && pass "ÖÇ2 önerisi reddedildi, ÖÇ3 onaylı" || fail "soru 2: $(q 2 'q["outcomes"]')"
 [ "$(q 2 'q["topic"]')" = "Koşullu olasılık" ] && pass "Konu elle güncellendi" || fail "konu: $(q 2 'q["topic"]')"
 req PUT "/api/exams/$E/questions/2/outcomes" "$H" '{"outcomeIds":["00000000-0000-0000-0000-000000000001"]}'
@@ -154,7 +167,7 @@ check "Başka derse ait kazanım reddedilir" 400
 req PUT "/api/exams/$E/questions/9/outcomes" "$H" '{"outcomeIds":[]}'; check "Olmayan soru 404" 404
 
 req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Tekrar öneri iste" 200
-[ "$(q 2 '",".join(f"{o["code"]}:{o["status"]}" for o in q["outcomes"])')" = "ÖÇ2:Rejected,ÖÇ3:Approved" ] \
+[ "$(q 2 '",".join(sorted(f"{o["code"]}:{o["status"]}" for o in q["outcomes"]))')" = "ÖÇ2:Rejected,ÖÇ3:Approved" ] \
   && pass "Reddedilen öneri tekrar eklenmedi, onaylı korundu" || fail "soru 2: $(q 2 'q["outcomes"]')"
 [ "$(q 2 'q["topic"]')" = "Koşullu olasılık" ] && pass "Elle girilen konu korundu" || fail "konu: $(q 2 'q["topic"]')"
 req POST "/api/exams/$E/outcome-mapping/approve-all" "$H"; check "Tümünü onayla" 200

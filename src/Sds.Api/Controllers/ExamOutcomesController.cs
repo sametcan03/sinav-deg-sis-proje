@@ -55,6 +55,12 @@ public class ExamOutcomesController(ExamPaperService papers, OutcomeMappingServi
     public async Task<ActionResult<ExamMappingDto>> ApproveAll(Guid examId, CancellationToken ct) =>
         await mapping.ApproveAllAsync(examId, ct);
 
+    /// <summary>Tek bir öneriyi kabul eder (accept=true) ya da siler (accept=false).</summary>
+    [HttpPost("questions/{number:int}/outcomes/{outcomeId:guid}/decision")]
+    public async Task<ActionResult<ExamMappingDto>> DecideSuggestion(
+        Guid examId, int number, Guid outcomeId, [FromQuery] bool accept, CancellationToken ct) =>
+        await mapping.DecideSuggestionAsync(examId, number, outcomeId, accept, ct);
+
     [HttpPut("questions/{number:int}/outcomes")]
     public async Task<ActionResult<ExamMappingDto>> SetQuestionOutcomes(
         Guid examId, int number, QuestionOutcomesRequest request, CancellationToken ct) =>
