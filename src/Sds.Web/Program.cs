@@ -128,6 +128,20 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
+// Beklenmeyen hata Dekanlığın izlediği hata kaydına yazılır (denetim kaydı, işlem "Hata"); sonra hata sayfası gösterilir.
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (Exception ex) when (ex is not Sds.Application.Common.AppException and not OperationCanceledException)
+    {
+        await Sds.Application.Audit.ErrorLog.RecordAsync(context.RequestServices, ex, context.Request.Method, context.Request.Path,
+            context.Connection.RemoteIpAddress?.ToString());
+        throw;
+    }
+});
 app.UseAuthorization();
 
 app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");

@@ -117,6 +117,7 @@ public static class Ui
         "Archive" => "Arşivleme",
         "Export" => "Dışa aktarma",
         "AiCall" => "Yapay zekâ çağrısı",
+        "Error" => "Hata",
         _ => action
     };
 

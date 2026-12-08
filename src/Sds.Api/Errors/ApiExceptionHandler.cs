@@ -18,14 +18,19 @@ internal sealed class ApiExceptionHandler(
             _ => (StatusCodes.Status500InternalServerError, "Beklenmeyen bir hata oluştu.")
         };
 
+        Guid? reference = null;
         if (status == StatusCodes.Status500InternalServerError)
+        {
             logger.LogError(exception, "Beklenmeyen hata: {Path}", httpContext.Request.Path);
+            // Dekanlığın izlediği hata kaydı (denetim kaydında "Hata"); kullanıcıya kayıt numarası verilir.
+            reference = await Sds.Application.Audit.ErrorLog.RecordAsync(httpContext.RequestServices, exception,
+                httpContext.Request.Method, httpContext.Request.Path, httpContext.Connection.RemoteIpAddress?.ToString());
+        }
 
         httpContext.Response.StatusCode = status;
-        return await problems.TryWriteAsync(new ProblemDetailsContext
-        {
-            HttpContext = httpContext,
-            ProblemDetails = new ProblemDetails { Status = status, Title = title }
-        });
+        var details = new ProblemDetails { Status = status, Title = title };
+        if (reference is { } r)
+            details.Extensions["errorId"] = r;
+        return await problems.TryWriteAsync(new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = details });
     }
 }

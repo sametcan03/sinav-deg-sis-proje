@@ -236,7 +236,8 @@ const ok = (cond, label, detail = '') => {
     await page.waitForLoadState('networkidle');
     ok((await flash()).includes('20 soru, 2 kitapçık'), 'Optik dosya okundu (20 soru, 2 kitapçık)', await flash());
     await page.setInputFiles('form[action*=UploadClassList] input[type=file]', path.join(DATA, 'sinif-listesi-ayrik-matematik.xlsx'));
-    await page.waitForLoadState('networkidle');
+    // Yükleme form gönderimini kendisi başlatır; networkidle yeni sayfadan önce dönebildiği için mesaj beklenir.
+    await page.waitForSelector('[data-flash]:has-text("öğrenci")', { timeout: 15000 }).catch(() => {});
     ok((await flash()).includes('38 öğrenci'), 'Sınıf listesi yüklendi (38 öğrenci)', await flash());
     await snap('sihirbaz-1-dosyalar');
 

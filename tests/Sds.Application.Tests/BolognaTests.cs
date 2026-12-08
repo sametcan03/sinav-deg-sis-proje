@@ -146,4 +146,20 @@ public class BolognaTests
 
         Assert.Contains(preview.Warnings, w => w.Contains("ders kodu boş"));
     }
+
+    [Fact]
+    public async Task Api_source_list_gives_the_same_preview_as_the_file()
+    {
+        // Entegrasyon: API'den gelen ders listesi dosyayla aynı karşılaştırmayı ve onay akışını kullanır.
+        var fromFile = await PreviewAsync(Service(Sample));
+        List<BolognaCourse> api =
+        [
+            new("BM203", "Ayrık Matematik", 3, 3, 5, [new(1, "Önerme mantığını kavrar."), new(2, "Küme işlemlerini uygular.")]),
+            new("BM205", "Veri Yapıları", 3, 3, 5.5m, [new(1, "Bağlı listeleri uygular.")])
+        ];
+        var fromApi = await Service().PreviewAsync(_org.Cs.Id, _org.TechTerm.Id, api, [], default);
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(fromFile), System.Text.Json.JsonSerializer.Serialize(fromApi));
+        var applied = await Service().ApplyAsync(_org.Cs.Id, _org.TechTerm.Id, api, [], default);
+        Assert.Equal(2, applied.CoursesCreated);
+    }
 }
