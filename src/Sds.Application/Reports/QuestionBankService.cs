@@ -27,7 +27,7 @@ public partial class QuestionBankService(IAppDbContext db, CourseScope scope, Re
     public async Task<QuestionBankDto> BankAsync(Guid courseId, CancellationToken ct)
     {
         var current = await CurrentAsync(courseId, ct);
-        var items = await UsagesAsync(current.Code, current.DepartmentId, ct);
+        var items = await UsagesAsync(current.Code, current.DepartmentId, courseId, ct);
         return new QuestionBankDto(current.Code, current.Name, items
             .OrderByDescending(i => i.Usages.Count).ThenBy(i => i.AverageRate ?? 101).ToList());
     }
@@ -38,7 +38,7 @@ public partial class QuestionBankService(IAppDbContext db, CourseScope scope, Re
         var exam = await db.Exams.AsNoTracking().Where(e => e.Id == examId).Select(e => new { e.CourseId }).FirstOrDefaultAsync(ct)
             ?? throw new NotFoundException("Sınav bulunamadı.");
         var current = await CurrentAsync(exam.CourseId, ct);
-        var items = await UsagesAsync(current.Code, current.DepartmentId, ct);
+        var items = await UsagesAsync(current.Code, current.DepartmentId, exam.CourseId, ct);
         var result = new Dictionary<int, List<QuestionUsageDto>>();
         foreach (var item in items.Where(i => i.Usages.Count > 1))
             foreach (var mine in item.Usages.Where(u => u.ExamId == examId))
@@ -57,10 +57,13 @@ public partial class QuestionBankService(IAppDbContext db, CourseScope scope, Re
         return (c.Code, c.Name, c.DepartmentId);
     }
 
-    private async Task<List<BankQuestionDto>> UsagesAsync(string code, Guid departmentId, CancellationToken ct)
+    /// <param name="courseId">Bankayı açan ders. 7.4 Gizlilik: başka ders/şubenin taslak (sonuçları kesinleşmemiş, belki
+    /// henüz yapılmamış) sınavının soruları gösterilmez; kendi dersinin taslakları gösterilir.</param>
+    private async Task<List<BankQuestionDto>> UsagesAsync(string code, Guid departmentId, Guid courseId, CancellationToken ct)
     {
         var exams = await db.Exams.AsNoTracking()
-            .Where(e => e.Course.Code == code && e.Course.DepartmentId == departmentId)
+            .Where(e => e.Course.Code == code && e.Course.DepartmentId == departmentId
+                && (e.CourseId == courseId || e.Status != ExamStatus.Draft))
             .Select(e => new { Exam = e, e.Course.AcademicTerm.Year, e.Course.AcademicTerm.Season })
             .ToListAsync(ct);
         var examIds = exams.Select(e => e.Exam.Id).ToList();

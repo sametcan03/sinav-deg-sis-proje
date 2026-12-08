@@ -16,7 +16,11 @@ public record DepartmentSummaryDto(Guid DepartmentId, string Name, int CourseCou
 /// <param name="Scope">Department (bölüm raporu) ya da Faculty (fakülte raporu).</param>
 /// <param name="AcademicYear">6.2 Rapor üst bilgisi: akademik yıl, dönem, bölüm (fakülte raporunda boş) ve fakülte.</param>
 public record OrganizationReportDto(string Scope, string Title, string TermLabel, List<DepartmentSummaryDto> Departments,
-    List<CourseCompletionDto> Courses, string AcademicYear = "", string Term = "", string? Department = null, string Faculty = "");
+    List<CourseCompletionDto> Courses, string AcademicYear = "", string Term = "", string? Department = null, string Faculty = "",
+    Guid? TermId = null, List<OrgOptionDto>? TermOptions = null, Guid? DepartmentId = null, List<OrgOptionDto>? DepartmentOptions = null);
+
+/// <summary>7.2 Rapor seçicisi: geçmiş dönemler ve (Dekanlık için) fakültenin bölümleri.</summary>
+public record OrgOptionDto(Guid Id, string Label);
 
 /// <summary>
 /// 7.2 Bölüm ve fakülte raporları, değerlendirmelerin tamamlanma takibi. Bölüm Başkanı kendi bölümünü, Dekanlık
@@ -36,8 +40,12 @@ public class OrganizationReportService(IAppDbContext db, OrgScope org, TermRepor
             .Select(d => new { d.Name, d.FacultyId, Faculty = d.Faculty.Name }).FirstAsync(ct);
         var term = await TermAsync(dept.FacultyId, termId, ct);
         var courses = await BuildCoursesAsync(db.Courses.Where(c => c.DepartmentId == id && c.AcademicTermId == term.Id), ct);
+        var departments = org.IsDean && await org.IsDeanOfAsync(dept.FacultyId, ct)
+            ? await db.Departments.AsNoTracking().Where(d => d.FacultyId == dept.FacultyId).OrderBy(d => d.Name)
+                .Select(d => new OrgOptionDto(d.Id, d.Name)).ToListAsync(ct)
+            : [new OrgOptionDto(id, dept.Name)];
         return new OrganizationReportDto("Department", $"{dept.Name} Bölüm Raporu", term.Label, Summaries(courses), courses,
-            term.Year, term.Season, dept.Name, dept.Faculty);
+            term.Year, term.Season, dept.Name, dept.Faculty, term.Id, term.Options, id, departments);
     }
 
     public async Task<OrganizationReportDto> FacultyAsync(Guid? termId, CancellationToken ct)
@@ -47,10 +55,10 @@ public class OrganizationReportService(IAppDbContext db, OrgScope org, TermRepor
         var term = await TermAsync(facultyId, termId, ct);
         var courses = await BuildCoursesAsync(db.Courses.Where(c => c.Department.FacultyId == facultyId && c.AcademicTermId == term.Id), ct);
         return new OrganizationReportDto("Faculty", $"{name} Fakülte Raporu", term.Label, Summaries(courses), courses,
-            term.Year, term.Season, null, name);
+            term.Year, term.Season, null, name, term.Id, term.Options);
     }
 
-    private async Task<(Guid Id, string Label, string Year, string Season)> TermAsync(Guid facultyId, Guid? termId, CancellationToken ct)
+    private async Task<(Guid Id, string Label, string Year, string Season, List<OrgOptionDto> Options)> TermAsync(Guid facultyId, Guid? termId, CancellationToken ct)
     {
         var terms = await db.AcademicTerms.AsNoTracking().Where(t => t.FacultyId == facultyId)
             .Select(t => new { t.Id, t.Year, t.Season, t.Status }).ToListAsync(ct);
@@ -60,7 +68,9 @@ public class OrganizationReportService(IAppDbContext db, OrgScope org, TermRepor
         if (term is null)
             throw new NotFoundException("Fakültenin akademik dönemi yok.");
         var season = ReportFormat.Season(term.Season.ToString());
-        return (term.Id, $"{term.Year} {season}", term.Year, season);
+        var options = terms.OrderByDescending(t => t.Year).ThenByDescending(t => t.Season)
+            .Select(t => new OrgOptionDto(t.Id, $"{t.Year} {ReportFormat.Season(t.Season.ToString())}")).ToList();
+        return (term.Id, $"{term.Year} {season}", term.Year, season, options);
     }
 
     private async Task<List<CourseCompletionDto>> BuildCoursesAsync(IQueryable<Core.Entities.Course> query, CancellationToken ct)

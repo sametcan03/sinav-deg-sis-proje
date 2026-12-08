@@ -88,6 +88,46 @@ public class OrganizationTests
     }
 
     [Fact]
+    public async Task Measure_effect_is_listed_for_every_later_term()
+    {
+        var older = new AcademicTerm { FacultyId = _org.Tech.Id, Year = "2024-2025", Season = Term.Spring, GradingRuleSetId = _org.TechRules.Id };
+        _org.Db.AcademicTerms.Add(older);
+        _org.Db.SaveChanges();
+        var (_, olderExam) = Course(older, correct: 0);        // ÖÇ1 %0
+        Course(_old, correct: 1);                               // %12,5
+        var (current, _) = Course(_org.TechTerm, correct: 3);   // %37,5
+        _org.As(_org.CsTeacher);
+        await new ImprovementService(_org.Db, _org.Current, _org.Access, Reports)
+            .AddOwnAsync(olderExam.Id, new OwnEvaluationRequest { Text = "Ek uygulama", OutcomeNumber = 1 }, default);
+        older.Status = TermStatus.Closed;
+        _old.Status = TermStatus.Closed;
+        await _org.Db.SaveChangesAsync();
+
+        var m = (await new TermComparisonService(_org.Db, _org.Scope, Terms).CompareAsync(current.Id, default)).Measures!.Single();
+        Assert.Equal(("2025-2026 Bahar", 12.5m), (m.NextTermLabel, m.NextRate!.Value));
+        Assert.Equal([("2025-2026 Bahar", (decimal?)12.5m, (decimal?)12.5m), ("2026-2027 Güz", 37.5m, 37.5m)],
+            m.Effects!.Select(e => (e.TermLabel, e.Rate, e.Effect)));
+    }
+
+    [Fact]
+    public async Task Question_bank_hides_other_sections_draft_exams()
+    {
+        var (mine, _) = Course(_org.TechTerm, correct: 2);
+        var other = new Course { Code = "BM101", Name = "Ayrık", DepartmentId = _org.Cs.Id, AcademicTermId = _org.TechTerm.Id };
+        _org.Db.Courses.Add(other);
+        var draft = new Exam { CourseId = other.Id, Name = "Final", Type = ExamType.Final, QuestionCount = 1, MaxScore = 100, Status = ExamStatus.Draft };
+        _org.Db.Exams.Add(draft);
+        _org.Db.ExamQuestions.Add(new ExamQuestion { ExamId = draft.Id, Number = 1, MaxPoints = 100, Text = "Gizli final sorusu" });
+        _org.Db.CourseInstructors.Add(new CourseInstructor { CourseId = other.Id, UserId = _org.CsTeacher.Id });
+        _org.Db.SaveChanges();
+        _org.As(_org.CsTeacher);
+        var service = new QuestionBankService(_org.Db, _org.Scope, Reports);
+
+        Assert.DoesNotContain((await service.BankAsync(mine.Id, default)).Questions, q => q.Text.Contains("Gizli"));
+        Assert.Contains((await service.BankAsync(other.Id, default)).Questions, q => q.Text.Contains("Gizli")); // kendi taslağı görünür
+    }
+
+    [Fact]
     public async Task Department_and_faculty_reports_track_completion_by_scope()
     {
         var (done, doneExam) = Course(_org.TechTerm, 2);
@@ -111,6 +151,12 @@ public class OrganizationTests
         Assert.False(draft.Completed);
         Assert.Contains("1 sınav taslakta", draft.Missing);
         Assert.Contains("Değerlendirme/önlem yazılmadı", draft.Missing);
+        // Geçmiş dönem seçilebilir (7.2 geçmiş dönemlerin karşılaştırılması); Bölüm Başkanı yalnız kendi bölümünü seçer.
+        Assert.Equal(["2026-2027 Güz", "2025-2026 Bahar"], dept.TermOptions!.Select(t => t.Label));
+        Assert.Equal([_org.Cs.Id], dept.DepartmentOptions!.Select(d => d.Id));
+        var past = await new OrganizationReportService(_org.Db, _org.Org, Terms).DepartmentAsync(null, _old.Id, default);
+        Assert.Equal(("2025-2026 Bahar", _old.Id), (past.TermLabel, past.TermId!.Value));
+        Assert.Empty(past.Courses);
 
         await Assert.ThrowsAsync<ForbiddenException>(() =>
             new OrganizationReportService(_org.Db, _org.Org, Terms).DepartmentAsync(_org.Ee.Id, null, default));
@@ -118,6 +164,7 @@ public class OrganizationTests
 
         _org.As(_org.TechDean);
         var faculty = await new OrganizationReportService(_org.Db, _org.Org, Terms).FacultyAsync(null, default);
+        Assert.True((await new OrganizationReportService(_org.Db, _org.Org, Terms).DepartmentAsync(_org.Cs.Id, null, default)).DepartmentOptions!.Count > 1);
         Assert.Equal((2, 1), (faculty.Departments.Single().CourseCount, faculty.Departments.Single().CompletedCount));
         _org.As(_org.EngDean);
         Assert.Empty((await new OrganizationReportService(_org.Db, _org.Org, Terms).FacultyAsync(null, default)).Courses);

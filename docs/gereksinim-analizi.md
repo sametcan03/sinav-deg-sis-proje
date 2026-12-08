@@ -344,23 +344,38 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 - [x] **7.1 Word raporları.**
       *Yapıldı:* `OpenXmlWordRenderer`: sınav raporu (genel durum, güvenirlik, çıktılar ve hesabı, soru analizi, yapay zekâ
       yorumu, öneri kararları) ve dönem raporu. Ekranda "Word İndir", API `report/word`, `term-report/word`.
+      *Yönergeye göre tamamlandı (2026-12-08):* Word raporları 6.2'deki ortak rapor altyapısıyla (üst bilgi dâhil) bütün
+      rapor türlerinde indirilebilir.
 - [x] **7.2 Bölüm ve fakülte raporları**, değerlendirmelerin tamamlanma takibi.
       *Yapıldı:* `OrganizationReportService`: Bölüm Başkanlığı kendi bölümü, Dekanlık fakültesi; ders başına sınav,
       öğrenci, başarı, yetersiz çıktı, önlem sayısı ve "Tamamlandı/Eksik" (eksik adımlarıyla). Yönetim → Bölüm/Fakülte raporu.
+      *Yönergeye göre tamamlandı (2026-12-08):* "Geçmiş dönemlerin karşılaştırılması" için raporda dönem seçici (fakültenin
+      bütün dönemleri); Dekanlık bölüm seçebilir, fakülte raporunda bölüm adı o bölümün raporuna gider. İndirilen dosya
+      seçilen dönem/bölümle aynıdır. Testler: `OrganizationTests`, `test-ai.sh`, `test-web.js`.
 - [x] **7.3 MÜDEK önlem kaydı** ve sonraki dönemdeki etkisi.
       *Yapıldı:* kabul edilen/düzenlenen öneri ve öğretim elemanının kendi önlemi MÜDEK önlemidir (o andaki çıktı başarısıyla).
       Dönem karşılaştırmasında her önlemin sonraki dönemdeki aynı çıktı başarısı ve farkı (tanım değiştiyse uyarıyla).
+      *Yönergeye göre tamamlandı (2026-12-08):* yönerge "sonraki dönemlerdeki etkileri" dediği için önlemin etkisi yalnız
+      bir sonraki dönem değil, sonraki bütün dönemler için listelenir (`MeasureDto.Effects`: dönem, başarı, fark).
+      Test: `Measure_effect_is_listed_for_every_later_term`.
 - [x] **7.4 Soru bankası** ve tekrar kullanılan soruların geçmiş başarısı.
       *Yapıldı:* `QuestionBankService`: aynı kodlu dersin bütün dönemlerindeki sorular, aynı metin tek satırda; her
       kullanımın doğru oranı ve ağırlıklı ortalaması. Raporda soru satırında "Daha önce: …". Dönem Analizi → Soru bankası.
+      *Yönergeye göre tamamlandı (2026-12-08):* "erişim ve gizlilik kurallarına uyulur": banka yalnız erişilebilen dersten
+      açılır; aynı kodlu başka ders/şubenin taslak (henüz yapılmamış olabilecek) sınavının soruları gösterilmez, kendi
+      taslakları gösterilir. Test: `Question_bank_hides_other_sections_draft_exams`.
 - [x] **7.5 Yedekleme, veri kurtarma, işlem geri alma.**
       *Yapıldı:* `scripts/yedek-al.sh` / `yedekten-don.sh` (yalnız boş veritabanına; gerçek veriyle denendi, satır sayıları
       aynı). "Geri dönüşüm": silinen ders/sınav geri yüklenir. Puan değişikliği geri alınır (sonradan değiştiyse reddedilir).
+      *Yönergeye göre tamamlandı (2026-12-08):* yedekleme, veri kurtarma (geri dönüşüm) ve işlem geri alma (puan
+      değişikliği) yönergedeki üç mekanizmayı karşılıyor; değişiklik gerekmedi.
 - [x] **7.6 Yayın ve KVKK.** Ayrı ve kısıtlı veritabanı kullanıcısı, kurum içi barındırma ya da BİDB onayı.
       *Yapıldı:* `scripts/kisitli-kullanici.sql` (sds_app: DDL yok, denetim yalnız ekle/oku), migration ayrı hesapla
       (`ConnectionStrings:Migrations`), `scripts/test-kvkk.sh` (12 kontrol). Bütün API ve tarayıcı testleri sds_app ile geçti.
       `docs/kvkk-ve-yayin.md`: barındırma, hesaplar, kişisel veri, yedekleme, saklama. Testler: `OrganizationTests` (4),
       `test-ai.sh` (+14), `test-web.js` (+5).
+      *Yönergeye göre tamamlandı (2026-12-08):* KVKK ve kurum bilgi güvenliği için kısıtlı hesap, kurum içi barındırma ve
+      hata kayıtlarının maskelenmesi (Aşama 6 sonrası) yerinde; değişiklik gerekmedi.
 
 ---
 

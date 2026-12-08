@@ -449,6 +449,7 @@ const ok = (cond, label, detail = '') => {
     await go('/OrgReports/Department');
     const deptReport = await main();
     ok(deptReport.includes('Bölüm Raporu') && deptReport.includes('Derslerin değerlendirme durumu'), 'Bölüm raporu ve tamamlanma takibi (7.2)');
+    ok((await page.locator('#org-filter select#termId option').count()) >= 1, 'Bölüm raporunda dönem seçici (7.2)');
     await downloads('organization', 'Bölüm raporu');
     await go('/OrgReports/Recycle');
     ok((await main()).includes('Geri Dönüşüm'), 'Geri dönüşüm sayfası (7.5)');

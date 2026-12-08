@@ -316,10 +316,12 @@ curl -s -o "$OPTFILE.docx" -w "%{http_code}" "$BASE/api/exams/$E/report/word" -H
 rm -f "$OPTFILE".*
 req GET "/api/reports/department" "$BB"; check "Bölüm raporu (Bölüm Başkanı)" 200
 contains "Dersin tamamlanma durumu" "\"code\":\"Y$SUF\""
+contains "Bölüm raporunda dönem seçici (7.2)" '"termOptions":\[{'
 req GET "/api/reports/department" "$H"; check "Öğretim elemanı bölüm raporunu göremez" 403
 req GET "/api/reports/faculty" "$ADM"; check "Fakülte raporu (Dekanlık)" 200
 req GET "/api/reports/faculty" "$BB"; check "Bölüm Başkanı fakülte raporunu göremez" 403
 req GET "/api/courses/$C/term-comparison" "$H"; contains "Önlemler karşılaştırmada (7.3)" '"measures":\[{'
+contains "Önlemin sonraki dönemlerdeki etkileri listesi (7.3)" '"effects":\['
 req GET "/api/courses/$C/question-bank" "$H"; check "Soru bankası (7.4)" 200
 contains "Bankada soru metni" 'Birinci soru'
 req GET "/api/exams/$E/report/question-history" "$H"; check "Soru geçmişi" 200
