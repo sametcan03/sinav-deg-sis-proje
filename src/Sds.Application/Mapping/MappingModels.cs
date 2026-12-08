@@ -29,6 +29,9 @@ public class SuggestMappingRequest
 {
     /// <summary>true: soruların mevcut metin ve konuları da yapay zekanın önerisiyle değiştirilir.</summary>
     public bool OverwriteTopics { get; init; }
+
+    /// <summary>4.3 Taranmış (metni çıkarılamayan) PDF'in kişisel veri içermediğini öğretim elemanı onaylar.</summary>
+    public bool ConfirmScannedDocument { get; init; }
 }
 
 public class QuestionOutcomesRequest

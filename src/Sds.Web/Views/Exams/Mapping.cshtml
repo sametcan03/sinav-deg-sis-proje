@@ -65,6 +65,13 @@
                                 <input class="form-check-input" type="checkbox" name="overwriteTopics" value="true" id="overwriteTopics" />
                                 <label class="form-check-label" for="overwriteTopics">Mevcut soru metni ve konularının yerine yenilerini yaz</label>
                             </div>
+                            @if (TempData["ScanConfirm"] is true)
+                            {
+                                <div class="form-check small mb-2" id="scan-confirm">
+                                    <input class="form-check-input" type="checkbox" name="confirmScannedDocument" value="true" id="confirmScanned" required />
+                                    <label class="form-check-label" for="confirmScanned">Taranmış dosyada öğrenci adı, numarası ya da imza olmadığını onaylıyorum (kişisel veri yapay zekâya gönderilmez).</label>
+                                </div>
+                            }
                             <button class="btn btn-primary btn-sm" type="submit" disabled="@(Model.Paper is null)"><i class="bi bi-stars me-1"></i>Öneri al</button>
                             @if (Model.Paper is null) { <span class="small text-body-secondary ms-2">Önce sınav kağıdını yükleyin.</span> }
                         </form>

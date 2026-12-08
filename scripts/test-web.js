@@ -355,6 +355,23 @@ const ok = (cond, label, detail = '') => {
       const draft = await main();
       ok(draft.includes('Model:') && (await page.locator('[data-media=Denklem]').count()) > 0 && draft.includes('Onay bekliyor'),
         'Ayrıştırma ekranı: model, korunan denklem ve onay bekleyen taslak (4.1)', (await flash()) + ' | ' + draft.slice(draft.indexOf('Soru dosyasından'), draft.indexOf('Soru dosyasından') + 300));
+      // 4.3 Taranmış (metni olmayan) PDF yapay zekâya ancak açık onayla gider.
+      const scanned = path.join(require('os').tmpdir(), `tarama-${suf}.pdf`);
+      const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>'];
+      let pdf = '%PDF-1.4\n'; const offs = [];
+      objs.forEach((o, i) => { offs.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+      const xref = pdf.length;
+      pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n` + offs.map(o => `${String(o).padStart(10, '0')} 00000 n \n`).join('')
+        + `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+      fs.writeFileSync(scanned, pdf, 'latin1');
+      await go(keyUrl.replace('/AnswerKey/', '/Mapping/'));
+      await page.setInputFiles('form[action*="/Paper/"] input[type=file]', scanned);
+      await submit(page.locator('form[action*="/Paper/"]'));
+      await submit(page.locator('form[action*="/Suggest/"]'));
+      ok((await flash()).includes('taranmış görünüyor') && (await page.locator('#scan-confirm').count()) === 1, 'Taranmış PDF: onay istendi, istek gönderilmedi (4.3)', await flash());
+      await page.check('#confirmScanned');
+      await submit(page.locator('form[action*="/Suggest/"]'));
+      ok((await flash()).includes('eşleştirme önerdi'), 'Onayla gönderildi (4.3)', await flash());
     }
     ok(hist.includes('Cevap anahtarı sürümleri') && /A\s+v1/.test(hist) && /B\s+v1/.test(hist), 'Sürümler sekmesi: A ve B anahtarlarının sürümleri');
     ok(/Puanlamada kullanılan: A v\d+, B v\d+ · optik şablon v\d+/.test(hist), 'Puanlamada kullanılan anahtar ve şablon sürümü görünür (3.5)', hist.match(/Puanlamada kullanılan[^·]*·?[^C]*/)?.[0]);
@@ -405,6 +422,16 @@ const ok = (cond, label, detail = '') => {
     await logout();
     await login(teacherEmail, resetPassword);
     ok(page.url().includes('/Account/ChangePassword'), 'Yeni geçici şifreyle girişte şifre değiştirme istenir');
+
+    console.log('\n== Yapay zekâ çağrılarının denetim kaydı (4.3)');
+    await page.context().clearCookies();
+    await login(deanEmail, deanPassword);
+    await go('/AuditLogs');
+    ok(!(await main()).includes(' 0 kayıt'), 'Denetim kayıtları filtresiz listeleniyor');
+    await go('/AuditLogs?Action=AiCall');
+    const ailog = await main();
+    ok(ailog.includes('Yapay zekâ çağrısı') && ailog.includes('Cevap anahtarı ayrıştırma') && ailog.includes('claude-opus-5-5')
+      && ailog.includes('öğretim elemanı onayıyla'), 'Denetim kaydında yapay zekâ çağrıları: özellik, model, gönderim biçimi', ailog.slice(0, 400));
   } catch (e) {
     fail++;
     console.log('  HATA  Beklenmeyen hata: ' + e.message.split('\n')[0]);

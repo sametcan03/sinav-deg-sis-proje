@@ -34,8 +34,10 @@ public class ExamGradingController(
 
     /// <summary>Soru dosyasını yapay zekâyla ayrıştırır: numara, metin, şıklar, cevap, puan. Anahtar kesinleşmez.</summary>
     [HttpPost("answer-key-draft/parse")]
-    public async Task<ActionResult<Sds.Application.Mapping.AnswerKeyDraftDto>> ParseDraft(Guid examId, CancellationToken ct) =>
-        await parser.ParseAsync(examId, ct);
+    /// <param name="confirmScannedDocument">Taranmış PDF'in kişisel veri içermediği onayı (4.3); yoksa 400.</param>
+    public async Task<ActionResult<Sds.Application.Mapping.AnswerKeyDraftDto>> ParseDraft(Guid examId,
+        [FromQuery] bool confirmScannedDocument, CancellationToken ct) =>
+        await parser.ParseAsync(examId, confirmScannedDocument, ct);
 
     /// <summary>Taslağı düzeltir (yanlış ayrıştırılan cevap, puan, metin).</summary>
     [HttpPut("answer-key-draft")]

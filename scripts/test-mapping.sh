@@ -76,17 +76,22 @@ d = sys.argv[1]
 lines = ["Olasilik Vize Sinavi", "1) Bir zar atiliyor. Cift gelme olasiligi nedir?", "2) P(A|B) nasil hesaplanir?",
          "3) Beklenen deger nedir?", "4) Normal dagilimin ortalamasi?"]
 esc = lambda l: l.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")  # PDF metin dizisi kaçışı
-text = "".join(f"BT /F1 12 Tf 50 {750 - i * 20} Td ({esc(l)}) Tj ET\n" for i, l in enumerate(lines))
-objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+def pdf(name, lines):
+  text = "".join(f"BT /F1 12 Tf 50 {750 - i * 20} Td ({esc(l)}) Tj ET\n" for i, l in enumerate(lines))
+  objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
         f"<< /Length {len(text)} >>\nstream\n{text}endstream", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
-out, offsets = "%PDF-1.4\n", []
-for i, o in enumerate(objs, 1):
-    offsets.append(len(out)); out += f"{i} 0 obj\n{o}\nendobj\n"
-xref = len(out)
-out += f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
-out += f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
-open(f"{d}/kagit.pdf", "w", encoding="latin-1").write(out)
+  out, offsets = "%PDF-1.4\n", []
+  for i, o in enumerate(objs, 1):
+      offsets.append(len(out)); out += f"{i} 0 obj\n{o}\nendobj\n"
+  xref = len(out)
+  out += f"xref\n0 {len(objs)+1}\n0000000000 65535 f \n" + "".join(f"{o:010d} 00000 n \n" for o in offsets)
+  out += f"trailer\n<< /Size {len(objs)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n"
+  open(f"{d}/{name}", "w", encoding="latin-1").write(out)
+pdf("kagit.pdf", lines)
+# 4.3 Öğrencinin doldurduğu kâğıt (kişisel veri) ve metni olmayan taranmış kâğıt
+pdf("kagit-kisisel.pdf", ["Ad Soyad: Deniz Yildiz  Ogrenci No: 203309876", "deniz@ogr.edu.tr"] + lines[1:])
+pdf("tarama.pdf", [])
 body = "".join(f'<w:p><w:r><w:t>{l}</w:t></w:r></w:p>' for l in ["1) Zar sorusu", "2) Koşullu olasılık sorusu"])
 with zipfile.ZipFile(f"{d}/kagit.docx", "w") as z:
     z.writestr("word/document.xml", f'<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>')
@@ -173,6 +178,29 @@ req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Tekrar öneri
 req POST "/api/exams/$E/outcome-mapping/approve-all" "$H"; check "Tümünü onayla" 200
 [ "$(jget '["suggestedCount"]')/$(jget '["approvedCount"]')/$(jget '["unmappedQuestionCount"]')" = "0/4/0" ] && pass "4 onaylı, eşleşmemiş soru yok" || fail "sayılar: ${BODY:0:200}"
 req DELETE "/api/courses/$C/outcomes/$OC1" "$H"; check "Soruya bağlı kazanım silinemez" 409
+
+echo; echo "== Kişisel veri güvencesi ve denetim kaydı (4.3)"
+upload "/api/exams/$E/paper" "$H" "$TMPD/kagit-kisisel.pdf"; check "Kişisel veri içeren PDF yüklendi" 200
+: > "$FAKE_LOG"
+req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Öneri iste (kişisel verili PDF)" 200
+[ "$(last_request '[b["type"] for b in r["body"]["messages"][0]["content"]]')" = "['text']" ] && pass "Ham PDF gönderilmedi, yalnız metin" || fail "bloklar: $(last_request '[b["type"] for b in r["body"]["messages"][0]["content"]]')"
+SENT=$(last_request 'r["body"]["messages"][0]["content"][0]["text"]')
+case "$SENT" in *Deniz*|*Yildiz*|*203309876*|*deniz@*) fail "Kişisel veri modele gitti";; *"Ad Soyad: [ÖĞRENCİ]"*"[ÖĞRENCİ-NO]"*"[E-POSTA]"*) pass "Ad, numara ve e-posta yer tutucuyla değiştirildi (listede olmayan öğrenci)";; *) fail "yer tutucu yok: ${SENT:0:300}";; esac
+upload "/api/exams/$E/paper" "$H" "$TMPD/tarama.pdf"; check "Metni olmayan (taranmış) PDF yüklendi" 200
+: > "$FAKE_LOG"
+req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Taranmış PDF onaysız gönderilmez" 400
+contains "Onay istendi" "taranmış görünüyor"
+[ ! -s "$FAKE_LOG" ] && pass "Yapay zekâya hiçbir istek gitmedi" || fail "istek gitti"
+req POST "/api/exams/$E/answer-key-draft/parse" "$H"; check "Anahtar ayrıştırma da onaysız gönderilmez" 400
+req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{"confirmScannedDocument":true}'; check "Onayla gönderilir" 200
+[ "$(last_request '[b["type"] for b in r["body"]["messages"][0]["content"]][0]')" = "document" ] && pass "Onaylı taranmış PDF belge olarak gitti" || fail "bloklar"
+req GET "/api/audit-logs?action=AiCall&entityId=$E&pageSize=100" "$ADM"; check "Denetim kaydında yapay zekâ çağrıları" 200
+AILOG=$(echo "$BODY" | python3 -c 'import sys,json;d=json.load(sys.stdin)["items"];print(len(d));[print(a["userEmail"]+" | "+(a["summary"] or "")) for a in d]')
+[ "$(echo "$AILOG" | head -1)" -ge 4 ] && pass "Her çağrı kayıtlı ($(echo "$AILOG" | head -1) kayıt)" || fail "kayıt sayısı: $AILOG"
+case "$AILOG" in *"ehoca.$SUF@test.local | Soru–çıktı eşleştirme önerisi · Claude claude-opus-5-5"*) pass "Kayıtta kullanıcı, özellik, sağlayıcı ve model";; *) fail "kayıt: $AILOG";; esac
+case "$AILOG" in *"kişisel veri bulundu"*"alan kimliksizleştirildi"*|*"alan kimliksizleştirildi"*"kişisel veri bulundu"*) pass "Kayıtta gönderim biçimi ve kimliksizleştirme sayısı";; *) fail "kayıt: $AILOG";; esac
+case "$AILOG" in *"onayıyla"*) pass "Onaylı taranmış PDF gönderimi kayıtlı";; *) fail "onay kaydı yok";; esac
+req GET "/api/audit-logs?action=AiCall" "$H"; check "Öğretim elemanı denetim kaydını göremez" 403
 
 echo; echo "== Metin ve Word kağıdı"
 req PUT "/api/exams/$E/paper/text" "$H" "$(J text "1) Zar atma sorusu. 2) Koşullu olasılık. 3) Beklenen değer. 4) Normal dağılım.")"

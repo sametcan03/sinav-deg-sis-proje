@@ -17,11 +17,16 @@ public class RecordingAi(params string[] answers) : IAiClient
     public List<AiRequest> Requests { get; } = [];
     public bool IsConfigured => true;
     public string ProviderName => "Fake";
-    public bool SupportsPdf => false;
+    public bool Pdf { get; init; }
+    public bool SupportsPdf => Pdf;
+    /// <summary>Doluysa çağrı bu iletiyle başarısız olur (sağlayıcıya ulaşılamadı).</summary>
+    public string? FailWith { get; init; }
 
     public Task<AiResponse> CompleteAsync(AiRequest request, CancellationToken ct)
     {
         Requests.Add(request);
+        if (FailWith is not null)
+            throw new AiUnavailableException(FailWith);
         return Task.FromResult(new AiResponse(answers[Math.Min(_next++, answers.Length - 1)], "fake-1"));
     }
 }
@@ -184,6 +189,25 @@ public class AiStageTests
         Assert.Contains(AiPrivacy.EmailMask, redacted);
         Assert.Contains(AiPrivacy.IdMask, redacted);
     }
+
+    [Theory]
+    [InlineData("Ad Soyad: Deniz Yıldız  No: 1", "Ad Soyad: [ÖĞRENCİ]  No: 1")]
+    [InlineData("ADI SOYADI:Deniz Yıldız\n1. Soru", "ADI SOYADI:[ÖĞRENCİ]\n1. Soru")]
+    [InlineData("Öğrenci adı: Deniz", "Öğrenci adı: [ÖĞRENCİ]")]
+    [InlineData("İsim: Deniz Yıldız Numara: 5", "İsim: [ÖĞRENCİ] Numara: 5")]
+    public void Labeled_name_of_unlisted_student_is_masked(string text, string expected)
+    {
+        var redacted = AiPrivacy.Redact(text, []);
+        Assert.Equal(expected, redacted);
+        Assert.True(AiPrivacy.ContainsPersonalData(text, []));
+        Assert.False(AiPrivacy.ContainsPersonalData(redacted, []));
+    }
+
+    [Theory]
+    [InlineData("Adı Soyadı: ............  Numarası: ..........")]
+    [InlineData("Adı Soyadı: Numarası:\n1. Olasılık nedir?")]
+    public void Blank_exam_header_is_not_personal_data(string text) =>
+        Assert.False(AiPrivacy.ContainsPersonalData(text, []), AiPrivacy.Redact(text, []));
 
     [Fact]
     public async Task Requests_to_ai_carry_no_personal_data()

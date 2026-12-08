@@ -238,6 +238,17 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       *Yapıldı:* `AiPrivacy`: yapay zekâya giden her istekte sınavın öğrenci numaraları ve adları (Türkçe büyük/küçük
       harf farkıyla), e-posta, 11 haneli kimlik ve 9-10 haneli numaralar yer tutucuyla değiştirilir. Test: öğrencinin
       cevap kağıdı yanlışlıkla yüklense de istekte ad/numara/e-posta yok (birim + sahte sunucu kaydı).
+      *Yönergeye göre tamamlandı ("onaysız kişisel veri aktarılmaz; kullanılan model ve sürümü kaydedilir; yapay zekâ
+      notları kendiliğinden değiştirmez"):* Yapay zekâya giden her istek `AiGateway`'den geçer (eşleştirme, anahtar
+      ayrıştırma, rapor yorumu). PDF artık denetlenmeden gitmez: çıkarılan metinde kişisel veri varsa ham PDF yerine
+      kimliksizleştirilmiş metin gider; metni çıkarılamayan (taranmış) PDF öğretim elemanının "kişisel veri içermiyor"
+      onayı olmadan gönderilmez (API `confirmScannedDocument`, ekranda onay kutusu). Listede olmayan öğrencinin
+      kâğıttaki "Ad Soyad: / İsim:" alanı da gizlenir. Her çağrı (başarısızlar dahil) denetim kaydına yazılır: özellik,
+      sağlayıcı, model ve sürümü, sınav, kullanıcı, zaman, gönderim biçimi, kimliksizleştirilen alan sayısı
+      (işlem "Yapay zekâ çağrısı"). Ayrıştırma, öneri ve yorum sonuçları, anahtarı, puanları değiştirmez; hepsi
+      taslak/öneri olarak kalır (test). Ayrıca denetim kayıtları sayfasındaki hata düzeltildi: "Action" filtresi rota
+      değerine ("Index") bağlandığı için sayfa hiç kayıt göstermiyordu. Testler: `AiGatewayTests` (5),
+      `AiStageTests` (+6), `scripts/test-mapping.sh` (76), `scripts/test-ai.sh` (90), `test-web.js` (83).
 
 ### Aşama 5 — Analizler (kritik)
 - [x] **5.1 Soru analizi eksikleri.** Şık tercihlerinin tam dağılımı, açık uçlu puan dağılımı, KR-20 güvenirlik.
