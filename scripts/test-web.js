@@ -296,6 +296,13 @@ const ok = (cond, label, detail = '') => {
     ok(students.includes('Ö-001') && students.includes('Yüksek başarı örneği') && !students.includes('MERVE'), 'Öğrenci analizi: kimlik gizli, örnek kâğıtlar (5.2, 5.3)');
     const excel = await page.request.get(BASE + reportPath.replace('/Report/', '/ReportExcel/'));
     ok(excel.ok() && (await excel.body()).length > 5000, 'Excel analiz formu indirildi');
+    // İçerik (kimliksiz/kimlikli) API betiğinde (test-ai.sh) doğrulanır; burada bağlantı ve indirme.
+    const named = await page.request.get(BASE + reportPath.replace('/Report/', '/ReportExcel/') + '?kimlikli=true');
+    ok(named.ok() && (await named.body()).length > 5000, 'Kimlikli Excel isteğe bağlı indirilebilir (5.3)');
+    await go(reportPath.replace('/Report/', '/Results/'));
+    await Promise.all([page.waitForNavigation(), page.locator('a[href*="/Result/"]').first().click()]);
+    ok((await page.locator('#student-outcomes [data-student-outcome]').count()) > 0 && /(Yeterli|Gelişmeli|Yetersiz)/.test(await page.textContent('#student-outcomes')),
+      'Öğrenci sonucunda çıktı başarısı ve düzeyi (5.3)');
     const pdf = await page.request.get(BASE + reportPath.replace('/Report/', '/ReportPdf/'));
     ok(pdf.ok() && (await pdf.body()).subarray(0, 4).toString() === '%PDF', 'PDF rapor indirildi');
 

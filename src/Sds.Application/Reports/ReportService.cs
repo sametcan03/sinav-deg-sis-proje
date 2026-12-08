@@ -22,6 +22,10 @@ public class ReportService(
     public const int MinItemAnalysisStudents = 10;
     public const string InsufficientData = "Yetersiz veri";
 
+    /// <summary>5.3 Kimliği gizlenmiş öğrenci etiketi (sıra: puana göre).</summary>
+    public static string AnonymousNo(int index) => $"Ö-{index + 1:000}";
+    public static string AnonymousName(int index) => $"Öğrenci {index + 1}";
+
     public static string DifficultyLevel(decimal? p) => p switch
     {
         null => InsufficientData, < 0.20m => "Çok zor", < 0.40m => "Zor", < 0.60m => "Orta", < 0.80m => "Kolay", _ => "Çok kolay"
@@ -298,7 +302,7 @@ public class ReportService(
                 var earned = o.Links.Sum(l => answers.GetValueOrDefault(l.ExamQuestionId) * shares[l.ExamQuestionId][l.LearningOutcomeId]);
                 return decimal.Round(earned / possible * 100, 1);
             });
-            return new StudentOutcomeRowDto(anonymize ? $"Ö-{i + 1:000}" : r.StudentNo, anonymize ? $"Öğrenci {i + 1}" : r.FullName,
+            return new StudentOutcomeRowDto(anonymize ? AnonymousNo(i) : r.StudentNo, anonymize ? AnonymousName(i) : r.FullName,
                 r.Score, rates, rates.Values.Count(v => v < policy.OutcomeWeakThreshold));
         }).ToList();
 
@@ -322,7 +326,32 @@ public class ReportService(
         return new StudentAnalysisDto(examId, anonymize, outcomes.Select(o => o.Code).ToList(), students, samples, policy.OutcomeWeakThreshold);
     }
 
-    public async Task<ExamScoreSheetDto> BuildScoreSheetAsync(Guid examId, CancellationToken ct)
+    /// <summary>
+    /// 5.3 Öğrenci bazlı: bir öğrencinin çıktı başarısı (paylı puanlarla, sınav raporuyla aynı hesap). Sınava girmemişse boş.
+    /// </summary>
+    public async Task<List<StudentOutcomeDto>> StudentOutcomesAsync(Guid examId, Guid resultId, CancellationToken ct)
+    {
+        var exam = await access.GetVisibleAsync(examId, ct);
+        var studentNo = await db.ExamResults.AsNoTracking().Where(r => r.Id == resultId && r.ExamId == examId)
+            .Select(r => r.Student.StudentNo).FirstOrDefaultAsync(ct) ?? throw new NotFoundException("Sonuç bulunamadı.");
+        var policy = await rules.ForCourseAsync(exam.CourseId, ct);
+        var analysis = await BuildStudentAnalysisAsync(examId, false, ct);
+        var row = analysis.Students.FirstOrDefault(s => s.StudentNo == studentNo);
+        if (row is null)
+            return [];
+        var descriptions = (await BuildAsync(examId, ct)).Outcomes.GroupBy(o => o.Code).ToDictionary(g => g.Key, g => g.First().Description);
+        return analysis.OutcomeCodes.Select(code =>
+        {
+            var rate = row.Rates.GetValueOrDefault(code);
+            return new StudentOutcomeDto(code, descriptions.GetValueOrDefault(code) ?? "", rate,
+                rate is { } v ? policy.OutcomeLevel(v) : InsufficientData);
+        }).ToList();
+    }
+
+    public Task<ExamScoreSheetDto> BuildScoreSheetAsync(Guid examId, CancellationToken ct) => BuildScoreSheetAsync(examId, true, ct);
+
+    /// <param name="anonymize">5.3 Toplu raporda öğrenci kimliği gizlenir ("Ö-001", "Öğrenci 1"); kimlikli liste açıkça istenir.</param>
+    public async Task<ExamScoreSheetDto> BuildScoreSheetAsync(Guid examId, bool anonymize, CancellationToken ct)
     {
         var exam = await access.GetVisibleAsync(examId, ct);
         var policy = await rules.ForCourseAsync(exam.CourseId, ct);
@@ -344,10 +373,11 @@ public class ReportService(
             questions.Select(q => q.Number).ToList(),
             questions.Select(q => decimal.Round(points[q.Number], 2)).ToList(),
             rows.OrderByDescending(r => r.Score).ThenBy(r => r.StudentNo)
-                .Select(r =>
+                .Select((r, i) =>
                 {
                     var byQuestion = r.Answers.ToDictionary(a => a.ExamQuestionId, a => a.Score);
-                    return new StudentScoreRowDto(r.StudentNo, r.FullName, r.Score, policy.Letter(r.Score, exam.MaxScore),
+                    return new StudentScoreRowDto(anonymize ? AnonymousNo(i) : r.StudentNo, anonymize ? AnonymousName(i) : r.FullName,
+                        r.Score, policy.Letter(r.Score, exam.MaxScore),
                         questions.Select(q => byQuestion.TryGetValue(q.Id, out var v) ? (decimal?)decimal.Round(v, 2) : null).ToList());
                 })
                 .ToList());

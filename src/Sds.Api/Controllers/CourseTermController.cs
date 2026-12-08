@@ -1,3 +1,4 @@
+using Sds.Application.Audit;
 using Microsoft.AspNetCore.Mvc;
 using Sds.Application.Abstractions;
 using Sds.Application.Courses;
@@ -17,11 +18,22 @@ public class CourseTermController(TermReportService terms, CourseService courses
     public async Task<ActionResult<TermComparisonDto>> Compare(Guid courseId, CancellationToken ct) =>
         await comparison.CompareAsync(courseId, ct);
 
-    /// <summary>Dönem raporu Word (7.1).</summary>
-    [HttpGet("term-report/word")]
-    public async Task<IActionResult> GetWord(Guid courseId, [FromServices] IWordReportRenderer word, CancellationToken ct)
+    private async Task<TermReportDto> ForDownloadAsync(Guid courseId, bool identified, ExportAudit audit, string what, CancellationToken ct)
     {
         var report = await terms.BuildAsync(courseId, ct);
+        if (!identified)
+            return TermReportService.Anonymize(report);
+        await audit.IdentifiedAsync("Course", courseId, what, ct);
+        return report;
+    }
+
+    /// <summary>Dönem raporu Word (7.1).</summary>
+    [HttpGet("term-report/word")]
+    /// <param name="identified">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
+    public async Task<IActionResult> GetWord(Guid courseId, [FromServices] IWordReportRenderer word, [FromServices] ExportAudit audit,
+        [FromQuery] bool identified, CancellationToken ct)
+    {
+        var report = await ForDownloadAsync(courseId, identified, audit, "dönem raporu (Word)", ct);
         return File(word.TermReport(report), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", FormHeader.FileName($"{report.Course.Code}_Donem_Raporu.docx"));
     }
 
@@ -35,9 +47,10 @@ public class CourseTermController(TermReportService terms, CourseService courses
         await terms.BuildAsync(courseId, ct);
 
     [HttpGet("term-report/excel")]
-    public async Task<IActionResult> GetExcel(Guid courseId, CancellationToken ct)
+    /// <param name="identified">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
+    public async Task<IActionResult> GetExcel(Guid courseId, [FromServices] ExportAudit audit, [FromQuery] bool identified, CancellationToken ct)
     {
-        var report = await terms.BuildAsync(courseId, ct);
+        var report = await ForDownloadAsync(courseId, identified, audit, "dönem analizi (Excel)", ct);
         return File(excel.TermAnalysis(FormHeader.From(config), report),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             FormHeader.FileName($"{report.Course.Code}-donem-analizi.xlsx"));

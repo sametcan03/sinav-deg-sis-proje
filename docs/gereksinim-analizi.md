@@ -272,6 +272,13 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       *Yapıldı:* en yüksek, ortanca ve en düşük puanlı kâğıt (cevap, doğru, puan), her zaman kimliksiz.
       `anonymize=true` (ekranda "Kimliği gizle") öğrencileri "Ö-001, Öğrenci 1" olarak gösterir. Sınav raporu, PDF ve
       yapay zekâya giden veri zaten öğrenci kimliği içermez.
+      *Yönergeye göre tamamlandı ("Cevaplar, doğru yanıtlar, puanlar ve çıktı başarısı … Toplu raporlarda öğrenci
+      kimlikleri gizlenir"):* Öğrenci sonuç sayfasında (cevap, doğru cevap, puan) artık o öğrencinin çıktı başarısı ve
+      düzeyi de var (`GET /api/exams/{id}/report/students/{resultId}/outcomes`, sınav raporuyla aynı paylı hesap).
+      Toplu raporlarda kimlikler açıktı: sınav analiz formunun "Liste" sayfası, dönem analizi Excel'i ve dönem raporu
+      Word'ü artık varsayılan olarak kimliksiz ("Ö-001, Öğrenci 1", değerler aynı). Kimlikli liste açıkça istenir
+      (`identified=true`, ekranda "kimlikli" bağlantısı) ve her kimlikli indirme denetim kaydına "Dışa aktarma"
+      olarak yazılır. Testler: `AnalysisTests` (+2), `test-ai.sh` (101), `test-web.js` (87).
 - [x] **5.4 Önceki dönemlerle karşılaştırma.** Değişen çıktı tanımları belirtilerek.
       *Yapıldı:* `TermComparisonService`: aynı bölümde aynı kodlu dersin bütün dönemleri; dönem sonu başarı ve çıktı
       başarısı. Tanım o dönemde farklıysa "tanım farklı" ve not; yeni/kaldırılmış çıktı ayrıca belirtilir. Yalnız özet.

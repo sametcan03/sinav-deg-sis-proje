@@ -148,4 +148,40 @@ public class AnalysisTests
         Assert.Contains(cmp.Notes, n => n.Contains("tanım farklıydı"));
         Assert.NotEqual(oldCourse.Id, newCourse.Id);
     }
+
+    [Fact]
+    public async Task Student_result_shows_outcome_success_with_levels()
+    {
+        var (_, exam, _) = McExam();
+        var results = _org.Db.ExamResults.Where(r => r.ExamId == exam.Id).Select(r => new { r.Id, r.RawScore }).ToList();
+
+        var best = await Reports.StudentOutcomesAsync(exam.Id, results.Single(r => r.RawScore == 3).Id, default);
+        var two = await Reports.StudentOutcomesAsync(exam.Id, results.Single(r => r.RawScore == 2).Id, default);
+
+        Assert.Equal(("ÖÇ1", 100m, "Yeterli"), (best.Single().Code, best.Single().SuccessRate, best.Single().Level));
+        Assert.Equal("Önermeleri açıklar", best.Single().Description);
+        Assert.Equal((66.7m, "Gelişmeli"), (two.Single().SuccessRate, two.Single().Level));
+        await Assert.ThrowsAsync<Sds.Application.Common.NotFoundException>(() => Reports.StudentOutcomesAsync(exam.Id, Guid.NewGuid(), default));
+    }
+
+    [Fact]
+    public async Task Collective_reports_hide_identities_unless_asked()
+    {
+        var (course, exam, _) = McExam();
+
+        var sheet = await Reports.BuildScoreSheetAsync(exam.Id, default);
+        Assert.Equal(["Ö-001", "Ö-002", "Ö-003", "Ö-004"], sheet.Students.Select(s => s.StudentNo));
+        Assert.DoesNotContain(sheet.Students, s => s.FullName.StartsWith("Öğrenci Adı"));
+        Assert.Equal([3m, 2m, 1m, 0m], sheet.Students.Select(s => s.Score)); // değerler aynı
+        var named = await Reports.BuildScoreSheetAsync(exam.Id, anonymize: false, default);
+        Assert.Equal("203301000", named.Students[0].StudentNo);
+
+        var term = await new TermReportService(_org.Db, _org.Scope, _org.Rules, Reports).BuildAsync(course.Id, default);
+        var anon = TermReportService.Anonymize(term);
+        Assert.Equal(term.Students.Count, anon.Students.Count);
+        Assert.All(anon.Students, s => Assert.StartsWith("Ö-", s.StudentNo));
+        Assert.DoesNotContain(anon.Students, s => term.Students.Any(t => t.FullName == s.FullName || t.StudentNo == s.StudentNo));
+        Assert.Equal(term.Students.Select(s => s.Weighted).OrderDescending(), anon.Students.Select(s => s.Weighted));
+        Assert.Equal(term.Summary, anon.Summary);
+    }
 }

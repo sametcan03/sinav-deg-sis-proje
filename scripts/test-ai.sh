@@ -208,6 +208,28 @@ PY
 [ "$R" = "OK" ] && pass "PDF ve Excel ekrandaki (API) değerleri taşıyor" || fail "tutarlılık: $R"
 rm -f "$OPTFILE".*
 
+echo; echo "== 5.3 Öğrenci bazlı analiz ve toplu raporda kimlik gizleme"
+req GET "/api/exams/$E/results" "$H"; RID=$(echo "$BODY" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])')
+req GET "/api/exams/$E/report/students/$RID/outcomes" "$H"; check "Öğrencinin çıktı başarısı" 200
+[ "$(echo "$BODY" | python3 -c 'import sys,json;print(" ".join(f"{o["code"]}:{float(o["successRate"]):g}:{o["level"]}" for o in json.load(sys.stdin)))')" = "ÖÇ1:58.8:Gelişmeli ÖÇ2:76.9:Yeterli" ] \
+  && pass "Öğrenci: ÖÇ1 %58,8 Gelişmeli, ÖÇ2 %76,9 Yeterli (raporla aynı hesap)" || fail "çıktılar: $BODY"
+dump() { python3 - "$1" <<'PY'
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1]); print(" ".join(z.read(n).decode("utf-8", "ignore") for n in z.namelist() if n.endswith(".xml")))
+PY
+}
+hasid() { local f=$1; dump "$f" | grep -q "$N1" && echo kimlikli || { dump "$f" | grep -q "Ö-001" && echo kimliksiz || echo yok; }; }
+for u in "exams/$E/report/excel" "courses/$C/term-report/excel" "courses/$C/term-report/word"; do
+  curl -s -o "$OPTFILE.zip" "$BASE/api/$u" -H "Authorization: Bearer $H"
+  [ "$(hasid "$OPTFILE.zip")" = "kimliksiz" ] && pass "Varsayılan kimliksiz: $u" || fail "$u: $(hasid "$OPTFILE.zip")"
+  curl -s -o "$OPTFILE.zip" "$BASE/api/$u?identified=true" -H "Authorization: Bearer $H"
+  [ "$(hasid "$OPTFILE.zip")" = "kimlikli" ] && pass "İstenirse kimlikli: $u" || fail "$u kimlikli: $(hasid "$OPTFILE.zip")"
+done
+rm -f "$OPTFILE.zip"
+req GET "/api/audit-logs?action=Export&pageSize=100" "$ADM"
+[ "$(echo "$BODY" | python3 -c 'import sys,json;print(sum(1 for a in json.load(sys.stdin)["items"] if (a["summary"] or "").startswith("Kimlikli") and a["entityId"] in sys.argv[1:]))' "$E" "$C")" = "3" ] \
+  && pass "Kimlikli üç indirme denetim kaydında" || fail "denetim: ${BODY:0:300}"
+
 
 echo; echo "== Aşama 7"
 curl -s -o "$OPTFILE.docx" -w "%{http_code}" "$BASE/api/exams/$E/report/word" -H "Authorization: Bearer $H" > "$OPTFILE.code"

@@ -52,6 +52,7 @@ public static class DependencyInjection
         services.AddScoped<TermReportService>();
         services.AddScoped<OpticalTemplateService>();
         services.AddScoped<AuditLogService>();
+        services.AddScoped<Sds.Application.Audit.ExportAudit>();
         return services;
     }
 }

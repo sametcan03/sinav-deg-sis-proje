@@ -108,4 +108,7 @@ public record StudentOutcomeRowDto(string StudentNo, string FullName, decimal Sc
 /// <param name="Band">Yüksek, Orta ya da Düşük başarı.</param>
 public record SamplePaperDto(string Band, string Label, decimal Score, List<SampleAnswerDto> Answers);
 
+/// <summary>5.3 Bir öğrencinin çıktı başarısı (sonuç sayfası). Level: eşiklere göre düzey; puanı yoksa "Yetersiz veri".</summary>
+public record StudentOutcomeDto(string Code, string Description, decimal? SuccessRate, string Level);
+
 public record SampleAnswerDto(int Number, string? Given, string? Correct, decimal Score, decimal MaxPoints);
