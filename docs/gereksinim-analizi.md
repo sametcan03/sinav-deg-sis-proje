@@ -183,8 +183,13 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       12 ders, 20 öğrenci notu önce/sonra aynı) kanıtlandı. Testler: `TermPlanTests` (20), `AssessmentPlanTests`, `test-web.js`.
 - [x] **3.3 Karma sınav türü.** Aynı sınavda çoktan seçmeli ve açık uçlu sorular.
       *Yapıldı:* `ExamFormat.Mixed` + `sinavlar.coktan_secmeli_soru_sayisi` (k): 1..k optik ve cevap anahtarıyla, k+1..n
-      puan tablosundan. Sınav puanı = optik + açık uçlu; optik yeniden puanlanınca açık uçlu puanlar korunur. Optikte olmayıp
-      açık uçlu puanı girilen öğrenci sınava girmiş sayılır. Ders sayfasında "Karma" seçeneği.
+      puan tablosundan. Ham not soru puanlarından: optik + açık uçlu; optik yeniden puanlanınca açık uçlu puanlar korunur.
+      Yönergedeki kurallar karma sınavda da geçerli: farklı kitapçık (soru sırası çevrilir), birden fazla doğru şık, bonus
+      (toplam puanla sınırlı), sınıf listesi (girmeyen devamsız). İptal edilen çoktan seçmeli sorunun puanı herkese tam
+      verilir (açık uçlu soruların tavanı ve sınavın toplamı değişmez). Doğru/yanlış/boş yalnız çoktan seçmeli kısımda
+      sayılır. Veri yüklendikten sonra soru sayısı ve k değiştirilemez (puanlar başka sorulara kaymasın). Raporda optik
+      sorular şık dağılımıyla, açık uçlu sorular puan dağılımıyla; güvenirlik puan üzerinden (Cronbach alfa).
+      Testler: `MixedExamRulesTests` (6), `MixedExamTests`, `scripts/test-mixed.sh` (47), `test-web.js`.
 - [x] **3.4 Açık uçlu puanların ekrandan girilmesi.** Öğrenci × soru tablosu; sonradan değişiklikte gerekçe.
       *Yapıldı:* "Puan tablosu" sekmesi (`GET/PUT /api/exams/{id}/score-grid`). Girilmiş puanın her değişikliği
       `snv_puan_degisiklikleri`'ne eski/yeni değer, gerekçe, kişi ve zamanla yazılır; sınav tamamlandıktan sonra gerekçe

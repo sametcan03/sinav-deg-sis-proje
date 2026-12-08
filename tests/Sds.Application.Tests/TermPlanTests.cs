@@ -161,7 +161,7 @@ public class TermPlanTests
         var r = await Report(course);
 
         Assert.Equal(85m, Of(r, 0).Weighted);
-        Assert.Equal(_org.Rules.ForCourseAsync(course.Id, default).Result.Letter(85), Of(r, 0).Letter);
+        Assert.Equal((await _org.Rules.ForCourseAsync(course.Id, default)).Letter(85), Of(r, 0).Letter);
         Assert.Equal("FF", Of(r, 1).Letter);  // devamsız (finale girmedi) → FF
         Assert.NotNull(Of(r, 1).Note);
     }

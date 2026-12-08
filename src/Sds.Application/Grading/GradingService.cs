@@ -243,7 +243,9 @@ public class GradingService(IAppDbContext db)
     public static Dictionary<int, decimal> QuestionPoints(Exam exam, IEnumerable<ExamQuestion> questions, HashSet<int> canceled)
     {
         var list = questions.ToList();
-        if (!exam.DistributePointsDynamically)
+        // Karma sınavda soru puanları sabittir (açık uçlu soruların tavanı değişmesin): iptal edilen çoktan seçmeli
+        // sorunun puanı yeniden dağıtılmaz, herkese tam verilir; sınavın toplamı korunur.
+        if (!exam.DistributePointsDynamically || exam.Format == ExamFormat.Mixed)
             return list.ToDictionary(q => q.Number, q => q.MaxPoints);
 
         // Dinamik dağıtım: iptal edilen sorunun puanı kalan sorulara eşit bölünür.

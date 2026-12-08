@@ -18,6 +18,11 @@ public class ResultService(
         var exam = await access.GetVisibleAsync(examId, ct);
         var policy = await rules.ForCourseAsync(exam.CourseId, ct);
         var canceledIds = await CanceledQuestionIdsAsync(exam, ct);
+        // Karma sınavda doğru/yanlış/boş yalnız çoktan seçmeli kısımda sayılır; açık uçlu sorunun "şıkkı" yoktur.
+        var openIds = exam.Format == ExamFormat.Mixed
+            ? (await db.ExamQuestions.AsNoTracking().Where(q => q.ExamId == examId).Select(q => new { q.Id, q.Number }).ToListAsync(ct))
+                .Where(q => ExamRules.IsOpenQuestion(exam, q.Number)).Select(q => q.Id).ToHashSet()
+            : [];
 
         var rows = await db.ExamResults.AsNoTracking()
             .Where(r => r.ExamId == examId)
@@ -32,7 +37,7 @@ public class ResultService(
 
         return rows.Select(r =>
         {
-            var counted = r.Answers.Where(a => !canceledIds.Contains(a.ExamQuestionId)).ToList();
+            var counted = r.Answers.Where(a => !canceledIds.Contains(a.ExamQuestionId) && !openIds.Contains(a.ExamQuestionId)).ToList();
             var correct = counted.Count(a => a.Score > 0);
             var blank = counted.Count(a => a.GivenOption is null);
             var present = r.Attendance == AttendanceStatus.Present;

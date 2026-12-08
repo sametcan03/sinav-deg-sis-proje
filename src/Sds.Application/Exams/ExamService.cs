@@ -75,7 +75,13 @@ public class ExamService(
         ExamRules.EnsureGradable(exam);
         await ValidateAsync(request, exam.OpticalTemplateId, ct);
         if (request.Format != exam.Format && await HasDataAsync(id, ct))
-            throw new BadRequestException("Veri yüklenmiş sınavın biçimi (çoktan seçmeli / açık uçlu) değiştirilemez.", "Format");
+            throw new BadRequestException("Veri yüklenmiş sınavın biçimi (çoktan seçmeli / açık uçlu / karma) değiştirilemez.", "Format");
+        if (exam.Format == ExamFormat.Mixed && request.Format == ExamFormat.Mixed
+            && (request.MultipleChoiceCount != exam.MultipleChoiceCount || request.QuestionCount != exam.QuestionCount)
+            && await HasDataAsync(id, ct))
+            throw new BadRequestException(
+                "Veri yüklenmiş karma sınavda soru sayısı ve çoktan seçmeli kısmın büyüklüğü değiştirilemez (puanlar başka sorulara kayar).",
+                "MultipleChoiceCount");
 
         var questionCountChanged = request.QuestionCount != exam.QuestionCount
             || (request.Format == ExamFormat.Mixed ? request.MultipleChoiceCount : null) != exam.MultipleChoiceCount;
