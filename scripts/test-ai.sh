@@ -243,6 +243,72 @@ req GET "/api/audit-logs?action=Export&pageSize=100" "$ADM"
   && pass "Kimlikli üç indirme denetim kaydında" || fail "denetim: ${BODY:0:300}"
 
 
+echo; echo "== 6.2 Rapor türleri × PDF/Excel/Word ve üst bilgi"
+# Yönerge: sınav, öğrenci performansı, ders öğrenme çıktısı, dönem, iyileştirme, bölüm ve fakülte raporları PDF, Excel ve
+# Word; üst bilgide yıl, dönem, bölüm, ders, öğretim elemanı, sınav türü, rapor tarihi; değerler ekrandakiyle aynı.
+req GET "/api/courses/$C/term-report" "$H"; echo "$BODY" > "$OPTFILE.term.json"
+req GET "/api/exams/$E/report/students?anonymize=true" "$H"; echo "$BODY" > "$OPTFILE.students.json"
+TODAY=$(TZ=Europe/Istanbul date +%d.%m.%Y)
+text_of() { python3 - "$1" "$2" <<'PY'
+import sys, zipfile, re, subprocess
+fmt, path = sys.argv[1:]
+if fmt == "pdf":
+    print(subprocess.run(["pdftotext", "-raw", path, "-"], capture_output=True, text=True).stdout)
+else:
+    z = zipfile.ZipFile(path)
+    xml = " ".join(z.read(n).decode("utf-8", "ignore") for n in z.namelist() if n.endswith(".xml"))
+    print(re.sub(r"<[^>]+>", " ", xml).replace("&amp;", "&"))
+PY
+}
+pct() { python3 -c 'import sys;v=float(sys.argv[1]);print(f"{v:.2f}".rstrip("0").rstrip(".").replace(".",","))' "$1"; }
+TERMRATE="%$(pct "$(python3 -c 'import sys,json;print(json.load(open(sys.argv[1]))["summary"]["successRate"])' "$OPTFILE.term.json")")"
+OCRATE="%$(pct "$(python3 -c 'import sys,json;print([x for x in json.load(open(sys.argv[1]))["outcomes"] if x["successRate"] is not None][0]["successRate"])' "$OPTFILE.term.json")")"
+STUSCORE=$(pct "$(python3 -c 'import sys,json;print(json.load(open(sys.argv[1]))["students"][0]["score"])' "$OPTFILE.students.json")")
+# yol | token | biçim | ekrandaki değerler (; ile)
+REPORTS=(
+  "exams/$E/report/pdf|$H|pdf|Sınav Analiz Raporu;Vize (YZ Vize)"
+  "exams/$E/report/excel|$H|excel|Vize (YZ Vize)"
+  "exams/$E/report/word|$H|word|Sınav Analiz Raporu;Vize (YZ Vize)"
+  "exams/$E/report/students/file?format=pdf|$H|pdf|Öğrenci Performansı Raporu;Ö-001;$STUSCORE"
+  "exams/$E/report/students/file?format=excel|$H|excel|Öğrenci Performansı Raporu;Ö-001;$STUSCORE"
+  "exams/$E/report/students/file?format=word|$H|word|Öğrenci Performansı Raporu;Ö-001;$STUSCORE"
+  "courses/$C/outcomes-report?format=pdf|$H|pdf|Ders Öğrenme Çıktısı Raporu;$OCRATE"
+  "courses/$C/outcomes-report?format=excel|$H|excel|Ders Öğrenme Çıktısı Raporu;$OCRATE"
+  "courses/$C/outcomes-report?format=word|$H|word|Ders Öğrenme Çıktısı Raporu;$OCRATE"
+  "courses/$C/term-report/pdf|$H|pdf|Dönem Analiz Raporu;$TERMRATE;Ö-001"
+  "courses/$C/term-report/excel|$H|excel|Ö-001"
+  "courses/$C/term-report/word|$H|word|Dönem Analiz Raporu;Ö-001"
+  "exams/$E/report/improvements/file?format=pdf|$H|pdf|İyileştirme Raporu;Önermelerde başarı yeterli"
+  "exams/$E/report/improvements/file?format=excel|$H|excel|İyileştirme Raporu;Önermelerde başarı yeterli"
+  "exams/$E/report/improvements/file?format=word|$H|word|İyileştirme Raporu;Önermelerde başarı yeterli"
+  "reports/department/file?format=pdf|$BB|pdf|Bölüm Raporu;Y$SUF;YZ Hoca"
+  "reports/department/file?format=excel|$BB|excel|Bölüm Raporu;Y$SUF;YZ Hoca"
+  "reports/department/file?format=word|$BB|word|Bölüm Raporu;Y$SUF;YZ Hoca"
+  "reports/faculty/file?format=pdf|$ADM|pdf|Fakülte Raporu;Y$SUF"
+  "reports/faculty/file?format=excel|$ADM|excel|Fakülte Raporu;Y$SUF"
+  "reports/faculty/file?format=word|$ADM|word|Fakülte Raporu;Y$SUF"
+)
+for spec in "${REPORTS[@]}"; do
+  IFS='|' read -r u tok fmt wants <<< "$spec"
+  code=$(curl -s -o "$OPTFILE.f" -w "%{http_code}" "$BASE/api/$u" -H "Authorization: Bearer $tok")
+  T=$(text_of "$fmt" "$OPTFILE.f" | tr -s ' \n' ' ')
+  miss=()
+  # Üst bilgi etiketleri ve rapor tarihi; bölüm/fakülte dışındakilerde ders ve öğretim elemanı değerleri de.
+  IFS=';' read -ra W <<< "Akademik yıl;Dönem;Bölüm;Ders;Öğretim elemanı;Sınav türü;Rapor tarihi;$TODAY;$wants"
+  case $u in reports/*) ;; *) W+=("YZ Hoca" "Y$SUF - YZ Test Dersi") ;; esac
+  for w in "${W[@]}"; do echo "$T" | grep -qF -- "$w" || miss+=("$w"); done
+  [ "$code" = "200" ] && [ ${#miss[@]} -eq 0 ] && pass "$fmt: ${u%%\?*} (üst bilgi ve değerler)" || fail "$u: $code eksik: ${miss[*]}"
+done
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$BASE/api/exams/$E/report/students/file?format=html" -H "Authorization: Bearer $H")
+check "Geçersiz biçim" 400
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" "$BASE/api/reports/department/file?format=pdf" -H "Authorization: Bearer $H")
+check "Öğretim elemanı bölüm raporunu indiremez" 403
+curl -s -o "$OPTFILE.f" "$BASE/api/exams/$E/report/students/file?format=excel&identified=true" -H "Authorization: Bearer $H"
+text_of excel "$OPTFILE.f" | grep -q "$N1" && pass "Öğrenci performansı istenirse kimlikli" || fail "kimlikli öğrenci raporu"
+req GET "/api/audit-logs?action=Export&entityId=$E&pageSize=100" "$ADM"
+contains "Kimlikli öğrenci performansı indirmesi kayıtlı" 'öğrenci performansı raporu (excel)'
+rm -f "$OPTFILE".*
+
 echo; echo "== Aşama 7"
 curl -s -o "$OPTFILE.docx" -w "%{http_code}" "$BASE/api/exams/$E/report/word" -H "Authorization: Bearer $H" > "$OPTFILE.code"
 [ "$(cat "$OPTFILE.code")" = "200" ] && python3 -c 'import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);x=z.read("word/document.xml").decode();sys.exit(0 if "Sınav Analiz Raporu" in x else 1)' "$OPTFILE.docx" \

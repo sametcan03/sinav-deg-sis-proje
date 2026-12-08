@@ -104,7 +104,7 @@ public class CoursesController(
     public async Task<IActionResult> TermWord(Guid id, bool kimlikli, CancellationToken ct)
     {
         var report = await TermForDownloadAsync(id, kimlikli, "dönem raporu (Word)", ct);
-        var bytes = services.GetRequiredService<IWordReportRenderer>().TermReport(report);
+        var bytes = services.GetRequiredService<IWordReportRenderer>().TermReport(report, await TermHeader(id, ct));
         return File(bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ExcelForms.FileName($"{report.Course.Code}_Donem_Raporu.docx"));
     }
 
@@ -112,8 +112,31 @@ public class CoursesController(
     {
         var report = await TermForDownloadAsync(id, kimlikli, "dönem analizi (Excel)", ct);
         var forms = services.GetRequiredService<ExcelForms>();
-        var bytes = services.GetRequiredService<IExcelExporter>().TermAnalysis(forms.Header(), report);
+        var bytes = services.GetRequiredService<IExcelExporter>().TermAnalysis(forms.Header() with { Report = await TermHeader(id, ct) }, report);
         return File(bytes, ExcelForms.ContentType, ExcelForms.FileName($"{report.Course.Code}_Donem_Analizi.xlsx"));
+    }
+
+    /// <summary>6.2 Dönem raporu (PDF).</summary>
+    public async Task<IActionResult> TermPdf(Guid id, bool kimlikli, CancellationToken ct)
+    {
+        var report = await TermForDownloadAsync(id, kimlikli, "dönem raporu (PDF)", ct);
+        return DocumentFile(ReportDocuments.Term(await TermHeader(id, ct), report), "pdf");
+    }
+
+    /// <summary>6.2 Ders öğrenme çıktısı raporu (PDF, Excel, Word).</summary>
+    public async Task<IActionResult> OutcomesFile(Guid id, string format, CancellationToken ct)
+    {
+        var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);
+        return DocumentFile(ReportDocuments.CourseOutcomes(await TermHeader(id, ct), report), format);
+    }
+
+    private Task<ReportHeaderDto> TermHeader(Guid courseId, CancellationToken ct) =>
+        services.GetRequiredService<ReportHeaderService>().CourseAsync(courseId, null, ct);
+
+    private FileContentResult DocumentFile(ReportDocument doc, string format)
+    {
+        var (bytes, type, name) = ReportFile.Render(services.GetRequiredService<IReportDocumentRenderer>(), doc, format);
+        return File(bytes, type, name);
     }
 
     [Authorize(Policy = Policies.DepartmentHead)]

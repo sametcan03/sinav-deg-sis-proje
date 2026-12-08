@@ -63,10 +63,10 @@ Durum işaretleri: ✓ var · ◐ kısmen · ✗ yok
 | Yüksek/orta/düşük başarıdan örnek kâğıtlar; toplu raporda kimlik gizleme | ✓ | 5.3 |
 | Dönem sonu birleşik sonuç (tek final, proje ağırlıklı dersler dâhil) | ✓ | 3.2 |
 | Önceki dönemlerle karşılaştırma, değişen çıktıların belirtilmesi | ✓ | 5.4 |
-| PDF ve Excel | ✓ | |
+| PDF ve Excel (yedi rapor türünün hepsi) | ✓ | 6.2 |
 | Word | ✓ | 7.1 |
 | Bölüm ve fakülte raporları | ✓ | 7.2 |
-| Rapor üst bilgisi: yıl, dönem, bölüm, ders, öğretim elemanı, sınav türü, tarih | ✓ | `FormHeader` |
+| Rapor üst bilgisi: yıl, dönem, bölüm, ders, öğretim elemanı, sınav türü, tarih | ✓ | 6.2 `ReportHeaderDto` |
 | Raporla ekranın aynı değerleri vermesi | ✓ | 6.2 (test ile) |
 | MÜDEK: kararlaştırılan önlemler ve sonraki dönem etkileri | ✓ | 7.3 |
 | Soru bankası ve tekrar kullanılan sorunun geçmiş başarısı | ✓ | 7.4 |
@@ -313,6 +313,32 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       *Yapıldı:* `ImprovementTests`: Excel formu ve PDF (PdfPig ile okunur) ekrandaki rapor değerlerini (ortalama, medyan,
       başarı, çıktı ve soru oranları, güvenirlik, çıktı toplamı) taşır; PDF'te öğrenci kimliği yoktur. `test-ai.sh`
       gerçek API'den indirilen PDF ve Excel'i JSON raporla karşılaştırır. PDF'e güvenirlik ve çıktı toplamı eklendi.
+      *Yönergeye göre tamamlandı ("Sınav, öğrenci performansı, ders öğrenme çıktısı, dönem değerlendirme, iyileştirme,
+      bölüm ve fakülte raporları PDF, Excel ve Word olarak indirilebilir. Rapor üst bilgisinde yıl, dönem, bölüm, ders,
+      öğretim elemanı, sınav türü ve rapor tarihi bulunur; değerler ekrandakilerle aynı olmalıdır"):*
+      - Önceden yalnız sınav raporu üç biçimde iniyordu. Dönem raporunda PDF yoktu. Öğrenci performansı, ders öğrenme
+        çıktısı, iyileştirme ve bölüm/fakülte raporları hiç indirilemiyordu.
+      - Üst bilgide öğretim elemanı ve rapor tarihi hiçbir raporda yoktu. Dönem ve sınav türü de çoğu raporda eksikti.
+      - Ortak belge modeli eklendi (`ReportDocument`, `ReportDocuments`). Tek renderer (`ReportDocumentRenderer`) aynı
+        belgeden PDF, Excel ve Word üretir.
+      - Tablolar ekrandaki tablolarla aynı sütunlara ve aynı sayı biçimine sahip ("%58,8", girmedi "G").
+      - Yedi rapor türünün hepsi üç biçimde iniyor:
+        - Öğrenci analizi → öğrenci performansı. Kimliksizdir; kimlikli indirme kayda geçer.
+        - Dönem Analizi → dönem (PDF eklendi) ve ders öğrenme çıktısı.
+        - Sınav raporu → iyileştirme.
+        - Yönetim → bölüm ve fakülte.
+      - `ReportHeaderService` üst bilgiyi kurar: akademik yıl, dönem, bölüm, ders, öğretim elemanları (sorumlu önce),
+        sınav türü (dönem raporunda dersin bütün türleri) ve rapor tarihi (Türkiye saati). Üst bilgi yeni raporlara ve
+        mevcut sınav PDF/Word/Excel ile dönem Word/Excel'e aynı sırayla yazılır.
+      - Uç noktalar:
+        - API: `report/students/file`, `report/improvements/file`, `term-report/pdf`, `outcomes-report`,
+          `reports/department/file`, `reports/faculty/file` (`format=pdf|excel|word`).
+        - Ekranda "PDF · Excel · Word" bağlantıları.
+      - Testler:
+        - `ImprovementTests` (+3): her rapor × her biçimde yedi üst bilgi alanı ve her tablo hücresi dosyada.
+        - `test-ai.sh` (+25): 21 indirme; üst bilgi, bugünün tarihi, öğretim elemanı ve ekrandaki değerler; geçersiz biçim
+          400, yetkisiz 403, kimlikli indirme kaydı.
+        - `test-web.js` (+5).
 
 ### Aşama 7 — Karşılaştırma, arşiv, entegrasyon, ek raporlar (yüksek)
 - [x] **7.1 Word raporları.**

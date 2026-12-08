@@ -5,8 +5,10 @@ using Sds.Application.Reports;
 namespace Sds.Application.Abstractions;
 
 /// <summary>Kurumsal form başlığı: logo, kurum adı ve doküman kontrol bilgileri.</summary>
+/// <param name="Report">6.2 Rapor üst bilgisi; verilirse formun genel bilgilerine eklenir.</param>
 public record ExcelFormHeader(
-    string Organization, byte[]? Logo = null, string? DocumentNo = null, string? RevisionDate = null, string? RevisionNo = null);
+    string Organization, byte[]? Logo = null, string? DocumentNo = null, string? RevisionDate = null, string? RevisionNo = null,
+    ReportHeaderDto? Report = null);
 
 /// <summary>Sınav ve dönem sonuçlarını Excel (.xlsx) dosyasına dönüştürür.</summary>
 public interface IExcelExporter

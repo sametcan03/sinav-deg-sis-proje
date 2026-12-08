@@ -89,7 +89,8 @@
     {
         var canDecide = e.CanManage && e.Status != nameof(ExamStatus.Archived);
         <div class="card mb-3" id="improvements">
-            <div class="card-header">İyileştirme önerileri ve değerlendirme</div>
+            <div class="card-header d-flex flex-wrap align-items-center gap-2"><span class="flex-grow-1">İyileştirme önerileri ve değerlendirme</span>
+                <partial name="_Downloads" model="@(new DownloadLinks("improvements", "İyileştirme raporu", f => Url.Action("ImprovementsFile", new { id = e.Id, format = f })!))" /></div>
             <div class="list-group list-group-flush">
                 @foreach (var a in imps)
                 {

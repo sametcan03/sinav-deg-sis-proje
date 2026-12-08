@@ -17,7 +17,7 @@ internal sealed class QuestPdfReportRenderer : IReportPdfRenderer
 
     static QuestPdfReportRenderer() => QuestPDF.Settings.License = LicenseType.Community;
 
-    public byte[] Render(ExamReportDto report) => Document.Create(document =>
+    public byte[] Render(ExamReportDto report, ReportHeaderDto? reportHeader = null) => Document.Create(document =>
     {
         document.Page(page =>
         {
@@ -29,6 +29,8 @@ internal sealed class QuestPdfReportRenderer : IReportPdfRenderer
             {
                 header.Item().Text($"{report.Exam.CourseCode} - {report.Exam.CourseName}").FontSize(10).FontColor(Colors.Grey.Darken1);
                 header.Item().Text($"{report.Exam.Name} — Sınav Analiz Raporu").FontSize(16).Bold();
+                if (reportHeader is not null)
+                    ReportDocumentRenderer.PdfHeader(header.Item(), reportHeader);
                 header.Item().PaddingBottom(6).Text(
                     $"Sınav tarihi: {report.Exam.ExamDate.ToString("d MMMM yyyy", Tr)}  •  {report.Exam.QuestionCount} soru  •  " +
                     $"{N(report.Exam.MaxScore)} puan  •  {report.Exam.StudentCount} öğrenci").FontSize(9).FontColor(Colors.Grey.Darken1);

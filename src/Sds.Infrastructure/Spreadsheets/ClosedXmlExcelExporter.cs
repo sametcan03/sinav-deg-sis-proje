@@ -58,7 +58,8 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
         var s = report.Summary;
         (string, object)[] general =
         [
-            ("Ders", $"{info.CourseCode} – {info.CourseName}"), ("Akademik yıl", info.AcademicYear ?? ""),
+            .. (header.Report is { } rh ? rh.Fields.Select(f => (f.Label, (object)f.Value))
+                : [("Ders", $"{info.CourseCode} – {info.CourseName}"), ("Akademik yıl", info.AcademicYear ?? "")]),
             ("Sınav", $"{info.Name} ({ExamType(info.Type)})"), ("Sınav biçimi", Format(info.Format)),
             ("Sınav tarihi", info.ExamDate.ToString("dd.MM.yyyy", Tr)), ("Soru sayısı", info.QuestionCount),
             ("Toplam puan", info.MaxScore), ("Sınava giren", info.StudentCount), ("Sınava girmeyen", info.AbsentCount),
@@ -236,8 +237,10 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
         var row = FormHeader(summary, header, c.DepartmentName, $"{c.Name} DERSİ", "DÖNEM BAŞARI ANALİZİ", 4) + 1;
         (string, object)[] items =
         [
-            ("Ders kodu", c.Code), ("Ders adı", c.Name), ("Akademik yıl", c.AcademicYear), ("Dönem", Term(c.Term)),
-            ("Bölüm", c.DepartmentName), ("Değerlendirme planı", c.Plan is { Count: > 0 } ? string.Join(" · ", c.Plan.Select(p => $"{PlanName(p.Type)} %{p.Weight}")) : $"Vize %{c.MidtermWeight} · Final %{c.FinalWeight}"),
+            // 6.2 Üst bilgi verilmişse aynı alanlar aynı sırayla (yıl, dönem, bölüm, ders, öğretim elemanı, sınav türü, tarih).
+            .. (header.Report is { } rh ? rh.Fields.Select(f => (f.Label, (object)f.Value))
+                : [("Ders kodu", c.Code), ("Ders adı", c.Name), ("Akademik yıl", c.AcademicYear), ("Dönem", Term(c.Term)), ("Bölüm", c.DepartmentName)]),
+            ("Değerlendirme planı", c.Plan is { Count: > 0 } ? string.Join(" · ", c.Plan.Select(p => $"{PlanName(p.Type)} %{p.Weight}")) : $"Vize %{c.MidtermWeight} · Final %{c.FinalWeight}"),
             ("Toplam öğrenci", sm.StudentCount), ("Ağırlıklı ortalama", sm.WeightedMean), ("Medyan", sm.WeightedMedian),
             ("Standart sapma", sm.WeightedStdDev), ("En düşük / en yüksek", $"{sm.WeightedMin:0.##} / {sm.WeightedMax:0.##}"),
             ("Başarılı", sm.PassedCount), ("Başarısız", sm.FailedCount), ("Başarı oranı", sm.SuccessRate / 100)
