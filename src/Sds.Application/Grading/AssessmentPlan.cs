@@ -79,6 +79,13 @@ public static class AssessmentPlan
     public static int MidtermWeightOf(IEnumerable<AssessmentComponent> plan) =>
         plan.FirstOrDefault(c => c.Type == ExamType.Midterm)?.Weight ?? 0;
 
+    /// <summary>Bileşenin Türkçe adı (raporlarda).</summary>
+    public static string Name(ExamType type) => type switch
+    {
+        ExamType.Midterm => "Vize", ExamType.Final => "Final", ExamType.Makeup => "Bütünleme", ExamType.Project => "Proje",
+        ExamType.Homework => "Ödev", ExamType.Practice => "Uygulama", ExamType.Quiz => "Kısa sınav", _ => type.ToString()
+    };
+
     /// <summary>"Vize %40 · Ödev (2) %20 · Final %40" biçiminde kısa metin (Türkçe adlar çağırandan).</summary>
     public static string Describe(IEnumerable<AssessmentComponent> plan, Func<ExamType, string> name) =>
         string.Join(" · ", plan.Select(c => $"{name(c.Type)}{(c.Count > 1 ? $" ({c.Count})" : "")} %{c.Weight}"));

@@ -18,7 +18,9 @@ public record MeasureDto(Guid Id, string TermLabel, string ExamName, string Text
     string Status, string? DecidedBy, DateTime? DecidedAt, string? NextTermLabel, decimal? NextRate, decimal? Effect, string EffectNote);
 
 /// <param name="Label">"2025-2026 Güz" gibi.</param>
-public record TermColumnDto(Guid CourseId, string Label, bool IsCurrent, int StudentCount, decimal WeightedMean, decimal SuccessRate);
+/// <param name="Plan">5.4 O dönemin değerlendirme planı ("Vize %40 · Final %60"); dönem sonu başarısı bu planla hesaplandı.</param>
+public record TermColumnDto(Guid CourseId, string Label, bool IsCurrent, int StudentCount, decimal WeightedMean, decimal SuccessRate,
+    string? Plan = null);
 
 public record OutcomeComparisonRowDto(string Code, string? CurrentDescription, List<OutcomeTermCellDto> Cells);
 
@@ -57,8 +59,11 @@ public class TermComparisonService(IAppDbContext db, CourseScope scope, TermRepo
         foreach (var peer in peers)
         {
             var report = await terms.BuildForAsync(db.Courses.AsNoTracking(), peer.Id, ct);
+            var plan = report.Course.Plan is { Count: > 0 } items
+                ? string.Join(" · ", items.Select(p => $"{(Enum.TryParse<ExamType>(p.Type, out var t) ? Grading.AssessmentPlan.Name(t) : p.Type)}{(p.Count > 1 ? $" ({p.Count})" : "")} %{p.Weight}"))
+                : null;
             columns.Add(new TermColumnDto(peer.Id, $"{peer.Year} {Season(peer.Season)}", peer.Id == current.Id,
-                report.Summary.StudentCount, report.Summary.WeightedMean, report.Summary.SuccessRate));
+                report.Summary.StudentCount, report.Summary.WeightedMean, report.Summary.SuccessRate, plan));
             rates[peer.Id] = report.Outcomes.GroupBy(o => o.Code)
                 .ToDictionary(g => g.Key, g => g.Any(o => o.SuccessRate is not null)
                     ? (decimal?)decimal.Round(g.Where(o => o.SuccessRate is not null).Average(o => o.SuccessRate!.Value), 1)
@@ -87,6 +92,10 @@ public class TermComparisonService(IAppDbContext db, CourseScope scope, TermRepo
         }).ToList();
         if (peers.Count == 1)
             notes.Add("Bu dersin önceki dönem kaydı yok.");
+        // 5.4 Dönem sonu sonuçları her dönemin kendi planıyla hesaplanır; plan farklıysa belirtilir.
+        var currentPlan = columns.First(c => c.IsCurrent).Plan;
+        foreach (var c in columns.Where(c => !c.IsCurrent && c.Plan != currentPlan))
+            notes.Add($"{c.Label} döneminin değerlendirme planı farklıydı ({c.Plan ?? "—"}; bu dönem {currentPlan ?? "—"}); dönem sonu başarıları kendi planlarıyla hesaplandı.");
 
         // 7.3 Önlemler ve sonraki dönemdeki etkileri.
         var actions = await db.ImprovementActions.AsNoTracking()

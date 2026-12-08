@@ -310,6 +310,7 @@ const ok = (cond, label, detail = '') => {
     ok(/Vize %\d+/.test(await main()), 'Dönem analizi açıldı (ağırlık dönemin not kurallarından)');
     await go(courseUrl.replace('/Details/', '/Compare/'));
     ok((await main()).includes('Önceki Dönemlerle Karşılaştırma'), 'Önceki dönemlerle karşılaştırma sayfası (5.4)');
+    ok(/Vize|Final/.test(await page.locator('[data-term-plan]').first().textContent()), 'Karşılaştırmada dönemin değerlendirme planı (5.4)');
     ok((await main()).includes('MÜDEK önlemleri'), 'Karşılaştırmada MÜDEK önlemleri (7.3)');
     await go(courseUrl.replace('/Details/', '/Bank/'));
     ok((await main()).includes('Soru Bankası'), 'Soru bankası sayfası (7.4)');
