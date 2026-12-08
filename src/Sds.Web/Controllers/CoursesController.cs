@@ -48,7 +48,8 @@ public class CoursesController(
             .Where(x => x.Item2 is not null)
             .ToDictionary(x => x.t.ToString(), x => x.Item2!);
         return View(new CourseDetailsViewModel(course, canManage, canAdminister, isResponsible,
-            await outcomes.ListAsync(id, ct), await exams.ListAsync(id, ct), instructors, blockers));
+            await outcomes.ListAsync(id, ct), await exams.ListAsync(id, ct), instructors, blockers,
+            (await services.GetRequiredService<TermComparisonService>().CompareAsync(id, ct)).Terms));
     }
 
     // ---------- Dönem değerlendirmesi ----------
@@ -58,15 +59,48 @@ public class CoursesController(
         View(await services.GetRequiredService<QuestionBankService>().BankAsync(id, ct));
 
     /// <summary>Önceki dönemlerle karşılaştırma (5.4).</summary>
-    public async Task<IActionResult> Compare(Guid id, CancellationToken ct) =>
-        View(await services.GetRequiredService<TermComparisonService>().CompareAsync(id, ct));
+    public async Task<IActionResult> Compare(Guid id, Guid? termId, CancellationToken ct) =>
+        View(await services.GetRequiredService<TermComparisonService>().CompareAsync(id, ct, termId));
 
     public async Task<IActionResult> Term(Guid id, CancellationToken ct)
     {
         var report = await services.GetRequiredService<TermReportService>().BuildAsync(id, ct);
         // Kapalı dönemde de sorumlu kalır; düzenleme yalnızca yönetebildiği (açık dönem) derste gösterilir.
         var canEdit = await scope.CanManageAsync(id, ct) && await scope.IsResponsibleAsync(id, ct);
-        return View(new TermPageViewModel(report, canEdit));
+        var failures = await services.GetRequiredService<CourseFailureService>().ListAsync(id, ct);
+        return View(new TermPageViewModel(report, canEdit, failures));
+    }
+
+    // ---------- Devamsızlık / imza eksikliği ----------
+
+    [HttpPost]
+    public async Task<IActionResult> MarkFailure(Guid id, CourseFailureRequest request, CancellationToken ct)
+    {
+        var item = await services.GetRequiredService<CourseFailureService>().MarkAsync(id, request, ct);
+        TempData.Flash(FlashKind.Success, $"{item.StudentNo} {item.FullName}: {item.KindText} olarak işaretlendi.");
+        return RedirectToAction(nameof(Term), new { id });
+    }
+
+    /// <summary>Toplu işaretleme: her satırda bir öğrenci numarası (virgül/boşlukla da ayrılabilir).</summary>
+    [HttpPost]
+    public async Task<IActionResult> ImportFailures(Guid id, string? numbers, CourseFailKind kind, string? note, CancellationToken ct)
+    {
+        var list = (numbers ?? "").Split(['\n', '\r', ',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries)
+            .Distinct().Select(n => new CourseFailureRequest { StudentNo = n, Kind = kind, Note = note }).ToList();
+        if (list.Count == 0)
+            throw new BadRequestException("En az bir öğrenci numarası yazın.", "numbers");
+        var result = await services.GetRequiredService<CourseFailureService>().ImportAsync(id, new CourseFailureImportRequest { Items = list }, ct);
+        TempData.Flash(result.NotFound.Count == 0 ? FlashKind.Success : FlashKind.Info,
+            $"{result.Marked} öğrenci işaretlendi." + (result.NotFound.Count > 0 ? $" Derste bulunamayan: {string.Join(", ", result.NotFound)}." : ""));
+        return RedirectToAction(nameof(Term), new { id });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> RemoveFailure(Guid id, Guid failureId, CancellationToken ct)
+    {
+        await services.GetRequiredService<CourseFailureService>().RemoveAsync(id, failureId, ct);
+        TempData.Flash(FlashKind.Success, "Kalma işareti kaldırıldı; öğrencinin harfi notuna göre hesaplanır.");
+        return RedirectToAction(nameof(Term), new { id });
     }
 
     [HttpPost]

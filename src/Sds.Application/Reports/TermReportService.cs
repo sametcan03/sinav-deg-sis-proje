@@ -85,6 +85,10 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
         var midWeight = AssessmentPlan.MidtermWeightOf(plan);
         var otherTypes = plan.Select(p => p.Type).Where(t => t is not (ExamType.Midterm or ExamType.Final)).ToList();
 
+        // Devamsızlık / imza eksikliği işaretli öğrenci notundan bağımsız olarak en düşük harfi alır.
+        var failures = await db.CourseStudentFailures.AsNoTracking().Where(f => f.CourseId == courseId)
+            .ToDictionaryAsync(f => f.StudentId, f => new { f.Kind, f.Note }, ct);
+
         var students = results.GroupBy(r => r.StudentId)
             .Select(g => g.First())
             .OrderBy(s => s.StudentNo)
@@ -96,12 +100,20 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
                 var (used, _, weighted, letter, note) = TermGrade.Compute(plan,
                     scoresByType.ToDictionary(kv => kv.Key, kv => kv.Value.GetValueOrDefault(s.StudentId)), policy);
                 var others = otherTypes.ToDictionary(t => t.ToString(), t => scoresByType[t].GetValueOrDefault(s.StudentId));
+                string? failKind = null;
+                if (failures.TryGetValue(s.StudentId, out var fail))
+                {
+                    failKind = fail.Kind.ToString();
+                    letter = policy.Bands[^1].Letter;
+                    note = Courses.CourseFailureService.KindText(fail.Kind) + (fail.Kind == CourseFailKind.MissingSignature ? "; dersten kaldı." : ".")
+                           + (fail.Note is { } fn ? $" ({fn})" : "");
+                }
 
                 return new TermStudentDto(s.StudentId, s.StudentNo, s.FullName,
                     mid, mid is { } m ? policy.Letter(m) : null,
                     fin, fin is { } f ? policy.Letter(f) : null,
                     mak, mak is { } k ? policy.Letter(k) : null,
-                    used, weighted, letter, policy.IsPassingLetter(letter), note, others);
+                    used, weighted, letter, failKind is null && policy.IsPassingLetter(letter), note, others, failKind);
             })
             .ToList();
 
@@ -150,6 +162,8 @@ public class TermReportService(IAppDbContext db, CourseScope scope, GradingRules
             warnings.Add($"{Ui(t)} bileşeni değerlendirme planında yok; dönem notuna katılmadı.");
         if (students.Count == 0)
             warnings.Add("Henüz sonuç yok.");
+        if (failures.Count > 0)
+            warnings.Add($"{failures.Count} öğrenci devamsızlık/imza eksikliği nedeniyle kaldı olarak işaretli.");
 
         return new TermReportDto(
             new TermCourseDto(course.Id, course.Code, course.Name, course.AcademicYear, course.Term.ToString(),

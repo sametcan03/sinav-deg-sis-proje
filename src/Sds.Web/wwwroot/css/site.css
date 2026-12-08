@@ -578,3 +578,41 @@ body.app-body { background: var(--app-bg); min-height: 100vh; color: var(--app-t
 .opt-ans > span.blank { color: var(--app-muted); }
 .opt-ans > span.multi { border-color: var(--app-red); color: var(--app-red); }
 .opt-ans > span.none { opacity: .4; }
+
+/* Rapor tabloları: belirgin bölüm başlığı, eşit sütunlar, okunur başlık satırı. */
+.card-header.section-header { font-size: 1.05rem; border-left: 4px solid #ffd400; background: var(--bs-tertiary-bg, #f8f9fa); }
+.report-table { table-layout: fixed; width: 100%; }
+.report-table thead th {
+  background: var(--bs-tertiary-bg, #f8f9fa); font-size: .72rem; font-weight: 700; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--bs-secondary-color, #6c757d); vertical-align: middle;
+  border-bottom: 2px solid var(--app-border, #dee2e6); padding: .7rem .6rem; white-space: normal; word-break: normal;
+}
+.report-table td { padding: .65rem .6rem; overflow-wrap: break-word; vertical-align: middle; }
+.report-table tbody tr + tr td { border-top: 1px solid var(--app-border, #dee2e6); }
+.report-table .status-notes { margin: .3rem 0 0; padding-left: 1rem; font-size: .75rem; color: var(--bs-secondary-color, #6c757d); }
+.report-table .status-notes li + li { margin-top: .1rem; }
+.note-danger { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+[data-bs-theme="dark"] .note-danger { background: #2e1212; border-color: #5c1f1f; color: #f5a3a3; }
+
+/* ---------- Ortak tablo ve bölüm başlığı düzeni (tüm sayfalar) ---------- */
+main .card-header:not(.section-header):not(.border-0) { font-size: .98rem; border-left: 4px solid var(--app-yellow); }
+main .card-header .card-hint, main .card-header small { font-weight: 400; }
+main .table > thead > tr > th {
+  font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--app-muted);
+  background: var(--bs-tertiary-bg, #f8f9fa); border-bottom: 2px solid var(--app-border); padding-top: .65rem; padding-bottom: .65rem;
+  white-space: nowrap; vertical-align: middle;
+}
+main .table-app > thead > tr > th { background: var(--app-yellow-soft); color: var(--app-text); border-bottom: 0; text-transform: none; letter-spacing: 0; font-size: .8rem; }
+main .table:not(.table-app) > thead > tr > th:first-child { border-top-left-radius: 8px; }
+main .table:not(.table-app) > thead > tr > th:last-child { border-top-right-radius: 8px; }
+main .table > tbody > tr > td { overflow-wrap: anywhere; }
+main .table-hover > tbody > tr:hover > * { --bs-table-bg-state: rgba(255, 212, 0, .07); }
+main .table .col-num { width: 7rem; text-align: center !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+main .table .col-date { width: 9.5rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+main .table .col-act { width: 1%; white-space: nowrap; text-align: end !important; }
+main .table .col-act .btn + .btn, main .table .col-act form + form, main .table .col-act .btn + form, main .table .col-act form + .btn { margin-left: .25rem; }
+main .table .col-act form { display: inline-block; }
+main .table td.font-monospace, main .table td code { white-space: nowrap; }
+main .table td .badge, main .table td .letter, main .table td .pill { white-space: nowrap; }
+main .report-table .col-num, main .report-table .col-date { width: auto; }
+@media (max-width: 768px) { main .table .col-num { width: auto; } }

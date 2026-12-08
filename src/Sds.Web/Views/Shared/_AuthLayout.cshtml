@@ -29,6 +29,13 @@
                 <div class="auth-app-name">Sınav Değerlendirme Sistemi</div>
             </section>
             <section class="auth-form-panel">
+                @if (TempData.ReadFlash() is { } authFlash)
+                {
+                    <div class="auth-note mb-3 d-flex align-items-start gap-2" role="status" data-flash="@authFlash.Kind">
+                        <i class="bi bi-@(authFlash.Kind == Sds.Web.Infrastructure.FlashKind.Success ? "check-circle text-success" : "info-circle")"></i>
+                        <div>@authFlash.Message</div>
+                    </div>
+                }
                 @RenderBody()
             </section>
         </div>

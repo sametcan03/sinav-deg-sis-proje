@@ -1,12 +1,19 @@
 @model CourseFormViewModel
 @{
     var isNew = Model.Course is null;
-    ViewData["Title"] = isNew ? "Yeni ders" : "Ders düzenle";
+    var requestMode = ViewData["RequestMode"] is true;
+    ViewData["Title"] = requestMode ? "Ders açma talebi" : isNew ? "Yeni ders" : "Ders düzenle";
+    var formController = ViewData["FormController"] as string ?? "Courses";
+    var formAction = ViewData["FormAction"] as string ?? (isNew ? "Create" : "Edit");
 }
 <partial name="_PageHeader" model="@(new PageHeader((string)ViewData["Title"]!) { Breadcrumbs = [("Dersler", Url.Action("Index")!)] })" />
 <div class="card" style="max-width: 720px">
     <div class="card-body">
-        <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Course?.Id" method="post">
+        @if (requestMode)
+        {
+            <div class="note note-info mb-3"><i class="bi bi-info-circle"></i><span>Ders bölümünüzde açılır. Talep Bölüm Başkanlığının <strong>Onaylar</strong> sayfasına düşer; onaylanınca dersin sorumlu öğretim elemanı siz olursunuz.</span></div>
+        }
+        <form asp-controller="@formController" asp-action="@formAction" asp-route-id="@Model.Course?.Id" method="post" id="course-form">
             <div class="row g-3">
                 <div class="col-md-4">
                     <label class="form-label" for="Code">Ders kodu</label>
@@ -35,6 +42,8 @@
                     }
                     @Html.ValidationMessage("AcademicTermId", null, new { @class = "invalid-feedback d-block small" })
                 </div>
+                @if (!requestMode)
+                {
                 <div class="col-md-7">
                     <label class="form-label" for="DepartmentId">Bölüm</label>
                     <select class="form-select" id="DepartmentId" name="DepartmentId" required>
@@ -44,6 +53,7 @@
                         }
                     </select>
                 </div>
+                }
                 <div class="col-md-4">
                     <label class="form-label" for="Semester">Yarıyıl</label>
                     <input class="form-control" id="Semester" name="Semester" type="number" min="1" max="12" value="@Model.Semester" />
@@ -56,11 +66,25 @@
                     <label class="form-label" for="Ects">AKTS</label>
                     <input class="form-control" id="Ects" name="Ects" type="number" step="0.5" min="0" max="60" value="@Model.Ects?.ToString(System.Globalization.CultureInfo.InvariantCulture)" />
                 </div>
+                @if (requestMode)
+                {
+                    <div class="col-12">
+                        <label class="form-label" for="requestNote">Talep notu (isteğe bağlı)</label>
+                        <textarea class="form-control" id="requestNote" name="requestNote" rows="2" maxlength="1000" placeholder="Ör. seçmeli ders olarak açılması isteniyor"></textarea>
+                    </div>
+                }
                 <div class="col-12 form-text">Değerlendirme planı fakültenin not kurallarındaki varsayılandan gelir; dersin sorumlu öğretim elemanı ders sayfasında düzenler.</div>
             </div>
             <div class="mt-3 d-flex gap-2">
-                <button class="btn btn-primary" type="submit">@(isNew ? "Oluştur" : "Kaydet")</button>
-                <a class="btn btn-outline-secondary" asp-action="@(isNew ? "Index" : "Details")" asp-route-id="@Model.Course?.Id">Vazgeç</a>
+                <button class="btn btn-primary" type="submit">@(requestMode ? "Onaya gönder" : isNew ? "Oluştur" : "Kaydet")</button>
+                @if (requestMode)
+                {
+                    <a class="btn btn-outline-secondary" asp-controller="Approvals" asp-action="Index">Vazgeç</a>
+                }
+                else
+                {
+                    <a class="btn btn-outline-secondary" asp-action="@(isNew ? "Index" : "Details")" asp-route-id="@Model.Course?.Id">Vazgeç</a>
+                }
             </div>
         </form>
     </div>

@@ -36,14 +36,15 @@
 @if (Model.Scope == "Faculty")
 {
     <div class="card mb-3">
-        <div class="card-header">Bölümler</div>
+        <div class="card-header section-header"><i class="bi bi-diagram-3 me-2"></i>Bölümler</div>
         <div class="table-responsive">
-            <table class="table table-sm mb-0">
-                <thead><tr><th>Bölüm</th><th class="text-end">Ders</th><th class="text-end">Tamamlanan</th><th class="text-end">Öğrenci</th><th class="text-end">Ort. başarı</th><th class="text-end">Yetersiz çıktılı ders</th></tr></thead>
+            <table class="table table-sm mb-0 report-table">
+                <colgroup><col style="width: 30%" />@for (var i = 0; i < 5; i++) { <col style="width: 14%" /> }</colgroup>
+                <thead><tr><th>Bölüm</th><th class="text-center">Ders</th><th class="text-center">Tamamlanan</th><th class="text-center">Öğrenci</th><th class="text-center">Ort. başarı</th><th class="text-center">Yetersiz çıktılı ders</th></tr></thead>
                 <tbody>
                 @foreach (var d in Model.Departments)
                 {
-                    <tr><td><a asp-action="Department" asp-route-departmentId="@d.DepartmentId" asp-route-termId="@Model.TermId">@d.Name</a></td><td class="text-end">@d.CourseCount</td><td class="text-end">@d.CompletedCount</td><td class="text-end">@d.StudentCount</td><td class="text-end">@Ui.Pct(d.AverageSuccessRate)</td><td class="text-end">@d.CoursesWithWeakOutcomes</td></tr>
+                    <tr><td><a asp-action="Department" asp-route-departmentId="@d.DepartmentId" asp-route-termId="@Model.TermId">@d.Name</a></td><td class="text-center">@d.CourseCount</td><td class="text-center">@d.CompletedCount</td><td class="text-center">@d.StudentCount</td><td class="text-center">@Ui.Pct(d.AverageSuccessRate)</td><td class="text-center">@d.CoursesWithWeakOutcomes</td></tr>
                 }
                 </tbody>
             </table>
@@ -51,25 +52,33 @@
     </div>
 }
 <div class="card">
-    <div class="card-header">Derslerin değerlendirme durumu</div>
+    <div class="card-header section-header"><i class="bi bi-clipboard-check me-2"></i>Derslerin değerlendirme durumu</div>
     <div class="table-responsive">
-        <table class="table table-sm mb-0 align-middle" id="completion">
-            <thead><tr><th>Ders</th>@if (Model.Scope == "Faculty") { <th>Bölüm</th> }<th>Öğretim elemanı</th><th class="text-end">Sınav</th><th class="text-end">Öğrenci</th><th class="text-end">Başarı</th><th class="text-end">Yetersiz ÖÇ</th><th class="text-end">Önlem</th><th>Durum</th></tr></thead>
+        @{
+            // Metin sütunları kendi arasında, sayı sütunları kendi arasında eşit; kalan genişlik açıklamalı Durum sütununun.
+            var textCols = Model.Scope == "Faculty" ? 3 : 2;
+            var textWidth = Model.Scope == "Faculty" ? 13 : 15;
+            const int numberCols = 5, numberWidth = 7;
+        }
+        <table class="table table-sm mb-0 align-middle report-table" id="completion">
+            @* Eşit sütunlar; yalnızca açıklama içeren Durum sütunu geniş. *@
+            <colgroup>@for (var i = 0; i < textCols; i++) { <col style="width: @(textWidth)%" /> }@for (var i = 0; i < numberCols; i++) { <col style="width: @(numberWidth)%" /> }<col class="col-status" style="width: @(100 - textCols * textWidth - numberCols * numberWidth)%" /></colgroup>
+            <thead><tr><th>Ders</th>@if (Model.Scope == "Faculty") { <th>Bölüm</th> }<th>Öğretim elemanı</th><th class="text-center">Sınav</th><th class="text-center">Öğrenci</th><th class="text-center">Başarı</th><th class="text-center">Yetersiz ÖÇ</th><th class="text-center">Önlem</th><th>Durum</th></tr></thead>
             <tbody>
             @foreach (var c in Model.Courses)
             {
                 <tr>
-                    <td><a asp-controller="Courses" asp-action="Term" asp-route-id="@c.CourseId">@c.Code</a> <span class="small text-body-secondary">@c.Name</span></td>
+                    <td><a asp-controller="Courses" asp-action="Term" asp-route-id="@c.CourseId">@c.Code</a><div class="small text-body-secondary">@c.Name</div></td>
                     @if (Model.Scope == "Faculty") { <td class="small">@c.Department</td> }
                     <td class="small">@c.Instructors</td>
-                    <td class="text-end">@c.ExamCount@(c.DraftCount > 0 ? $" ({c.DraftCount} taslak)" : "")</td>
-                    <td class="text-end">@c.StudentCount</td>
-                    <td class="text-end">@Ui.Pct(c.StudentCount > 0 ? c.SuccessRate : null)</td>
-                    <td class="text-end">@c.WeakOutcomes</td>
-                    <td class="text-end">@c.Measures</td>
+                    <td class="text-center">@c.ExamCount@if (c.DraftCount > 0) { <div class="fs-xs text-body-secondary">@c.DraftCount taslak</div> }</td>
+                    <td class="text-center">@c.StudentCount</td>
+                    <td class="text-center">@Ui.Pct(c.StudentCount > 0 ? c.SuccessRate : null)</td>
+                    <td class="text-center">@c.WeakOutcomes</td>
+                    <td class="text-center">@c.Measures</td>
                     <td>
                         @if (c.Completed) { <span class="badge text-bg-success">Tamamlandı</span> }
-                        else { <span class="badge text-bg-warning">Eksik</span><div class="fs-xs text-body-secondary">@string.Join(" · ", c.Missing)</div> }
+                        else { <span class="badge text-bg-warning">Eksik</span><ul class="status-notes">@foreach (var m in c.Missing) { <li>@m</li> }</ul> }
                     </td>
                 </tr>
             }

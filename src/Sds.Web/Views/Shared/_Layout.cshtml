@@ -1,11 +1,13 @@
 @inject Sds.Application.Users.PasswordResetRequestService PasswordResets
 @inject Microsoft.Extensions.Configuration.IConfiguration Config
+@inject Sds.Application.Approvals.ApprovalService Approvals
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
     var mustChange = User.FindFirst(Sds.Web.Security.Claims.PasswordChange)?.Value == "true";
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     string Active(params string[] names) => names.Contains(controller) ? "active" : "";
     // Yönetim menüsündeki bekleyen şifre talebi sayısı (yönetebildiği hesaplar için).
+    var pendingApprovals = signedIn && !mustChange && User.IsAccountManager() ? await Approvals.PendingCountAsync(Context.RequestAborted) : 0;
     var pendingResets = signedIn && !mustChange && User.IsAccountManager() ? await PasswordResets.PendingCountAsync(Context.RequestAborted) : 0;
     var organization = Config["Branding:Organization"] ?? "";
     var logo = Config["Branding:Logo"];
@@ -100,6 +102,11 @@
                                 </ul>
                             </li>
                         }
+                        <li class="nav-item">
+                            <a class="nav-link @Active("Approvals")" asp-controller="Approvals" asp-action="Index" id="nav-approvals">
+                                Onaylar @if (pendingApprovals > 0) { <span class="badge rounded-pill text-bg-warning ms-1" title="Onayınızı bekleyen talep">@pendingApprovals</span> }
+                            </a>
+                        </li>
                         @if (User.IsDean())
                         {
                             <li class="nav-item"><a class="nav-link @Active("AuditLogs")" asp-controller="AuditLogs" asp-action="Index">Denetim kayıtları</a></li>

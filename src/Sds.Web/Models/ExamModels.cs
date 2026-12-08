@@ -62,3 +62,9 @@ public record MappingPageViewModel(ExamDto Exam, ExamMappingDto Mapping, ExamPap
 public record ReportPageViewModel(ExamDto Exam, ExamReportDto Report, bool AiConfigured,
     List<Sds.Application.Improvements.ImprovementDto>? Improvements = null,
     Dictionary<int, List<QuestionUsageDto>>? History = null);
+
+/// <summary>Optikte okunmayan öğrenci için cevap girişi kutusu (sihirbaz 3. adım ve Optik sayfası).</summary>
+/// <param name="Controller">Formun gönderileceği denetleyici ("Wizard" ya da "Exams").</param>
+/// <param name="Students">Seçilebilecek öğrenciler (sınıf listesinde optik kaydı olmayanlar); boşsa numara yazılır.</param>
+public record ManualAnswersViewModel(ExamDto Exam, string Controller, List<(string No, string Name)> Students, int OptionCount,
+    List<OpticalRecordDto> Entered);

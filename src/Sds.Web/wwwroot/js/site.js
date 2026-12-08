@@ -140,6 +140,34 @@
         if (el) el.textContent = n > 0 ? `${n} seçili öğrenciye eklenecek.` : 'Seçim yok: sınava giren tüm öğrencilere eklenecek.';
     });
 
+    // Tablo düzeni: sayı/tarih sütunları eşit ve ortalı, işlem sütunu dar; metin sütunları kalan genişliği paylaşır.
+    // Sayfaların yapısını değiştirmez, yalnızca sütunlara sınıf ekler (data-plain olan tablolar atlanır).
+    const numRe = /^[%#+\-−]?\s*[%]?\d[\d.,\s/%:+\-−]*(?:\s*(?:puan|soru|öğr\.?))?$/i;
+    const dateRe = /^(?:\d{1,2}[.\/]\d{1,2}[.\/]\d{4}(?:\s+\d{1,2}:\d{2}(?::\d{2})?)?|\d{4}-\d{4}(?:\s+\S+)?(?:\s+\(bu dönem\))?)$/;
+    const empty = t => t === '' || t === '—' || t === '-' || t === '–';
+    window.sdsPolishTables = root => (root || document).querySelectorAll('main table.table').forEach(table => {
+        if (table.matches('[data-plain], .matrix, .map-grid') || table.dataset.polished) return;
+        table.dataset.polished = '1';
+        const head = table.tHead?.rows[table.tHead.rows.length - 1];
+        const rows = [...table.tBodies].flatMap(b => [...b.rows]).filter(r => !r.querySelector('td[colspan]'));
+        if (!head || !rows.length) return;
+        [...head.cells].forEach((th, i) => {
+            if (th.colSpan > 1) return;
+            const cells = rows.map(r => r.cells[i]).filter(Boolean);
+            if (!cells.length || cells.some(c => c.querySelector('input:not([type=hidden]), select, textarea'))) return;
+            const texts = cells.map(c => c.innerText.replace(/\s+/g, ' ').trim());
+            const filled = texts.filter(t => !empty(t));
+            let cls = null;
+            if (cells.every(c => c.innerText.trim() === '' && c.querySelector('a.btn, button, form'))) cls = 'col-act';
+            else if (filled.length && filled.every(t => dateRe.test(t))) cls = 'col-date';
+            else if (filled.length && filled.every(t => t.length <= 14 && numRe.test(t))) cls = 'col-num';
+            else if (filled.length && filled.every(t => t.length <= 3)) cls = 'col-num';
+            if (!cls) return;
+            th.classList.add(cls); cells.forEach(c => c.classList.add(cls));
+        });
+    });
+    window.sdsPolishTables();
+
     // data-confirm-click: düğmeye özel onay (aynı formda farklı işlem için).
     document.querySelectorAll('[data-confirm-click]').forEach(btn => btn.addEventListener('click', e => {
         if (!confirm(btn.dataset.confirmClick)) e.preventDefault();

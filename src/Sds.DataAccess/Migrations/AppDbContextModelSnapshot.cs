@@ -139,6 +139,96 @@ namespace Sds.DataAccess.Migrations
                     b.ToTable("cvp_anahtar_maddeleri", (string)null);
                 });
 
+            modelBuilder.Entity("Sds.Core.Entities.ApprovalRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("olusturma_zamani");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("karar_zamani");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("karar_veren_kullanici_id");
+
+                    b.Property<Guid?>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bolum_id");
+
+                    b.Property<Guid?>("FacultyId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("fakulte_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("tur");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("icerik");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("red_gerekcesi");
+
+                    b.Property<string>("RequestNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("talep_notu");
+
+                    b.Property<Guid>("RequestedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("talep_eden_kullanici_id");
+
+                    b.Property<Guid?>("ResultId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("sonuc_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("durum");
+
+                    b.Property<Guid?>("TargetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hedef_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("baslik");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("guncelleme_zamani");
+
+                    b.HasKey("Id")
+                        .HasName("pk_onay_talepleri");
+
+                    b.HasIndex("RequestedByUserId")
+                        .HasDatabaseName("ix_onay_talepleri_talep_eden_kullanici_id");
+
+                    b.HasIndex("Status", "DepartmentId")
+                        .HasDatabaseName("ix_onay_talepleri_durum_bolum_id");
+
+                    b.HasIndex("Status", "FacultyId")
+                        .HasDatabaseName("ix_onay_talepleri_durum_fakulte_id");
+
+                    b.ToTable("onay_talepleri", (string)null);
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.AuditLog", b =>
                 {
                     b.Property<long>("Id")
@@ -352,6 +442,62 @@ namespace Sds.DataAccess.Migrations
                         .HasDatabaseName("ix_drs_ogretim_uyeleri_kullanici_id");
 
                     b.ToTable("drs_ogretim_uyeleri", (string)null);
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.CourseStudentFailure", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ders_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("olusturma_zamani");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("tur");
+
+                    b.Property<Guid?>("MarkedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("isaretleyen_kullanici_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("aciklama");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("kaynak");
+
+                    b.Property<Guid>("StudentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("ogrenci_id");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("guncelleme_zamani");
+
+                    b.HasKey("Id")
+                        .HasName("pk_drs_ogrenci_kalmalar");
+
+                    b.HasIndex("StudentId")
+                        .HasDatabaseName("ix_drs_ogrenci_kalmalar_ogrenci_id");
+
+                    b.HasIndex("CourseId", "StudentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_drs_ogrenci_kalmalar_ders_id_ogrenci_id");
+
+                    b.ToTable("drs_ogrenci_kalmalar", (string)null);
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.Department", b =>
@@ -1157,7 +1303,7 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("olusturma_zamani");
 
-                    b.Property<Guid>("ExamFileId")
+                    b.Property<Guid?>("ExamFileId")
                         .HasColumnType("uuid")
                         .HasColumnName("dosya_id");
 
@@ -1311,6 +1457,51 @@ namespace Sds.DataAccess.Migrations
                         .HasName("pk_optik_sablonlar");
 
                     b.ToTable("optik_sablonlar", (string)null);
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.PasswordResetCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("deneme_sayisi");
+
+                    b.Property<string>("CodeHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("kod_ozeti");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("olusturma_zamani");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gecerlilik_bitis");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("guncelleme_zamani");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kullanilma_zamani");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("kullanici_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_kul_sifre_kodlari");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("ix_kul_sifre_kodlari_kullanici_id");
+
+                    b.ToTable("kul_sifre_kodlari", (string)null);
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.PasswordResetRequest", b =>
@@ -1750,6 +1941,18 @@ namespace Sds.DataAccess.Migrations
                     b.Navigation("AnswerKey");
                 });
 
+            modelBuilder.Entity("Sds.Core.Entities.ApprovalRequest", b =>
+                {
+                    b.HasOne("Sds.Core.Entities.User", "RequestedByUser")
+                        .WithMany()
+                        .HasForeignKey("RequestedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_onay_talepleri_kullanicilar_talep_eden_kullanici_id");
+
+                    b.Navigation("RequestedByUser");
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.BookletQuestionMap", b =>
                 {
                     b.HasOne("Sds.Core.Entities.Exam", null)
@@ -1806,6 +2009,27 @@ namespace Sds.DataAccess.Migrations
                     b.Navigation("Course");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.CourseStudentFailure", b =>
+                {
+                    b.HasOne("Sds.Core.Entities.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_drs_ogrenci_kalmalar_dersler_ders_id");
+
+                    b.HasOne("Sds.Core.Entities.Student", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_drs_ogrenci_kalmalar_ogrenciler_ogrenci_id");
+
+                    b.Navigation("Course");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.Department", b =>
@@ -2062,7 +2286,6 @@ namespace Sds.DataAccess.Migrations
                         .WithMany()
                         .HasForeignKey("ExamFileId")
                         .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
                         .HasConstraintName("fk_opt_kayitlar_snv_dosyalar_dosya_id");
 
                     b.HasOne("Sds.Core.Entities.Exam", null)
@@ -2079,6 +2302,18 @@ namespace Sds.DataAccess.Migrations
                         .HasConstraintName("fk_opt_kayitlar_ogrenciler_ogrenci_id");
 
                     b.Navigation("ExamFile");
+                });
+
+            modelBuilder.Entity("Sds.Core.Entities.PasswordResetCode", b =>
+                {
+                    b.HasOne("Sds.Core.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_kul_sifre_kodlari_kullanicilar_kullanici_id");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.PasswordResetRequest", b =>

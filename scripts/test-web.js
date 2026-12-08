@@ -283,6 +283,18 @@ const ok = (cond, label, detail = '') => {
     await Promise.all([page.waitForLoadState('networkidle'), page.click('.pending-box button:has-text("Onayla")')]);
     ok((await page.locator('text=Tüm Kayıtlar İşlendi').count()) === 1, 'Tüm optik kayıtlar eşleşti', await flash());
     await snap('sihirbaz-3-eslestirme');
+    // Optikte okunmayan öğrenci: cevaplar ekrandan girilir, puanlanır; sonra silinir (sonraki adımın sayıları değişmesin).
+    const manualForm = page.locator('#manual-answers-form');
+    await manualForm.locator('#manual-studentNo').fill(`EL${suf}`.slice(0, 20));
+    await manualForm.locator('#manual-fullName').fill('Elle Girilen Öğrenci');
+    if (await manualForm.locator('#manual-booklet').count()) await manualForm.locator('#manual-booklet').selectOption('A');
+    await manualForm.locator('#manual-answers-input').fill('ab-');
+    await submit(manualForm);
+    ok((await flash()).includes('cevaplar girildi ve puanlandı'), 'Optikte okunmayan öğrencinin cevapları ekrandan girildi', await flash());
+    ok((await page.locator('#manual-answers-list tbody tr').count()) === 1, 'Elle girilen kayıt listede');
+    await snap('sihirbaz-3-elle-cevap');
+    await submit(page.locator('#manual-answers-list form'));
+    ok((await flash()).includes('ekrandan girilen cevaplar silindi') && (await page.locator('#manual-answers-list').count()) === 0, 'Elle girilen kayıt silindi', await flash());
 
     // 4: not düzenleme (iki öğrenciye bonus)
     await Promise.all([page.waitForURL(/step=4/), page.click('text=İleri')]);
@@ -361,14 +373,46 @@ const ok = (cond, label, detail = '') => {
         const r = await page.request.get(BASE + await page.getAttribute(id, 'href'));
         ok(r.ok() && (await r.body()).subarray(0, magic.length).toString() === magic, `Kimlikli indirme çalışır (${id.slice(6, -11)})`);
     }
+    // Devamsızlık / imza eksikliği: işaretlenen öğrenci kaldı görünür; işaret kaldırılınca not eski haline döner.
+    ok((await page.locator('#course-failures').count()) === 1, 'Dönem raporunda devamsızlık/imza işaretleme kutusu');
+    const failNo = (await page.locator('[data-term-row] td.mono').first().textContent()).trim();
+    await page.locator('#mark-failure-form input[name=StudentNo]').fill(failNo);
+    await page.locator('#mark-failure-form select[name=Kind]').selectOption('MissingSignature');
+    await submit(page.locator('#mark-failure-form'));
+    ok((await flash()).includes('İmza kağıdında eksik olarak işaretlendi'), 'Öğrenci imza eksikliğinden kaldı işaretlendi', await flash());
+    const failRow = page.locator('[data-term-row]', { hasText: failNo });
+    ok((await failRow.locator('[data-fail-kind=MissingSignature]').count()) === 1 && (await failRow.textContent()).includes('Başarısız'), 'Notlar tablosunda kaldı ve "İmza eksik" görünür');
+    await snap('donem-devamsizlik');
+    await submit(page.locator('#failure-list form').first());
+    ok((await flash()).includes('Kalma işareti kaldırıldı'), 'Kalma işareti kaldırıldı', await flash());
     await go(courseUrl.replace('/Details/', '/Compare/'));
     ok((await main()).includes('Önceki Dönemlerle Karşılaştırma'), 'Önceki dönemlerle karşılaştırma sayfası (5.4)');
     ok(/Vize|Final/.test(await page.locator('[data-term-plan]').first().textContent()), 'Karşılaştırmada dönemin değerlendirme planı (5.4)');
     ok((await main()).includes('MÜDEK önlemleri'), 'Karşılaştırmada MÜDEK önlemleri (7.3)');
+    const termOptions = await page.locator('#term-select select#termId option').allTextContents();
+    ok(termOptions[0] === 'Bütün dönemler' && termOptions.slice(1).every(t => /^\d{4}-\d{4} (Güz|Bahar|Yaz)/.test(t)), 'Önceki dönemler: dönem seçici (veritabanındaki dönemler)');
+    if (termOptions.length > 1) {
+        await Promise.all([page.waitForNavigation(), page.selectOption('#term-select select#termId', { index: 1 })]);
+        ok(/termId=/.test(page.url()) && (await page.locator('#term-compare tbody tr').count()) <= 2, 'Dönem seçilince yalnız o dönem ve bu dönem gelir');
+    }
     await go(courseUrl.replace('/Details/', '/Bank/'));
     ok((await main()).includes('Soru Bankası'), 'Soru bankası sayfası (7.4)');
     const word = await page.request.get(BASE + courseUrl.replace('/Details/', '/TermWord/'));
     ok(word.ok() && (await word.body()).subarray(0, 2).toString() === 'PK', 'Dönem raporu Word indirildi (7.1)');
+    await go(courseUrl);
+    ok((await page.locator('#course-history tbody tr').count()) >= 1 && (await page.locator('#course-history').textContent()).includes('Bu dönem'), 'Ders sayfasında geçmiş dönemler özet tablosu');
+    // Onay akışı: öğretim elemanı ders açma talebi gönderir (Bölüm Başkanlığı aşağıda onaylar/reddeder).
+    await go('/Approvals');
+    for (const [code, name] of [[`TA${suf}`, 'Talep Edilen Ders'], [`TR${suf}`, 'Reddedilecek Ders']]) {
+        await go('/Approvals/RequestCourse');
+        await page.fill('#Code', code.slice(0, 30));
+        await page.fill('#Name', name);
+        await page.fill('#requestNote', 'Web testi talebi');
+        await submit(page.locator('#course-form'));
+        ok((await flash()).includes('onayına gönderildi'), `Ders açma talebi gönderildi (${name})`, await flash());
+    }
+    ok((await page.locator('#approval-list [data-status=Pending]').count()) >= 2, 'Taleplerim listesinde onay bekleyen talepler');
+    await snap('onay-taleplerim');
     // 3.1–3.2 Değerlendirme planı ders sayfasında: vize ×2 %30, proje %20, final %50
     await go(courseUrl);
     await page.fill('#n-Midterm', '2');
@@ -464,15 +508,51 @@ const ok = (cond, label, detail = '') => {
     await go('/Exams/Details/00000000-0000-0000-0000-000000000001');
     ok((await main()).includes('bulunamadı'), 'Olmayan sınav: bulunamadı sayfası');
 
+    console.log('\n== Şifremi unuttum: e-postaya kod');
+    await logout();
+    await page.click('a[href$="/Account/ForgotPassword"]');
+    await page.waitForLoadState('networkidle');
+    await page.fill('#Email', teacherEmail);
+    await Promise.all([page.waitForURL(/ResetWithCode/), page.click('#send-code')]);
+    ok((await page.textContent('body')).includes('6 haneli kod gönderildi'), 'Kod gönderildi, kod giriş sayfası açıldı');
+    const mailDir = path.join(__dirname, '..', 'src', 'Sds.Web', 'mail-outbox');
+    const mails = fs.existsSync(mailDir) ? fs.readdirSync(mailDir).filter(f => f.endsWith('.eml')).map(f => path.join(mailDir, f)) : [];
+    const mail = mails.map(f => [f, fs.readFileSync(f, 'utf8')]).filter(([, t]) => t.includes(teacherEmail)).map(([, t]) => t).pop() || '';
+    const resetCode = (mail.match(/kodunuz: (\d{6})/) || [])[1] || '';
+    ok(resetCode.length === 6, 'Kod e-postası yazıldı (SMTP yokken mail-outbox klasörüne)');
+    await page.fill('#Code', resetCode);
+    const codePassword = `Kodla${suf}Sifre!`;
+    ok(await page.locator('[data-password-form] button[type=submit]').isDisabled(), 'Şifre kuralları sağlanmadan kaydet pasif');
+    await page.fill('#NewPassword', codePassword);
+    await page.fill('#ConfirmPassword', codePassword);
+    await Promise.all([page.waitForURL(/Account\/Login/), page.click('[data-password-form] button[type=submit]')]);
+    ok((await page.textContent('body')).includes('Şifreniz değiştirildi'), 'Kodla yeni şifre belirlendi, giriş sayfasında bilgi');
+    await login(teacherEmail, codePassword);
+    ok(!page.url().includes('/Account/Login'), 'Yeni şifreyle giriş yapıldı');
+
     console.log('\n== Şifremi unuttum (Bölüm Başkanlığı onaylar)');
     await logout();
     await page.click('a[href$="/Account/ForgotPassword"]');
     await page.waitForLoadState('networkidle');
     await page.fill('#Email', teacherEmail);
-    await submit(page.locator('form[action$="/Account/ForgotPassword"]'));
+    await Promise.all([page.waitForLoadState('networkidle'), page.click('#send-request')]);
     ok((await page.textContent('body')).includes('Talebiniz alındı'), 'Şifre sıfırlama talebi gönderildi');
     await login(headEmail, headPassword);
     ok((await page.locator('nav .badge').count()) >= 1, 'Bölüm başkanının menüsünde bekleyen talep görünür');
+    ok((await page.locator('#nav-approvals .badge').count()) === 1, 'Menüde "Onaylar" bekleyen talep sayısıyla görünür');
+    await go('/Approvals');
+    const approveCard = page.locator('[data-approval]', { hasText: 'Talep Edilen Ders' });
+    const rejectCard = page.locator('[data-approval]', { hasText: 'Reddedilecek Ders' });
+    ok((await approveCard.count()) === 1 && (await rejectCard.count()) === 1, 'Ders açma talepleri Bölüm Başkanlığının onay sayfasına düştü');
+    await snap('onay-bekleyenler');
+    await submit(approveCard.locator('form[action*="/Approvals/Approve/"]'));
+    ok((await flash()).includes('Talep onaylandı'), 'Ders açma talebi onaylandı', await flash());
+    await rejectCard.locator('input[name=reason]').fill('Bu dönem programda yer almıyor.');
+    await submit(rejectCard.locator('[data-reject-form]'));
+    ok((await flash()).includes('Talep reddedildi'), 'Talep gerekçeyle reddedildi', await flash());
+    ok((await page.locator('[data-approval][data-status=Rejected] [data-rejection-reason]').first().textContent()).includes('programda yer almıyor'), 'Red gerekçesi görünür');
+    await page.click('[data-approval][data-status=Approved] a[href*="/Courses/Details/"]');
+    ok((await main()).includes('Talep Edilen Ders') && (await main()).includes(teacherName), 'Onaylanan ders açıldı, talep eden sorumlu öğretim elemanı');
     await go('/OrgReports/Department');
     const deptReport = await main();
     ok(deptReport.includes('Bölüm Raporu') && deptReport.includes('Derslerin değerlendirme durumu'), 'Bölüm raporu ve tamamlanma takibi (7.2)');
@@ -499,6 +579,10 @@ const ok = (cond, label, detail = '') => {
     const ailog = await main();
     ok(ailog.includes('Yapay zekâ çağrısı') && ailog.includes('Cevap anahtarı ayrıştırma') && ailog.includes('claude-opus-5-5')
       && ailog.includes('öğretim elemanı onayıyla'), 'Denetim kaydında yapay zekâ çağrıları: özellik, model, gönderim biçimi', ailog.slice(0, 400));
+    await go('/OrgReports/Faculty');
+    ok((await page.locator('#completion colgroup col').count()) >= 8 && (await page.locator('.card-header.section-header').count()) >= 1, 'Fakülte raporu tablosu: belirgin başlık, eşit sütunlar');
+    await go('/Approvals?tab=inbox');
+    ok((await page.locator('#tab-inbox').count()) === 1, 'Dekanlık onay sayfasında "Onayıma düşenler" sekmesi');
   } catch (e) {
     fail++;
     console.log('  HATA  Beklenmeyen hata: ' + e.message.split('\n')[0]);

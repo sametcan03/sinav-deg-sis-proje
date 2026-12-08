@@ -110,6 +110,35 @@ public class OrganizationTests
     }
 
     [Fact]
+    public async Task Compare_can_select_a_past_term_from_the_database()
+    {
+        var empty = new AcademicTerm { FacultyId = _org.Tech.Id, Year = "2023-2024", Season = Term.Fall, GradingRuleSetId = _org.TechRules.Id };
+        var older = new AcademicTerm { FacultyId = _org.Tech.Id, Year = "2024-2025", Season = Term.Spring, GradingRuleSetId = _org.TechRules.Id };
+        _org.Db.AcademicTerms.AddRange(empty, older);
+        _org.Db.SaveChanges();
+        var (olderCourse, _) = Course(older, correct: 0);
+        Course(_old, correct: 1);
+        var (current, _) = Course(_org.TechTerm, correct: 3);
+        _org.As(_org.CsTeacher);
+        var service = new TermComparisonService(_org.Db, _org.Scope, Terms);
+
+        var all = await service.CompareAsync(current.Id, default);
+        Assert.Equal(3, all.Terms.Count);
+        Assert.Equal(["2026-2027 Güz", "2025-2026 Bahar", "2024-2025 Bahar", "2023-2024 Güz"], all.TermOptions!.Select(o => o.Label));
+        Assert.Equal(olderCourse.Id, all.TermOptions!.Single(o => o.TermId == older.Id).CourseId);
+
+        var picked = await service.CompareAsync(current.Id, default, older.Id);
+        Assert.Equal(["2024-2025 Bahar", "2026-2027 Güz"], picked.Terms.Select(t => t.Label));
+        Assert.Equal(older.Id, picked.SelectedTermId);
+        Assert.Equal(2, picked.Outcomes.Single().Cells.Count);
+        Assert.Equal([0m, 37.5m], picked.Outcomes.Single().Cells.Select(c => c.SuccessRate!.Value));
+
+        var none = await service.CompareAsync(current.Id, default, empty.Id);
+        Assert.Equal(["2026-2027 Güz"], none.Terms.Select(t => t.Label));
+        Assert.Contains(none.Notes, n => n.Contains("2023-2024 Güz döneminde bu ders"));
+    }
+
+    [Fact]
     public async Task Question_bank_hides_other_sections_draft_exams()
     {
         var (mine, _) = Course(_org.TechTerm, correct: 2);

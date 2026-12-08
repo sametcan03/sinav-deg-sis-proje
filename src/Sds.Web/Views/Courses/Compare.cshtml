@@ -5,6 +5,22 @@
     static string ChangeText(string? c) => c switch { "Changed" => "tanım farklı", "New" => "o dönemde yok", "Removed" => "bu dönemde yok", _ => "" };
 }
 <partial name="_PageHeader" model="@(new PageHeader("Önceki Dönemlerle Karşılaştırma", $"{Model.CourseCode} — {Model.CourseName}") { Breadcrumbs = current is null ? [] : [(Model.CourseName, Url.Action("Term", new { id = current.CourseId })!)] })" />
+<form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3 no-print" id="term-select">
+    <div>
+        <label class="form-label small mb-0" for="termId">Dönem</label>
+        <select class="form-select form-select-sm" id="termId" name="termId" onchange="this.form.submit()">
+            <option value="">Bütün dönemler</option>
+            @foreach (var o in (Model.TermOptions ?? []).Where(o => !o.IsCurrent))
+            {
+                <option value="@o.TermId" selected="@(o.TermId == Model.SelectedTermId)">@o.Label@(o.CourseId is null ? " (ders yok)" : "")</option>
+            }
+        </select>
+    </div>
+    @if (Model.TermOptions?.FirstOrDefault(o => o.TermId == Model.SelectedTermId) is { CourseId: { } past, CanOpen: true } sel)
+    {
+        <a class="btn btn-soft btn-sm" asp-action="Term" asp-route-id="@past"><i class="bi bi-bar-chart-line me-1"></i>@sel.Label dönem raporu</a>
+    }
+</form>
 @foreach (var n in Model.Notes)
 {
     <div class="note note-warning mb-2"><i class="bi bi-exclamation-circle"></i><span>@n</span></div>
@@ -67,7 +83,7 @@
                                 @string.Join("; ", m.Effects!.Select(e => $"{e.TermLabel} {Ui.Pct(e.Rate)}" + (e.Effect is { } ef ? $" ({(ef > 0 ? "+" : "")}{ef:0.#})" : "")))</div>
                         }
                     </td>
-                    <td class="small">@(m.Status switch { "Own" => "Öğretim elemanı", "Edited" => "Düzenlenerek kabul", _ => "Kabul" }) · @m.DecidedBy</td>
+                    <td class="small">@(m.Status switch { "Own" => "Öğretim elemanı", "Edited" => "Düzenlenerek kabul", _ => "Kabul" })@(string.IsNullOrWhiteSpace(m.DecidedBy) ? "" : " · " + m.DecidedBy)</td>
                 </tr>
             }
             @if ((Model.Measures ?? []).Count == 0) { <tr><td colspan="9" class="text-body-secondary">Kayıtlı önlem yok. Önlemler sınav raporundaki "İyileştirme önerileri" bölümünden kabul edilir ya da yazılır.</td></tr> }

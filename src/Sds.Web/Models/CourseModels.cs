@@ -14,7 +14,8 @@ namespace Sds.Web.Models;
 /// <param name="Blockers">Sınav türü → henüz açılamama nedeni (ör. final için "önce vize tamamlanmalı").</param>
 public record CourseDetailsViewModel(
     CourseDto Course, bool CanManage, bool CanAdminister, bool IsResponsible, List<LearningOutcomeDto> Outcomes, List<ExamDto> Exams,
-    List<InstructorCandidateDto> AssignableInstructors, Dictionary<string, string>? Blockers = null);
+    List<InstructorCandidateDto> AssignableInstructors, Dictionary<string, string>? Blockers = null,
+    List<Sds.Application.Reports.TermColumnDto>? History = null);
 
 /// <param name="Terms">Seçilebilecek dönemler: açık dönemler (düzenlemede dersin kendi dönemi de).</param>
 public record CourseFormViewModel(
@@ -32,3 +33,8 @@ public record CourseFormViewModel(
 }
 
 public record OutcomeEditViewModel(Guid CourseId, string CourseTitle, LearningOutcomeDto Outcome);
+
+/// <param name="Tab">"inbox" (onayıma düşenler) ya da "mine" (taleplerim).</param>
+public record ApprovalsPageViewModel(
+    List<Sds.Application.Approvals.ApprovalRequestDto> Inbox, List<Sds.Application.Approvals.ApprovalRequestDto> Mine,
+    bool CanDecide, string Tab);

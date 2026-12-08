@@ -12,7 +12,7 @@ using Sds.Web.Security;
 
 namespace Sds.Web.Controllers;
 
-public class AccountController(AuthService auth, PasswordResetRequestService resets) : Controller
+public class AccountController(AuthService auth, PasswordResetRequestService resets, PasswordResetCodeService codes) : Controller
 {
     [HttpGet, AllowAnonymous]
     public IActionResult Login(string? returnUrl) =>
@@ -46,12 +46,38 @@ public class AccountController(AuthService auth, PasswordResetRequestService res
 
     /// <summary>Yöneticiye şifre sıfırlama talebi iletir; hesabın var olup olmadığı belli edilmez.</summary>
     [HttpPost, AllowAnonymous, EnableRateLimiting("login")]
-    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken ct)
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, string? mode, CancellationToken ct)
     {
         if (!ModelState.IsValid)
             return View(model);
+        if (mode == "code")
+        {
+            // E-postaya kod gönderilir; hesabın var olup olmadığı yine belli edilmez.
+            await codes.SendAsync(model.Email, ct);
+            TempData.Flash(FlashKind.Info, "E-posta adresiniz kayıtlıysa 6 haneli kod gönderildi (15 dakika geçerli).");
+            return RedirectToAction(nameof(ResetWithCode), new { email = model.Email });
+        }
         await resets.SubmitAsync(new PasswordResetSubmitRequest { Email = model.Email }, ct);
         return View("ForgotPasswordSent", model);
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult ResetWithCode(string? email) => View(new ResetWithCodeViewModel { Email = email ?? "" });
+
+    /// <summary>E-postadaki kodla yeni şifre belirlenir.</summary>
+    [HttpPost, AllowAnonymous, EnableRateLimiting("login")]
+    public async Task<IActionResult> ResetWithCode(ResetWithCodeViewModel model, CancellationToken ct)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+        var outcome = await codes.ResetAsync(model.Email, model.Code, model.NewPassword, model.ConfirmPassword, ct);
+        if (outcome.Status != CodeResetStatus.Success)
+        {
+            ModelState.AddModelError(outcome.Status == CodeResetStatus.InvalidCode ? nameof(model.Code) : nameof(model.NewPassword), outcome.Error!);
+            return View(model);
+        }
+        TempData.Flash(FlashKind.Success, "Şifreniz değiştirildi. Yeni şifrenizle giriş yapabilirsiniz.");
+        return RedirectToAction(nameof(Login));
     }
 
     [HttpGet, Authorize(Policy = Policies.Authenticated)]

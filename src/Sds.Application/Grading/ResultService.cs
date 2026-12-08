@@ -94,8 +94,99 @@ public class ResultService(
                 r.MatchStatus.ToString(), r.SuggestedStudentId,
                 db.Students.Where(s => s.Id == r.SuggestedStudentId).Select(s => s.StudentNo).FirstOrDefault(),
                 db.Students.Where(s => s.Id == r.SuggestedStudentId).Select(s => s.FullName).FirstOrDefault(),
-                r.Note))
+                r.Note, r.ExamFileId == null))
             .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Optikte okunmayan öğrencinin cevaplarını ekrandan girer: dosyadan bağımsız, elle eşleşmiş bir kayıt oluşturulur
+    /// ve sınav yeniden puanlanır. Yeni optik dosya yüklense de bu kayıt korunur; "Geri al" ile silinir.
+    /// </summary>
+    public async Task<OpticalRecordDto> AddManualRecordAsync(Guid examId, ManualAnswerRequest request, CancellationToken ct)
+    {
+        var exam = await access.GetManageableAsync(examId, ct);
+        if (!ExamRules.HasOptical(exam))
+            throw new BadRequestException("Elle cevap girişi yalnızca çoktan seçmeli ve karma sınavlarda yapılır.");
+        ExamRules.EnsureGradable(exam);
+
+        var mcCount = ExamRules.McCount(exam);
+        var optionCount = exam.OpticalTemplateId is { } t
+            ? await db.OpticalTemplates.AsNoTracking().Where(x => x.Id == t).Select(x => x.OptionCount).FirstAsync(ct)
+            : 5;
+        var answers = NormalizeAnswers(request.Answers, mcCount, optionCount);
+
+        string? booklet = request.Booklet?.Trim().ToUpperInvariant() is { Length: > 0 } b ? b : null;
+        if (exam.BookletCount > 1 && booklet is null)
+            throw new BadRequestException("Kitapçık seçilmeli.", nameof(request.Booklet));
+        if (booklet is not null && (booklet[0] < 'A' || booklet[0] >= 'A' + Math.Max(1, exam.BookletCount)))
+            throw new BadRequestException($"Kitapçık A-{(char)('A' + Math.Max(1, exam.BookletCount) - 1)} arasında olmalı.", nameof(request.Booklet));
+
+        var studentNo = request.StudentNo.Trim();
+        if (!OpticalImportService.IsValidStudentNo(studentNo))
+            throw new BadRequestException("Geçerli bir öğrenci numarası girilmeli (en fazla 20 harf/rakam).", nameof(request.StudentNo));
+        // Listede olmayan öğrenci listeye eklenmez: kayıt silinirse sonucu da kalkar (devamsız görünmez).
+        var student = await ResolveStudentAsync(examId, null, studentNo, request.FullName, "", ct, addToRoster: false);
+
+        var row = await db.OpticalRecords.Where(r => r.ExamId == examId).MaxAsync(r => (int?)r.RowNumber, ct) ?? 0;
+        var record = new OpticalRecord
+        {
+            ExamId = examId,
+            ExamFileId = null,
+            RowNumber = Math.Max(row, ManualRowStart) + 1,
+            RawStudentNo = student.StudentNo,
+            RawFullName = student.FullName.Truncate(200),
+            Booklet = booklet ?? (exam.BookletCount <= 1 ? "A" : null),
+            RawAnswers = answers,
+            MatchStatus = MatchStatus.ManuallyMatched,
+            SuggestedStudentId = student.Id,
+            Note = "Cevaplar ekrandan girildi (optikte okunmadı)."
+        };
+        db.OpticalRecords.Add(record);
+        await db.SaveChangesAsync(ct);
+        await grading.GradeAsync(exam, ct);
+        return (await ListRecordsAsync(examId, null, ct)).First(r => r.Id == record.Id);
+    }
+
+    /// <summary>Elle girilen kayıtların satır numaraları dosya satırlarından ayrılsın diye bu sayıdan başlar.</summary>
+    public const int ManualRowStart = 9000;
+
+    /// <summary>"abc d-e" → "ABCD-E" + boşlarla soru sayısına tamamlanır. Geçersiz şık hatadır.</summary>
+    public static string NormalizeAnswers(string? input, int questionCount, int optionCount)
+    {
+        if (questionCount <= 0)
+            throw new BadRequestException("Sınavda çoktan seçmeli soru yok.");
+        var text = (input ?? "").ToUpperInvariant().Replace(" ", "-").Replace("_", "-").Replace(",", "").Replace(";", "");
+        if (text.Length > questionCount)
+            throw new BadRequestException($"En fazla {questionCount} cevap girilebilir ({text.Length} girildi).", nameof(ManualAnswerRequest.Answers));
+        var last = (char)('A' + optionCount - 1);
+        var bad = text.Select((c, i) => (c, i)).FirstOrDefault(x => x.c != OpticalTemplates.OpticalLineParser.BlankSymbol && (x.c < 'A' || x.c > last));
+        if (bad.c != default(char))
+            throw new BadRequestException($"{bad.i + 1}. soruda geçersiz şık \"{bad.c}\" (A-{last} ya da - boş).", nameof(ManualAnswerRequest.Answers));
+        return text.PadRight(questionCount, OpticalTemplates.OpticalLineParser.BlankSymbol);
+    }
+
+    private async Task<Student> ResolveStudentAsync(Guid examId, Guid? recordId, string studentNo, string? fullName, string fallbackName,
+        CancellationToken ct, bool addToRoster = true)
+    {
+        var student = await db.Students.FirstOrDefaultAsync(s => s.StudentNo == studentNo, ct);
+        if (student is null)
+        {
+            var name = fullName?.Trim() is { Length: > 0 } n ? n : fallbackName;
+            student = new Student { StudentNo = studentNo, FullName = name.Length > 0 ? name : "(ad okunamadı)" };
+            db.Students.Add(student);
+        }
+
+        var taken = await db.OpticalRecords.AnyAsync(r => r.ExamId == examId && r.Id != recordId
+            && r.SuggestedStudentId == student.Id
+            && (r.MatchStatus == MatchStatus.AutoMatched || r.MatchStatus == MatchStatus.ManuallyMatched), ct);
+        if (taken)
+            throw new ConflictException("Bu öğrenci sınavda başka bir optik kayıtla zaten eşleşmiş.");
+
+        // Sınıf listesi kullanılıyorsa listede olmayan öğrenci listeye eklenir (sınava başka şubeden girmiş olabilir).
+        var hasRoster = addToRoster && await db.ExamStudents.AnyAsync(x => x.ExamId == examId, ct);
+        if (hasRoster && !await db.ExamStudents.AnyAsync(x => x.ExamId == examId && x.StudentId == student.Id, ct))
+            db.ExamStudents.Add(new ExamStudent { ExamId = examId, StudentId = student.Id });
+        return student;
     }
 
     /// <summary>Okunamayan ya da hatalı kaydı bir öğrenciyle eşleştirir veya puanlamadan çıkarır; ardından yeniden puanlar.</summary>
@@ -118,24 +209,7 @@ public class ResultService(
             if (!OpticalImportService.IsValidStudentNo(studentNo))
                 throw new BadRequestException("Geçerli bir öğrenci numarası girilmeli (en fazla 20 harf/rakam).");
 
-            var student = await db.Students.FirstOrDefaultAsync(s => s.StudentNo == studentNo, ct);
-            if (student is null)
-            {
-                var name = request.FullName?.Trim() is { Length: > 0 } n ? n : record.RawFullName;
-                student = new Student { StudentNo = studentNo, FullName = name.Length > 0 ? name : "(ad okunamadı)" };
-                db.Students.Add(student);
-            }
-
-            var taken = await db.OpticalRecords.AnyAsync(r => r.ExamId == examId && r.Id != recordId
-                && r.SuggestedStudentId == student.Id
-                && (r.MatchStatus == MatchStatus.AutoMatched || r.MatchStatus == MatchStatus.ManuallyMatched), ct);
-            if (taken)
-                throw new ConflictException("Bu öğrenci sınavda başka bir optik kayıtla zaten eşleşmiş.");
-
-            // Sınıf listesi kullanılıyorsa listede olmayan öğrenci listeye eklenir (sınava başka şubeden girmiş olabilir).
-            var hasRoster = await db.ExamStudents.AnyAsync(x => x.ExamId == examId, ct);
-            if (hasRoster && !await db.ExamStudents.AnyAsync(x => x.ExamId == examId && x.StudentId == student.Id, ct))
-                db.ExamStudents.Add(new ExamStudent { ExamId = examId, StudentId = student.Id });
+            var student = await ResolveStudentAsync(examId, recordId, studentNo, request.FullName, record.RawFullName, ct);
 
             record.MatchStatus = MatchStatus.ManuallyMatched;
             record.SuggestedStudentId = student.Id;
@@ -154,6 +228,16 @@ public class ResultService(
         ExamRules.EnsureGradable(exam);
         var record = await db.OpticalRecords.FirstOrDefaultAsync(r => r.Id == recordId && r.ExamId == examId, ct)
             ?? throw new NotFoundException("Optik kayıt bulunamadı.");
+
+        // Ekrandan girilmiş kayıt geri alınınca silinir (dosyada karşılığı yok).
+        if (record.ExamFileId is null)
+        {
+            var dto = (await ListRecordsAsync(examId, null, ct)).First(r => r.Id == recordId);
+            db.OpticalRecords.Remove(record);
+            await db.SaveChangesAsync(ct);
+            await grading.GradeAsync(exam, ct);
+            return dto with { MatchStatus = nameof(MatchStatus.Ignored), Note = "Elle girilen cevaplar silindi." };
+        }
 
         record.MatchStatus = MatchStatus.Unmatched;
         record.SuggestedStudentId = null;

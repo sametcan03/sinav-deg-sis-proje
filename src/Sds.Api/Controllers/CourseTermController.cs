@@ -15,8 +15,8 @@ public class CourseTermController(TermReportService terms, CourseService courses
 {
     /// <summary>Önceki dönemlerle karşılaştırma (5.4): aynı bölümde aynı kodlu dersin dönemleri.</summary>
     [HttpGet("term-comparison")]
-    public async Task<ActionResult<TermComparisonDto>> Compare(Guid courseId, CancellationToken ct) =>
-        await comparison.CompareAsync(courseId, ct);
+    public async Task<ActionResult<TermComparisonDto>> Compare(Guid courseId, [FromQuery] Guid? termId, CancellationToken ct) =>
+        await comparison.CompareAsync(courseId, ct, termId);
 
     private async Task<TermReportDto> ForDownloadAsync(Guid courseId, bool identified, ExportAudit audit, string what, CancellationToken ct)
     {

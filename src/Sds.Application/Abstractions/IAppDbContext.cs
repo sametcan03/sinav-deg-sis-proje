@@ -34,6 +34,9 @@ public interface IAppDbContext
     DbSet<QuestionOutcome> QuestionOutcomes { get; }
     DbSet<ExamAnalysis> ExamAnalyses { get; }
     DbSet<AuditLog> AuditLogs { get; }
+    DbSet<CourseStudentFailure> CourseStudentFailures { get; }
+    DbSet<PasswordResetCode> PasswordResetCodes { get; }
+    DbSet<ApprovalRequest> ApprovalRequests { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

@@ -234,6 +234,35 @@
                 <div class="card-body small text-muted-app pt-2">Planı dersin sorumlu öğretim elemanı@(c.TermStatus == "Open" ? "" : ", açık dönemde,") düzenler.</div>
             }
         </div>
+        @if (Model.History is { Count: > 0 } history)
+        {
+            <div class="card mb-3" id="course-history">
+                <div class="card-header d-flex align-items-center">
+                    <span class="flex-grow-1">Geçmiş Dönemler</span>
+                    <a class="small" asp-action="Compare" asp-route-id="@c.Id">Karşılaştır <i class="bi bi-arrow-right"></i></a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 report-table">
+                        <thead><tr><th style="width:34%">Dönem</th><th class="text-center">Öğrenci</th><th class="text-center">Ort.</th><th class="text-center">Başarı</th></tr></thead>
+                        <tbody>
+                        @foreach (var t in history)
+                        {
+                            <tr class="@(t.IsCurrent ? "table-warning" : "")">
+                                <td>@t.Label@if (t.IsCurrent) { <span class="badge text-bg-warning ms-1">Bu dönem</span> }</td>
+                                <td class="text-center">@t.StudentCount</td>
+                                <td class="text-center">@(t.StudentCount > 0 ? Ui.N(t.WeightedMean) : "—")</td>
+                                <td class="text-center">@(t.StudentCount > 0 ? $"%{t.SuccessRate:0.#}" : "—")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                @if (history.Count == 1)
+                {
+                    <div class="card-body small text-muted-app py-2">Bu dersin önceki dönem kaydı yok.</div>
+                }
+            </div>
+        }
         <div class="card mb-3">
             <div class="card-header">Tüm sınavlar</div>
             <div class="list-group list-group-flush">

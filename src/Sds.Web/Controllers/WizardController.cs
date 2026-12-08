@@ -126,6 +126,7 @@ public class WizardController(
         switch (current)
         {
             case 1 when mc:
+            case 3 when mc:
                 model = With(model, template: exam.OpticalTemplateId is { } t ? await templates.GetAsync(t, ct) : null);
                 break;
             case 2 when mc:
@@ -253,7 +254,18 @@ public class WizardController(
     public async Task<IActionResult> ResetMatch(Guid id, Guid recordId, CancellationToken ct)
     {
         var record = await results.ResetRecordAsync(id, recordId, ct);
-        TempData.Flash(FlashKind.Success, $"Satır {record.RowNumber} için eşleştirme geri alındı.");
+        TempData.Flash(FlashKind.Success, record.IsManual
+            ? $"{record.RawStudentNo} için ekrandan girilen cevaplar silindi."
+            : $"Satır {record.RowNumber} için eşleştirme geri alındı.");
+        return Step(id, 3);
+    }
+
+    /// <summary>Optikte okunmayan öğrencinin cevapları ekrandan girilir.</summary>
+    [HttpPost]
+    public async Task<IActionResult> ManualAnswers(Guid id, ManualAnswerRequest request, CancellationToken ct)
+    {
+        var record = await results.AddManualRecordAsync(id, request, ct);
+        TempData.Flash(FlashKind.Success, $"{record.StudentNo} {record.StudentName} için cevaplar girildi ve puanlandı.");
         return Step(id, 3);
     }
 
@@ -391,7 +403,7 @@ public class WizardController(
                 break;
             case 3:
                 foreach (var r in (await results.ListRecordsAsync(id, null, ct))
-                         .Where(r => r.MatchStatus is nameof(MatchStatus.ManuallyMatched) or nameof(MatchStatus.Ignored)))
+                         .Where(r => !r.IsManual && r.MatchStatus is nameof(MatchStatus.ManuallyMatched) or nameof(MatchStatus.Ignored)))
                     await results.ResetRecordAsync(id, r.Id, ct);
                 break;
             case 4:

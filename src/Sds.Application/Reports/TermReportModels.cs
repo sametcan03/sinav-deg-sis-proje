@@ -39,6 +39,6 @@ public record TermStudentDto(
     Guid StudentId, string StudentNo, string FullName,
     decimal? Midterm, string? MidtermLetter, decimal? Final, string? FinalLetter, decimal? Makeup, string? MakeupLetter,
     string? FinalUsed, decimal Weighted, string Letter, bool Passed, string? Note,
-    Dictionary<string, decimal?>? Components = null);
+    Dictionary<string, decimal?>? Components = null, string? FailKind = null);
 
 public record TermOutcomeDto(string ExamType, string Code, string Description, decimal? SuccessRate, string Level);

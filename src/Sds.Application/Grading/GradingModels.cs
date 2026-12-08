@@ -33,7 +33,27 @@ public record OpticalImportResultDto(
 
 public record OpticalRecordDto(
     Guid Id, int RowNumber, string RawStudentNo, string RawFullName, string? Booklet,
-    string Answers, string MatchStatus, Guid? StudentId, string? StudentNo, string? StudentName, string? Note);
+    string Answers, string MatchStatus, Guid? StudentId, string? StudentNo, string? StudentName, string? Note,
+    bool IsManual = false);
+
+/// <summary>Optikte okunmayan (ya da kağıdı okutulamayan) öğrencinin cevaplarının ekrandan girilmesi.</summary>
+public class ManualAnswerRequest
+{
+    [Required, StringLength(20)]
+    public string StudentNo { get; init; } = string.Empty;
+
+    /// <summary>Öğrenci kayıtlı değilse oluşturulurken kullanılır.</summary>
+    [StringLength(200)]
+    public string? FullName { get; init; }
+
+    /// <summary>Kitapçık harfi (tek kitapçıkta boş bırakılabilir).</summary>
+    [StringLength(1)]
+    public string? Booklet { get; init; }
+
+    /// <summary>Soru sırasıyla şıklar, ör. "ABCD-E"; "-" ya da boşluk = boş. Eksik kalan sorular boş sayılır.</summary>
+    [StringLength(400)]
+    public string? Answers { get; init; }
+}
 
 public class OpticalRecordMatchRequest
 {
