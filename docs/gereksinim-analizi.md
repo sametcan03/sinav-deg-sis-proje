@@ -191,9 +191,13 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       sorular şık dağılımıyla, açık uçlu sorular puan dağılımıyla; güvenirlik puan üzerinden (Cronbach alfa).
       Testler: `MixedExamRulesTests` (6), `MixedExamTests`, `scripts/test-mixed.sh` (47), `test-web.js`.
 - [x] **3.4 Açık uçlu puanların ekrandan girilmesi.** Öğrenci × soru tablosu; sonradan değişiklikte gerekçe.
-      *Yapıldı:* "Puan tablosu" sekmesi (`GET/PUT /api/exams/{id}/score-grid`). Girilmiş puanın her değişikliği
-      `snv_puan_degisiklikleri`'ne eski/yeni değer, gerekçe, kişi ve zamanla yazılır; sınav tamamlandıktan sonra gerekçe
-      zorunlu (en az 5 karakter). Sihirbazdaki toplam not girişi de aynı kurala bağlı. "Sürümler" sekmesinde geçmiş.
+      *Yapıldı:* "Puan tablosu" sekmesi (`GET/PUT /api/exams/{id}/score-grid`): açık uçlu sınavda bütün sorular, karma
+      sınavda açık uçlu kısım. Aynı tablo Excel'den de yüklenir (S sütunları; açık uçluda SINAVNOTU da olur). İlk giriş
+      serbest; girilmiş bir puanın her değişikliği (ekrandan, sihirbazda tek tek ya da Excel'i yeniden yükleyerek; taslakta
+      da tamamlanmışta da) gerekçe ister (en az 5 karakter) ve `snv_puan_degisiklikleri`'ne eski/yeni değer, kullanıcı,
+      zaman ve gerekçeyle yazılır. Gerekçe yoksa hiçbir puan değişmez; hata kaç puanın değiştiğini söyler. Dosyada
+      olmayan öğrencinin silinen puanı ve yalnız toplamı girilmiş notun değişmesi de kayda geçer. "Sürümler" sekmesinde
+      geçmiş, buradan geri alma. Testler: `ScoreEntryTests` (3), `MixedExamTests`, `scripts/test-mixed.sh` (54), `test-web.js`.
 - [x] **3.5 Cevap anahtarı ve optik şablon sürümleri.** Değişiklikler sürüm olarak saklanır.
       *Yapıldı:* `surum_kayitlari` (jsonb içerik): anahtarın her kitapçık kaydı ve şablonun her kaydı yeni sürüm; aynı
       içerik yeni sürüm açmaz, eski sürüm değişmez. `GET /api/exams/{id}/answer-keys/versions`,

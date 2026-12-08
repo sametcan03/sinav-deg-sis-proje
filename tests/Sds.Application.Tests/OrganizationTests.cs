@@ -139,7 +139,7 @@ public class OrganizationTests
         var grid = new ScoreGridService(_org.Db, _org.Current, _org.Access, grading);
         var openEnded = new OpenEndedScoreService(_org.Db, _org.Current, _org.Access, null!, grading);
         var recovery = new RecoveryService(_org.Db, _org.Current, _org.Org, _org.Scope, grid, openEnded);
-        ScoreGridRequest Row(decimal v) => new() { Rows = [new ScoreGridRowRequest { StudentId = st.Id, Scores = [v] }] };
+        ScoreGridRequest Row(decimal v) => new() { Rows = [new ScoreGridRowRequest { StudentId = st.Id, Scores = [v] }], Reason = "Yeniden okundu" };
 
         await grid.SaveAsync(exam.Id, Row(6), default);
         await grid.SaveAsync(exam.Id, Row(9), default);

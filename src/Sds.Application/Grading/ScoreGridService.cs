@@ -33,14 +33,14 @@ public class ScoreGridRequest
 {
     public List<ScoreGridRowRequest> Rows { get; init; } = [];
 
-    /// <summary>Girilmiş puanı değiştirme gerekçesi; tamamlanmış sınavda zorunlu.</summary>
+    /// <summary>Girilmiş puanı değiştirme gerekçesi; girilmiş bir puan değişiyorsa zorunlu.</summary>
     public string? Reason { get; init; }
 }
 
 /// <summary>
 /// 3.4 Açık uçlu puanların ekrandan girilmesi: öğrenci × soru tablosu (açık uçlu sınavda bütün sorular,
-/// karma sınavda açık uçlu kısım). Girilmiş bir puanın her değişikliği <see cref="ScoreChange"/> olarak saklanır;
-/// sınav tamamlandıktan sonra (sonradan değişiklik) gerekçe zorunludur.
+/// karma sınavda açık uçlu kısım). İlk giriş serbesttir; girilmiş bir puanın her değişikliği (sınavın durumundan bağımsız)
+/// gerekçe ister ve eski/yeni değer, kullanıcı, zaman ve gerekçeyle <see cref="ScoreChange"/> olarak saklanır.
 /// </summary>
 public class ScoreGridService(IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading)
 {
@@ -76,7 +76,7 @@ public class ScoreGridService(IAppDbContext db, ICurrentUser currentUser, ExamAc
                 scores, r?.Score, changes.GetValueOrDefault(s.Id));
         }).ToList();
 
-        return new ScoreGridDto(exam.Id, exam.Format.ToString(), exam.Status.ToString(), exam.Status == ExamStatus.Completed,
+        return new ScoreGridDto(exam.Id, exam.Format.ToString(), exam.Status.ToString(), rows.Any(r => r.Attendance == "Present"),
             questions.Select(q => new ScoreGridQuestionDto(q.Number, q.MaxPoints)).ToList(), rows);
     }
 
@@ -96,13 +96,7 @@ public class ScoreGridService(IAppDbContext db, ICurrentUser currentUser, ExamAc
         var results = await db.ExamResults.Include(r => r.Answers)
             .Where(r => r.ExamId == examId && studentIds.Contains(r.StudentId)).ToDictionaryAsync(r => r.StudentId, ct);
 
-        // Gerekçe denetimi değişiklikten önce: girilmiş bir puan değişecek mi?
-        if (exam.Status == ExamStatus.Completed && (reason is null || reason.Length < MinReasonLength)
-            && request.Rows.Any(row => results.TryGetValue(row.StudentId, out var r) && questions.Select((q, i) => (q, i)).Any(x =>
-                r.Answers.FirstOrDefault(a => a.ExamQuestionId == x.q.Id) is { } a && x.i < row.Scores.Count && row.Scores[x.i] != a.Score)))
-            throw new BadRequestException(
-                $"Tamamlanmış sınavda girilmiş puanı değiştirmek için gerekçe yazılmalı (en az {MinReasonLength} karakter).", "Reason");
-
+        // 1) Doğrulama ve değişikliklerin listesi (veriye dokunmadan).
         var changes = new List<ScoreChange>();
         foreach (var row in request.Rows)
         {
@@ -110,36 +104,54 @@ public class ScoreGridService(IAppDbContext db, ICurrentUser currentUser, ExamAc
                 throw new NotFoundException("Öğrenci bu sınavın listesinde değil.");
             if (row.Scores.Count != questions.Count)
                 throw new BadRequestException($"Her satırda {questions.Count} açık uçlu sorunun puanı olmalı.");
-
-            if (!results.TryGetValue(row.StudentId, out var result))
-            {
-                result = new ExamResult { ExamId = examId, StudentId = row.StudentId };
-                db.ExamResults.Add(result);
-                results[row.StudentId] = result;
-            }
-
+            results.TryGetValue(row.StudentId, out var result);
+            var answers = result?.Answers.ToDictionary(a => a.ExamQuestionId) ?? [];
             for (var i = 0; i < questions.Count; i++)
             {
                 var q = questions[i];
                 var value = row.Scores[i];
                 if (value is { } v && (v < 0 || v > q.MaxPoints || decimal.Round(v, 2) != v))
                     throw new BadRequestException($"{q.Number}. soru 0 ile {q.MaxPoints:0.##} arasında, en fazla 2 ondalık olmalı.");
+                var old = answers.GetValueOrDefault(q.Id)?.Score;
+                if (old is not null && old != value)
+                    changes.Add(Change(examId, row.StudentId, q.Number, old, value, reason, userId));
+            }
+            // Açık uçlu sınavda yalnız toplamı girilmiş (Excel'den SINAVNOTU) öğrenci: toplamın değişmesi de değişikliktir.
+            if (exam.Format == ExamFormat.OpenEnded && result is { Attendance: AttendanceStatus.Present, RawScore: { } total }
+                && questions.All(q => !answers.ContainsKey(q.Id)))
+            {
+                var entered = row.Scores.Where(x => x is not null).ToList();
+                decimal? next = entered.Count == 0 ? null : decimal.Round(entered.Sum(x => x!.Value), 2);
+                if (next != total)
+                    changes.Add(Change(examId, row.StudentId, null, total, next, reason, userId));
+            }
+        }
 
+        // 2) Girilmiş bir puan değişiyorsa gerekçe zorunlu (ilk giriş gerekçe istemez).
+        EnsureReason(changes.Count, reason);
+
+        // 3) Uygulama.
+        foreach (var row in request.Rows)
+        {
+            if (!results.TryGetValue(row.StudentId, out var result))
+            {
+                result = new ExamResult { ExamId = examId, StudentId = row.StudentId };
+                db.ExamResults.Add(result);
+                results[row.StudentId] = result;
+            }
+            for (var i = 0; i < questions.Count; i++)
+            {
+                var q = questions[i];
+                var value = row.Scores[i];
                 var answer = result.Answers.FirstOrDefault(a => a.ExamQuestionId == q.Id);
-                var old = answer?.Score;
-                if (old == value)
+                if (answer?.Score == value)
                     continue;
-                if (old is not null)
-                    changes.Add(new ScoreChange
-                    {
-                        ExamId = examId, StudentId = row.StudentId, QuestionNumber = q.Number,
-                        OldScore = old, NewScore = value, Reason = reason, ChangedByUserId = userId
-                    });
-
                 if (value is null)
                 {
-                    db.ExamAnswers.Remove(answer!);
-                    result.Answers.Remove(answer!);
+                    if (answer is null)
+                        continue;
+                    db.ExamAnswers.Remove(answer);
+                    result.Answers.Remove(answer);
                 }
                 else if (answer is null)
                     result.Answers.Add(new ExamAnswer { ExamResultId = result.Id, ExamQuestionId = q.Id, Score = value.Value });
@@ -150,9 +162,9 @@ public class ScoreGridService(IAppDbContext db, ICurrentUser currentUser, ExamAc
             // Açık uçlu sınavda toplam soru puanlarından; hiç puan yoksa girmedi. Karmada toplamı puanlama hesaplar.
             if (exam.Format == ExamFormat.OpenEnded)
             {
-                var entered = row.Scores.Where(s => s is not null).ToList();
+                var entered = row.Scores.Where(x => x is not null).ToList();
                 result.Attendance = entered.Count == 0 ? AttendanceStatus.Absent : AttendanceStatus.Present;
-                result.RawScore = entered.Count == 0 ? null : decimal.Round(entered.Sum(s => s!.Value), 2);
+                result.RawScore = entered.Count == 0 ? null : decimal.Round(entered.Sum(x => x!.Value), 2);
                 if (entered.Count == 0)
                     result.FinalScore = null;
             }
@@ -163,6 +175,20 @@ public class ScoreGridService(IAppDbContext db, ICurrentUser currentUser, ExamAc
         await grading.GradeAsync(exam, ct);
         return changes.Count;
     }
+
+    /// <summary>Girilmiş puanın değişmesi gerekçesiz kabul edilmez (yönerge: her değişiklikte gerekçe saklanır).</summary>
+    public static void EnsureReason(int changeCount, string? reason)
+    {
+        if (changeCount > 0 && (reason is null || reason.Trim().Length < MinReasonLength))
+            throw new BadRequestException(
+                $"{changeCount} girilmiş puan değişiyor; değişikliğin gerekçesini yazın (en az {MinReasonLength} karakter).", "Reason");
+    }
+
+    public static ScoreChange Change(Guid examId, Guid studentId, int? question, decimal? old, decimal? value, string? reason, Guid userId) => new()
+    {
+        ExamId = examId, StudentId = studentId, QuestionNumber = question, OldScore = old, NewScore = value,
+        Reason = reason?.Trim(), ChangedByUserId = userId
+    };
 
     public async Task<List<ScoreChangeDto>> HistoryAsync(Guid examId, CancellationToken ct)
     {

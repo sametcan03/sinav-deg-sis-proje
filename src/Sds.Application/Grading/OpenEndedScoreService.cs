@@ -19,18 +19,32 @@ public class OpenEndedScoreService(
     public static readonly string[] ScoreColumns = ["SINAVNOTU", "SINAV NOTU", "NOT", "PUAN", "TOPLAM", "TOPLAMPUAN"];
     private static readonly HashSet<string> AbsentMarks = ["G", "GIRMEDI", "GR", "DZ", "DEVAMSIZ", "-"];
 
+    public Task<OpenEndedImportResultDto> ImportAsync(
+        Guid examId, string fileName, string contentType, byte[] data, CancellationToken ct) =>
+        ImportAsync(examId, fileName, contentType, data, null, ct);
+
+    /// <summary>
+    /// Not dosyası. Açık uçlu sınavda bütün sorular (ya da toplam), karma sınavda yalnız açık uçlu soruların S sütunları.
+    /// Dosya girilmiş notları değiştiriyorsa (ya da dosyada olmayan öğrencinin notunu siliyorsa) gerekçe zorunlu;
+    /// her değişiklik eski/yeni değerle kayda geçer.
+    /// </summary>
     public async Task<OpenEndedImportResultDto> ImportAsync(
-        Guid examId, string fileName, string contentType, byte[] data, CancellationToken ct)
+        Guid examId, string fileName, string contentType, byte[] data, string? reason, CancellationToken ct)
     {
-        var exam = await LoadExamAsync(examId, ct);
-        var questions = await db.ExamQuestions.Where(q => q.ExamId == examId).OrderBy(q => q.Number).ToListAsync(ct);
+        var exam = await LoadExamAsync(examId, ct, allowMixed: true);
+        var mixed = exam.Format == ExamFormat.Mixed;
+        var questions = (await db.ExamQuestions.Where(q => q.ExamId == examId).OrderBy(q => q.Number).ToListAsync(ct))
+            .Where(q => ExamRules.IsOpenQuestion(exam, q.Number)).ToList();
 
         var table = SheetTable.Read(reader, fileName, data, ClassListService.StudentNoColumns);
         var noCol = table.Column(ClassListService.StudentNoColumns);
         var nameCol = table.Column(ClassListService.FullNameColumns);
-        var totalCol = table.Column(ScoreColumns);
+        var totalCol = mixed ? null : table.Column(ScoreColumns);
         var questionCols = questions.ToDictionary(q => q.Number, q => table.Column($"S{q.Number}", $"SORU{q.Number}", $"SORU {q.Number}"));
         var perQuestion = questionCols.Values.Any(c => c is not null);
+        if (mixed && !perQuestion)
+            throw new BadRequestException(
+                $"Karma sınavda açık uçlu soruların puanları S sütunlarıyla verilir ({string.Join(", ", questions.Select(q => $"S{q.Number}"))}).");
         if (totalCol is null && !perQuestion)
             throw new BadRequestException("Dosyada not sütunu (SINAVNOTU) ya da soru sütunları (S1, S2, ...) olmalı.");
 
@@ -78,6 +92,37 @@ public class OpenEndedScoreService(
         var roster = (await db.ExamStudents.Where(s => s.ExamId == examId).Select(s => s.StudentId).ToListAsync(ct)).ToHashSet();
         var results = await db.ExamResults.Include(r => r.Answers).Where(r => r.ExamId == examId).ToDictionaryAsync(r => r.StudentId, ct);
 
+        // 3.4: dosya girilmiş notları değiştiriyor mu? (veriye dokunmadan önce, gerekçe denetimi için)
+        var userId = currentUser.UserId ?? throw new UnauthorizedException();
+        var openIds = questions.Select(q => q.Id).ToHashSet();
+        var changes = new List<ScoreChange>();
+        void Compare(ExamResult r, decimal? total, Dictionary<int, decimal>? scores)
+        {
+            var old = r.Answers.Where(a => openIds.Contains(a.ExamQuestionId)).ToDictionary(a => a.ExamQuestionId, a => a.Score);
+            if (old.Count > 0)
+            {
+                foreach (var q in questions)
+                {
+                    decimal? before = old.TryGetValue(q.Id, out var o) ? o : null;
+                    decimal? after = total is null && scores is null ? null : scores?.GetValueOrDefault(q.Number);
+                    if (scores is null && total is not null)
+                        after = before; // yalnız toplam verildi: soru puanı ayrıca kıyaslanmaz, toplam kıyaslanır
+                    if (before != after)
+                        changes.Add(ScoreGridService.Change(examId, r.StudentId, q.Number, before, after, reason, userId));
+                }
+            }
+            if (!mixed && r.Attendance == AttendanceStatus.Present && r.RawScore is { } was
+                && (old.Count == 0 || (scores is null && total is not null)) && was != total)
+                changes.Add(ScoreGridService.Change(examId, r.StudentId, null, was, total, reason, userId));
+        }
+        foreach (var (no, (_, total, scores)) in rows)
+            if (students.TryGetValue(no, out var st) && results.TryGetValue(st.Id, out var existing))
+                Compare(existing, total, scores);
+        var fileIds = rows.Keys.Where(students.ContainsKey).Select(no => students[no].Id).ToHashSet();
+        foreach (var stale in results.Values.Where(r => !fileIds.Contains(r.StudentId)))
+            Compare(stale, null, null);
+        ScoreGridService.EnsureReason(changes.Count, reason);
+
         int created = 0, graded = 0, absent = 0;
         var inFile = new HashSet<Guid>();
         foreach (var (no, (name, total, scores)) in rows)
@@ -102,19 +147,25 @@ public class OpenEndedScoreService(
                 db.ExamResults.Add(result);
                 results[student.Id] = result;
             }
-            Apply(result, questions, total, scores);
+            if (mixed)
+                ApplyOpenPart(result, questions, total is null ? null : scores);
+            else
+                Apply(result, questions, total, scores);
             if (total is null) absent++; else graded++;
         }
 
-        // Dosyada olmayanların notu silinir (sınıf listesindeyse devamsız sonuç kalır).
+        // Dosyada olmayanların notu silinir (sınıf listesindeyse devamsız sonuç kalır). Karma sınavda yalnız açık uçlu kısım.
         foreach (var stale in results.Values.Where(r => !inFile.Contains(r.StudentId)))
         {
-            if (roster.Contains(stale.StudentId))
+            if (mixed)
+                ApplyOpenPart(stale, questions, null);
+            else if (roster.Contains(stale.StudentId))
                 Apply(stale, questions, null, null);
             else
                 db.ExamResults.Remove(stale);
         }
 
+        db.ScoreChanges.AddRange(changes);
         await db.SaveChangesAsync(ct);
         await grading.GradeAsync(exam, ct);
         if (!perQuestion)
@@ -156,14 +207,12 @@ public class OpenEndedScoreService(
         if (total is { } t && (t < 0 || t > exam.MaxScore || decimal.Round(t, 2) != t))
             throw new BadRequestException($"Not 0 ile {exam.MaxScore:0.##} arasında, en fazla 2 ondalık olmalı.");
 
-        // 3.4: girilmiş notun değişikliği kayıt altına alınır; tamamlanmış sınavda gerekçe zorunlu.
+        // 3.4: girilmiş notun değişikliği gerekçesiyle kayıt altına alınır.
         var old = result.Attendance == AttendanceStatus.Present ? result.RawScore : null;
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
         if (old is not null && old != total)
         {
-            if (exam.Status == ExamStatus.Completed && (reason is null || reason.Length < ScoreGridService.MinReasonLength))
-                throw new BadRequestException(
-                    $"Tamamlanmış sınavda girilmiş notu değiştirmek için gerekçe yazılmalı (en az {ScoreGridService.MinReasonLength} karakter).", "Reason");
+            ScoreGridService.EnsureReason(1, reason);
             db.ScoreChanges.Add(new ScoreChange
             {
                 ExamId = examId, StudentId = studentId, OldScore = old, NewScore = total, Reason = reason,
@@ -176,13 +225,30 @@ public class OpenEndedScoreService(
         await grading.GradeAsync(exam, ct);
     }
 
-    private async Task<Exam> LoadExamAsync(Guid examId, CancellationToken ct)
+    private async Task<Exam> LoadExamAsync(Guid examId, CancellationToken ct, bool allowMixed = false)
     {
         var exam = await access.GetManageableAsync(examId, ct);
-        if (exam.Format != ExamFormat.OpenEnded)
-            throw new BadRequestException("Not dosyası yalnızca açık uçlu sınavlara yüklenir; çoktan seçmelide optik dosya kullanılır.");
+        if (!(exam.Format == ExamFormat.OpenEnded || (allowMixed && exam.Format == ExamFormat.Mixed)))
+            throw new BadRequestException(allowMixed
+                ? "Not dosyası açık uçlu ve karma sınavlara yüklenir; çoktan seçmelide optik dosya kullanılır."
+                : "Toplam not yalnızca açık uçlu sınavda girilir; karma sınavda puan tablosunu kullanın.");
         ExamRules.EnsureGradable(exam);
         return exam;
+    }
+
+    /// <summary>Karma sınavın açık uçlu kısmı: yalnız bu soruların puanları değişir; toplamı puanlama hesaplar.</summary>
+    private void ApplyOpenPart(ExamResult result, List<ExamQuestion> openQuestions, Dictionary<int, decimal>? scores)
+    {
+        var ids = openQuestions.Select(q => q.Id).ToHashSet();
+        foreach (var a in result.Answers.Where(a => ids.Contains(a.ExamQuestionId)).ToList())
+        {
+            db.ExamAnswers.Remove(a);
+            result.Answers.Remove(a);
+        }
+        if (scores is null)
+            return;
+        foreach (var q in openQuestions)
+            result.Answers.Add(new ExamAnswer { ExamResultId = result.Id, ExamQuestionId = q.Id, Score = scores.GetValueOrDefault(q.Number) });
     }
 
     private void Apply(ExamResult result, List<ExamQuestion> questions, decimal? total, Dictionary<int, decimal>? scores)

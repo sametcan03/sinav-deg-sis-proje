@@ -339,6 +339,7 @@ const ok = (cond, label, detail = '') => {
     ok(mixed.includes('Karma') && mixed.includes('Puan tablosu') && mixed.includes('Cevap anahtarı'), 'Karma sınav oluşturuldu (optik + puan tablosu sekmeleri)');
     await go(new URL(page.url()).pathname.replace('/Details/', '/Scores/'));
     ok((await main()).includes('karma: 1–15 optikten, 16–20 bu tablodan'), 'Puan tablosu açık uçlu kısmı gösteriyor (16–20)');
+    ok((await page.locator('#score-upload').count()) === 1 && (await main()).includes('S16, S17'), 'Puan tablosunda Excel yükleme (açık uçlu kısmın S sütunları)');
 
     console.log('\n== Tema ve yetki');
     await page.click('[data-toggle-theme]');

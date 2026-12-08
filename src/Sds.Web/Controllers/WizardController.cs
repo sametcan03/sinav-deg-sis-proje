@@ -319,11 +319,11 @@ public class WizardController(
 
     [HttpPost]
     [RequestSizeLimit(SheetTable.MaxFileBytes + 64 * 1024)]
-    public async Task<IActionResult> UploadScores(Guid id, IFormFile? file, CancellationToken ct)
+    public async Task<IActionResult> UploadScores(Guid id, IFormFile? file, string? reason, CancellationToken ct)
     {
         if (file is null || file.Length == 0)
             throw new BadRequestException("Not dosyası (.xlsx) seçin.");
-        var result = await openEnded.ImportAsync(id, file.FileName, file.ContentType, await ReadAsync(file, ct), ct);
+        var result = await openEnded.ImportAsync(id, file.FileName, file.ContentType, await ReadAsync(file, ct), reason, ct);
         TempData.Flash(result.Warnings.Count == 0 ? FlashKind.Success : FlashKind.Info,
             $"{result.GradedCount} öğrencinin notu yüklendi, {result.AbsentCount} öğrenci girmedi." +
             (result.Warnings.Count > 0 ? "\n" + string.Join("\n", result.Warnings.Take(8)) : ""));

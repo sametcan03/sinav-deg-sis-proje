@@ -109,6 +109,22 @@ req PUT "/api/exams/$E/score-grid" "$H" "$(grid '30,0' '0,0')"; check "Soru puan
 req PUT "/api/exams/$E/score-grid" "$H" "$(grid '20,10' '15,5')"; check "Puanları kaydet" 200
 req GET "/api/exams/$E/results" "$H"
 [ "$(score_of "$N1")/$(score_of "$N2")" = "55.00/70.00" ] && pass "Toplam: optik + açık uçlu (55, 70)" || fail "puanlar: $(score_of "$N1")/$(score_of "$N2")"
+req PUT "/api/exams/$E/score-grid" "$H" "$(grid '21,10' '15,5')"; check "Taslakta da girilmiş puan gerekçesiz değişmez (3.4)" 400
+python3 - "$OPTFILE.xlsx" "$N1" "$N2" <<'PY'
+import sys, openpyxl
+wb = openpyxl.Workbook(); ws = wb.active; ws.append(["OGRENCINO", "S3", "S4"])
+ws.append([sys.argv[2], 20, 10]); ws.append([sys.argv[3], 15, 5]); wb.save(sys.argv[1])
+PY
+up() { STATUS=$(curl -s -o "$BODYFILE" -w "%{http_code}" -X POST "$BASE/api/exams/$E/open-ended-scores" -H "Authorization: Bearer $H" \
+  -F "file=@$OPTFILE.xlsx;filename=notlar.xlsx" ${1:+--form-string "reason=$1"}); BODY=$(cat "$BODYFILE"); }
+up; check "Excel'den açık uçlu kısım (aynı puanlar, gerekçe gerekmez)" 200
+python3 -c 'import sys,openpyxl;wb=openpyxl.load_workbook(sys.argv[1]);wb.active["B2"]=21;wb.save(sys.argv[1])' "$OPTFILE.xlsx"
+up; check "Puanı değiştiren Excel gerekçesiz reddedilir" 400
+contains "Kaç puanın değiştiği yazılır" '1 girilmiş puan değişiyor'
+up "Ikinci okuma"; check "Gerekçeli Excel yüklemesi" 200
+req GET "/api/exams/$E/score-changes" "$H"; contains "Excel değişikliği kayıtta" '"reason":"Ikinci okuma"'
+req PUT "/api/exams/$E/score-grid" "$H" "$(grid '20,10' '15,5' ',"reason":"Excel öncesi değere dönüldü"')"; check "Gerekçeyle geri al" 200
+rm -f "$OPTFILE.xlsx"
 req POST "/api/exams/$E/complete" "$H"; check "Sınavı tamamla" 200
 req PUT "/api/exams/$E/score-grid" "$H" "$(grid '22,10' '15,5')"; check "Tamamlanmış sınavda gerekçesiz değişiklik reddedilir" 400
 req PUT "/api/exams/$E/score-grid" "$H" "$(grid '22,10' '15,5' ',"reason":"kısa"')"; check "Çok kısa gerekçe reddedilir" 400
