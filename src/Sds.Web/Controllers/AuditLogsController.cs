@@ -10,7 +10,8 @@ namespace Sds.Web.Controllers;
 [Authorize(Policy = Policies.Dean)]
 public class AuditLogsController(AuditLogService audit) : Controller
 {
-    public async Task<IActionResult> Index(AuditLogFilter filter, CancellationToken ct)
+    // [FromQuery]: "Action" alanı aksi halde rota değerinden ("Index") bağlanır ve işlem filtresi hiç çalışmaz.
+    public async Task<IActionResult> Index([FromQuery] AuditLogFilter filter, CancellationToken ct)
     {
         var query = new AuditLogQuery
         {

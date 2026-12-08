@@ -116,6 +116,7 @@ public static class Ui
         "Unlock" => "Kilit açma",
         "Archive" => "Arşivleme",
         "Export" => "Dışa aktarma",
+        "AiCall" => "Yapay zekâ çağrısı",
         _ => action
     };
 

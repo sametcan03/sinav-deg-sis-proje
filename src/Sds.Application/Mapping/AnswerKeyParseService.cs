@@ -65,29 +65,20 @@ public class AnswerKeyParseService(
         return await LatestAsync(examId, ct);
     }
 
-    public async Task<AnswerKeyDraftDto> ParseAsync(Guid examId, CancellationToken ct)
+    public Task<AnswerKeyDraftDto> ParseAsync(Guid examId, CancellationToken ct) => ParseAsync(examId, false, ct);
+
+    /// <param name="confirmScannedDocument">4.3 Taranmış PDF'in kişisel veri içermediği onayı.</param>
+    public async Task<AnswerKeyDraftDto> ParseAsync(Guid examId, bool confirmScannedDocument, CancellationToken ct)
     {
         var exam = await LoadAsync(examId, ct);
         if (!ai.IsConfigured)
             throw new ServiceUnavailableException("Yapay zeka yapılandırılmamış; cevap anahtarını elle girebilirsiniz.");
         var paper = await papers.LoadAsync(examId, ct) ?? throw new BadRequestException("Önce soru dosyasını (sınav kağıdı) yükleyin.");
-        var sendPdf = ai.SupportsPdf && paper.File.ContentType == "application/pdf";
-        if (!sendPdf && paper.Text.Trim().Length == 0)
-            throw new BadRequestException("Soru dosyasından metin çıkarılamadı (taranmış PDF olabilir).");
-
         var count = ExamRules.McCount(exam);
         var optionCount = await OptionCountAsync(exam, ct);
-        AiResponse response;
-        try
-        {
-            var request = new AiRequest(SystemPrompt, BuildPrompt(exam, count, optionCount, sendPdf ? null : paper.Text),
-                sendPdf ? [new AiDocument("application/pdf", paper.Data, paper.File.OriginalFileName)] : [], Schema);
-            response = await ai.CompleteAsync(AiPrivacy.Redact(request, await AiPrivacy.StudentsAsync(db, examId, ct)), ct);
-        }
-        catch (AiUnavailableException ex)
-        {
-            throw new ServiceUnavailableException(ex.Message);
-        }
+        // 4.3 Kimliksizleştirme, PDF denetimi ve denetim kaydı geçitte.
+        var response = await new AiGateway(db, ai, currentUser).CompleteAsync(AiFeatures.AnswerKeyParse, examId, SystemPrompt,
+            text => BuildPrompt(exam, count, optionCount, text), Schema, paper, confirmScannedDocument, ct);
 
         ParsedResult parsed;
         try

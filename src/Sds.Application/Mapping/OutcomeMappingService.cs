@@ -49,15 +49,10 @@ public class OutcomeMappingService(
         var course = await db.Courses.AsNoTracking().Where(c => c.Id == exam.CourseId)
             .Select(c => new { c.Code, c.Name }).FirstAsync(ct);
 
-        var sendPdf = ai.SupportsPdf && paper.File.ContentType == "application/pdf";
-        if (!sendPdf && paper.Text.Trim().Length == 0)
-            throw new BadRequestException("Sınav kağıdından metin çıkarılamadı (taranmış PDF olabilir).");
-
-        var response = await CallAiAsync(examId, new AiRequest(
-            SystemPrompt,
-            BuildPrompt(course.Code, course.Name, exam, questions.Count, outcomes, sendPdf ? null : paper.Text),
-            sendPdf ? [new AiDocument("application/pdf", paper.Data, paper.File.OriginalFileName)] : [],
-            BuildSchema(outcomes)), ct);
+        // 4.3 Kimliksizleştirme, PDF denetimi ve denetim kaydı geçitte.
+        var response = await new AiGateway(db, ai, currentUser).CompleteAsync(AiFeatures.OutcomeMapping, examId, SystemPrompt,
+            text => BuildPrompt(course.Code, course.Name, exam, questions.Count, outcomes, text),
+            BuildSchema(outcomes), paper, request.ConfirmScannedDocument, ct);
 
         SuggestionResult result;
         try
@@ -328,19 +323,6 @@ public class OutcomeMappingService(
     }
 
     // ---------- Yardımcılar ----------
-
-    private async Task<AiResponse> CallAiAsync(Guid examId, AiRequest request, CancellationToken ct)
-    {
-        try
-        {
-            // 4.3: kişisel veri çıkarılır.
-            return await ai.CompleteAsync(AiPrivacy.Redact(request, await AiPrivacy.StudentsAsync(db, examId, ct)), ct);
-        }
-        catch (AiUnavailableException ex)
-        {
-            throw new ServiceUnavailableException(ex.Message);
-        }
-    }
 
     private void Review(QuestionOutcome link, LinkStatus status, DateTime now)
     {

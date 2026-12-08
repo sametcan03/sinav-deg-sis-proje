@@ -154,9 +154,17 @@ public class ExamsController(
     // ---------- 4.1 Soru dosyasından anahtar ayrıştırma ----------
 
     [HttpPost]
-    public async Task<IActionResult> ParseKey(Guid id, CancellationToken ct)
+    public async Task<IActionResult> ParseKey(Guid id, bool confirmScannedDocument, CancellationToken ct)
     {
-        var draft = await parser.ParseAsync(id, ct);
+        Sds.Application.Mapping.AnswerKeyDraftDto draft;
+        try { draft = await parser.ParseAsync(id, confirmScannedDocument, ct); }
+        catch (Sds.Application.Common.AiConfirmationRequiredException ex)
+        {
+            // 4.3 Taranmış PDF: öğretim elemanının onayı istenir (formda onay kutusu çıkar).
+            TempData.Flash(FlashKind.Info, ex.Message);
+            TempData["ScanConfirm"] = true;
+            return RedirectToAction(nameof(AnswerKey), new { id });
+        }
         TempData.Flash(draft.Warnings.Count > 0 ? FlashKind.Info : FlashKind.Success,
             "Soru dosyası ayrıştırıldı; anahtar onaylanana kadar kesinleşmez." + (draft.Warnings.Count > 0 ? " " + draft.Warnings[0] : ""));
         return RedirectToAction(nameof(AnswerKey), new { id });
@@ -381,9 +389,20 @@ public class ExamsController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> Suggest(Guid id, bool overwriteTopics, CancellationToken ct)
+    public async Task<IActionResult> Suggest(Guid id, bool overwriteTopics, bool confirmScannedDocument, CancellationToken ct)
     {
-        var result = await mapping.SuggestAsync(id, new SuggestMappingRequest { OverwriteTopics = overwriteTopics }, ct);
+        ExamMappingDto result;
+        try
+        {
+            result = await mapping.SuggestAsync(id, new SuggestMappingRequest
+                { OverwriteTopics = overwriteTopics, ConfirmScannedDocument = confirmScannedDocument }, ct);
+        }
+        catch (Sds.Application.Common.AiConfirmationRequiredException ex)
+        {
+            TempData.Flash(FlashKind.Info, ex.Message);
+            TempData["ScanConfirm"] = true;
+            return RedirectToAction(nameof(Mapping), new { id });
+        }
         TempData.Flash(FlashKind.Success,
             $"Yapay zeka {result.SuggestedCount} eşleştirme önerdi. Önerileri kontrol edip onaylayın.");
         return this.ReturnOr(RedirectToAction(nameof(Mapping), new { id }));

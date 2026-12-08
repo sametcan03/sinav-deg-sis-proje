@@ -32,7 +32,14 @@
             </span>
             @if (editable)
             {
-                <form asp-action="ParseKey" asp-route-id="@e.Id" method="post">
+                <form asp-action="ParseKey" asp-route-id="@e.Id" method="post" class="d-flex align-items-center gap-2">
+                    @if (TempData["ScanConfirm"] is true)
+                            {
+                                <div class="form-check small mb-0" id="scan-confirm">
+                                    <input class="form-check-input" type="checkbox" name="confirmScannedDocument" value="true" id="confirmScanned" required />
+                                    <label class="form-check-label" for="confirmScanned">Taranmış dosyada öğrenci adı, numarası ya da imza olmadığını onaylıyorum (kişisel veri yapay zekâya gönderilmez).</label>
+                                </div>
+                            }
                     <button class="btn btn-sm btn-outline-primary" disabled="@(!Model.AiConfigured)" title="@(Model.AiConfigured ? "Kazanım eşleştirme sekmesinde yüklenen soru dosyası okunur" : "Yapay zekâ yapılandırılmamış")">
                         <i class="bi bi-magic me-1"></i>@(d is null ? "Soru dosyasını ayrıştır" : "Yeniden ayrıştır")
                     </button>

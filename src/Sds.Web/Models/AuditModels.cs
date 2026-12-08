@@ -13,7 +13,7 @@ public class AuditLogFilter
     public DateOnly? To { get; set; }
     public int Page { get; set; } = 1;
 
-    public static readonly string[] Actions = ["Create", "Update", "Delete", "HardDelete", "Login", "LoginFailed", "Lock", "Unlock", "Archive"];
+    public static readonly string[] Actions = ["Create", "Update", "Delete", "HardDelete", "Login", "LoginFailed", "Lock", "Unlock", "Archive", "AiCall"];
     public static readonly string[] EntityTypes =
         ["User", "Faculty", "Department", "Course", "CourseInstructor", "Exam", "ExamQuestion", "AnswerKey", "OpticalTemplate",
          "ExamFile", "ExamResult", "Student", "LearningOutcome", "QuestionOutcome", "ExamAnalysis"];

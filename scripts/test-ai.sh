@@ -154,7 +154,16 @@ contains "Önceki dönem yok notu" 'önceki dönem kaydı yok'
 
 
 echo; echo "== 6.1 İyileştirme önerileri"
+# 4.3 Temel ilke: yapay zekâ notları ve anahtarı kendiliğinden değiştirmez.
+snap() { req GET "/api/exams/$E/results" "$H"; local r=$BODY; req GET "/api/exams/$E/answer-keys" "$H"; echo "$r|$BODY" | md5sum; }
+BEFORE=$(snap)
 req POST "/api/exams/$E/report/analysis" "$H"; check "Yapay zekâ yorumu" 200
+req POST "/api/exams/$E/answer-key-draft/parse" "$H"; check "Yeniden ayrıştırma (yeni taslak)" 200
+contains "Yeni taslak onay bekliyor" '"status":"Draft"'
+[ "$(snap)" = "$BEFORE" ] && pass "Yorum ve ayrıştırma sonuçları/anahtarı değiştirmedi (4.3)" || fail "sonuç ya da anahtar değişti"
+req GET "/api/audit-logs?action=AiCall&entityId=$E" "$ADM"
+contains "Rapor yorumu çağrısı kayıtlı (model ile)" 'Rapor yorumu ve iyileştirme önerisi · Claude claude-opus-5-5'
+contains "Anahtar ayrıştırma çağrısı kayıtlı" 'Cevap anahtarı ayrıştırma · Claude'
 req GET "/api/exams/$E/report/improvements" "$H"; check "Öneriler" 200
 [ "$(echo "$BODY" | python3 -c 'import sys,json;print([(a["status"],a["consistent"]) for a in json.load(sys.stdin)])')" = "[('Proposed', True), ('Proposed', False)]" ] \
   && pass "İki öneri: biri tutarlı, biri sayılarla tutarsız" || fail "öneriler: ${BODY:0:300}"

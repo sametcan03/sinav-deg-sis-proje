@@ -344,16 +344,9 @@ public class ReportService(
             throw new BadRequestException("Yorum için önce sınav sonuçları olmalı.");
 
         var stats = JsonSerializer.Serialize(report with { AiAnalysis = null }, Json);
-        AiResponse response;
-        try
-        {
-            response = await ai.CompleteAsync(AiPrivacy.Redact(new AiRequest(AnalysisSystemPrompt, BuildAnalysisPrompt(stats), [], AnalysisSchema),
-                await AiPrivacy.StudentsAsync(db, examId, ct)), ct);
-        }
-        catch (AiUnavailableException ex)
-        {
-            throw new ServiceUnavailableException(ex.Message);
-        }
+        // 4.3 Kimliksizleştirme ve denetim kaydı geçitte.
+        var response = await new AiGateway(db, ai, currentUser).CompleteAsync(AiFeatures.ReportAnalysis, examId,
+            AnalysisSystemPrompt, _ => BuildAnalysisPrompt(stats), AnalysisSchema, null, false, ct);
 
         AnalysisContent content;
         try

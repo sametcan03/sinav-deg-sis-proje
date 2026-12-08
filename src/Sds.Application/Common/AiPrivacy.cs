@@ -39,6 +39,8 @@ public static partial class AiPrivacy
             if (name.Length >= 3 && name.Contains(' '))
                 result = NamePattern(name).Replace(result, NameMask);
         }
+        // Listede olmayan öğrenci: kâğıttaki "Ad Soyad: ..." / "İsim: ..." alanının değeri gizlenir.
+        result = LabeledNameRegex().Replace(result, m => m.Groups["label"].Value + NameMask);
         result = EmailRegex().Replace(result, EmailMask);
         result = IdRegex().Replace(result, IdMask);
         result = LongNumberRegex().Replace(result, StudentNoMask);
@@ -49,7 +51,8 @@ public static partial class AiPrivacy
     public static bool ContainsPersonalData(string text, IEnumerable<(string No, string Name)> students) =>
         students.Any(s => (s.No.Length >= 3 && text.Contains(s.No, StringComparison.Ordinal))
                           || (s.Name.Length >= 3 && s.Name.Contains(' ') && NamePattern(s.Name).IsMatch(text)))
-        || EmailRegex().IsMatch(text) || IdRegex().IsMatch(text) || LongNumberRegex().IsMatch(text);
+        || EmailRegex().IsMatch(text) || IdRegex().IsMatch(text) || LongNumberRegex().IsMatch(text)
+        || LabeledNameRegex().IsMatch(text);
 
     private static readonly System.Globalization.CultureInfo Tr = System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
 
@@ -76,6 +79,11 @@ public static partial class AiPrivacy
         var list = students.ToList();
         return request with { SystemPrompt = Redact(request.SystemPrompt, list), UserPrompt = Redact(request.UserPrompt, list) };
     }
+
+    /// <summary>"Ad Soyad:", "Adı Soyadı:", "Öğrenci Adı:", "İsim:" etiketinden sonra en çok dört kelime (tek boşlukla).</summary>
+    [GeneratedRegex(@"(?<label>(?:ad[ıi]?\s*(?:ve\s*)?soyad[ıi]?|öğrenci(?:nin)?\s+ad[ıi](?:\s*soyad[ıi])?|[iİ]sim)[ \t]*:[ \t]*)(?<name>\p{L}+(?:\x20\p{L}+){0,3})(?!\p{L}|[ \t]*:)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex LabeledNameRegex();
 
     [GeneratedRegex(@"[\w.+-]+@[\w-]+(\.[\w-]+)+")]
     private static partial Regex EmailRegex();
