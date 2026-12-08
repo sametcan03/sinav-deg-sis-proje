@@ -148,9 +148,9 @@ public class BolognaTests
     }
 
     [Fact]
-    public async Task Api_source_list_gives_the_same_preview_as_the_file()
+    public async Task Course_list_gives_the_same_preview_as_the_file()
     {
-        // Entegrasyon: API'den gelen ders listesi dosyayla aynı karşılaştırmayı ve onay akışını kullanır.
+        // Okunmuş ders listesi dosyayla aynı karşılaştırmayı ve onay akışını kullanır.
         var fromFile = await PreviewAsync(Service(Sample));
         List<BolognaCourse> api =
         [
