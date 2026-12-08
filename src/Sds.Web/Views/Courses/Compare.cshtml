@@ -13,11 +13,11 @@
     <div class="card-header">Dönem sonu başarı</div>
     <div class="table-responsive">
         <table class="table table-sm mb-0" id="term-compare">
-            <thead><tr><th>Dönem</th><th class="text-end">Öğrenci</th><th class="text-end">Ağırlıklı ort.</th><th class="text-end">Başarı oranı</th></tr></thead>
+            <thead><tr><th>Dönem</th><th class="text-end">Öğrenci</th><th class="text-end">Ağırlıklı ort.</th><th class="text-end">Başarı oranı</th><th>Değerlendirme planı</th></tr></thead>
             <tbody>
             @foreach (var t in Model.Terms)
             {
-                <tr class="@(t.IsCurrent ? "fw-semibold" : "")"><td>@t.Label @(t.IsCurrent ? "(bu dönem)" : "")</td><td class="text-end">@t.StudentCount</td><td class="text-end">@Ui.N(t.WeightedMean)</td><td class="text-end">@Ui.Pct(t.SuccessRate)</td></tr>
+                <tr class="@(t.IsCurrent ? "fw-semibold" : "")"><td>@t.Label @(t.IsCurrent ? "(bu dönem)" : "")</td><td class="text-end">@t.StudentCount</td><td class="text-end">@Ui.N(t.WeightedMean)</td><td class="text-end">@Ui.Pct(t.SuccessRate)</td><td class="small" data-term-plan="@t.Label">@(t.Plan ?? "—")</td></tr>
             }
             </tbody>
         </table>

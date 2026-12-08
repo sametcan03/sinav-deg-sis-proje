@@ -283,6 +283,11 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
       *Yapıldı:* `TermComparisonService`: aynı bölümde aynı kodlu dersin bütün dönemleri; dönem sonu başarı ve çıktı
       başarısı. Tanım o dönemde farklıysa "tanım farklı" ve not; yeni/kaldırılmış çıktı ayrıca belirtilir. Yalnız özet.
       Ekran: Dönem Analizi → "Önceki dönemler". Testler: `AnalysisTests` (4), `test-ai.sh` (+11), `test-web.js` (+3).
+      *Yönergeye göre tamamlandı ("Dersin değerlendirme planına göre birleşik sonuçlar … ve önceki dönemlerle
+      karşılaştırma"):* Birleşik dönem sonucu 3.1–3.2'deki planla (tek final, proje ağırlıklı dahil) hesaplanır. Her
+      dönemin sütununda o dönemin planı gösterilir ("Vize %40 · Final %60"). Plan bu dönemden farklıysa not düşülür,
+      çünkü dönem sonu başarıları farklı planlarla hesaplanmıştır. Testler: `TermCompareTests` (2), `test-ai.sh`,
+      `test-web.js`.
 
 ### Aşama 6 — Değerlendirme ve iyileştirme raporları (kritik)
 - [x] **6.1 İyileştirme önerisi akışı.** Her öneri ilgili soru, oran ve çıktıyla gerekçeli; öğretim elemanı kabul eder,

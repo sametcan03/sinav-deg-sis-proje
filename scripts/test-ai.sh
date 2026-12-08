@@ -155,6 +155,8 @@ contains "Örnek kâğıt" '"band":"Yüksek"'
 req GET "/api/exams/$E/report/students" "$H"; contains "Kimlikli görünüm" "$N1"
 req GET "/api/courses/$C/term-comparison" "$H"; check "Dönem karşılaştırması" 200
 contains "Önceki dönem yok notu" 'önceki dönem kaydı yok'
+[ -n "$(echo "$BODY" | python3 -c 'import sys,json;p=json.load(sys.stdin)["terms"][0]["plan"];print(p if "Final" in p else "")')" ] \
+  && pass "Dönemin değerlendirme planı karşılaştırmada (5.4)" || fail "plan: ${BODY:0:300}"
 
 
 echo; echo "== 6.1 İyileştirme önerileri"
