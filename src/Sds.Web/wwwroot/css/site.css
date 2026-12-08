@@ -414,6 +414,8 @@ body.app-body { background: var(--app-bg); min-height: 100vh; color: var(--app-t
 }
 .auth-submit:hover, .auth-submit:focus { background: #f2c900; color: #000; }
 .auth-submit:active { background: #e6be00 !important; color: #000 !important; }
+/* Şifre kuralları sağlanmadan pasif: düğme görünür kalır, soluk. */
+.auth-submit:disabled { background: #ffd400; color: #1a1a1a; opacity: .45; cursor: not-allowed; }
 
 .auth-link { border: 0; background: none; color: #8a8a8a; padding: 0; text-decoration: none; }
 .auth-link:hover { color: #333; text-decoration: underline; }
