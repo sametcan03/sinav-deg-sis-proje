@@ -91,6 +91,10 @@ contains "Taslak (onay bekliyor)" '"status":"Draft"'
   && pass "Geçersiz (Z) ve boş cevap boş bırakıldı" || fail "cevaplar: ${BODY:0:300}"
 contains "Okunamayan kısım bildirildi" 'Doğru cevap okunamadı'
 contains "Uyarı: 2 soruda okunamayan kısım" '2 soruda okunamayan kısım var (2, 3)'
+contains "Kullanılan model kaydedildi" '"model":"Claude:'
+contains "Uydurulmuş soru numarası alınmadı ve bildirildi" 'olmayan soru numaraları döndürdü (5)'
+contains "Denklem korundu" 'x\^2 + 1\$'
+contains "Özel içerik türü" '"media":\["Denklem"\]'
 req GET "/api/exams/$E/answer-keys" "$H"; [ "$BODY" = "[]" ] && pass "Taslak cevap anahtarı değildir (anahtar boş)" || fail "anahtar: $BODY"
 req POST "/api/exams/$E/answer-key-draft/approve" "$H"; check "Eksik cevapla onaylanamaz" 400
 contains "Eksik sorular adıyla" 'doldurulmadan onaylanamaz: 2, 3'
@@ -98,6 +102,7 @@ req PUT "/api/exams/$E/answer-key-draft" "$H" '{"questions":[{"number":2,"answer
 contains "Düzeltilmiş kaynak" '"source":"Edited"'
 req POST "/api/exams/$E/answer-key-draft/approve" "$H"; check "Onayla" 200
 contains "Onaylandı" '"status":"Approved"'
+contains "Onayla yazılan anahtar sürümü" '"keyVersion":1'
 req GET "/api/exams/$E/answer-keys" "$H"; contains "Anahtar kaydedildi (A B C D)" '"answers":\["A","B","C","D"\]'
 req POST "/api/exams/$E/grade" "$H"; check "Puanla" 200
 req GET "/api/exams/$E/results" "$H"; contains "Öğrenci yeni anahtarla puanlandı (75)" '"finalScore":75'

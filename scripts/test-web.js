@@ -328,6 +328,19 @@ const ok = (cond, label, detail = '') => {
     const hist = await main();
     await go(wizardExamUrl.replace('/History/', '/AnswerKey/'));
     ok((await main()).includes('Soru dosyasından anahtar'), 'Cevap anahtarı sayfasında yapay zekâ ile ayrıştırma (4.1)');
+    if (await page.locator('form[action*="/ParseKey/"] button:not([disabled])').count() > 0) {
+      const keyUrl = new URL(page.url()).pathname;
+      await go(keyUrl.replace('/AnswerKey/', '/Mapping/'));
+      if (await page.locator('form[action*="/Paper/"] textarea[name=text]').count() > 0) {
+        await page.fill('form[action*="/Paper/"] textarea[name=text]', fs.readFileSync(path.join(DATA, 'sinav-kagidi-vize.txt'), 'utf8'));
+        await submit(page.locator('form[action*="/Paper/"]'));
+      }
+      await go(keyUrl);
+      await submit(page.locator('form[action*="/ParseKey/"]'));
+      const draft = await main();
+      ok(draft.includes('Model:') && (await page.locator('[data-media=Denklem]').count()) > 0 && draft.includes('Onay bekliyor'),
+        'Ayrıştırma ekranı: model, korunan denklem ve onay bekleyen taslak (4.1)', (await flash()) + ' | ' + draft.slice(draft.indexOf('Soru dosyasından'), draft.indexOf('Soru dosyasından') + 300));
+    }
     ok(hist.includes('Cevap anahtarı sürümleri') && /A\s+v1/.test(hist) && /B\s+v1/.test(hist), 'Sürümler sekmesi: A ve B anahtarlarının sürümleri');
     ok(/Puanlamada kullanılan: A v\d+, B v\d+ · optik şablon v\d+/.test(hist), 'Puanlamada kullanılan anahtar ve şablon sürümü görünür (3.5)', hist.match(/Puanlamada kullanılan[^·]*·?[^C]*/)?.[0]);
     await go(courseUrl);

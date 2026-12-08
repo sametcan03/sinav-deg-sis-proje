@@ -45,8 +45,11 @@ def key_answer(text):
     questions = []
     for i in range(1, count + 1):
         answer = "Z" if i == 2 else "" if i == 3 else "ABCDE"[(i - 1) % 5]
-        questions.append({"number": i, "text": f"Soru {i} kökü", "options": ["a", "b", "c", "d", "e"],
-                          "answer": answer, "points": 0})
+        questions.append({"number": i, "text": f"Soru {i} kökü" + (" $x^2 + 1$" if i == 1 else ""),
+                          "options": ["a", "b", "c", "d", "e"], "answer": answer, "points": 0,
+                          "media": ["Denklem"] if i == 1 else []})
+    # Kağıtta olmayan (uydurulmuş) bir soru: sistem bunu almamalı ve bildirmeli.
+    questions.append({"number": count + 1, "text": "Uydurma soru", "options": [], "answer": "A", "points": 0, "media": []})
     return json.dumps({"questions": questions}, ensure_ascii=False)
 
 
