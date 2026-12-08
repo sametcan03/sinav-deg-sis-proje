@@ -124,6 +124,9 @@ req GET "/api/exams/$E/report" "$H"; check "Rapor" 200
 [ "$(py "'%g/%g/%s/%g' % (lambda q: (q['correctRate'], q['wrongRate'], q['mostCommonWrongOption'], q['mostCommonWrongRate']))(next(q for q in d['questions'] if q['number']==2))")" = "30/70/C/70" ] \
   && pass "Soru 2: %30 doğru, %70 yanlış, en sık yanlış C (%70)" || fail "soru 2: $(question 2 "")"
 [ "$(py "'%g' % next(q for q in d['questions'] if q['number']==2)['discrimination']")" = "1" ] && pass "Soru 2 ayırt edicilik 1.0" || fail "discrimination: $(question 2 "['discrimination']")"
+[ "$(question 2 "['difficulty']")/$(question 2 "['difficultyLevel']")/$(question 2 "['discriminationLevel']")" = "0.3/Zor/Çok iyi" ] \
+  && pass "Soru 2 güçlük p=0,30 (Zor), ayırt edicilik Çok iyi (5.1, 10 öğrenci)" || fail "güçlük: $(question 2 "")"
+[ "$(py "'%d/%g' % (lambda o: (o['studentCount'], o['threshold']))(next(o for o in d['outcomes'] if o['code']=='ÖÇ2'))")" = "10/50" ] && pass "ÖÇ2 ilişkili öğrenci 10, eşik %50 (5.2)" || fail "öğrenci sayısı: $(outcome ÖÇ2 "")"
 [ "$(py "'%g' % next(q for q in d['questions'] if q['number']==6)['blankRate']")" = "10" ] && pass "Soru 6 boş oranı %10" || fail "soru 6: $(question 6 "")"
 [ "$(py "d['topics'][0]['topic']")" = "Konu 2" ] && pass "En zayıf konu başta (Konu 2)" || fail "konular: $(py "d['topics'][:2]")"
 case "$BODY" in *"henüz onaylanmadı"*) fail "Onaydan sonra uyarı kalmamalı";; *) pass "Onaydan sonra eşleştirme uyarısı yok";; esac

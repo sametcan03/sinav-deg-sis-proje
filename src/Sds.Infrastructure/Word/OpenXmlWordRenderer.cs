@@ -35,9 +35,9 @@ public sealed class OpenXmlWordRenderer : IWordReportRenderer
             Para(body, $"Güvenirlik ({rel.Method}): " + (rel.Coefficient is { } c ? $"{N(c)} — {rel.Interpretation}" : rel.Interpretation));
 
         Heading(body, "Öğrenme çıktılarına göre başarı", 2);
-        Table(body, ["Kod", "Kazanım", "Sorular", "Puan", "Başarı", "Eşik altı", "Düzey"],
+        Table(body, ["Kod", "Kazanım", "Sorular", "Puan", "Başarı", "Öğrenci", "Eşik altı", "Düzey"],
             r.Outcomes.Select(o => new[] { o.Code, o.Description, string.Join(", ", o.QuestionNumbers), N(o.Points), P(o.SuccessRate),
-                P(o.StudentsBelowThresholdRate), o.Level }).ToList());
+                o.StudentCount == 0 ? "—" : o.StudentCount.ToString(), P(o.StudentsBelowThresholdRate), o.Level }).ToList());
         foreach (var o in r.Outcomes.Where(o => o.Contributions is { Count: > 0 }))
             Para(body, $"{o.Code} hesabı: " + string.Join(" + ", o.Contributions!.Select(c =>
                 $"S{c.QuestionNumber} ({N(c.AttributedPoints)} puan{(c.Share < 100 ? $", pay %{N(c.Share)}" : "")}, ort. {N(c.AverageEarned)})")) +
@@ -47,11 +47,12 @@ public sealed class OpenXmlWordRenderer : IWordReportRenderer
                        $"Genel çıktı başarısı {P(t.OverallSuccess)}");
 
         Heading(body, "Soru analizi", 2);
-        Table(body, ["No", "Konu", "Kazanım", "Doğru", "Yanlış", "Boş", "Ayırt edicilik", "Dağılım"],
+        Table(body, ["No", "Konu", "Kazanım", "Doğru", "Yanlış", "Boş", "Güçlük", "Ayırt edicilik", "Dağılım"],
             r.Questions.Select(q => new[]
             {
                 q.Number.ToString(), q.Canceled ? "İptal" : q.Topic ?? "—", string.Join(", ", q.OutcomeCodes), P(q.CorrectRate), P(q.WrongRate),
-                P(q.BlankRate), N(q.Discrimination),
+                P(q.BlankRate), q.Difficulty is { } p ? $"{N(p)} {q.DifficultyLevel}" : q.DifficultyLevel ?? "—",
+                q.Discrimination is { } d ? $"{N(d)} {q.DiscriminationLevel}" : q.DiscriminationLevel ?? "—",
                 q.OptionRates is { } op ? string.Join(" ", op.Where(x => x.Value > 0).Select(x => $"{x.Key} {P(x.Value)}"))
                 : q.ScoreBins is { } b ? string.Join(" ", b.Where(x => x.Count > 0).Select(x => $"{x.Label}:{x.Count}")) : ""
             }).ToList());

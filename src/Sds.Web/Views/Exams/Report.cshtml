@@ -165,7 +165,7 @@
         <div class="card-header">Kazanım analizi</div>
         <div class="table-responsive">
             <table class="table table-sm mb-0">
-                <thead><tr><th>Kod</th><th>Kazanım</th><th>Sorular</th><th class="text-end" title="Çok çıktılı sorularda yalnızca bu çıktıya düşen pay">Puan</th><th class="text-center">Başarı</th><th class="text-center">%50 altı öğrenci</th><th>Düzey</th><th>En zayıf sorular</th></tr></thead>
+                <thead><tr><th>Kod</th><th>Kazanım</th><th>Sorular</th><th class="text-end" title="Çok çıktılı sorularda yalnızca bu çıktıya düşen pay">Puan</th><th class="text-center">Başarı</th><th class="text-center" title="İlişkili öğrenci sayısı">Öğrenci</th><th class="text-center">%@Ui.N(r.Outcomes.FirstOrDefault()?.Threshold ?? 50) altı öğrenci</th><th>Düzey</th><th>En zayıf sorular</th></tr></thead>
                 <tbody>
                 @foreach (var o in r.Outcomes)
                 {
@@ -176,6 +176,7 @@
                         <td class="small">@(o.QuestionNumbers.Count == 0 ? "—" : string.Join(", ", o.QuestionNumbers))</td>
                         <td class="text-end small">@Ui.N(o.Points)</td>
                         <td class="text-center fw-semibold text-@css">@Ui.Pct(o.SuccessRate)</td>
+                        <td class="text-center" data-outcome-students="@o.Code">@(o.StudentCount == 0 ? "—" : o.StudentCount.ToString())</td>
                         <td class="text-center">@Ui.Pct(o.StudentsBelowThresholdRate)</td>
                         <td><span class="badge text-bg-@css">@o.Level</span></td>
                         <td class="small">@string.Join(", ", o.WeakestQuestions.Select(w => $"{w.Number} ({Ui.Pct(w.WrongOrBlankRate)})"))</td>
@@ -237,7 +238,7 @@
         <div class="card-body"><div style="position: relative; height: 220px"><canvas id="questionChart"></canvas></div></div>
         <div class="table-responsive">
             <table class="table table-sm mb-0">
-                <thead><tr><th>No</th><th>Konu</th><th>Kazanım</th><th class="text-center">Doğru</th><th class="text-center">Yanlış</th><th class="text-center">Boş</th><th>En sık yanlış</th><th class="text-center" title="Üst ve alt %27'lik grupların doğru oranı farkı">Ayırt edicilik</th><th>Şık / puan dağılımı</th></tr></thead>
+                <thead><tr><th>No</th><th>Konu</th><th>Kazanım</th><th class="text-center">Doğru</th><th class="text-center">Yanlış</th><th class="text-center">Boş</th><th>En sık yanlış</th><th class="text-center" title="Madde güçlük indeksi p: doğru cevaplayanların oranı">Güçlük</th><th class="text-center" title="Üst ve alt %27'lik grupların doğru oranı farkı">Ayırt edicilik</th><th>Şık / puan dağılımı</th></tr></thead>
                 <tbody>
                 @foreach (var q in r.Questions)
                 {
@@ -254,7 +255,8 @@
                         <td class="text-center">@(q.Canceled ? "—" : Ui.Pct(q.WrongRate))</td>
                         <td class="text-center">@(q.Canceled ? "—" : Ui.Pct(q.BlankRate))</td>
                         <td class="small">@(q.MostCommonWrongOption is { } w ? $"{w} ({Ui.Pct(q.MostCommonWrongRate)})" : "—")</td>
-                        <td class="text-center @(q.Discrimination < 0.2m ? "text-danger" : "")">@Ui.N(q.Discrimination)</td>
+                        <td class="text-center small" data-difficulty="@q.Number">@(q.Canceled ? "—" : q.Difficulty is { } p ? $"{Ui.N(p)} {q.DifficultyLevel}" : q.DifficultyLevel)</td>
+                        <td class="text-center small @(q.Discrimination < 0.2m ? "text-danger" : "")" data-discrimination="@q.Number">@(q.Canceled ? "—" : q.Discrimination is { } d ? $"{Ui.N(d)} {q.DiscriminationLevel}" : q.DiscriminationLevel)</td>
                         <td class="small text-nowrap" data-dist="@q.Number">
                             @if (q.OptionRates is { } opts)
                             {
@@ -270,7 +272,7 @@
                 </tbody>
             </table>
         </div>
-        <div class="card-footer small text-body-secondary">Ayırt edicilik: 0,30 üstü iyi, 0,20 altı zayıf, negatif değer cevap anahtarının ya da sorunun gözden geçirilmesi gerektiğini gösterir.</div>
+        <div class="card-footer small text-body-secondary">Güçlük (p): 0,20 altı çok zor, 0,20–0,39 zor, 0,40–0,59 orta, 0,60–0,79 kolay, 0,80 ve üstü çok kolay. Ayırt edicilik: 0,40 ve üstü çok iyi, 0,30–0,39 iyi, 0,20–0,29 düzeltilmeli, 0,20 altı zayıf, negatif değer cevap anahtarının ya da sorunun gözden geçirilmesi gerektiğini gösterir. İkisi de en az @Sds.Application.Reports.ReportService.MinItemAnalysisStudents öğrenciyle hesaplanır; daha azında "Yetersiz veri".</div>
     </div>
 }
 

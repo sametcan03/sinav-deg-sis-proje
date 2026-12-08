@@ -17,6 +17,20 @@ public class ReportService(
     IAppDbContext db, ICurrentUser currentUser, ExamAccess access, GradingService grading, IAiClient ai, GradingRulesService rules)
 {
     private const decimal GroupRatio = 0.27m;
+
+    /// <summary>5.1 Madde güçlük ve ayırt edicilik için gereken en az öğrenci (üst/alt %27 grupları en az 3 kişi).</summary>
+    public const int MinItemAnalysisStudents = 10;
+    public const string InsufficientData = "Yetersiz veri";
+
+    public static string DifficultyLevel(decimal? p) => p switch
+    {
+        null => InsufficientData, < 0.20m => "Çok zor", < 0.40m => "Zor", < 0.60m => "Orta", < 0.80m => "Kolay", _ => "Çok kolay"
+    };
+
+    public static string DiscriminationLevel(decimal? d) => d switch
+    {
+        null => InsufficientData, < 0 => "Negatif", < 0.20m => "Zayıf", < 0.30m => "Düzeltilmeli", < 0.40m => "İyi", _ => "Çok iyi"
+    };
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     public async Task<ExamReportDto> BuildAsync(Guid examId, CancellationToken ct) =>
@@ -83,7 +97,8 @@ public class ReportService(
 
         // ---------- Soru istatistikleri ----------
         var ranked = results.OrderByDescending(r => r.Score).ToList();
-        var groupSize = results.Count >= 4 ? Math.Max(1, (int)Math.Round(results.Count * GroupRatio)) : 0;
+        var enough = results.Count >= MinItemAnalysisStudents;
+        var groupSize = enough ? Math.Max(1, (int)Math.Round(results.Count * GroupRatio)) : 0;
         var questionStats = questions.Select(q =>
         {
             var codes = codesByQuestion[q.Id].Where(outcomeCode.ContainsKey).Select(id => outcomeCode[id])
@@ -93,7 +108,7 @@ public class ReportService(
                     0, 0, 0, null, 0, null, codes);
 
             if (ExamRules.IsOpenQuestion(exam, q.Number))
-                return OpenQuestionStat(q, points[q.Number], results, ranked, groupSize, codes);
+                return OpenQuestionStat(q, points[q.Number], results, ranked, groupSize, codes, enough);
 
             var answers = results.Select(r => r.Answers.GetValueOrDefault(q.Id)).ToList();
             var correct = answers.Count(a => a.Score > 0);
@@ -117,10 +132,11 @@ public class ReportService(
             if (invalid > 0)
                 options["Çoklu/geçersiz"] = Pct(invalid, answers.Count);
 
+            decimal? difficulty = enough ? decimal.Round((decimal)correct / answers.Count, 2) : null;
             return new QuestionStatDto(q.Number, q.Topic, q.Text, decimal.Round(points[q.Number], 2), false,
                 Pct(correct, answers.Count), Pct(wrong, answers.Count), Pct(blank, answers.Count),
                 commonWrong?.Key, commonWrong is null ? 0 : Pct(commonWrong.Count(), answers.Count),
-                discrimination, codes, options);
+                discrimination, codes, options, null, difficulty, DifficultyLevel(difficulty), DiscriminationLevel(discrimination));
         }).ToList();
         var statByNumber = questionStats.ToDictionary(s => s.Number);
 
@@ -137,7 +153,8 @@ public class ReportService(
             if (linked.Count == 0 || possible == 0 || analyzable.Count == 0)
                 return new OutcomeStatDto(o.Id, o.Number, OutcomeService.Code(o.Number), o.Description,
                     linked.Select(q => q.Number).ToList(), null, null,
-                    linked.Count == 0 ? "Ölçülmedi" : "Sonuç yok", [], decimal.Round(possible, 2));
+                    linked.Count == 0 ? "Ölçülmedi" : InsufficientData, [], decimal.Round(possible, 2),
+                    Threshold: policy.OutcomeWeakThreshold);
 
             var perStudent = analyzable.Select(r => linked.Sum(q => r.Answers.GetValueOrDefault(q.Id).Score * Share(q.Id, o.Id)) / possible).ToList();
             var success = decimal.Round(perStudent.Average() * 100, 1);
@@ -159,7 +176,7 @@ public class ReportService(
                     var attributed = points[q.Number] * share;
                     return new OutcomeContributionDto(q.Number, decimal.Round(points[q.Number], 2), decimal.Round(share * 100, 1),
                         decimal.Round(attributed, 2), decimal.Round(earned, 2), attributed == 0 ? 0 : decimal.Round(earned / attributed * 100, 1));
-                }).ToList(), policy.OutcomeWeakThreshold);
+                }).ToList(), policy.OutcomeWeakThreshold, perStudent.Count);
         }).ToList();
 
         // Çıktı geneli: her eşleştirilmiş soru bir kez sayılır.
@@ -225,6 +242,9 @@ public class ReportService(
         var unmapped = questionStats.Where(s => !s.Canceled && s.OutcomeCodes.Count == 0).Select(s => s.Number).ToList();
         if (unmapped.Count > 0)
             warnings.Add($"Kazanımla eşleştirilmemiş sorular: {string.Join(", ", unmapped)}.");
+        if (results.Count is > 0 and < MinItemAnalysisStudents)
+            warnings.Add($"Madde güçlük ve ayırt edicilik için en az {MinItemAnalysisStudents} öğrenci gerekir ({results.Count} öğrenci var); " +
+                         "bu değerler \"Yetersiz veri\" olarak gösterildi.");
         foreach (var s in questionStats.Where(s => s.Discrimination < 0))
             warnings.Add($"{s.Number}. sorunun ayırt ediciliği negatif ({s.Discrimination}); cevap anahtarı ya da soru gözden geçirilmeli.");
 
@@ -392,7 +412,7 @@ public class ReportService(
 
     /// <summary>Açık uçlu soru: doğru oranı yerine alınan puanın soru puanına oranı kullanılır.</summary>
     private static QuestionStatDto OpenQuestionStat(
-        ExamQuestion q, decimal points, List<StudentRow> results, List<StudentRow> ranked, int groupSize, List<string> codes)
+        ExamQuestion q, decimal points, List<StudentRow> results, List<StudentRow> ranked, int groupSize, List<string> codes, bool enough)
     {
         decimal Ratio(StudentRow r) => points == 0 ? 0 : r.Answers.GetValueOrDefault(q.Id).Score / points;
         var answered = results.Where(r => r.Answers.ContainsKey(q.Id)).ToList();
@@ -409,8 +429,10 @@ public class ReportService(
         }.Select(b => { var c = answered.Count(r => b.In(Ratio(r))); return new ScoreBinDto(b.Label, c, Pct(c, answered.Count)); }).ToList();
         decimal? discrimination = groupSize == 0 ? null : decimal.Round(
             ranked.Take(groupSize).Average(Ratio) - ranked.TakeLast(groupSize).Average(Ratio), 2);
+        decimal? difficulty = enough ? decimal.Round(answered.Average(Ratio), 2) : null;
         return new QuestionStatDto(q.Number, q.Topic, q.Text, decimal.Round(points, 2), false,
-            success, 100 - success, zero, null, 0, discrimination, codes, null, bins);
+            success, 100 - success, zero, null, 0, discrimination, codes, null, bins,
+            difficulty, DifficultyLevel(difficulty), DiscriminationLevel(discrimination));
     }
 
     /// <summary>
