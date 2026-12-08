@@ -7,6 +7,8 @@
 <partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "students"))" />
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
     <span class="small text-body-secondary flex-grow-1">Çıktı başarısı: öğrencinin çıktıya bağlı sorulardan aldığı puanın (çok çıktılı soruda payı kadar) alınabilecek puana oranı. Eşik %@Ui.N(a.Threshold).</span>
+    <partial name="_Downloads" model="@(new DownloadLinks("students", a.Anonymized ? "Rapor (kimliksiz)" : "Rapor (kimlikli, kayda geçer)",
+        f => Url.Action("StudentsFile", new { id = e.Id, format = f, kimlikli = !a.Anonymized })!))" />
     <a class="btn btn-sm btn-outline-secondary" asp-action="Students" asp-route-id="@e.Id" asp-route-anonim="@(!a.Anonymized)">
         <i class="bi bi-incognito me-1"></i>@(a.Anonymized ? "Kimlikleri göster" : "Kimliği gizle (toplu rapor)")
     </a>

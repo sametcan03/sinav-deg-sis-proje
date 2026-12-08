@@ -20,11 +20,13 @@ public sealed class OpenXmlWordRenderer : IWordReportRenderer
     private static string N(decimal? v) => v is { } x ? x.ToString("0.##", Tr) : "—";
     private static string P(decimal? v) => v is { } x ? $"%{N(x)}" : "—";
 
-    public byte[] ExamReport(ExamReportDto r, IReadOnlyList<ImprovementDto> improvements) => Build(body =>
+    public byte[] ExamReport(ExamReportDto r, IReadOnlyList<ImprovementDto> improvements, ReportHeaderDto? header = null) => Build(body =>
     {
         var e = r.Exam;
         Heading(body, $"{e.CourseCode} - {e.CourseName}", 2);
         Heading(body, $"{e.Name} — Sınav Analiz Raporu", 1);
+        if (header is not null)
+            Reports.ReportDocumentRenderer.WordHeader(body, header);
         Para(body, $"{e.AcademicYear} · {e.DepartmentName} · Sınav tarihi {e.ExamDate.ToString("d MMMM yyyy", Tr)} · {e.QuestionCount} soru · " +
                    $"{N(e.MaxScore)} puan · {e.StudentCount} öğrenci (girmeyen {e.AbsentCount})");
 
@@ -84,11 +86,13 @@ public sealed class OpenXmlWordRenderer : IWordReportRenderer
         }
     });
 
-    public byte[] TermReport(TermReportDto r) => Build(body =>
+    public byte[] TermReport(TermReportDto r, ReportHeaderDto? header = null) => Build(body =>
     {
         var c = r.Course;
         Heading(body, $"{c.Code} - {c.Name}", 2);
         Heading(body, "Dönem Analiz Raporu", 1);
+        if (header is not null)
+            Reports.ReportDocumentRenderer.WordHeader(body, header);
         Para(body, $"{c.AcademicYear} {c.Term} · {c.DepartmentName} · {c.FacultyName} · Not kuralları sürüm {r.RulesVersion}");
         Para(body, "Değerlendirme planı: " + (c.Plan is { Count: > 0 } plan
             ? string.Join(" · ", plan.Select(p => $"{p.Type} %{p.Weight}")) : $"Vize %{c.MidtermWeight} · Final %{c.FinalWeight}"));
@@ -108,7 +112,7 @@ public sealed class OpenXmlWordRenderer : IWordReportRenderer
 
     // ---------- OpenXML yardımcıları ----------
 
-    private static byte[] Build(Action<Body> fill)
+    internal static byte[] Build(Action<Body> fill)
     {
         using var stream = new MemoryStream();
         using (var doc = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document))
@@ -123,14 +127,14 @@ public sealed class OpenXmlWordRenderer : IWordReportRenderer
         return stream.ToArray();
     }
 
-    private static void Heading(Body body, string text, int level) =>
+    internal static void Heading(Body body, string text, int level) =>
         body.Append(new Paragraph(new Run(new RunProperties(new Bold(), new FontSize { Val = level == 1 ? "32" : "24" }), new Text(text))));
 
-    private static void Para(Body body, string text, bool small = false) =>
+    internal static void Para(Body body, string text, bool small = false) =>
         body.Append(new Paragraph(new Run(small ? new RunProperties(new FontSize { Val = "16" }) : new RunProperties(),
             new Text(text) { Space = SpaceProcessingModeValues.Preserve })));
 
-    private static void Table(Body body, string[] headers, IReadOnlyList<string[]> rows)
+    internal static void Table(Body body, string[] headers, IReadOnlyList<string[]> rows)
     {
         var table = new Table(new TableProperties(
             new TableBorders(

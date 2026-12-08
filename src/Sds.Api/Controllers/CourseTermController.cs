@@ -10,7 +10,7 @@ namespace Sds.Api.Controllers;
 [ApiController]
 [Route("api/courses/{courseId:guid}")]
 public class CourseTermController(TermReportService terms, CourseService courses, IExcelExporter excel, IConfiguration config,
-    TermComparisonService comparison)
+    TermComparisonService comparison, ReportHeaderService headers, IReportDocumentRenderer documents)
     : ControllerBase
 {
     /// <summary>Önceki dönemlerle karşılaştırma (5.4): aynı bölümde aynı kodlu dersin dönemleri.</summary>
@@ -34,7 +34,30 @@ public class CourseTermController(TermReportService terms, CourseService courses
         [FromQuery] bool identified, CancellationToken ct)
     {
         var report = await ForDownloadAsync(courseId, identified, audit, "dönem raporu (Word)", ct);
-        return File(word.TermReport(report), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", FormHeader.FileName($"{report.Course.Code}_Donem_Raporu.docx"));
+        return File(word.TermReport(report, await headers.CourseAsync(courseId, null, ct)), "application/vnd.openxmlformats-officedocument.wordprocessingml.document", FormHeader.FileName($"{report.Course.Code}_Donem_Raporu.docx"));
+    }
+
+    /// <summary>6.2 Dönem raporu PDF.</summary>
+    /// <param name="identified">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
+    [HttpGet("term-report/pdf")]
+    public async Task<IActionResult> GetPdf(Guid courseId, [FromServices] ExportAudit audit, [FromQuery] bool identified, CancellationToken ct)
+    {
+        var report = await ForDownloadAsync(courseId, identified, audit, "dönem raporu (PDF)", ct);
+        return DocumentFile(ReportDocuments.Term(await headers.CourseAsync(courseId, null, ct), report), "pdf");
+    }
+
+    /// <summary>6.2 Ders öğrenme çıktısı raporu: format pdf, excel ya da word.</summary>
+    [HttpGet("outcomes-report")]
+    public async Task<IActionResult> OutcomesReport(Guid courseId, [FromQuery] string format, CancellationToken ct)
+    {
+        var report = await terms.BuildAsync(courseId, ct);
+        return DocumentFile(ReportDocuments.CourseOutcomes(await headers.CourseAsync(courseId, null, ct), report), format);
+    }
+
+    private FileContentResult DocumentFile(ReportDocument doc, string format)
+    {
+        var (bytes, type, name) = ReportFile.Render(documents, doc, format);
+        return File(bytes, type, name);
     }
 
     /// <summary>Soru bankası (7.4): aynı kodlu dersin bütün dönemlerindeki sorular ve geçmiş başarıları.</summary>
@@ -51,7 +74,7 @@ public class CourseTermController(TermReportService terms, CourseService courses
     public async Task<IActionResult> GetExcel(Guid courseId, [FromServices] ExportAudit audit, [FromQuery] bool identified, CancellationToken ct)
     {
         var report = await ForDownloadAsync(courseId, identified, audit, "dönem analizi (Excel)", ct);
-        return File(excel.TermAnalysis(FormHeader.From(config), report),
+        return File(excel.TermAnalysis(FormHeader.From(config) with { Report = await headers.CourseAsync(courseId, null, ct) }, report),
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             FormHeader.FileName($"{report.Course.Code}-donem-analizi.xlsx"));
     }

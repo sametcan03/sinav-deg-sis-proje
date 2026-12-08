@@ -241,4 +241,151 @@ public class ImprovementTests
         Assert.Contains($"Genel çıktı başarısı %{N(report.OutcomeTotals!.OverallSuccess!.Value)}", text);
         Assert.DoesNotContain("203302000", text); // toplu rapor: öğrenci kimliği yok
     }
+
+    // ---------- 6.2 Rapor türleri × biçimler, üst bilgi ----------
+
+    private static IReportDocumentRenderer DocumentRenderer() => (IReportDocumentRenderer)Activator.CreateInstance(
+        typeof(ClosedXmlExcelExporter).Assembly.GetType("Sds.Infrastructure.Reports.ReportDocumentRenderer")!, nonPublic: true)!;
+
+    /// <summary>Biçimin metinleri: PDF kelimeleri, Excel hücreleri, Word paragraf ve hücreleri.</summary>
+    private static (HashSet<string> Cells, string Joined) Extract(string format, byte[] bytes)
+    {
+        var cells = new HashSet<string>();
+        switch (format)
+        {
+            case "pdf":
+                using (var pdf = PdfDocument.Open(bytes))
+                    foreach (var w in pdf.GetPages().SelectMany(pg => pg.GetWords()))
+                        cells.Add(w.Text);
+                break;
+            case "excel":
+                using (var wb = new XLWorkbook(new MemoryStream(bytes)))
+                    foreach (var c in wb.Worksheets.SelectMany(ws => ws.CellsUsed()))
+                        cells.Add(c.GetFormattedString());
+                break;
+            default:
+                using (var doc = DocumentFormat.OpenXml.Packaging.WordprocessingDocument.Open(new MemoryStream(bytes), false))
+                {
+                    var body = doc.MainDocumentPart!.Document.Body!;
+                    foreach (var x in body.Descendants<DocumentFormat.OpenXml.Wordprocessing.TableCell>())
+                        cells.Add(x.InnerText);
+                    foreach (var x in body.Descendants<DocumentFormat.OpenXml.Wordprocessing.Paragraph>())
+                        cells.Add(x.InnerText);
+                }
+                break;
+        }
+        return (cells, string.Join(" ", cells));
+    }
+
+    /// <summary>PDF'te hücre metni kelimelerine bölünür (satır kaydırma); Excel ve Word'de hücre aynen bulunmalı.</summary>
+    private static void AssertHas(string format, (HashSet<string> Cells, string Joined) text, string value, string what)
+    {
+        if (format == "pdf")
+        {
+            var missing = value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Where(t => !text.Cells.Contains(t)).ToList();
+            Assert.True(missing.Count == 0, $"{what} [{format}]: '{value}' eksik kelimeler: {string.Join(", ", missing)}");
+        }
+        else
+            Assert.True(text.Cells.Contains(value) || text.Joined.Contains(value), $"{what} [{format}]: '{value}' yok");
+    }
+
+    private static void AssertHeader(string format, (HashSet<string> Cells, string Joined) text, ReportHeaderDto header, string what)
+    {
+        foreach (var (label, value) in header.Fields)
+        {
+            AssertHas(format, text, label, $"{what} üst bilgi etiketi");
+            AssertHas(format, text, value, $"{what} üst bilgi {label}");
+        }
+    }
+
+    [Fact]
+    public async Task Report_header_has_year_term_department_course_instructor_exam_type_and_date()
+    {
+        var headers = new ReportHeaderService(_org.Db);
+        var h = await headers.ExamAsync(_exam.Id, default);
+        Assert.Equal(("2026-2027", "Güz", "Bilgisayar", "Vize (Vize)", "Teknoloji"), (h.AcademicYear, h.Term, h.Department, h.ExamType, h.Faculty));
+        Assert.Equal(_org.CsTeacher.FullName, h.Instructors);
+        Assert.EndsWith(" - Ders", h.Course);
+        Assert.True((ReportFormat.Now() - h.ReportDate).Duration() < TimeSpan.FromMinutes(1));
+        Assert.Equal(["Akademik yıl", "Dönem", "Bölüm", "Ders", "Öğretim elemanı", "Sınav türü", "Rapor tarihi"], h.Fields.Select(f => f.Label));
+        // Dönem raporu: dersin bütün sınav türleri.
+        Assert.Equal("Vize", (await headers.CourseAsync(_exam.CourseId, null, default)).ExamType);
+        Assert.Throws<BadRequestException>(() => ReportFile.Render(DocumentRenderer(), new ReportDocument("T", "t", h, []), "html"));
+    }
+
+    [Fact]
+    public async Task Every_report_type_downloads_as_pdf_excel_word_with_header_and_screen_values()
+    {
+        var reports = Reports();
+        var report = await reports.BuildAsync(_exam.Id, default);
+        await Improvements.AddOwnAsync(_exam.Id, new OwnEvaluationRequest { Text = "Sayma için ek uygulama", OutcomeNumber = 2, QuestionNumbers = [3] }, default);
+        var headers = new ReportHeaderService(_org.Db);
+        var examHeader = await headers.ExamAsync(_exam.Id, default);
+        var courseHeader = await headers.CourseAsync(_exam.CourseId, null, default);
+        var terms = new TermReportService(_org.Db, _org.Scope, _org.Rules, reports);
+        var term = await terms.BuildAsync(_exam.CourseId, default);
+        var docs = new List<ReportDocument>
+        {
+            ReportDocuments.StudentPerformance(examHeader, report.Exam, await reports.BuildStudentAnalysisAsync(_exam.Id, true, default)),
+            ReportDocuments.CourseOutcomes(courseHeader, term),
+            ReportDocuments.Term(courseHeader, TermReportService.Anonymize(term)),
+            ReportDocuments.Improvements(examHeader, report.Exam, await Improvements.ListAsync(_exam.Id, default))
+        };
+        _org.As(_org.CsHead);
+        var org = new OrganizationReportService(_org.Db, _org.Org, terms);
+        var dept = await org.DepartmentAsync(null, null, default);
+        docs.Add(ReportDocuments.Organization(ReportHeaderService.Organization(dept), dept));
+        _org.As(_org.TechDean);
+        var faculty = await org.FacultyAsync(null, default);
+        docs.Add(ReportDocuments.Organization(ReportHeaderService.Organization(faculty), faculty));
+        Assert.Equal(("2026-2027", "Güz", "Bilgisayar"), (dept.AcademicYear, dept.Term, dept.Department));
+
+        // Ekrandaki değerler belgede: öğrenci performansı (anonim), çıktılar, dönem özeti, önlem, bölüm satırı.
+        var student = report.Exam;
+        Assert.Contains(docs[0].Sections[0].Table!.Rows, r => r[0] == "Ö-001");
+        Assert.Equal(term.Outcomes.Select(o => ReportFormat.Pct(o.SuccessRate)), docs[1].Sections[0].Table!.Rows.Select(r => r[3]));
+        Assert.Equal(ReportFormat.Pct(term.Summary.SuccessRate), docs[2].Sections[0].Table!.Rows[0][5]);
+        Assert.Contains(docs[3].Sections[0].Table!.Rows, r => r[0] == "Sayma için ek uygulama" && r[4] == "Öğretim elemanı değerlendirmesi");
+        Assert.Contains(docs[4].Sections.Last().Table!.Rows, r => r[0].StartsWith(term.Course.Code));
+
+        var renderer = DocumentRenderer();
+        foreach (var doc in docs)
+            foreach (var format in new[] { "pdf", "excel", "word" })
+            {
+                var (bytes, _, name) = ReportFile.Render(renderer, doc, format);
+                Assert.EndsWith(format switch { "pdf" => ".pdf", "excel" => ".xlsx", _ => ".docx" }, name);
+                var text = Extract(format, bytes);
+                AssertHeader(format, text, doc.Header, doc.Title);
+                foreach (var section in doc.Sections)
+                {
+                    AssertHas(format, text, section.Heading, doc.Title);
+                    foreach (var cell in section.Table?.Rows.SelectMany(r => r) ?? [])
+                        AssertHas(format, text, cell, $"{doc.Title} / {section.Heading}");
+                }
+                Assert.DoesNotContain("203302000", text.Joined); // toplu raporlar kimliksiz
+            }
+    }
+
+    [Fact]
+    public async Task Exam_and_term_reports_carry_the_header_in_every_format()
+    {
+        var reports = Reports();
+        var report = await reports.BuildAsync(_exam.Id, default);
+        var headers = new ReportHeaderService(_org.Db);
+        var h = await headers.ExamAsync(_exam.Id, default);
+        var asm = typeof(ClosedXmlExcelExporter).Assembly;
+        var pdf = (IReportPdfRenderer)Activator.CreateInstance(asm.GetType("Sds.Infrastructure.Reports.QuestPdfReportRenderer")!, nonPublic: true)!;
+        var word = new Sds.Infrastructure.Word.OpenXmlWordRenderer();
+        var excel = new ClosedXmlExcelExporter();
+        AssertHeader("pdf", Extract("pdf", pdf.Render(report, h)), h, "sınav PDF");
+        AssertHeader("word", Extract("word", word.ExamReport(report, [], h)), h, "sınav Word");
+        AssertHeader("excel", Extract("excel", excel.ExamAnalysis(new ExcelFormHeader("Ü", Report: h), report,
+            await reports.BuildScoreSheetAsync(_exam.Id, default))), h, "sınav Excel");
+
+        var term = TermReportService.Anonymize(await new TermReportService(_org.Db, _org.Scope, _org.Rules, reports).BuildAsync(_exam.CourseId, default));
+        var th = await headers.CourseAsync(_exam.CourseId, null, default);
+        AssertHeader("word", Extract("word", word.TermReport(term, th)), th, "dönem Word");
+        AssertHeader("excel", Extract("excel", excel.TermAnalysis(new ExcelFormHeader("Ü", Report: th), term)), th, "dönem Excel");
+        AssertHeader("pdf", Extract("pdf", ReportFile.Render(DocumentRenderer(), ReportDocuments.Term(th, term), "pdf").Bytes), th, "dönem PDF");
+    }
 }

@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<AnswerKeyParseService>();
         services.AddScoped<TermComparisonService>();
         services.AddScoped<OrganizationReportService>();
+        services.AddScoped<ReportHeaderService>();
         services.AddScoped<QuestionBankService>();
         services.AddScoped<Sds.Application.Recovery.RecoveryService>();
         services.AddScoped<Sds.Application.Improvements.ImprovementService>();

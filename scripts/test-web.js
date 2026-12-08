@@ -49,6 +49,18 @@ const ok = (cond, label, detail = '') => {
   const main = async () => (await page.locator('main').innerText()).replace(/\s+/g, ' ');
   // type belirtilmemiş düğme de gönderme düğmesidir; type="button" olanlar hariç.
   const submit = async form => { await Promise.all([page.waitForLoadState('networkidle'), form.locator('button:not([type=button])').first().click()]); };
+  // 6.2 Bir raporun PDF/Excel/Word bağlantılarını indirir; dosya imzası (PDF: %PDF, Excel/Word: PK) denetlenir.
+  const downloads = async (id, what) => {
+    const links = page.locator(`[data-downloads="${id}"] a[data-format]`);
+    const results = [];
+    for (let i = 0; i < await links.count(); i++) {
+      const fmt = await links.nth(i).getAttribute('data-format');
+      const res = await page.request.get(BASE + await links.nth(i).getAttribute('href'));
+      const head = (await res.body()).subarray(0, 4).toString();
+      results.push(res.ok() && (fmt === 'pdf' ? head === '%PDF' : head.startsWith('PK')) ? fmt : `${fmt}:${res.status()}`);
+    }
+    ok(results.join(',') === 'pdf,excel,word', `${what} PDF, Excel ve Word indirildi (6.2)`, results.join(','));
+  };
   const pick = async (select, text) => {
     const value = await page.locator(`${select} option`, { hasText: text }).first().getAttribute('value');
     await page.selectOption(select, value);
@@ -296,12 +308,14 @@ const ok = (cond, label, detail = '') => {
     const general = page.locator('[data-improvement]').filter({ hasText: 'Genel tekrar yapılmalı' });
     ok((await general.textContent()).includes('Gerekçe eksik') && await general.locator('button[value=Accept]').isDisabled(),
       'Gerekçesi eksik öneri işaretli ve Kabul kapalı (6.1)', await general.textContent());
+    await downloads('improvements', 'İyileştirme raporu');
     await page.waitForTimeout(500);
     await snap('rapor');
     const reportPath = new URL(page.url()).pathname;
     await go(reportPath.replace('/Report/', '/Students/') + '?anonim=true');
     const students = await main();
     ok(students.includes('Ö-001') && students.includes('Yüksek başarı örneği') && !students.includes('MERVE'), 'Öğrenci analizi: kimlik gizli, örnek kâğıtlar (5.2, 5.3)');
+    await downloads('students', 'Öğrenci performansı raporu');
     const excel = await page.request.get(BASE + reportPath.replace('/Report/', '/ReportExcel/'));
     ok(excel.ok() && (await excel.body()).length > 5000, 'Excel analiz formu indirildi');
     // İçerik (kimliksiz/kimlikli) API betiğinde (test-ai.sh) doğrulanır; burada bağlantı ve indirme.
@@ -316,6 +330,9 @@ const ok = (cond, label, detail = '') => {
 
     await go(courseUrl.replace('/Details/', '/Term/'));
     ok(/Vize %\d+/.test(await main()), 'Dönem analizi açıldı (ağırlık dönemin not kurallarından)');
+    await downloads('outcomes', 'Ders öğrenme çıktısı raporu');
+    const termPdf = await page.request.get(BASE + await page.getAttribute('#term-pdf', 'href'));
+    ok(termPdf.ok() && (await termPdf.body()).subarray(0, 4).toString() === '%PDF', 'Dönem raporu PDF indirildi (6.2)');
     await go(courseUrl.replace('/Details/', '/Compare/'));
     ok((await main()).includes('Önceki Dönemlerle Karşılaştırma'), 'Önceki dönemlerle karşılaştırma sayfası (5.4)');
     ok(/Vize|Final/.test(await page.locator('[data-term-plan]').first().textContent()), 'Karşılaştırmada dönemin değerlendirme planı (5.4)');
@@ -431,6 +448,7 @@ const ok = (cond, label, detail = '') => {
     await go('/OrgReports/Department');
     const deptReport = await main();
     ok(deptReport.includes('Bölüm Raporu') && deptReport.includes('Derslerin değerlendirme durumu'), 'Bölüm raporu ve tamamlanma takibi (7.2)');
+    await downloads('organization', 'Bölüm raporu');
     await go('/OrgReports/Recycle');
     ok((await main()).includes('Geri Dönüşüm'), 'Geri dönüşüm sayfası (7.5)');
     await go('/PasswordResets');

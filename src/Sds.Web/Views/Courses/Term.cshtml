@@ -34,9 +34,11 @@
         <a class="btn btn-soft btn-sm" asp-action="Bank" asp-route-id="@c.Id"><i class="bi bi-bank me-1"></i>Soru bankası</a>
         <a class="btn btn-soft btn-sm" asp-action="Compare" asp-route-id="@c.Id"><i class="bi bi-arrow-left-right me-1"></i>Önceki dönemler</a>
         <button class="btn btn-soft btn-sm" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>Yazdır</button>
+        <a class="btn btn-soft btn-sm" asp-action="TermPdf" asp-route-id="@c.Id" id="term-pdf"><i class="bi bi-file-earmark-pdf me-1"></i>PDF İndir</a>
         <a class="btn btn-soft btn-sm" asp-action="TermWord" asp-route-id="@c.Id"><i class="bi bi-file-earmark-word me-1"></i>Word İndir</a>
         <a class="btn btn-primary btn-sm" asp-action="TermExcel" asp-route-id="@c.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel İndir</a>
         <span class="small text-body-secondary" title="Toplu raporda öğrenci kimlikleri gizlidir">kimliksiz ·
+            <a asp-action="TermPdf" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-pdf-identified">kimlikli PDF</a> ·
             <a asp-action="TermWord" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-word-identified">kimlikli Word</a> ·
             <a asp-action="TermExcel" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-excel-identified">kimlikli Excel</a></span>
     </div>
@@ -184,7 +186,8 @@
 {
     <div class="card">
         <div class="card-body">
-            <div class="card-title-sm mb-3">Öğrenme Çıktıları</div>
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3"><div class="card-title-sm mb-0 flex-grow-1">Öğrenme Çıktıları</div>
+                <partial name="_Downloads" model="@(new DownloadLinks("outcomes", "Ders öğrenme çıktısı raporu", f => Url.Action("OutcomesFile", new { id = c.Id, format = f })!))" /></div>
             <div class="table-responsive">
                 <table class="table table-app mb-0">
                     <thead><tr><th>Sınav</th><th>Kod</th><th>Öğrenme Çıktısı</th><th class="text-center">Başarı</th><th>Düzey</th></tr></thead>

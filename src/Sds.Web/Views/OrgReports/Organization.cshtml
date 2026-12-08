@@ -4,6 +4,11 @@
     var done = Model.Courses.Count(c => c.Completed);
 }
 <partial name="_PageHeader" model="@(new PageHeader(Model.Title, Model.TermLabel))" />
+<div class="mb-3">
+    <partial name="_Downloads" model="@(new DownloadLinks("organization", Model.Scope == "Faculty" ? "Fakülte raporu" : "Bölüm raporu",
+        f => Url.Action(Model.Scope == "Faculty" ? "FacultyFile" : "DepartmentFile",
+            new { departmentId = Context.Request.Query["departmentId"].FirstOrDefault(), termId = Context.Request.Query["termId"].FirstOrDefault(), format = f })!))" />
+</div>
 <div class="row g-3 mb-3">
     <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Ders</div><div class="kpi-value">@Model.Courses.Count</div></div></div></div>
     <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Değerlendirmesi tamamlanan</div><div class="kpi-value" id="completed-count">@done / @Model.Courses.Count</div></div></div></div>

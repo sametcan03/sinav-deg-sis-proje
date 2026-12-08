@@ -14,6 +14,19 @@ public class OrgReportsController(OrganizationReportService org, RecoveryService
     public async Task<IActionResult> Faculty(Guid? termId, CancellationToken ct) =>
         View("Organization", await org.FacultyAsync(termId, ct));
 
+    /// <summary>6.2 Bölüm/fakülte raporu (PDF, Excel, Word); değerler ekrandakiyle aynı.</summary>
+    public async Task<IActionResult> DepartmentFile(Guid? departmentId, Guid? termId, string format, [FromServices] IReportDocumentRenderer renderer,
+        CancellationToken ct) => DocumentFile(renderer, await org.DepartmentAsync(departmentId, termId, ct), format);
+
+    public async Task<IActionResult> FacultyFile(Guid? termId, string format, [FromServices] IReportDocumentRenderer renderer, CancellationToken ct) =>
+        DocumentFile(renderer, await org.FacultyAsync(termId, ct), format);
+
+    private FileContentResult DocumentFile(IReportDocumentRenderer renderer, OrganizationReportDto report, string format)
+    {
+        var (bytes, type, name) = ReportFile.Render(renderer, ReportDocuments.Organization(ReportHeaderService.Organization(report), report), format);
+        return File(bytes, type, name);
+    }
+
     public async Task<IActionResult> Recycle(CancellationToken ct) => View(await recovery.DeletedAsync(ct));
 
     [HttpPost]

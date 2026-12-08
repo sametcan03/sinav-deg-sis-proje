@@ -487,7 +487,7 @@ public class ExamsController(
     public async Task<IActionResult> ReportExcel(Guid id, bool kimlikli, CancellationToken ct)
     {
         var report = await reports.BuildAsync(id, ct);
-        var bytes = excel.ExamAnalysis(forms.Header(), report, await reports.BuildScoreSheetAsync(id, !kimlikli, ct));
+        var bytes = excel.ExamAnalysis(forms.Header() with { Report = await Header(id, ct) }, report, await reports.BuildScoreSheetAsync(id, !kimlikli, ct));
         if (kimlikli)
             await HttpContext.RequestServices.GetRequiredService<Sds.Application.Audit.ExportAudit>()
                 .IdentifiedAsync("Exam", id, "sınav analiz formu (Excel)", ct);
@@ -498,7 +498,8 @@ public class ExamsController(
     public async Task<IActionResult> ReportWord(Guid id, CancellationToken ct)
     {
         var report = await reports.BuildAsync(id, ct);
-        var bytes = HttpContext.RequestServices.GetRequiredService<IWordReportRenderer>().ExamReport(report, await improvements.ListAsync(id, ct));
+        var bytes = HttpContext.RequestServices.GetRequiredService<IWordReportRenderer>().ExamReport(report, await improvements.ListAsync(id, ct),
+            await Header(id, ct));
         return File(bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document", ExcelForms.FileName($"{report.Exam.CourseCode}-{report.Exam.Name}-rapor.docx"));
     }
 
@@ -506,7 +507,35 @@ public class ExamsController(
     {
         var report = await reports.BuildAsync(id, ct);
         var fileName = $"{report.Exam.CourseCode}-{report.Exam.Name}-rapor.pdf";
-        return File(pdf.Render(report), "application/pdf", string.Join("_", fileName.Split(Path.GetInvalidFileNameChars())));
+        return File(pdf.Render(report, await Header(id, ct)), "application/pdf", string.Join("_", fileName.Split(Path.GetInvalidFileNameChars())));
+    }
+
+    /// <summary>6.2 Öğrenci performansı raporu (PDF, Excel, Word). Toplu rapor kimliksizdir; kimlikli indirme kayda geçer.</summary>
+    public async Task<IActionResult> StudentsFile(Guid id, string format, bool kimlikli, CancellationToken ct)
+    {
+        var report = await reports.BuildAsync(id, ct);
+        var analysis = await reports.BuildStudentAnalysisAsync(id, !kimlikli, ct);
+        var file = DocumentFile(ReportDocuments.StudentPerformance(await Header(id, ct), report.Exam, analysis), format);
+        if (kimlikli)
+            await HttpContext.RequestServices.GetRequiredService<Sds.Application.Audit.ExportAudit>()
+                .IdentifiedAsync("Exam", id, $"öğrenci performansı raporu ({format})", ct);
+        return file;
+    }
+
+    /// <summary>6.2 İyileştirme raporu (PDF, Excel, Word): öneriler, dayanakları ve kararlar.</summary>
+    public async Task<IActionResult> ImprovementsFile(Guid id, string format, CancellationToken ct)
+    {
+        var report = await reports.BuildAsync(id, ct);
+        return DocumentFile(ReportDocuments.Improvements(await Header(id, ct), report.Exam, await improvements.ListAsync(id, ct)), format);
+    }
+
+    private Task<ReportHeaderDto> Header(Guid examId, CancellationToken ct) =>
+        HttpContext.RequestServices.GetRequiredService<ReportHeaderService>().ExamAsync(examId, ct);
+
+    private FileContentResult DocumentFile(ReportDocument doc, string format)
+    {
+        var (bytes, type, name) = ReportFile.Render(HttpContext.RequestServices.GetRequiredService<IReportDocumentRenderer>(), doc, format);
+        return File(bytes, type, name);
     }
 
     // ---------- Yardımcılar ----------
