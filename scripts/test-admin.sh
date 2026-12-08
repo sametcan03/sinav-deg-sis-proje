@@ -112,7 +112,9 @@ check "Hoca 1 geçici şifreyle girer" 200
 T1=$TOKEN
 req GET /api/courses "$T1"
 check "Şifre değişmeden dersler açılmaz" 403
-NEWPW="Gecici${SUF}Sifre"
+req POST /api/auth/change-password "$T1" "$(J currentPassword "$P1" newPassword "gecici${SUF}sifre")"; check "Büyük harf/özel karakter yok: reddedilir" 400
+contains "Eksik kurallar bildirilir" "özel karakter"
+NEWPW="Gecici${SUF}Sifre."
 req POST /api/auth/change-password "$T1" "$(J currentPassword "$P1" newPassword "$NEWPW")"
 check "Şifre değiştirme" 204
 login "$E1" "$NEWPW"

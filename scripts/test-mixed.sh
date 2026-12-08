@@ -35,7 +35,7 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
 }
 activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
   login "$1" "$2"
-  local NEW="Test${SUF}Sifre"
+  local NEW="Test${SUF}Sifre."
   req POST /api/auth/change-password "$TOKEN" "$(J currentPassword "$2" newPassword "$NEW")"
   check "Şifre değiştirme: $1" 204
   login "$1" "$NEW"

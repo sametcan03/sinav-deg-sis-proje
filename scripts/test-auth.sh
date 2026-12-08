@@ -14,7 +14,7 @@ fi
 
 read -rp "İlk Dekanlık Yönetimi e-postası (seed'de verdiğiniz): " EMAIL
 read -rsp "Geçici şifre (seed'de verdiğiniz): " PW; echo
-read -rsp "Yeni şifre (12+ karakter, harf+rakam): " NEWPW; echo
+read -rsp "Yeni şifre (12+ karakter, büyük harf, rakam, özel karakter): " NEWPW; echo
 
 RESP=$(login "$EMAIL" "$PW")
 TOKEN=$(echo "$RESP" | tok)
