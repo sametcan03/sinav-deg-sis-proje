@@ -51,6 +51,13 @@
         try { store.setItem(key(form), JSON.stringify(values)); } catch (err) { }
     }, true);
 
+    // Bütün uyarı mesajları 5 sn sonra kendiliğinden kapanır (soluklaşıp gizlenir).
+    document.querySelectorAll('[data-flash]').forEach(el => setTimeout(() => {
+        el.style.transition = 'opacity .4s';
+        el.style.opacity = '0';
+        setTimeout(() => el.style.setProperty('display', 'none', 'important'), 400);
+    }, 5000));
+
     const flash = document.querySelector('[data-flash]');
     const failed = flash && flash.getAttribute('data-flash') === 'Error';
     const badFields = (flash?.getAttribute('data-flash-fields') || '').split(',').filter(Boolean);
