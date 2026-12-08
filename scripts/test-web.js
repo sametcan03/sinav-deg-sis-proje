@@ -165,7 +165,20 @@ const ok = (cond, label, detail = '') => {
     ok(page.url().includes('/Account/ChangePassword'), 'Geçici şifreyle girişte şifre değiştirme istenir');
     await go('/Courses');
     ok(page.url().includes('ChangePassword'), 'Şifre değişmeden başka sayfaya geçilemez');
-    const headPassword = `WebBb${suf}Sifre`;
+    const headPassword = `WebBb${suf}Sifre.`;
+    // Şifre kuralı anlık: kurallar sağlanmadan "Şifreyi Kaydet" pasif, güç rengiyle gösterilir; mevcut şifre silinmez.
+    await page.fill('#CurrentPassword', headTemp);
+    ok(await page.locator('main form button[type=submit]').first().isDisabled(), 'Yeni şifre girilmeden Kaydet pasif');
+    await page.fill('#NewPassword', 'abcdefgh');
+    ok((await page.textContent('[data-strength-label]')).trim() === 'Zayıf', 'Zayıf şifre anlık gösterilir');
+    await page.fill('#NewPassword', 'Abcdefgh1234');
+    ok((await page.textContent('[data-strength-label]')).trim() === 'Orta', 'Özel karakter yok: Orta');
+    await page.fill('#ConfirmPassword', 'Abcdefgh1234');
+    ok(await page.locator('main form button[type=submit]').first().isDisabled(), 'Özel karakter olmadan Kaydet pasif');
+    ok(await page.locator('[data-rule=special].text-body-secondary').count() === 1 && await page.locator('[data-rule=upper].text-success').count() === 1, 'Kural listesi anlık işaretlenir');
+    await page.fill('#NewPassword', headPassword);
+    ok(['Güçlü', 'Çok güçlü'].includes((await page.textContent('[data-strength-label]')).trim()), 'Kurallara uyan şifre: Güçlü/Çok güçlü');
+    ok(await page.locator('main form button[type=submit]').first().isDisabled(), 'Tekrar eşleşmeden Kaydet pasif');
     await changePassword(headTemp, headPassword);
     ok((await flash()).includes('Şifreniz değiştirildi'), 'Şifre değiştirildi');
 
@@ -204,7 +217,7 @@ const ok = (cond, label, detail = '') => {
 
     console.log('\n== Öğretim elemanı: öğrenme çıktıları');
     await login(teacherEmail, teacherTemp);
-    const teacherPassword = `WebHoca${suf}Sifre`;
+    const teacherPassword = `WebHoca${suf}Sifre.`;
     await changePassword(teacherTemp, teacherPassword);
     ok((await flash()).includes('Şifreniz değiştirildi'), 'Şifre değiştirildi');
     ok(!(await page.locator('nav').first().innerText()).includes('Yönetim'), 'Öğretim elemanı yönetim menüsünü görmez');

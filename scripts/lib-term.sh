@@ -19,7 +19,7 @@ make_head() {
   local email="bb.$1.$RANDOM@test.local" pw newpw t; BBEMAIL=$email
   req POST /api/users "$ADM" "{\"email\":\"$email\",\"fullName\":\"Test Bölüm Başkanı\",\"roles\":[\"Instructor\",\"DepartmentHead\"],\"departmentId\":\"$1\"}"
   [ "$STATUS" = "201" ] || { echo "HATA: bölüm başkanı oluşturulamadı ($STATUS) ${BODY:0:160}"; exit 1; }
-  pw=$(jget '["temporaryPassword"]'); BBID=$(jget '["user"]["id"]'); newpw="Bb${RANDOM}Sifre${RANDOM}"
+  pw=$(jget '["temporaryPassword"]'); BBID=$(jget '["user"]["id"]'); newpw="Bb${RANDOM}Sifre${RANDOM}."
   req POST /api/auth/login "" "{\"email\":\"$email\",\"password\":\"$pw\"}"; t=$(jget '["accessToken"]')
   req POST /api/auth/change-password "$t" "{\"currentPassword\":\"$pw\",\"newPassword\":\"$newpw\"}"
   req POST /api/auth/login "" "{\"email\":\"$email\",\"password\":\"$newpw\"}"; BB=$(jget '["accessToken"]')

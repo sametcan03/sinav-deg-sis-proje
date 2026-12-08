@@ -67,7 +67,8 @@ public class AccountController(AuthService auth, PasswordResetRequestService res
             new ChangePasswordRequest { CurrentPassword = model.CurrentPassword, NewPassword = model.NewPassword }, ct);
         if (outcome.Status != ChangePasswordStatus.Success)
         {
-            ModelState.AddModelError("", outcome.Message ?? "Şifre değiştirilemedi.");
+            ModelState.AddModelError(outcome.Status == ChangePasswordStatus.WrongCurrentPassword ? nameof(model.CurrentPassword) : "",
+                outcome.Message ?? "Şifre değiştirilemedi.");
             return View(model);
         }
 
