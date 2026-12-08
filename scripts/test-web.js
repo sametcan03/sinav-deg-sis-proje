@@ -280,6 +280,10 @@ const ok = (cond, label, detail = '') => {
     ok(report.includes('ÖÇ3') && report.includes('Yetersiz'), 'Analiz raporu açıldı (ÖÇ3 yetersiz)');
     ok(report.includes('Genel çıktı başarısı') && report.includes('her soru bir kez sayılır'), 'Raporda çıktı toplamı (çift sayım yok, 4.2)');
     ok(report.includes('Güvenirlik (KR-20)') && report.includes('Hesap: S'), 'Raporda KR-20 ve çıktı hesabının gösterimi (5.1, 5.2)');
+    ok(/^0,\d+ (Çok zor|Zor|Orta|Kolay|Çok kolay)$/.test((await page.textContent('[data-difficulty="1"]')).trim())
+      && /(Çok iyi|İyi|Düzeltilmeli|Zayıf|Negatif)$/.test((await page.textContent('[data-discrimination="1"]')).trim()),
+      'Soru analizinde madde güçlük ve ayırt edicilik düzeyi (5.1)', await page.textContent('[data-difficulty="1"]'));
+    ok(/^\d+$/.test((await page.locator('[data-outcome-students]').first().textContent()).trim()), 'Çıktı analizinde ilişkili öğrenci sayısı (5.2)');
     await page.fill('#own-evaluation input[name=text]', 'Sayma konusu için ek uygulama yapılacak');
     await page.fill('#own-evaluation input[name=outcomeNumber]', '3');
     await submit(page.locator('#own-evaluation'));

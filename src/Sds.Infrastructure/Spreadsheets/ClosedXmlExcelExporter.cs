@@ -78,7 +78,7 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
         Border(ws.Range(row - general.Length, 1, row - 1, lastCol));
 
         row = Section(ws, row + 1, "SORU ANALİZİ", lastCol);
-        string[] qHeaders = ["Soru", "Puan", "Doğru %", "Yanlış %", "Boş %", "Ayırt edicilik", "En çok seçilen yanlış", "Öğrenme çıktıları"];
+        string[] qHeaders = ["Soru", "Puan", "Doğru %", "Yanlış %", "Boş %", "Ayırt edicilik", "En çok seçilen yanlış", "Öğrenme çıktıları", "Güçlük (p)"];
         row = TableHeader(ws, row, qHeaders);
         var qStart = row;
         foreach (var q in report.Questions)
@@ -96,13 +96,14 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
                 ws.Cell(row, 4).Value = q.WrongRate / 100;
                 ws.Cell(row, 5).Value = q.BlankRate / 100;
                 ws.Range(row, 3, row, 5).Style.NumberFormat.Format = "0.0%";
-                if (q.Discrimination is { } d) ws.Cell(row, 6).Value = d;
+                if (q.Discrimination is { } d) ws.Cell(row, 6).Value = d; else ws.Cell(row, 6).Value = q.DiscriminationLevel;
+                if (q.Difficulty is { } p) ws.Cell(row, 9).Value = p; else ws.Cell(row, 9).Value = q.DifficultyLevel;
                 ws.Cell(row, 7).Value = q.MostCommonWrongOption is { } w ? $"{w} (%{q.MostCommonWrongRate:0.#})" : "";
             }
             ws.Cell(row, 8).Value = string.Join(", ", q.OutcomeCodes);
             row++;
         }
-        if (row > qStart) Border(ws.Range(qStart, 1, row - 1, lastCol));
+        if (row > qStart) Border(ws.Range(qStart, 1, row - 1, qHeaders.Length));
 
         if (report.LetterDistribution is { Count: > 0 } letters)
         {
@@ -189,8 +190,9 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
 
         // ---------- Öğrenme çıktıları ----------
         var oc = workbook.AddWorksheet("ÖÇ Analizi");
-        var ocRow = FormHeader(oc, header, info.DepartmentName, title, "ÖĞRENME ÇIKTILARI BAŞARI ANALİZİ", 6) + 1;
-        ocRow = TableHeader(oc, ocRow, ["Kod", "Öğrenme çıktısı", "Sorular", "Başarı %", "%50 altı öğrenci", "Düzey"]);
+        var ocRow = FormHeader(oc, header, info.DepartmentName, title, "ÖĞRENME ÇIKTILARI BAŞARI ANALİZİ", 7) + 1;
+        ocRow = TableHeader(oc, ocRow, ["Kod", "Öğrenme çıktısı", "Sorular", "Başarı %",
+            $"%{report.Outcomes.FirstOrDefault()?.Threshold ?? 50:0.##} altı öğrenci", "Düzey", "Öğrenci"]);
         var ocStart = ocRow;
         foreach (var o in report.Outcomes)
         {
@@ -202,9 +204,10 @@ public sealed class ClosedXmlExcelExporter : IExcelExporter
             if (o.StudentsBelowThresholdRate is { } br) oc.Cell(ocRow, 5).Value = br / 100;
             oc.Range(ocRow, 4, ocRow, 5).Style.NumberFormat.Format = "0.0%";
             oc.Cell(ocRow, 6).Value = o.Level;
+            if (o.StudentCount > 0) oc.Cell(ocRow, 7).Value = o.StudentCount;
             ocRow++;
         }
-        if (ocRow > ocStart) Border(oc.Range(ocStart, 1, ocRow - 1, 6));
+        if (ocRow > ocStart) Border(oc.Range(ocStart, 1, ocRow - 1, 7));
         oc.Column(1).Width = 7; oc.Column(2).Width = 60; oc.Column(3).Width = 18;
         oc.Column(4).Width = 11; oc.Column(5).Width = 16; oc.Column(6).Width = 12;
 

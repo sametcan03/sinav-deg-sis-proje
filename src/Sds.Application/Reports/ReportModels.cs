@@ -55,22 +55,30 @@ public record ScoreSummaryDto(
 
 public record HistogramBinDto(decimal From, decimal To, int Count);
 
-/// <param name="Discrimination">Ayırt edicilik: üst %27 ile alt %27 grubun doğru oranı farkı (-1..1). 0.30 üstü iyi kabul edilir.</param>
+/// <param name="Discrimination">Ayırt edicilik: üst %27 ile alt %27 grubun doğru oranı farkı (-1..1). 0.30 üstü iyi kabul edilir.
+/// Yeterli veri yoksa (en az <see cref="ReportService.MinItemAnalysisStudents"/> öğrenci) null.</param>
+/// <param name="Difficulty">5.1 Madde güçlük indeksi p (0..1): doğru cevaplayanların oranı; açık uçluda ortalama puan / soru puanı.
+/// Yeterli veri yoksa null.</param>
+/// <param name="DifficultyLevel">Çok zor, Zor, Orta, Kolay, Çok kolay; yeterli veri yoksa "Yetersiz veri".</param>
+/// <param name="DiscriminationLevel">Çok iyi, İyi, Düzeltilmeli, Zayıf, Negatif; yeterli veri yoksa "Yetersiz veri".</param>
 public record QuestionStatDto(
     int Number, string? Topic, string? Text, decimal MaxPoints, bool Canceled,
     decimal CorrectRate, decimal WrongRate, decimal BlankRate,
     string? MostCommonWrongOption, decimal MostCommonWrongRate,
     decimal? Discrimination, List<string> OutcomeCodes,
-    Dictionary<string, decimal>? OptionRates = null, List<ScoreBinDto>? ScoreBins = null);
+    Dictionary<string, decimal>? OptionRates = null, List<ScoreBinDto>? ScoreBins = null,
+    decimal? Difficulty = null, string? DifficultyLevel = null, string? DiscriminationLevel = null);
 
 /// <param name="SuccessRate">Kazanıma bağlı sorulardan alınan puanın, alınabilecek puana oranı.</param>
-/// <param name="StudentsBelowThresholdRate">Bu kazanımda başarısı %50'nin altında kalan öğrenci oranı.</param>
-/// <param name="Level">Yetersiz (&lt;50), Gelişmeli (50-70), Yeterli (≥70) ya da Ölçülmedi.</param>
+/// <param name="StudentsBelowThresholdRate">Bu kazanımda başarısı eşiğin (Threshold) altında kalan öğrenci oranı.</param>
+/// <param name="Level">Yetersiz, Gelişmeli, Yeterli (eşikler Dekanlık not kurallarından); hiç soru yoksa "Ölçülmedi",
+/// soru var ama değerlendirilebilecek sonuç yoksa "Yetersiz veri".</param>
+/// <param name="StudentCount">5.2 İlişkili öğrenci sayısı: çıktının sorularında puanı değerlendirilen öğrenci.</param>
 public record OutcomeStatDto(
     Guid OutcomeId, int Number, string Code, string Description,
     List<int> QuestionNumbers, decimal? SuccessRate, decimal? StudentsBelowThresholdRate,
     string Level, List<WeakQuestionDto> WeakestQuestions, decimal Points = 0,
-    List<OutcomeContributionDto>? Contributions = null, decimal Threshold = 50);
+    List<OutcomeContributionDto>? Contributions = null, decimal Threshold = 50, int StudentCount = 0);
 
 public record WeakQuestionDto(int Number, string? Topic, decimal WrongOrBlankRate);
 

@@ -254,11 +254,20 @@ Canlı yayın `main`'e her push'ta tetiklendiği için işler ayrı dalda yapıl
 - [x] **5.1 Soru analizi eksikleri.** Şık tercihlerinin tam dağılımı, açık uçlu puan dağılımı, KR-20 güvenirlik.
       *Yapıldı:* `QuestionStatDto.OptionRates` (her şık, boş, çoklu/geçersiz), `ScoreBins` (0, %1–25 … tam puan),
       `ReliabilityDto`: çoktan seçmelide KR-20, puanlıda Cronbach alfa, yorumuyla (≥0,70 yeterli).
+      *Yönergeye göre tamamlandı ("yeterli veri varsa madde güçlük ve ayırt edicilik"):* Madde güçlük indeksi p
+      (çoktan seçmelide doğru oranı, açık uçluda ortalama puan / soru puanı) ve düzeyi (çok zor … çok kolay); ayırt
+      edicilik düzeyi (çok iyi, iyi, düzeltilmeli, zayıf, negatif). Önceden ayırt edicilik 4 öğrenciyle (1'er kişilik
+      gruplarla) hesaplanıyordu; artık ikisi de en az 10 öğrenciyle (gruplar ≥3) hesaplanır, azında "Yetersiz veri" ve
+      uyarı. Ekran, PDF, Word ve Excel aynı değerleri gösterir. Testler: `ItemAnalysisTests`, `test-report.sh`,
+      `test-ai.sh`, `test-web.js`.
 - [x] **5.2 Öğrenme çıktısı ayrıntısı.** Ayarlanabilir eşikler, başarının hangi sorulardan nasıl hesaplandığının gösterimi,
       öğrenci bazında çıktı başarısı.
       *Yapıldı:* "%50 altı" eşiği not kurallarındaki yetersiz eşiğinden (Dekanlık ayarlar). Her çıktıda soru soru katkı
       (puan, pay, ortalama, oran) ve raporda "Hesap:" satırı. "Öğrenci analizi" sekmesi ve
       `GET /api/exams/{id}/report/students`: öğrenci × çıktı başarısı, eşik altı sayısı.
+      *Yönergeye göre tamamlandı:* Çıktıda ilişkili öğrenci sayısı eklendi (ekran, PDF, Word, Excel). Sorusu olup sonucu
+      olmayan çıktı "Sonuç yok" yerine "Yetersiz veri", hiç sorusu olmayan "Ölçülmedi". Eşik başlıkları sabit "%50"
+      yerine Dekanlığın ayarladığı eşiği gösterir. Testler: `ItemAnalysisTests` (eşik 75/90 ile düzey ve eşik altı oranı).
 - [x] **5.3 Örnek kâğıtlar ve kimlik gizleme.** Yüksek/orta/düşük başarıdan örnekler; toplu raporlarda öğrenci kimliği gizli.
       *Yapıldı:* en yüksek, ortanca ve en düşük puanlı kâğıt (cevap, doğru, puan), her zaman kimliksiz.
       `anonymize=true` (ekranda "Kimliği gizle") öğrencileri "Ö-001, Öğrenci 1" olarak gösterir. Sınav raporu, PDF ve

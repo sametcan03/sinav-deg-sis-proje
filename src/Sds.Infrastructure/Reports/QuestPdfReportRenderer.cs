@@ -115,16 +115,18 @@ internal sealed class QuestPdfReportRenderer : IReportPdfRenderer
                 cols.RelativeColumn(4);
                 cols.RelativeColumn(1.4f);
                 cols.ConstantColumn(48);
-                cols.ConstantColumn(58);
+                cols.ConstantColumn(40);
+                cols.ConstantColumn(52);
                 cols.RelativeColumn(2.2f);
             });
-            Header(table, "Kod", "Kazanım", "Sorular", "Başarı", "%50 altı", "En zayıf sorular");
+            Header(table, "Kod", "Kazanım", "Sorular", "Başarı", "Öğrenci", $"%{N(outcomes.FirstOrDefault()?.Threshold ?? 50)} altı", "En zayıf sorular");
             foreach (var o in outcomes)
             {
                 Cell(table).Text(o.Code).Bold();
                 Cell(table).Text(o.Description);
                 Cell(table).Text(o.QuestionNumbers.Count == 0 ? "—" : string.Join(", ", o.QuestionNumbers));
                 Cell(table).Text(o.SuccessRate is { } r ? $"%{N(r)}" : o.Level).FontColor(SvgCharts.Color(o.SuccessRate));
+                Cell(table).Text(o.StudentCount == 0 ? "—" : o.StudentCount.ToString(Tr));
                 Cell(table).Text(o.StudentsBelowThresholdRate is { } b ? $"%{N(b)}" : "—");
                 Cell(table).Text(string.Join(", ", o.WeakestQuestions.Select(w => $"{w.Number} (%{N(w.WrongOrBlankRate)})")));
             }
@@ -165,8 +167,9 @@ internal sealed class QuestPdfReportRenderer : IReportPdfRenderer
                 cols.ConstantColumn(36);
                 cols.ConstantColumn(60);
                 cols.ConstantColumn(44);
+                cols.ConstantColumn(44);
             });
-            Header(table, "No", "Konu", "Kazanım", "Doğru", "Yanlış", "Boş", "Sık yanlış", "Ayırt.");
+            Header(table, "No", "Konu", "Kazanım", "Doğru", "Yanlış", "Boş", "Sık yanlış", "Güçlük", "Ayırt.");
             foreach (var q in questions)
             {
                 Cell(table).Text(q.Number.ToString(Tr)).Bold();
@@ -176,11 +179,13 @@ internal sealed class QuestPdfReportRenderer : IReportPdfRenderer
                 Cell(table).Text(q.Canceled ? "—" : $"%{N(q.WrongRate)}");
                 Cell(table).Text(q.Canceled ? "—" : $"%{N(q.BlankRate)}");
                 Cell(table).Text(q.MostCommonWrongOption is { } o ? $"{o} (%{N(q.MostCommonWrongRate)})" : "—");
-                Cell(table).Text(q.Discrimination is { } d ? N(d) : "—")
+                Cell(table).Text(q.Canceled ? "—" : q.Difficulty is { } p ? N(p) : "Yetersiz veri");
+                Cell(table).Text(q.Canceled ? "—" : q.Discrimination is { } d ? N(d) : "Yetersiz veri")
                     .FontColor(q.Discrimination < 0.2m ? Colors.Red.Darken2 : Colors.Black);
             }
         });
-        c.Item().Text("Ayırt edicilik: üst ve alt %27'lik grupların doğru oranı farkı; 0,30 üstü iyi, 0,20 altı zayıf, negatif sorunlu.")
+        c.Item().Text("Güçlük p: doğru cevaplayanların oranı (0,40–0,59 orta). Ayırt edicilik: üst ve alt %27'lik grupların doğru oranı " +
+                      "farkı; 0,30 üstü iyi, 0,20 altı zayıf, negatif sorunlu. İkisi de en az 10 öğrenciyle hesaplanır.")
             .FontSize(7.5f).FontColor(Colors.Grey.Darken1);
     });
 

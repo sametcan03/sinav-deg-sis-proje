@@ -139,6 +139,10 @@ echo; echo "== Aşama 5: analizler"
 req GET "/api/exams/$E/report" "$H"
 [ "$(echo "$BODY" | python3 -c 'import sys,json;r=json.load(sys.stdin);print(r["reliability"]["method"], r["reliability"]["coefficient"])')" = "KR-20 None" ] \
   && pass "KR-20 (tek öğrenciyle hesaplanamaz)" || fail "güvenirlik: $(echo "$BODY" | head -c 200)"
+[ "$(echo "$BODY" | python3 -c 'import sys,json;q=json.load(sys.stdin)["questions"][0];print(q["difficulty"], q["difficultyLevel"], q["discrimination"], q["discriminationLevel"])')" = "None Yetersiz veri None Yetersiz veri" ] \
+  && pass "Tek öğrencide güçlük/ayırt edicilik: Yetersiz veri (5.1)" || fail "güçlük: $(echo "$BODY" | head -c 300)"
+contains "Yetersiz veri uyarısı" 'en az 10 öğrenci gerekir'
+
 [ "$(echo "$BODY" | python3 -c 'import sys,json;q=[q for q in json.load(sys.stdin)["questions"] if q["number"]==3][0];print({k:float(v) for k,v in q["optionRates"].items() if v})')" = "{'D': 100.0}" ] \
   && pass "Şık dağılımı (S3: D %100)" || fail "şıklar"
 [ "$(echo "$BODY" | python3 -c 'import sys,json;o=[o for o in json.load(sys.stdin)["outcomes"] if o["code"]=="ÖÇ1"][0];print([(c["questionNumber"],float(c["share"])) for c in o["contributions"]])')" = "[(1, 100.0), (3, 70.0)]" ] \
