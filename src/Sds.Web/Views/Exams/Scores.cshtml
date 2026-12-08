@@ -51,7 +51,7 @@
             <div class="card-footer d-flex flex-wrap align-items-center gap-2">
                 @if (g.ReasonRequired)
                 {
-                    <input class="form-control form-control-sm" style="max-width:360px" name="reason" id="grid-reason" placeholder="Değişiklik gerekçesi (tamamlanmış sınavda zorunlu)" aria-label="Değişiklik gerekçesi" />
+                    <input class="form-control form-control-sm" style="max-width:360px" name="reason" id="grid-reason" placeholder="Girilmiş puanı değiştiriyorsanız gerekçe (zorunlu)" aria-label="Değişiklik gerekçesi" />
                 }
                 <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-save me-1"></i>Puanları kaydet</button>
                 <span class="small text-body-secondary">Girilmiş bir puanın her değişikliği eski/yeni değer ve gerekçesiyle "Sürümler" sekmesinde görünür.</span>
@@ -59,3 +59,12 @@
         }
     </form>
 </div>
+@if (editable)
+{
+    <form asp-action="UploadOpenScores" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" class="card card-body mt-3 d-flex flex-row flex-wrap gap-2 align-items-center" id="score-upload">
+        <span class="small flex-grow-1">Excel'den yükle: OGRENCINO ve @string.Join(", ", g.Questions.Select(q => $"S{q.Number}")) sütunları@(e.Format == nameof(ExamFormat.OpenEnded) ? " (ya da SINAVNOTU)" : ""). Yeni dosya öncekinin yerini alır.</span>
+        <input class="form-control form-control-sm" style="max-width:260px" type="file" name="file" accept=".xlsx,.csv" required aria-label="Not dosyası" />
+        <input class="form-control form-control-sm" style="max-width:280px" name="reason" placeholder="Girilmiş puanları değiştiriyorsa gerekçe" aria-label="Yükleme gerekçesi" />
+        <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-upload me-1"></i>Yükle</button>
+    </form>
+}

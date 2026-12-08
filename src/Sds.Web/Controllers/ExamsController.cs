@@ -268,6 +268,22 @@ public class ExamsController(
         return RedirectToAction(nameof(Scores), new { id });
     }
 
+    /// <summary>Açık uçlu (karmada açık uçlu kısım) puanlarını Excel'den yükler (3.4); değişiklik varsa gerekçe zorunlu.</summary>
+    [HttpPost]
+    [RequestSizeLimit(SheetTable.MaxFileBytes + 64 * 1024)]
+    public async Task<IActionResult> UploadOpenScores(Guid id, IFormFile? file, string? reason, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            throw new BadRequestException("Not dosyası (.xlsx) seçin.");
+        using var buffer = new MemoryStream();
+        await file.CopyToAsync(buffer, ct);
+        var result = await HttpContext.RequestServices.GetRequiredService<OpenEndedScoreService>()
+            .ImportAsync(id, file.FileName, file.ContentType, buffer.ToArray(), reason, ct);
+        TempData.Flash(FlashKind.Success, $"{result.RowCount} satır okundu, {result.GradedCount} öğrencinin puanı yüklendi." +
+            (result.Warnings.Count > 0 ? " " + string.Join(" ", result.Warnings.Take(3)) : ""));
+        return RedirectToAction(nameof(Scores), new { id });
+    }
+
     /// <summary>Cevap anahtarı sürümleri ve puan değişikliği geçmişi.</summary>
     public async Task<IActionResult> History(Guid id, CancellationToken ct)
     {

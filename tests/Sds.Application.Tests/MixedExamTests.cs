@@ -92,27 +92,36 @@ public class MixedExamTests
     }
 
     [Fact]
-    public async Task Changes_after_completion_need_reason_and_are_logged()
+    public async Task Every_change_of_an_entered_score_needs_reason_and_is_logged()
     {
         await Grid.SaveAsync(_exam.Id, Rows((_ali.Id, [20, 10])), default);
-        Assert.Empty(_org.Db.ScoreChanges); // ilk giriş değişiklik sayılmaz
+        Assert.Empty(_org.Db.ScoreChanges); // ilk giriş değişiklik sayılmaz, gerekçe istemez
 
-        await Grid.SaveAsync(_exam.Id, Rows((_ali.Id, [18, 10])), default); // taslakta gerekçesiz değişiklik kaydedilir
+        // Taslakta da tamamlanmışta da: girilmiş puan değişiyorsa gerekçe zorunlu (yönerge: her değişiklikte gerekçe).
+        await Assert.ThrowsAsync<BadRequestException>(() => Grid.SaveAsync(_exam.Id, Rows((_ali.Id, [18, 10])), default));
+        Assert.Empty(_org.Db.ScoreChanges);
+        await Grid.SaveAsync(_exam.Id, new ScoreGridRequest
+            { Rows = [new ScoreGridRowRequest { StudentId = _ali.Id, Scores = [18, 10] }], Reason = "Okuma hatası" }, default);
         Assert.Single(_org.Db.ScoreChanges);
 
         _exam.Status = ExamStatus.Completed;
         await _org.Db.SaveChangesAsync();
-        await Assert.ThrowsAsync<BadRequestException>(() => Grid.SaveAsync(_exam.Id, Rows((_ali.Id, [22, 10])), default));
+        await Assert.ThrowsAsync<BadRequestException>(() => Grid.SaveAsync(_exam.Id, new ScoreGridRequest
+            { Rows = [new ScoreGridRowRequest { StudentId = _ali.Id, Scores = [22, 10] }], Reason = "kısa" }, default));
 
         var changed = await Grid.SaveAsync(_exam.Id, new ScoreGridRequest
         {
-            Rows = [new ScoreGridRowRequest { StudentId = _ali.Id, Scores = [22, 10] }], Reason = "İtiraz sonrası yeniden okundu"
+            Rows = [new ScoreGridRowRequest { StudentId = _ali.Id, Scores = [22, null] }], Reason = "İtiraz sonrası yeniden okundu"
         }, default);
-        Assert.Equal(1, changed);
+        Assert.Equal(2, changed); // 3. soru 18→22, 4. soru 10→girilmedi
 
         var history = await Grid.HistoryAsync(_exam.Id, default);
-        Assert.Equal(2, history.Count);
-        Assert.Equal(("İtiraz sonrası yeniden okundu", 18m, 22m, 3), (history[0].Reason, history[0].OldScore!.Value, history[0].NewScore!.Value, history[0].QuestionNumber!.Value));
+        Assert.Equal(3, history.Count);
+        Assert.All(history, h => Assert.False(string.IsNullOrEmpty(h.Reason)));
+        var q3 = history.Single(h => h.QuestionNumber == 3 && h.NewScore == 22);
+        Assert.Equal(("İtiraz sonrası yeniden okundu", 18m), (q3.Reason, q3.OldScore!.Value));
+        Assert.Null(history.Single(h => h.QuestionNumber == 4).NewScore);
+        Assert.All(history, h => Assert.False(string.IsNullOrEmpty(h.ChangedBy)));
     }
 
     [Fact]

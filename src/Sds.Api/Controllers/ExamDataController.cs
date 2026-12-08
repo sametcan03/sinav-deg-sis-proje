@@ -43,8 +43,9 @@ public class ExamDataController(
     [HttpPost("open-ended-scores")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(SheetTable.MaxFileBytes + 64 * 1024)]
-    public async Task<ActionResult<OpenEndedImportResultDto>> UploadOpenEndedScores(Guid examId, IFormFile file, CancellationToken ct) =>
-        await openEnded.ImportAsync(examId, file.FileName, file.ContentType, await ReadAsync(file, ct), ct);
+    public async Task<ActionResult<OpenEndedImportResultDto>> UploadOpenEndedScores(Guid examId, IFormFile file, [FromForm] string? reason,
+        CancellationToken ct) =>
+        await openEnded.ImportAsync(examId, file.FileName, file.ContentType, await ReadAsync(file, ct), reason, ct);
 
     [HttpPut("students/{studentId:guid}/score")]
     public async Task<IActionResult> SetOpenEndedScore(Guid examId, Guid studentId, OpenEndedScoreRequest request, CancellationToken ct)
