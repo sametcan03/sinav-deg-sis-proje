@@ -84,7 +84,7 @@ internal static partial class TurkishNames
         },
         ["grading_rule_sets"] = new()
         {
-            ["faculty_id"] = "fakulte_id", ["version"] = "surum", ["effective_from_term_id"] = "yururluk_donem_id",
+            ["faculty_id"] = "fakulte_id", ["version"] = "surum", ["effective_from_term_id"] = "yururluk_donem_id", ["effective_date"] = "yururluk_tarihi",
             ["note"] = "gerekce", ["created_by_user_id"] = "olusturan_kullanici_id", ["letter_grades"] = "harf_araliklari",
             ["passing_letter"] = "gecer_harf", ["passing_score"] = "sinav_gecme_puani", ["min_final_score"] = "final_alt_siniri",
             ["default_midterm_weight"] = "varsayilan_vize_agirligi", ["default_assessment_plan"] = "varsayilan_degerlendirme_plani", ["outcome_weak_threshold"] = "oc_yetersiz_esigi",

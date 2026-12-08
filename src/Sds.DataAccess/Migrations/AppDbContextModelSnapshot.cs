@@ -881,6 +881,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("varsayilan_vize_agirligi");
 
+                    b.Property<DateOnly?>("EffectiveDate")
+                        .HasColumnType("date")
+                        .HasColumnName("yururluk_tarihi");
+
                     b.Property<Guid?>("EffectiveFromTermId")
                         .HasColumnType("uuid")
                         .HasColumnName("yururluk_donem_id");

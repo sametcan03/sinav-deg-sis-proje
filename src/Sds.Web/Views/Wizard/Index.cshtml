@@ -42,6 +42,7 @@
     {
         <form asp-action="Reset" asp-route-id="@e.Id" method="post" data-confirm="Bu adımda girilen veriler silinsin mi?">
             <input type="hidden" name="step" value="@Model.Step" />
+            @if (Model.Step == 4 && e.Status != "Draft" && Model.Adjustments.Count > 0) { <input class="form-control form-control-sm d-inline-block w-auto" name="reason" placeholder="Gerekçe (not değişir)" required minlength="5" /> }
             <button class="btn-link-muted" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>Sıfırla</button>
         </form>
     }

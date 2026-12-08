@@ -7,7 +7,7 @@ public record GradingRuleSetDto(
     Guid Id, int Version, string Note, DateTime CreatedAt, string? CreatedBy, string? EffectiveFrom,
     List<LetterGradeBand> LetterGrades, string PassingLetter, decimal PassingScore, decimal MinFinalScore,
     int DefaultMidtermWeight, decimal OutcomeWeakThreshold, decimal OutcomeGoodThreshold, List<string> Terms,
-    List<Reports.PlanItemDto>? DefaultPlan = null);
+    List<Reports.PlanItemDto>? DefaultPlan = null, DateOnly? EffectiveDate = null);
 
 /// <summary>Yeni not kuralları sürümü. Yürürlük dönemi ve sonraki açık dönemlere uygulanır.</summary>
 public class GradingRulesRequest
@@ -40,6 +40,9 @@ public class GradingRulesRequest
     /// <summary>Yürürlük dönemi: fakültenin açık dönemlerinden biri. Bu ve sonraki açık dönemler yeni sürümü kullanır.</summary>
     [Required]
     public Guid ApplyFromTermId { get; init; }
+
+    /// <summary>Yürürlük tarihi; verilmezse yayım günü.</summary>
+    public DateOnly? EffectiveDate { get; init; }
 
     /// <summary>Değişikliğin gerekçesi (denetim için).</summary>
     [Required, StringLength(500, MinimumLength = 3)]

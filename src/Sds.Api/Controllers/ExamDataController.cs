@@ -87,17 +87,17 @@ public class ExamDataController(
         await adjustments.ImportProjectScoresAsync(examId, file.FileName, await ReadAsync(file, ct), ct);
 
     [HttpDelete("adjustments/{adjustmentId:guid}")]
-    public async Task<IActionResult> DeleteAdjustment(Guid examId, Guid adjustmentId, CancellationToken ct)
+    public async Task<IActionResult> DeleteAdjustment(Guid examId, Guid adjustmentId, [FromQuery] string? reason, CancellationToken ct)
     {
-        await adjustments.DeleteAsync(examId, adjustmentId, ct);
+        await adjustments.DeleteAsync(examId, adjustmentId, ct, reason);
         return NoContent();
     }
 
-    /// <summary>Tüm ek puanları ya da bir türü (Bonus, Project, Manual) kaldırır.</summary>
+    /// <summary>Tüm ek puanları ya da bir türü (Bonus, Project, Manual) kaldırır. Tamamlanmış sınavda gerekçe (reason) zorunlu.</summary>
     [HttpDelete("adjustments")]
-    public async Task<IActionResult> ClearAdjustments(Guid examId, [FromQuery] AdjustmentKind? kind, CancellationToken ct)
+    public async Task<IActionResult> ClearAdjustments(Guid examId, [FromQuery] AdjustmentKind? kind, [FromQuery] string? reason, CancellationToken ct)
     {
-        await adjustments.ClearAsync(examId, kind, ct);
+        await adjustments.ClearAsync(examId, kind, ct, reason);
         return NoContent();
     }
 
