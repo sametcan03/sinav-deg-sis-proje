@@ -174,6 +174,13 @@ public class GradingService(IAppDbContext db)
             }
 
         await FinalizeAsync(exam, results, graded, removeStale: true, ct);
+
+        // 3.5 Hangi anahtar sürümüyle puanlandığı sınava yazılır (kitapçık → sürüm).
+        var versions = await Common.Versioning.LatestAsync(db, Common.Versioning.AnswerKey, exam.Id, ct);
+        var tracked = await db.Exams.IgnoreQueryFilters().FirstAsync(e => e.Id == exam.Id, ct);
+        tracked.AnswerKeyVersions = keys.Count == 0 ? null : System.Text.Json.JsonSerializer.Serialize(
+            keys.Keys.Where(versions.ContainsKey).Order().ToDictionary(b => b, b => versions[b]));
+        exam.AnswerKeyVersions = tracked.AnswerKeyVersions;
         await db.SaveChangesAsync(ct);
         return new GradingSummaryDto(keys.Count == 0 ? 0 : graded.Count - skipped, skipped, canceled.Order().ToList(), warnings);
     }

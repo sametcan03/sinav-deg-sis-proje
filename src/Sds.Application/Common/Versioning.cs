@@ -21,7 +21,7 @@ public static class Versioning
 
     /// <summary>Yeni sürümü ekler (SaveChanges çağıranındır). İçerik son sürümle aynıysa null döner.</summary>
     public static async Task<VersionSnapshot?> AddAsync(IAppDbContext db, string kind, Guid ownerId, string label, object content,
-        Guid userId, CancellationToken ct)
+        Guid? userId, CancellationToken ct)
     {
         var json = JsonSerializer.Serialize(content, Json);
         var last = await db.VersionSnapshots.AsNoTracking()
@@ -43,6 +43,21 @@ public static class Versioning
         await db.VersionSnapshots.AsNoTracking()
             .Where(v => v.Kind == kind && v.OwnerId == ownerId)
             .OrderBy(v => v.Label).ThenByDescending(v => v.Version)
-            .Join(db.Users, v => v.CreatedByUserId, u => u.Id, (v, u) => new VersionDto(v.Version, v.Label, v.Content, u.FullName, v.CreatedAt))
+            .GroupJoin(db.Users, v => v.CreatedByUserId, u => u.Id, (v, us) => new { v, us })
+            .SelectMany(x => x.us.DefaultIfEmpty(), (x, u) => new VersionDto(x.v.Version, x.v.Label, x.v.Content,
+                u == null ? "Sistem" : u.FullName, x.v.CreatedAt))
             .ToListAsync(ct);
+
+    /// <summary>Sahibin (sınav ya da şablon) her etiketindeki son sürüm numarası.</summary>
+    public static async Task<Dictionary<string, int>> LatestAsync(IAppDbContext db, string kind, Guid ownerId, CancellationToken ct) =>
+        await db.VersionSnapshots.AsNoTracking().Where(v => v.Kind == kind && v.OwnerId == ownerId)
+            .GroupBy(v => v.Label).Select(g => new { g.Key, Version = g.Max(v => v.Version) })
+            .ToDictionaryAsync(x => x.Key, x => x.Version, ct);
+
+    /// <summary>Bir sürümün içeriği; yoksa 404.</summary>
+    public static async Task<string> ContentAsync(IAppDbContext db, string kind, Guid ownerId, string label, int version, CancellationToken ct) =>
+        await db.VersionSnapshots.AsNoTracking()
+            .Where(v => v.Kind == kind && v.OwnerId == ownerId && v.Label == label && v.Version == version)
+            .Select(v => v.Content).FirstOrDefaultAsync(ct)
+        ?? throw new NotFoundException("Sürüm bulunamadı.");
 }

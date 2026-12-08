@@ -398,6 +398,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("coklu_dogru_secenek");
 
+                    b.Property<string>("AnswerKeyVersions")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("puanlama_anahtar_surumleri");
+
                     b.Property<string>("ArchiveReference")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)")
@@ -475,6 +479,10 @@ namespace Sds.DataAccess.Migrations
                     b.Property<Guid?>("OpticalTemplateId")
                         .HasColumnType("uuid")
                         .HasColumnName("optik_sablon_id");
+
+                    b.Property<int?>("OpticalTemplateVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("optik_sablon_surumu");
 
                     b.Property<int>("QuestionCount")
                         .HasColumnType("integer")
@@ -1642,7 +1650,7 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("olusturma_zamani");
 
-                    b.Property<Guid>("CreatedByUserId")
+                    b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("olusturan_kullanici_id");
 
@@ -2170,7 +2178,6 @@ namespace Sds.DataAccess.Migrations
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
                         .HasConstraintName("fk_surum_kayitlari_kullanicilar_olusturan_kullanici_id");
                 });
 

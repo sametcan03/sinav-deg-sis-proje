@@ -111,6 +111,7 @@ internal static partial class TurkishNames
             ["distribute_points_dynamically"] = "puan_dinamik_dagitim",
             ["allow_multiple_correct_options"] = "coklu_dogru_secenek",
             ["optical_template_id"] = "optik_sablon_id", ["created_by_user_id"] = "olusturan_kullanici_id",
+            ["answer_key_versions"] = "puanlama_anahtar_surumleri", ["optical_template_version"] = "optik_sablon_surumu",
             ["locked_at"] = "kilitlenme_zamani", ["locked_by_user_id"] = "kilitleyen_kullanici_id",
             ["archived_at"] = "arsivlenme_zamani", ["archive_reference"] = "arsiv_referansi"
         },

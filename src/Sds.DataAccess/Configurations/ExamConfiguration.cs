@@ -11,6 +11,7 @@ public class ExamConfiguration : IEntityTypeConfiguration<Exam>
         builder.ToTable("exams");
         builder.HasKey(e => e.Id);
         builder.Property(e => e.Id).ValueGeneratedNever();
+        builder.Property(e => e.AnswerKeyVersions).HasColumnType("jsonb");
 
         builder.Property(e => e.Name).IsRequired().HasMaxLength(200);
         builder.Property(e => e.Type).HasConversion<string>().HasMaxLength(20);

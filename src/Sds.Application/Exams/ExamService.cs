@@ -425,7 +425,9 @@ public class ExamService(
                 manageable.Contains(e.CourseId) && e.Status != ExamStatus.Archived,
                 questions?[e.Id].OrderBy(q => q.Number)
                     .Select(q => new ExamQuestionDto(q.Id, q.Number, q.MaxPoints, q.Text, q.Topic))
-                    .ToList(), e.MultipleChoiceCount);
+                    .ToList(), e.MultipleChoiceCount,
+                e.AnswerKeyVersions is { } v ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(v) : null,
+                e.OpticalTemplateVersion);
         }).ToList();
     }
 }
