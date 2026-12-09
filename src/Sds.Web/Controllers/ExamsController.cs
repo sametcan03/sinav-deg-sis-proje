@@ -375,7 +375,7 @@ public class ExamsController(
 
     [HttpPost]
     [RequestSizeLimit(ExamPaperService.MaxFileBytes + 64 * 1024)]
-    public async Task<IActionResult> Paper(Guid id, IFormFile? file, string? text, string? returnUrl, CancellationToken ct)
+    public async Task<IActionResult> Paper(Guid id, IFormFile? file, string? text, string? returnUrl, bool suggest, CancellationToken ct)
     {
         var back = Url.IsLocalUrl(returnUrl) ? returnUrl! : Url.Action(nameof(Mapping), new { id })!;
         ExamPaperDto paper;
@@ -395,6 +395,9 @@ public class ExamsController(
         TempData.Flash(FlashKind.Success, paper.ParsedQuestionCount > 0
             ? $"Sınav kağıdı kaydedildi; {paper.ParsedQuestionCount} soru okundu."
             : "Sınav kağıdı kaydedildi, ancak numaralı soru bulunamadı (\"1.\", \"2)\" gibi). Yapay zeka eşleştirmesi yine de kağıdı kullanır.");
+        // Kağıt yüklenir yüklenmez yapay zekâ eşleştirmesi istenebilir (sihirbaz 5. adım).
+        if (suggest)
+            return await Suggest(id, false, false, back, ct);
         return Redirect(back);
     }
 
@@ -407,8 +410,9 @@ public class ExamsController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> Suggest(Guid id, bool overwriteTopics, bool confirmScannedDocument, CancellationToken ct)
+    public async Task<IActionResult> Suggest(Guid id, bool overwriteTopics, bool confirmScannedDocument, string? returnUrl, CancellationToken ct)
     {
+        var back = Url.IsLocalUrl(returnUrl) ? returnUrl! : Url.Action(nameof(Mapping), new { id })!;
         ExamMappingDto result;
         try
         {
@@ -419,11 +423,17 @@ public class ExamsController(
         {
             TempData.Flash(FlashKind.Info, ex.Message);
             TempData["ScanConfirm"] = true;
-            return RedirectToAction(nameof(Mapping), new { id });
+            return Redirect(back);
         }
-        TempData.Flash(FlashKind.Success,
-            $"Yapay zeka {result.SuggestedCount} eşleştirme önerdi. Önerileri kontrol edip onaylayın.");
-        return this.ReturnOr(RedirectToAction(nameof(Mapping), new { id }));
+        catch (Sds.Application.Common.AppException ex) when (ex is Sds.Application.Common.BadRequestException or Sds.Application.Common.ServiceUnavailableException)
+        {
+            TempData.Flash(FlashKind.Error, ex.Message);
+            return Redirect(back);
+        }
+        TempData.Flash(FlashKind.Success, result.SuggestedCount > 0
+            ? $"Yapay zeka {result.SuggestedCount} eşleştirme önerdi. Kesikli çerçeveli kutuları kontrol edip kaydedin."
+            : "Yapay zeka yeni bir eşleştirme önermedi; onaylı eşleştirmeler korunur.");
+        return Redirect(back);
     }
 
     [HttpPost]

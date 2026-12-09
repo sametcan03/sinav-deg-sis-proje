@@ -129,6 +129,91 @@ public static class DemoDataSeeder
         log.LogInformation("Demo verisi yüklendi: {Department} bölümünde {Count} sınav.", department.Name, exams.Count);
     }
 
+    /// <summary>
+    /// Açık dönemde örnek ders kataloğu (Seed:DemoData=true): eksik dersleri açar ve öğretim elemanlarına atar.
+    /// Demo hesaplarının birkaç dersi olur; kalan dersler bölümdeki diğer öğretim elemanlarına (kurum verisinden gelenler)
+    /// sırayla dağıtılır. Kod dönemde zaten varsa (silinmiş olsa bile) dokunulmaz; her açılışta yalnız eksikler eklenir.
+    /// </summary>
+    public static async Task SeedCourseCatalogAsync(IServiceProvider services, bool enabled, CancellationToken ct = default)
+    {
+        if (!enabled)
+            return;
+        using var scope = services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var log = scope.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger("DemoData");
+        var demo = await db.Users.Include(u => u.Department).Where(u => u.Email.StartsWith("demo.") && u.Email.EndsWith("@sds.local"))
+            .ToDictionaryAsync(u => u.Email, ct);
+        if (!demo.TryGetValue("demo.ogretim@sds.local", out var teacher) || teacher.Department is null)
+            return;
+        var department = teacher.Department;
+        var open = await db.AcademicTerms.Where(t => t.FacultyId == department.FacultyId && t.Status == TermStatus.Open)
+            .OrderByDescending(t => t.Year).ThenByDescending(t => t.Season).FirstOrDefaultAsync(ct);
+        if (open is null)
+            return;
+
+        User? Demo(string name) => demo.GetValueOrDefault($"demo.{name}@sds.local");
+        var head = Demo("bolumbaskani");
+        var helper = Demo("yardimci");
+        // Bölümdeki diğer öğretim elemanları (Dekanlık rolü olanlar hariç), ada göre sırayla.
+        var staff = (await db.Users.Where(u => u.DepartmentId == department.Id && u.IsActive && !u.Email.StartsWith("demo."))
+                .OrderBy(u => u.FullName).ToListAsync(ct))
+            .Where(u => u.Roles.HasFlag(UserRoles.Instructor) && !u.Roles.HasFlag(UserRoles.Dean)).ToList();
+        var assistants = staff.Where(u => u.FullName.StartsWith("Arş. Gör.")).ToList();
+        var lecturers = staff.Except(assistants).ToList();
+
+        (string Code, string Name, int Semester, int Credit, int Ects, User? Responsible, User? Assistant)[] demoCourses =
+        [
+            ("BM102", "Nesne Yönelimli Programlama", 2, 4, 6, teacher, helper),
+            ("BM203", "Veri Tabanı Yönetim Sistemleri", 3, 3, 5, teacher, null),
+            ("BM301", "İşletim Sistemleri", 5, 3, 5, head, helper),
+            ("BM305", "Bilgisayar Ağları", 5, 3, 5, head, null),
+            ("BM207", "Yazılım Mühendisliği", 3, 3, 5, helper, teacher)
+        ];
+        (string Code, string Name, int Semester, int Credit, int Ects)[] catalog =
+        [
+            ("BM101", "Bilgisayar Mühendisliğine Giriş", 1, 2, 3), ("BM104", "Ayrık Matematik", 2, 3, 5),
+            ("BM201", "Mantık Devreleri", 3, 3, 5), ("BM204", "Mikroişlemciler", 4, 3, 5),
+            ("BM206", "Algoritma Analizi", 4, 3, 5), ("BM302", "Biçimsel Diller ve Otomatlar", 5, 3, 5),
+            ("BM303", "Yapay Zeka", 5, 3, 5), ("BM304", "Bilgisayar Grafikleri", 6, 3, 5),
+            ("BM306", "Web Programlama", 6, 3, 5), ("BM401", "Görüntü İşleme", 7, 3, 5),
+            ("BM402", "Makine Öğrenmesi", 7, 3, 5), ("BM403", "Bilgi Güvenliği", 7, 3, 5),
+            ("BM404", "Mobil Programlama", 8, 3, 5), ("BM405", "Bulut Bilişim", 8, 3, 5),
+            ("BM406", "Derin Öğrenme", 8, 3, 5), ("BM407", "Gömülü Sistemler", 7, 3, 5)
+        ];
+        var planned = demoCourses.ToList();
+        for (var i = 0; i < catalog.Length && lecturers.Count > 0; i++)
+        {
+            var c = catalog[i];
+            planned.Add((c.Code, c.Name, c.Semester, c.Credit, c.Ects, lecturers[i % lecturers.Count],
+                assistants.Count > 0 ? assistants[i % assistants.Count] : null));
+        }
+
+        var existing = (await db.Courses.IgnoreQueryFilters().Where(c => c.AcademicTermId == open.Id).Select(c => c.Code).ToListAsync(ct)).ToHashSet();
+        var added = 0;
+        foreach (var c in planned.Where(c => c.Responsible is not null && !existing.Contains(c.Code)))
+        {
+            var course = new Course
+            {
+                Code = c.Code, Name = c.Name, AcademicTermId = open.Id, DepartmentId = department.Id,
+                Semester = c.Semester, Credit = c.Credit, Ects = c.Ects, MidtermWeight = 40
+            };
+            db.Courses.Add(course);
+            db.CourseInstructors.Add(new CourseInstructor { CourseId = course.Id, UserId = c.Responsible!.Id, Role = CourseRole.Responsible });
+            if (c.Assistant is not null && c.Assistant.Id != c.Responsible.Id)
+                db.CourseInstructors.Add(new CourseInstructor { CourseId = course.Id, UserId = c.Assistant.Id, Role = CourseRole.Assistant });
+            added++;
+        }
+        if (added == 0)
+            return;
+        db.AuditLogs.Add(new AuditLog
+        {
+            OccurredAt = DateTime.UtcNow, UserEmail = "system", Action = AuditActions.Create, EntityType = "Course",
+            EntityId = open.Id.ToString(), Summary = $"Örnek ders kataloğu yüklendi (seed): {added} ders."
+        });
+        await db.SaveChangesAsync(ct);
+        log.LogInformation("Örnek ders kataloğu: {Count} ders açıldı ve öğretim elemanlarına atandı.", added);
+    }
+
     private static string PreviousYear(string year) =>
         year.Split('-') is [var a, var b] && int.TryParse(a, out var x) && int.TryParse(b, out var y) ? $"{x - 1}-{y - 1}" : "2025-2026";
 

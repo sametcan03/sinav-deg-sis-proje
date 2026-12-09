@@ -616,3 +616,17 @@ main .table td.font-monospace, main .table td code { white-space: nowrap; }
 main .table td .badge, main .table td .letter, main .table td .pill { white-space: nowrap; }
 main .report-table .col-num, main .report-table .col-date { width: auto; }
 @media (max-width: 768px) { main .table .col-num { width: auto; } }
+
+/* ---------- Sade araç çubukları ve dar formlar ---------- */
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.toolbar-group { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.toolbar-label { font-size: .72rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--app-muted); }
+.download-panel { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .75rem 1.5rem; }
+.btn-group > .btn-soft { box-shadow: none; }
+.btn-group { box-shadow: var(--app-shadow); border-radius: 8px; }
+@media (min-width: 768px) {
+  .compact-form .row > [class*="col-md-"]:not(.col-md-8) { flex: 0 0 auto; width: 50%; }
+  .compact-form .row > .col-md-8 { width: 100%; }
+}
+
+@media (min-width: 992px) { .app-nav .nav-link { white-space: nowrap; } }

@@ -13,10 +13,10 @@
         ("Sınav türü (isteğe bağlı)", "ExamTypeStart", Model.ExamTypeStart, "ExamTypeEnd", Model.ExamTypeEnd, true),
     };
 }
-<partial name="_PageHeader" model="@(new PageHeader((string)ViewData["Title"]!, Model.Template?.Name) { Breadcrumbs = requestMode ? [("Onaylar", Url.Action("Index", "Approvals")!)] : [("Optik şablonlar", Url.Action("Index")!)] })" />
+<partial name="_PageHeader" model="@(new PageHeader((string)ViewData["Title"]!, Model.Template?.Name) { Breadcrumbs = requestMode ? [("Onaylar / Talepler", Url.Action("Index", "Approvals")!)] : [("Optik şablonlar", Url.Action("Index")!)] })" />
 @if (requestMode)
 {
-    <div class="note note-info mb-3"><i class="bi bi-info-circle"></i><span>Talep fakültenin Dekanlığının <strong>Onaylar</strong> sayfasına düşer; onaylanınca şablon @(isNew ? "oluşturulur" : "güncellenir").</span></div>
+    <div class="note note-info mb-3"><i class="bi bi-info-circle"></i><span>Talep fakültenin Dekanlığının <strong>Onaylar / Talepler</strong> sayfasına düşer; onaylanınca şablon @(isNew ? "oluşturulur" : "güncellenir").</span></div>
 }
 <form asp-controller="@formController" asp-action="@formAction" asp-route-id="@(requestMode ? null : Model.Template?.Id)" asp-route-templateId="@(requestMode ? Model.Template?.Id : null)" method="post" id="optical-form">
     <div class="row g-3">

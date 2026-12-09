@@ -34,6 +34,10 @@ public class AnswerKeyService(IAppDbContext db, ExamAccess access, GradingServic
             ? await db.OpticalTemplates.Where(t => t.Id == templateId).Select(t => t.OptionCount).FirstAsync(ct)
             : DefaultOptionCount;
         var answers = NormalizeAnswers(exam, request.Answers, optionCount);
+        // Boş bırakılan soru iptal sayılır ve herkese puanı verilir; hiç şık işaretlenmemiş anahtar
+        // herkese tam puan verdiği için kabul edilmez.
+        if (answers.Count > 0 && answers.All(a => a.Length == 0))
+            throw new BadRequestException("Cevap anahtarında hiç şık işaretlenmemiş. Her sorunun doğru şıkkını seçin ya da optikten cevap anahtarı satırını seçin; boş bırakılan soru iptal sayılır.");
         var order = NormalizeOrder(exam, booklet, request.QuestionOrder);
 
         var key = await db.AnswerKeys.Include(k => k.Items)

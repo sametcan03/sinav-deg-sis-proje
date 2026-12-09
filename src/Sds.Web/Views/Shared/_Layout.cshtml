@@ -104,7 +104,7 @@
                         }
                         <li class="nav-item">
                             <a class="nav-link @Active("Approvals")" asp-controller="Approvals" asp-action="Index" id="nav-approvals">
-                                Onaylar @if (pendingApprovals > 0) { <span class="badge rounded-pill text-bg-warning ms-1" title="Onayınızı bekleyen talep">@pendingApprovals</span> }
+                                Onaylar / Talepler @if (pendingApprovals > 0) { <span class="badge rounded-pill text-bg-warning ms-1" title="Onayınızı bekleyen talep">@pendingApprovals</span> }
                             </a>
                         </li>
                         @if (User.IsDean())
@@ -114,6 +114,24 @@
                     </ul>
                 }
                 <div class="d-flex align-items-center gap-2 ms-auto py-2 py-lg-0">
+                    @if (!mustChange && User.IsAccountManager() && User.IsInRole(nameof(UserRoles.Instructor)))
+                    {
+                        var teachingView = Context.Request.Cookies[Sds.Web.Controllers.HomeController.TeachingViewCookie] == "ogretim";
+                        <form asp-controller="Home" asp-action="SwitchView" method="post" class="m-0">
+                            <input type="hidden" name="teaching" value="@(teachingView ? "false" : "true")" />
+                            <button class="btn btn-sm text-nowrap @(teachingView ? "btn-primary" : "btn-soft")" type="submit" id="switch-view"
+                                    title="@(teachingView ? "Yönetici görünümüne dön: yetki alanınızdaki tüm dersler" : "Öğretim üyesi olarak yalnızca size atanmış dersler")">
+                                @if (teachingView)
+                                {
+                                    <i class="bi bi-person-video3"></i><span class="d-none d-xl-inline ms-1">Verdiğim dersler</span><i class="bi bi-x-lg ms-2 small"></i>
+                                }
+                                else
+                                {
+                                    <i class="bi bi-person-video3"></i><span class="d-none d-xl-inline ms-1">Verdiğim dersler</span>
+                                }
+                            </button>
+                        </form>
+                    }
                     <button class="btn btn-sm btn-link text-body-secondary" type="button" data-toggle-theme title="Açık/koyu tema" aria-label="Tema">
                         <i class="bi bi-circle-half"></i>
                     </button>

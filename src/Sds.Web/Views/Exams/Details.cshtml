@@ -15,7 +15,7 @@
             @if (editable)
             {
                 <div class="card-body">
-                    <form asp-action="Edit" asp-route-id="@e.Id" method="post">
+                    <form asp-action="Edit" asp-route-id="@e.Id" method="post" class="compact-form">
                         <partial name="_ExamFields" model="Model.Form" />
                         <button class="btn btn-primary mt-3" type="submit">Kaydet</button>
                     </form>

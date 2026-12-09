@@ -116,5 +116,5 @@ internal sealed class DisabledAiClient : IAiClient
     public bool SupportsPdf => false;
 
     public Task<AiResponse> CompleteAsync(AiRequest request, CancellationToken ct) =>
-        throw new AiUnavailableException("Yapay zeka kapalı. Ai:Provider ve Ai:Claude:ApiKey ayarlarını yapın.");
+        throw new AiUnavailableException("Yapay zeka kapalı. Ai:Provider (Claude ya da Gemini) ve sağlayıcının ApiKey ayarını yapın.");
 }

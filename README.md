@@ -95,7 +95,7 @@ docker compose --profile tam up -d --build   # Arayüz: http://localhost:8080
 Profilsiz `docker compose up -d` yalnızca PostgreSQL'i başlatır. `Seed:DemoPassword` verilirse her rol için
 demo hesapları (`demo.bolumbaskani@sds.local`, `demo.ogretim@sds.local`, `demo.yardimci@sds.local` …) açılır;
 `Seed:DemoData=true` ise bir kez dolu demo verisi yüklenir: açık ve kapanmış dönem, DEMO101/DEMO205 dersleri,
-öğrenciler, kazanımlar, puanlanmış sınavlar, iyileştirme eylemleri, devamsızlık işareti ve bekleyen onay talepleri.
+öğrenciler, kazanımlar, puanlanmış sınavlar, iyileştirme eylemleri, devamsızlık işareti ve bekleyen onay talepleri. Ayrıca açık döneme örnek bir ders kataloğu (BM kodlu ~20 ders) açılır ve demo hesaplarıyla bölümdeki öğretim elemanlarına atanır; her açılışta yalnız eksik dersler eklenir.
 
 ### E-posta
 
@@ -107,14 +107,20 @@ demo hesapları (`demo.bolumbaskani@sds.local`, `demo.ogretim@sds.local`, `demo.
 
 Soru–kazanım eşleştirmesi ve rapor yorumu için kullanılır; kapalıyken de sistem çalışır
 (eşleştirme elle yapılır, rapor yorumsuz üretilir). Sağlayıcı `Ai:Provider` ayarıyla seçilir;
-şu an `Claude` desteklenir, başka bir sağlayıcı için `IAiClient` arayüzünün yeni bir uygulaması eklenir.
+`Claude` ve `Gemini` desteklenir; başka bir sağlayıcı için `IAiClient` arayüzünün yeni bir uygulaması eklenir.
+Komutlar `src/Sds.Web` (ve API kullanılıyorsa `src/Sds.Api`) klasöründe çalıştırılır; ayar açılışta okunur.
 
 ```bash
+# Claude
 dotnet user-secrets set "Ai:Provider" "Claude"
-dotnet user-secrets set "Ai:Claude:ApiKey" "sk-ant-..."   # console.anthropic.com
+dotnet user-secrets set "Ai:Claude:ApiKey" "sk-ant-api03-..."   # console.anthropic.com
+# ya da Gemini
+dotnet user-secrets set "Ai:Provider" "Gemini"
+dotnet user-secrets set "Ai:Gemini:ApiKey" "AIza..."            # aistudio.google.com › Get API key
 ```
 
-İsteğe bağlı: `Ai:Claude:Model` (varsayılan `claude-opus-5-5`), `Ai:Claude:Effort` (`low`…`max`, varsayılan `high`).
+İsteğe bağlı: `Ai:Claude:Model` (varsayılan `claude-opus-5-5`), `Ai:Claude:Effort` (`low`…`max`, varsayılan `high`),
+`Ai:Gemini:Model` (varsayılan `gemini-flash-latest`).
 
 ## Kullanım akışı
 

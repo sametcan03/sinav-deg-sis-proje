@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """
-Test için sahte Claude Messages API sunucusu (gerçek API anahtarı gerektirmez).
+Test için sahte Claude Messages API ve Gemini generateContent sunucusu (gerçek API anahtarı gerektirmez).
 
 Kullanım: python3 scripts/fake-claude.py <port> <istek-kayit-dosyasi>
 API'yi şu ayarlarla başlatın:
   Ai__Provider=Claude Ai__Claude__ApiKey=test Ai__Claude__BaseUrl=http://localhost:<port>
+  ya da Ai__Provider=Gemini Ai__Gemini__ApiKey=test Ai__Gemini__BaseUrl=http://localhost:<port>
 
 - Soru–kazanım eşleştirme isteğinde: i. soru -> ÖÇ((i-1) mod k + 1), konu "Konu i".
 - Rapor yorumu isteğinde: sabit bir Türkçe yorum döner.
@@ -100,12 +101,20 @@ class Handler(BaseHTTPRequestHandler):
         with open(LOG, "a", encoding="utf-8") as log:
             log.write(json.dumps({"path": self.path, "beta": self.headers.get("anthropic-beta"), "body": body},
                                  ensure_ascii=False) + "\n")
-        text = user_text(body)
-        system = body.get("system", "")
-        system = system if isinstance(system, str) else " ".join(b.get("text", "") for b in system)
+        gemini = ":generateContent" in self.path
+        if gemini:
+            text = "\n".join(p.get("text", "") for p in body["contents"][0]["parts"])
+            system = " ".join(p.get("text", "") for p in body["systemInstruction"]["parts"])
+        else:
+            text = user_text(body)
+            system = body.get("system", "")
+            system = system if isinstance(system, str) else " ".join(b.get("text", "") for b in system)
         answer = (mapping_answer(text) if "eşleştiriyorsun" in system
                   else key_answer(text) if "cevap anahtarı çıkaran" in system else analysis_answer(text))
         reply = {
+            "candidates": [{"content": {"role": "model", "parts": [{"text": answer}]}, "finishReason": "STOP"}],
+            "modelVersion": self.path.split("/models/")[1].split(":")[0],
+        } if gemini else {
             "id": "msg_test", "type": "message", "role": "assistant", "model": body["model"],
             "content": [{"type": "text", "text": answer}],
             "stop_reason": "end_turn", "stop_sequence": None,
