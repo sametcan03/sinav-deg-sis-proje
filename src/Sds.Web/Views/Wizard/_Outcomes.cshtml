@@ -66,29 +66,6 @@
             <button class="btn btn-primary btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#outcomes-modal">Öğrenme Çıktılarını Getir</button>
         </div>
     </div>
-
-    <div class="inner-card mb-3">
-        <div class="d-flex flex-wrap align-items-center gap-2">
-            <div class="flex-grow-1">
-                <div class="fw-semibold">Sınav Kağıdı ve Yapay Zeka Önerisi</div>
-                <div class="fs-xs text-muted-app">
-                    @if (Model.Paper is { } p) { <span><i class="bi bi-file-earmark-text me-1"></i>@p.FileName yüklü.</span> }
-                    else { <span>Sınav kağıdını yüklerseniz sorular okunur ve yapay zeka hangi sorunun hangi çıktıyı ölçtüğünü önerebilir.</span> }
-                </div>
-            </div>
-            <form asp-controller="Exams" asp-action="Paper" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" data-autosubmit>
-                <input type="hidden" name="returnUrl" value="@returnUrl" />
-                <label class="btn btn-soft btn-sm mb-0"><i class="bi bi-upload me-1"></i>@(Model.Paper is null ? "Kağıt yükle" : "Kağıdı değiştir")<input type="file" name="file" accept=".pdf,.docx,.txt" hidden /></label>
-            </form>
-            @if (map.AiConfigured && Model.Paper is not null && Model.Outcomes.Count > 0)
-            {
-                <form asp-controller="Exams" asp-action="Suggest" asp-route-id="@e.Id" method="post">
-                    <input type="hidden" name="returnUrl" value="@returnUrl" />
-                    <button class="btn btn-orange btn-sm" type="submit"><i class="bi bi-stars me-1"></i>Yapay zeka ile öner</button>
-                </form>
-            }
-        </div>
-    </div>
 }
 
 @if (Model.Outcomes.Count == 0)
@@ -97,13 +74,48 @@
 }
 else
 {
-    <form asp-action="SaveMatrix" asp-route-id="@e.Id" method="post">
-        <div class="inner-card">
-            <div class="fw-semibold mb-1">Öğrenme Çıktıları - Soru İlişkilendirmesi</div>
+    <div class="inner-card">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <div class="fw-semibold flex-grow-1">Öğrenme Çıktıları - Soru İlişkilendirmesi</div>
+                @if (Model.Editable)
+                {
+                    @if (!map.AiConfigured)
+                    {
+                        <span class="fs-xs text-muted-app" id="ai-map-off"><i class="bi bi-stars me-1"></i>Yapay zeka yapılandırılmamış; kutuları elle işaretleyin.</span>
+                    }
+                    else if (Model.Paper is null)
+                    {
+                        <form asp-controller="Exams" asp-action="Paper" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" data-autosubmit data-loading="Sınav kağıdı okunuyor, yapay zeka eşleştiriyor…" class="m-0">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <input type="hidden" name="suggest" value="true" />
+                            <label class="btn btn-orange btn-sm mb-0" id="ai-map" title="Sınav kağıdını (PDF, DOCX, TXT) seçin; sorular okunur ve yapay zeka her sorunun ölçtüğü çıktıyı işaretler">
+                                <i class="bi bi-stars me-1"></i>Kağıdı yükle, yapay zeka ile eşle<input type="file" name="file" accept=".pdf,.docx,.txt" hidden />
+                            </label>
+                        </form>
+                    }
+                    else
+                    {
+                        <span class="fs-xs text-muted-app"><i class="bi bi-file-earmark-text me-1"></i>@Model.Paper.FileName</span>
+                        <form asp-controller="Exams" asp-action="Paper" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" data-autosubmit class="m-0">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <label class="btn btn-soft btn-sm mb-0" title="Kağıdı değiştir"><i class="bi bi-arrow-repeat"></i><input type="file" name="file" accept=".pdf,.docx,.txt" hidden /></label>
+                        </form>
+                        <form asp-controller="Exams" asp-action="Suggest" asp-route-id="@e.Id" method="post" data-loading="Yapay zeka sınav kağıdını okuyor…" class="d-flex align-items-center gap-2 m-0">
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            @if (TempData["ScanConfirm"] is true)
+                            {
+                                <label class="form-check-label fs-xs"><input class="form-check-input me-1" type="checkbox" name="confirmScannedDocument" value="true" required />Taranmış kağıtta öğrenci adı/no/imza yok</label>
+                            }
+                            <button class="btn btn-orange btn-sm" type="submit" id="ai-map"><i class="bi bi-stars me-1"></i>Yapay zeka ile eşle</button>
+                        </form>
+                    }
+                }
+            </div>
             @if (map.SuggestedCount > 0)
             {
                 <div class="fs-xs text-muted-app mb-2"><span class="matrix d-inline-block"><input class="form-check-input suggested" type="checkbox" checked disabled /></span> kesikli çerçeveli kutular yapay zeka önerisidir; kaydettiğinizde onaylanır.</div>
             }
+        <form asp-action="SaveMatrix" asp-route-id="@e.Id" method="post" id="matrix-form">
             <div class="table-responsive">
                 <table class="table table-sm matrix mb-0">
                     <thead><tr><th>Öğrenme Çıktısı</th>@foreach (var q in questions) { <th title="@q.Text">@q.Number</th> }</tr></thead>
@@ -123,19 +135,19 @@ else
                     </tbody>
                 </table>
             </div>
+        </form>
+    </div>
+    @if (Model.Editable)
+    {
+        <div class="d-flex flex-column gap-2 mt-3">
+            <button class="btn btn-soft align-self-start" type="submit" form="matrix-form" name="finish" value="false">Kaydet</button>
+            <button class="btn btn-primary btn-lg-wide" type="submit" form="matrix-form" name="finish" value="true">Kaydet ve Analizi Gör</button>
         </div>
-        @if (Model.Editable)
-        {
-            <div class="d-flex flex-column gap-2 mt-3">
-                <button class="btn btn-soft align-self-start" type="submit" name="finish" value="false">Kaydet</button>
-                <button class="btn btn-primary btn-lg-wide" type="submit" name="finish" value="true">Kaydet ve Analizi Gör</button>
-            </div>
-        }
-        else
-        {
-            <a class="btn btn-primary btn-lg-wide mt-3" asp-controller="Exams" asp-action="Report" asp-route-id="@e.Id">Analizi Gör</a>
-        }
-    </form>
+    }
+    else
+    {
+        <a class="btn btn-primary btn-lg-wide mt-3" asp-controller="Exams" asp-action="Report" asp-route-id="@e.Id">Analizi Gör</a>
+    }
 }
 
 @if (Model.Editable)

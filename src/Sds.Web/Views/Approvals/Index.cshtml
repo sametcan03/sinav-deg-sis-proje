@@ -2,14 +2,14 @@
 @inject Sds.Application.OpticalTemplates.OpticalTemplateService Templates
 @{
     var templateList = await Templates.ListAsync(Context.RequestAborted);
-    ViewData["Title"] = "Onaylar";
+    ViewData["Title"] = "Onaylar / Talepler";
     var list = Model.Tab == "inbox" ? Model.Inbox : Model.Mine;
     var pending = Model.Inbox.Count(r => r.CanDecide);
     string Css(string status) => status switch { "Pending" => "warning", "Approved" => "success", "Rejected" => "danger", _ => "secondary" };
 }
 <div class="d-flex flex-wrap align-items-start gap-2">
     <div class="flex-grow-1">
-        <partial name="_PageHeader" model="@(new PageHeader("Onaylar", "Ders açma ve optik form talepleri"))" />
+        <partial name="_PageHeader" model="@(new PageHeader("Onaylar / Talepler", "Ders açma ve optik form talepleri"))" />
     </div>
     <div class="page-actions">
         @if (User.IsInRole("Instructor"))

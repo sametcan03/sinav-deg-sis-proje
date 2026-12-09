@@ -39,6 +39,9 @@ public static class DependencyInjection
             case "claude":
                 services.AddSingleton<IAiClient, ClaudeAiClient>();
                 break;
+            case "gemini":
+                services.AddSingleton<IAiClient, GeminiAiClient>();
+                break;
             default:
                 services.AddSingleton<IAiClient, DisabledAiClient>();
                 break;

@@ -21,12 +21,16 @@
     tabs.Add(("students", "Students", "person-lines-fill", "Öğrenci analizi"));
     tabs.Add(("history", "History", "clock-history", "Sürümler"));
 }
+@{
+    var activeTab = tabs.FirstOrDefault(t => t.Key == Model.ActiveTab).Text;
+    Context.Items[PageHeader.BreadcrumbsKey] = new List<(string Text, string? Url)>
+    {
+        ($"{e.CourseCode} · {e.CourseName}", Url.Action("Details", "Courses", new { id = e.CourseId })),
+        (e.Name, Model.ActiveTab == "details" ? null : Url.Action("Details", "Exams", new { id = e.Id })),
+    }.Concat(Model.ActiveTab == "details" || activeTab is null ? [] : new List<(string Text, string? Url)> { (activeTab, null) }).ToList();
+}
 <div class="page-header mb-3">
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb small mb-1">
-            <li class="breadcrumb-item"><a asp-controller="Courses" asp-action="Details" asp-route-id="@e.CourseId">@e.CourseCode · @e.CourseName</a></li>
-        </ol>
-    </nav>
+    <a class="small text-muted-app text-decoration-none d-inline-block mb-1" asp-controller="Courses" asp-action="Details" asp-route-id="@e.CourseId"><i class="bi bi-arrow-left me-1"></i>@e.CourseCode · @e.CourseName</a>
     <div class="d-flex flex-wrap align-items-center gap-2">
         <h1 class="h4 mb-0 me-2">@e.Name</h1>
         <span class="badge text-bg-@statusCss">@statusText</span>

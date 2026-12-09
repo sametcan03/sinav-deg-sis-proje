@@ -33,18 +33,27 @@
         }
         <a class="btn btn-soft btn-sm" asp-action="Bank" asp-route-id="@c.Id"><i class="bi bi-bank me-1"></i>Soru bankası</a>
         <a class="btn btn-soft btn-sm" asp-action="Compare" asp-route-id="@c.Id"><i class="bi bi-arrow-left-right me-1"></i>Önceki dönemler</a>
-        <button class="btn btn-soft btn-sm" type="button" onclick="window.print()"><i class="bi bi-printer me-1"></i>Yazdır</button>
-        <a class="btn btn-soft btn-sm" asp-action="TermPdf" asp-route-id="@c.Id" id="term-pdf"><i class="bi bi-file-earmark-pdf me-1"></i>PDF İndir</a>
-        <a class="btn btn-soft btn-sm" asp-action="TermWord" asp-route-id="@c.Id"><i class="bi bi-file-earmark-word me-1"></i>Word İndir</a>
-        <a class="btn btn-primary btn-sm" asp-action="TermExcel" asp-route-id="@c.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel İndir</a>
     </div>
 </div>
-@* Üstteki indirmeler kimliksizdir; öğrenci no ve adıyla olanlar ayrı satırda, aynı düğme görünümüyle. *@
-<div class="d-flex flex-wrap justify-content-end align-items-center gap-2 mb-3 no-print" id="identified-downloads">
-    <span class="small text-body-secondary" title="Yukarıdaki indirmelerde öğrenci kimlikleri gizlidir"><i class="bi bi-person-vcard me-1"></i>Kimlikli (öğrenci no ve adıyla, kayda geçer):</span>
-    <a class="btn btn-soft btn-sm" asp-action="TermPdf" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-pdf-identified"><i class="bi bi-file-earmark-pdf me-1"></i>Kimlikli PDF</a>
-    <a class="btn btn-soft btn-sm" asp-action="TermWord" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-word-identified"><i class="bi bi-file-earmark-word me-1"></i>Kimlikli Word</a>
-    <a class="btn btn-soft btn-sm" asp-action="TermExcel" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-excel-identified"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Kimlikli Excel</a>
+@* İndirmeler: üst satır kimliksiz, alt satır öğrenci no ve adıyla (kayda geçer); ikisi aynı düğme görünümünde. *@
+<div class="download-panel mb-3 no-print">
+    <div class="toolbar-group">
+        <span class="toolbar-label" title="Öğrenci kimlikleri gizli"><i class="bi bi-download me-1"></i>İndir</span>
+        <div class="btn-group btn-group-sm">
+            <a class="btn btn-soft" asp-action="TermPdf" asp-route-id="@c.Id" id="term-pdf"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+            <a class="btn btn-soft" asp-action="TermWord" asp-route-id="@c.Id"><i class="bi bi-file-earmark-word me-1"></i>Word</a>
+            <a class="btn btn-soft" asp-action="TermExcel" asp-route-id="@c.Id"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel</a>
+        </div>
+        <button class="btn btn-soft btn-sm" type="button" onclick="window.print()" title="Yazdır"><i class="bi bi-printer"></i></button>
+    </div>
+    <div class="toolbar-group" id="identified-downloads">
+        <span class="toolbar-label" title="Öğrenci no ve adıyla; indirme kayda geçer"><i class="bi bi-person-vcard me-1"></i>Kimlikli</span>
+        <div class="btn-group btn-group-sm">
+            <a class="btn btn-soft" asp-action="TermPdf" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-pdf-identified"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+            <a class="btn btn-soft" asp-action="TermWord" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-word-identified"><i class="bi bi-file-earmark-word me-1"></i>Word</a>
+            <a class="btn btn-soft" asp-action="TermExcel" asp-route-id="@c.Id" asp-route-kimlikli="true" id="term-excel-identified"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel</a>
+        </div>
+    </div>
 </div>
 
 @foreach (var w in r.Warnings)
