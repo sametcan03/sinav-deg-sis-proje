@@ -54,7 +54,7 @@ public class OrganizasyonRaporlariController(OrganizasyonRaporServisi kurum, Kur
     }
 
     /// <summary>Bir puan değişikliğini geri alır (7.5 işlem geri alma).</summary>
-    [HttpPost("exams/{examId:guid}/score-changes/{changeId:guid}/undo")]
+    [HttpPost("exams/{sinavId:guid}/score-changes/{degisiklikId:guid}/undo")]
     public async Task<IActionResult> PuanDegisikligiGeriAl(Guid sinavId, Guid degisiklikId, CancellationToken ct)
     {
         await kurtarma.PuanDegisikligiGeriAlAsync(sinavId, degisiklikId, ct);

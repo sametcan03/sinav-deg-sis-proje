@@ -30,14 +30,14 @@ public record PuanKutuDto(string Etiket, int Sayi, decimal Oran);
 /// <summary>5.2 Çıktı başarısının hesabı: bir sorunun çıktıya katkısı.</summary>
 /// <param name="Share">Sorunun puanından bu çıktıya düşen pay (%).</param>
 /// <param name="AverageEarned">Öğrencilerin bu sorudan çıktıya taşıdığı ortalama puan.</param>
-public record CiktiKatkiDto(int SoruNumarasi, decimal SoruSkorlari, decimal Pay, decimal AtfedilenSkorlar,
+public record CiktiKatkiDto(int SoruNumarasi, decimal SoruPuanlari, decimal Pay, decimal AtfedilenPuan,
     decimal OrtalamaKazanilan, decimal BasariOrani);
 
 /// <summary>
 /// Çıktı genelinde toplam (4.2): çok çıktılı soruların puanı paylaştırıldığı için çıktılara dağıtılan puan,
 /// eşleştirilmiş soruların puanına eşittir (çift sayım yok). OverallSuccess bu puan üzerinden genel başarıdır.
 /// </summary>
-public record CiktiToplamlariDto(decimal EslenenSkorlar, decimal AtfedilenSkorlar, decimal? GenelBasari);
+public record CiktiToplamlariDto(decimal EslenenPuan, decimal AtfedilenPuan, decimal? GenelBasari);
 
 public record HarfSayiDto(string Harf, int Sayi);
 
@@ -62,7 +62,7 @@ public record HistogramKutuDto(decimal Kimden, decimal Kime, int Sayi);
 /// <param name="DifficultyLevel">Çok zor, Zor, Orta, Kolay, Çok kolay; yeterli veri yoksa "Yetersiz veri".</param>
 /// <param name="DiscriminationLevel">Çok iyi, İyi, Düzeltilmeli, Zayıf, Negatif; yeterli veri yoksa "Yetersiz veri".</param>
 public record SoruIstatistikDto(
-    int Numara, string? Konu, string? Metin, decimal EnFazlaSkorlar, bool Iptal,
+    int Numara, string? Konu, string? Metin, decimal EnYuksekPuan, bool Iptal,
     decimal DogruOran, decimal YanlisOran, decimal BosOran,
     string? EnCokOrtakYanlisSecenek, decimal EnCokOrtakYanlisOran,
     decimal? AyirtEdicilik, List<string> CiktiKodlari,
@@ -77,7 +77,7 @@ public record SoruIstatistikDto(
 public record CiktiIstatistikDto(
     Guid CiktiId, int Numara, string Kod, string Aciklama,
     List<int> SoruNumaralari, decimal? BasariOrani, decimal? EsikOraniAltindaOgrenciler,
-    string Duzey, List<ZayifSoruDto> EnZayifSorular, decimal Skorlar = 0,
+    string Duzey, List<ZayifSoruDto> EnZayifSorular, decimal Puan = 0,
     List<CiktiKatkiDto>? Katkilar = null, decimal Esik = 50, int OgrenciSayisi = 0);
 
 public record ZayifSoruDto(int Numara, string? Konu, decimal YanlisVeyaBosOran);
@@ -90,7 +90,7 @@ public record AiAnalizDto(
 public record AiBulguDto(string Baslik, string Ayrinti, List<string> CiktiKodlari, List<int> SoruNumaralari);
 
 /// <summary>Öğrenci × soru puan tablosu (Excel analiz formunun "Liste" sayfası). Sınava girmeyenler dahil değildir.</summary>
-public record SinavPuanSayfaDto(List<int> SoruNumaralari, List<decimal> SoruEnFazlaSkorlar, List<OgrenciPuanSatirDto> Ogrenciler);
+public record SinavPuanSayfaDto(List<int> SoruNumaralari, List<decimal> SoruEnYuksekPuan, List<OgrenciPuanSatirDto> Ogrenciler);
 
 /// <param name="QuestionScores">Soru sırasına göre alınan puan; soru bazında puan yoksa null.</param>
 public record OgrenciPuanSatirDto(string OgrenciNo, string TamAd, decimal Puan, string Harf, List<decimal?> SoruPuanlari);
@@ -111,4 +111,4 @@ public record OrnekKagitDto(string Aralik, string Etiket, decimal Puan, List<Orn
 /// <summary>5.3 Bir öğrencinin çıktı başarısı (sonuç sayfası). Level: eşiklere göre düzey; puanı yoksa "Yetersiz veri".</summary>
 public record OgrenciCiktiDto(string Kod, string Aciklama, decimal? BasariOrani, string Duzey);
 
-public record OrnekCevapDto(int Numara, string? Verilen, string? Dogru, decimal Puan, decimal EnFazlaSkorlar);
+public record OrnekCevapDto(int Numara, string? Verilen, string? Dogru, decimal Puan, decimal EnYuksekPuan);

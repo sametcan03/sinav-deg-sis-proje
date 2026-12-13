@@ -111,7 +111,7 @@ internal static partial class TurkceAdlari
             ["bicim"] = "bicim", ["durum"] = "durum", ["soru_sayisi"] = "soru_sayisi",
             ["coklu_secim_sayisi"] = "coktan_secmeli_soru_sayisi",
             ["en_fazla_puan"] = "toplam_puan", ["kitapcik_sayisi"] = "kitapcik_sayisi",
-            ["skorlar_dagitma_dinamik"] = "puan_dinamik_dagitim",
+            ["puanlari_dinamik_dagit"] = "puan_dinamik_dagitim",
             ["coklu_dogru_izin_verme_secenekleri"] = "coklu_dogru_secenek",
             ["optik_sablon_id"] = "optik_sablon_id", ["olusturan_kullanici_id"] = "olusturan_kullanici_id",
             ["cevap_anahtar_surumleri"] = "puanlama_anahtar_surumleri", ["optik_sablon_surumu"] = "optik_sablon_surumu",
@@ -120,7 +120,7 @@ internal static partial class TurkceAdlari
         },
         ["exam_questions"] = new()
         {
-            ["sinav_id"] = "sinav_id", ["numara"] = "no", ["en_fazla_skorlar"] = "puan", ["metin"] = "metin", ["konu"] = "konu"
+            ["sinav_id"] = "sinav_id", ["numara"] = "no", ["en_yuksek_puan"] = "puan", ["metin"] = "metin", ["konu"] = "konu"
         },
         ["exam_files"] = new()
         {
@@ -189,11 +189,11 @@ internal static partial class TurkceAdlari
         },
         ["optical_templates"] = new()
         {
-            ["ad"] = "ad", ["ogrenci_no_baslatma"] = "ogrenci_no_baslangic", ["ogrenci_no_bitis"] = "ogrenci_no_bitis",
-            ["tam_ad_baslatmasi"] = "ad_soyad_baslangic", ["tam_ad_bitisi"] = "ad_soyad_bitis",
-            ["kitapcik_baslatmasi"] = "kitapcik_baslangic", ["kitapcik_bitisi"] = "kitapcik_bitis",
-            ["sinav_tur_baslatmasi"] = "sinav_turu_baslangic", ["sinav_tur_bitisi"] = "sinav_turu_bitis",
-            ["cevaplar_baslatmasi"] = "cevaplar_baslangic", ["secenek_sayisi"] = "secenek_sayisi",
+            ["ad"] = "ad", ["ogrenci_no_baslangic"] = "ogrenci_no_baslangic", ["ogrenci_no_bitis"] = "ogrenci_no_bitis",
+            ["tam_ad_baslangic"] = "ad_soyad_baslangic", ["tam_ad_bitis"] = "ad_soyad_bitis",
+            ["kitapcik_baslangic"] = "kitapcik_baslangic", ["kitapcik_bitis"] = "kitapcik_bitis",
+            ["sinav_tur_baslangic"] = "sinav_turu_baslangic", ["sinav_tur_bitis"] = "sinav_turu_bitis",
+            ["cevaplar_baslangic"] = "cevaplar_baslangic", ["secenek_sayisi"] = "secenek_sayisi",
             ["bos_isaret"] = "bos_isareti", ["coklu_isaret"] = "coklu_isaret", ["kodlama"] = "kodlama",
             ["aktif_mi"] = "aktif"
         },

@@ -45,7 +45,7 @@ public class DerslerController(DersServisi dersler) : ControllerBase
         Guid id, OgretimElemaniAtamaIstegi istek, CancellationToken ct) =>
         await dersler.OgretimElemaniEkleAsync(id, istek.KullaniciId, ct, istek.Rol);
 
-    [HttpDelete("{id:guid}/instructors/{userId:guid}")]
+    [HttpDelete("{id:guid}/instructors/{kullaniciId:guid}")]
     [Authorize(Policy = Politikalar.BolumBaskani)]
     public async Task<ActionResult<DersDto>> OgretimElemaniKaldir(Guid id, Guid kullaniciId, CancellationToken ct) =>
         await dersler.OgretimElemaniKaldirAsync(id, kullaniciId, ct);
@@ -56,7 +56,7 @@ public class DerslerController(DersServisi dersler) : ControllerBase
         await dersler.YardimciEkleAsync(id, istek.KullaniciId, ct);
 
     /// <summary>Yardımcının yetkisini kaldırır: sorumlu öğretim elemanı ya da Bölüm Başkanlığı.</summary>
-    [HttpDelete("{id:guid}/assistants/{userId:guid}")]
+    [HttpDelete("{id:guid}/assistants/{kullaniciId:guid}")]
     public async Task<ActionResult<DersDto>> YardimciKaldir(Guid id, Guid kullaniciId, CancellationToken ct) =>
         await dersler.YardimciKaldirAsync(id, kullaniciId, ct);
 }

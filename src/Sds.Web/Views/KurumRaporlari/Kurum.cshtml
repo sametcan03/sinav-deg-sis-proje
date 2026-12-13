@@ -1,0 +1,90 @@
+@model Sds.Application.Reports.OrganizasyonRaporDto
+@{
+    ViewData["Title"] = Model.Baslik;
+    var done = Model.Dersler.Count(c => c.Tamamlanan);
+}
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi(Model.Baslik, Model.DonemEtiketi))" />
+<form method="get" class="row g-2 align-items-end mb-3" id="org-filter">
+    @if (Model.Kapsam == "Department" && (Model.BolumSecenekleri?.Count ?? 0) > 1)
+    {
+        <div class="col-auto">
+            <label class="form-label small mb-0" for="departmentId">Bölüm</label>
+            <select class="form-select form-select-sm" id="departmentId" name="bolumId" onchange="this.form.submit()">
+                @foreach (var d in Model.BolumSecenekleri!) { <option value="@d.Id" selected="@(d.Id == Model.BolumId)">@d.Etiket</option> }
+            </select>
+        </div>
+    }
+    else if (Model.BolumId is { } did) { <input type="hidden" name="bolumId" value="@did" /> }
+    <div class="col-auto">
+        <label class="form-label small mb-0" for="termId">Dönem</label>
+        <select class="form-select form-select-sm" id="termId" name="donemId" onchange="this.form.submit()">
+            @foreach (var t in Model.DonemSecenekleri ?? []) { <option value="@t.Id" selected="@(t.Id == Model.DonemId)">@t.Etiket</option> }
+        </select>
+    </div>
+</form>
+<div class="mb-3">
+    <partial name="_Downloads" model="@(new IndirmeBaglantilari("organization", Model.Kapsam == "Faculty" ? "Fakülte raporu" : "Bölüm raporu",
+        f => Url.Action(Model.Kapsam == "Faculty" ? "FakulteDosyasi" : "BolumDosyasi",
+            new { bolumId = Model.BolumId, donemId = Model.DonemId, bicim = f })!))" />
+</div>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Ders</div><div class="kpi-value">@Model.Dersler.Count</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Değerlendirmesi tamamlanan</div><div class="kpi-value" id="completed-count">@done / @Model.Dersler.Count</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Öğrenci (ders kaydı)</div><div class="kpi-value">@Model.Dersler.Sum(c => c.OgrenciSayisi)</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Yetersiz çıktısı olan ders</div><div class="kpi-value">@Model.Dersler.Count(c => c.ZayifCiktilar > 0)</div></div></div></div>
+</div>
+@if (Model.Kapsam == "Faculty")
+{
+    <div class="card mb-3">
+        <div class="card-header section-header"><i class="bi bi-diagram-3 me-2"></i>Bölümler</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 report-table">
+                <colgroup><col style="width: 30%" />@for (var i = 0; i < 5; i++) { <col style="width: 14%" /> }</colgroup>
+                <thead><tr><th>Bölüm</th><th class="text-center">Ders</th><th class="text-center">Tamamlanan</th><th class="text-center">Öğrenci</th><th class="text-center">Ort. başarı</th><th class="text-center">Yetersiz çıktılı ders</th></tr></thead>
+                <tbody>
+                @foreach (var d in Model.Bolumler)
+                {
+                    <tr><td><a asp-action="Bolum" asp-route-bolumId="@d.BolumId" asp-route-donemId="@Model.DonemId">@d.Ad</a></td><td class="text-center">@d.DersSayisi</td><td class="text-center">@d.TamamlananSayi</td><td class="text-center">@d.OgrenciSayisi</td><td class="text-center">@Ui.Yuzde(d.OrtalamaBasariOrani)</td><td class="text-center">@d.ZayifCiktiliDersler</td></tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+<div class="card">
+    <div class="card-header section-header"><i class="bi bi-clipboard-check me-2"></i>Derslerin değerlendirme durumu</div>
+    <div class="table-responsive">
+        @{
+            // Metin sütunları kendi arasında, sayı sütunları kendi arasında eşit; kalan genişlik açıklamalı Durum sütununun.
+            var textCols = Model.Kapsam == "Faculty" ? 3 : 2;
+            var textWidth = Model.Kapsam == "Faculty" ? 13 : 15;
+            const int numberCols = 5, numberWidth = 7;
+        }
+        <table class="table table-sm mb-0 align-middle report-table" id="completion">
+            @* Eşit sütunlar; yalnızca açıklama içeren Durum sütunu geniş. *@
+            <colgroup>@for (var i = 0; i < textCols; i++) { <col style="width: @(textWidth)%" /> }@for (var i = 0; i < numberCols; i++) { <col style="width: @(numberWidth)%" /> }<col class="col-status" style="width: @(100 - textCols * textWidth - numberCols * numberWidth)%" /></colgroup>
+            <thead><tr><th>Ders</th>@if (Model.Kapsam == "Faculty") { <th>Bölüm</th> }<th>Öğretim elemanı</th><th class="text-center">Sınav</th><th class="text-center">Öğrenci</th><th class="text-center">Başarı</th><th class="text-center">Yetersiz ÖÇ</th><th class="text-center">Önlem</th><th>Durum</th></tr></thead>
+            <tbody>
+            @foreach (var c in Model.Dersler)
+            {
+                <tr>
+                    <td><a asp-controller="Dersler" asp-action="Donem" asp-route-id="@c.DersId">@c.Kod</a><div class="small text-body-secondary">@c.Ad</div></td>
+                    @if (Model.Kapsam == "Faculty") { <td class="small">@c.Bolum</td> }
+                    <td class="small">@c.OgretimElemanlari</td>
+                    <td class="text-center">@c.SinavSayisi@if (c.TaslakSayisi > 0) { <div class="fs-xs text-body-secondary">@c.TaslakSayisi taslak</div> }</td>
+                    <td class="text-center">@c.OgrenciSayisi</td>
+                    <td class="text-center">@Ui.Yuzde(c.OgrenciSayisi > 0 ? c.BasariOrani : null)</td>
+                    <td class="text-center">@c.ZayifCiktilar</td>
+                    <td class="text-center">@c.Olcerme</td>
+                    <td>
+                        @if (c.Tamamlanan) { <span class="badge text-bg-success">Tamamlandı</span> }
+                        else { <span class="badge text-bg-warning">Eksik</span><ul class="status-notes">@foreach (var m in c.Eksik) { <li>@m</li> }</ul> }
+                    </td>
+                </tr>
+            }
+            @if (Model.Dersler.Count == 0) { <tr><td colspan="9" class="text-body-secondary">Bu dönemde ders yok.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+<p class="small text-body-secondary mt-2">Tamamlanma: sınavı var, taslakta sınav yok, plandaki her bileşenin sınavı ve sonucu var, çıktı başarısı ölçülmüş ve en az bir değerlendirme/önlem yazılmış.</p>

@@ -11,7 +11,7 @@ namespace Sds.Web.Controllers;
 public class DenetimKayitlariController(DenetimGunlukServisi denetim) : Controller
 {
     // [FromQuery]: "Action" alanı aksi halde rota değerinden ("Index") bağlanır ve işlem filtresi hiç çalışmaz.
-    public async Task<IActionResult> Dizin([FromQuery] DenetimGunlukFiltresi filtre, CancellationToken ct)
+    public async Task<IActionResult> Liste([FromQuery] DenetimGunlukFiltresi filtre, CancellationToken ct)
     {
         var sorgu = new DenetimGunlukSorgusu
         {

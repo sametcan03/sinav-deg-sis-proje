@@ -11,7 +11,7 @@ namespace Sds.Web.Controllers;
 [Authorize(Policy = Politikalar.Dekan)]
 public class FakultelerController(FakulteServisi fakulteler) : Controller
 {
-    public async Task<IActionResult> Dizin(CancellationToken ct) => View(await fakulteler.ListeleAsync(ct));
+    public async Task<IActionResult> Liste(CancellationToken ct) => View(await fakulteler.ListeleAsync(ct));
 
     public async Task<IActionResult> Duzenle(Guid id, CancellationToken ct)
     {
@@ -28,6 +28,6 @@ public class FakultelerController(FakulteServisi fakulteler) : Controller
             return View(new FakulteDto(id, istek.Ad, true));
         await fakulteler.GuncelleAsync(id, istek, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Fakülte güncellendi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 }

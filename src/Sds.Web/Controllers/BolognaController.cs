@@ -15,7 +15,7 @@ namespace Sds.Web.Controllers;
 [Authorize(Policy = Politikalar.BolumBaskani)]
 public class BolognaController(BolognaIceAktarmaServisi bologna, DersServisi dersler, AkademikDonemServisi donemler) : Controller
 {
-    public async Task<IActionResult> Dizin(CancellationToken ct) => View(await FormAsync(ct));
+    public async Task<IActionResult> Liste(CancellationToken ct) => View(await FormAsync(ct));
 
     [HttpPost]
     public async Task<IActionResult> Onizleme(Guid bolumId, Guid akademikDonemId, IFormFile? dosya, CancellationToken ct)
@@ -37,7 +37,7 @@ public class BolognaController(BolognaIceAktarmaServisi bologna, DersServisi der
             $"Bologna aktarımı uygulandı: {sonuc.DerslerOlusturulan} yeni ders, {sonuc.DerslerGuncellenen} güncellenen ders, " +
             $"{sonuc.CiktilarEklenen} yeni ve {sonuc.CiktilarGuncellenen} güncellenen öğrenme çıktısı" +
             (sonuc.CiktilarSurumlu > 0 ? $"; soruya bağlı {sonuc.CiktilarSurumlu} çıktının yeni sürümü açıldı (eski sınavlar eski sürümde)." : "."));
-        return RedirectToAction("Index", "Courses");
+        return RedirectToAction("Liste", "Dersler");
     }
 
     private async Task<BolognaFormGorunumModeli> FormAsync(CancellationToken ct) =>

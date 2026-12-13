@@ -80,7 +80,7 @@ public class BolognaTestleri
         var ders = _kurum.Db.Dersler.Single(c => c.Kod == "BM203");
         var oc1 = _kurum.Db.OgrenmeCiktilari.Single(o => o.DersId == ders.Id && o.Numara == 1);
         var sinav = _kurum.Sinav(ders);
-        var soru = new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnFazlaSkorlar = 10 };
+        var soru = new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnYuksekPuan = 10 };
         _kurum.Db.SinavSorulari.Add(soru);
         _kurum.Db.SoruCiktilari.Add(new SoruCiktisi { SinavSoruId = soru.Id, OgrenmeCiktiId = oc1.Id });
         _kurum.Db.SaveChanges();

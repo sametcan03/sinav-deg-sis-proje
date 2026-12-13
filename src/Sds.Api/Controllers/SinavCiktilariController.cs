@@ -8,7 +8,7 @@ namespace Sds.Api.Controllers;
 /// Değişiklik: derse atanmış öğretim elemanı.
 /// </summary>
 [ApiController]
-[Route("api/exams/{examId:guid}")]
+[Route("api/exams/{sinavId:guid}")]
 public class SinavCiktilariController(SinavKagitServisi kagitlar, CiktiEslestirmeServisi eslestirme) : ControllerBase
 {
     // ---------- Sınav kağıdı ----------
@@ -56,12 +56,12 @@ public class SinavCiktilariController(SinavKagitServisi kagitlar, CiktiEslestirm
         await eslestirme.TumOnaylaAsync(sinavId, ct);
 
     /// <summary>Tek bir öneriyi kabul eder (accept=true) ya da siler (accept=false).</summary>
-    [HttpPost("questions/{number:int}/outcomes/{outcomeId:guid}/decision")]
+    [HttpPost("questions/{numara:int}/outcomes/{ciktiId:guid}/decision")]
     public async Task<ActionResult<SinavEslestirmeDto>> OneriKararVer(
         Guid sinavId, int numara, Guid ciktiId, [FromQuery] bool kabulEtme, CancellationToken ct) =>
         await eslestirme.OneriKararVerAsync(sinavId, numara, ciktiId, kabulEtme, ct);
 
-    [HttpPut("questions/{number:int}/outcomes")]
+    [HttpPut("questions/{numara:int}/outcomes")]
     public async Task<ActionResult<SinavEslestirmeDto>> SoruCiktilariAyarla(
         Guid sinavId, int numara, SoruCiktilariIstegi istek, CancellationToken ct) =>
         await eslestirme.SoruCiktilariAyarlaAsync(sinavId, numara, istek, ct);

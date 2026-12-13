@@ -61,8 +61,8 @@ public class OnayVeBasarisizlikTestleri
         _kurum.Olarak(_kurum.CsOgretmeni);
         var govde = new OptikSablonIstegi
         {
-            Ad = "Talep şablonu", OgrenciNoBaslatma = 1, OgrenciNoBitis = 10, TamAdBaslatmasi = 11, TamAdBitisi = 30,
-            KitapcikBaslatmasi = 31, KitapcikBitisi = 31, CevaplarBaslatmasi = 32
+            Ad = "Talep şablonu", OgrenciNoBaslangic = 1, OgrenciNoBitis = 10, TamAdBaslangic = 11, TamAdBitis = 30,
+            KitapcikBaslangic = 31, KitapcikBitis = 31, CevaplarBaslangic = 32
         };
         var istek = await Onaylar.IstekOptikSablonAsync(null, govde, null, default);
 

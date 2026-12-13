@@ -8,7 +8,7 @@ namespace Sds.Api.Controllers;
 /// (<c>POST .../attendance-failures/import</c>) bu listeyi doldurur. Yazma: dersin sorumlu öğretim elemanı.
 /// </summary>
 [ApiController]
-[Route("api/courses/{courseId:guid}/attendance-failures")]
+[Route("api/courses/{dersId:guid}/attendance-failures")]
 public class DersKalmalariController(DersBasarisizlikServisi basarisizliklar) : ControllerBase
 {
     [HttpGet]

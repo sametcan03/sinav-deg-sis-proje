@@ -23,7 +23,7 @@ public record SinavFormGorunumModeli(
     public int? CokluSecimSayisi => Gonderilen?.CokluSecimSayisi ?? Sinav?.CokluSecimSayisi;
     public decimal EnFazlaPuan => Gonderilen?.EnFazlaPuan ?? Sinav?.EnFazlaPuan ?? 100;
     public int KitapcikSayisi => Gonderilen?.KitapcikSayisi ?? Sinav?.KitapcikSayisi ?? 1;
-    public bool Dinamik => Gonderilen?.SkorlarDagitmaDinamik ?? Sinav?.SkorlarDagitmaDinamik ?? true;
+    public bool Dinamik => Gonderilen?.PuanlariDinamikDagit ?? Sinav?.PuanlariDinamikDagit ?? true;
     public bool CokluDogru => Gonderilen?.CokluDogruIzinVermeSecenekleri ?? Sinav?.CokluDogruIzinVermeSecenekleri ?? false;
     public Guid? SablonId => Gonderilen is not null ? Gonderilen.OptikSablonId : Sinav?.OptikSablonId;
     public Guid? SeciliDersId => (Gonderilen as SinavOlusturmaIstegi)?.DersId ?? DersId;
@@ -64,7 +64,7 @@ public record RaporSayfaGorunumModeli(SinavDto Sinav, SinavRaporDto Rapor, bool 
     Dictionary<int, List<SoruKullanimDto>>? Gecmis = null);
 
 /// <summary>Optikte okunmayan öğrenci için cevap girişi kutusu (sihirbaz 3. adım ve Optik sayfası).</summary>
-/// <param name="Controller">Formun gönderileceği denetleyici ("Wizard" ya da "Exams").</param>
+/// <param name="Controller">Formun gönderileceği denetleyici ("Sihirbaz" ya da "Sinavlar").</param>
 /// <param name="Students">Seçilebilecek öğrenciler (sınıf listesinde optik kaydı olmayanlar); boşsa numara yazılır.</param>
 public record ElleCevaplarGorunumModeli(SinavDto Sinav, string Controller, List<(string No, string Ad)> Ogrenciler, int SecenekSayisi,
     List<OptikKayitDto> Girilen);

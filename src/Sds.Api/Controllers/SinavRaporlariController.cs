@@ -7,7 +7,7 @@ namespace Sds.Api.Controllers;
 
 /// <summary>Sınav analiz raporu. Okuma: sınavı görebilen herkes. Yapay zeka yorumu üretme: derse atanmış öğretim elemanı.</summary>
 [ApiController]
-[Route("api/exams/{examId:guid}/report")]
+[Route("api/exams/{sinavId:guid}/report")]
 public class SinavRaporlariController(
     RaporServisi raporlar, IRaporPdfCizicisi pdf, IExcelDisaAktarici excel, IConfiguration ayar,
     Sds.Application.Improvements.IyilestirmeServisi iyilestirmeler, RaporUstBilgiServisi basliklar, IRaporBelgeCizicisi belgeler) : ControllerBase
@@ -82,7 +82,7 @@ public class SinavRaporlariController(
 
     /// <summary>6.2 Öğrenci performansı raporu: format pdf, excel ya da word. identified=true kimlikli (kayda geçer).</summary>
     [HttpGet("students/file")]
-    public async Task<IActionResult> OgrencilerDosyasi(Guid sinavId, [FromQuery] string bicim, [FromQuery] bool kimlikli,
+    public async Task<IActionResult> OgrenciDosyasi(Guid sinavId, [FromQuery] string bicim, [FromQuery] bool kimlikli,
         [FromServices] DisaaktarmaDenetimi denetim, CancellationToken ct)
     {
         var rapor = await raporlar.KurAsync(sinavId, ct);
@@ -96,7 +96,7 @@ public class SinavRaporlariController(
 
     /// <summary>6.2 İyileştirme raporu: format pdf, excel ya da word.</summary>
     [HttpGet("improvements/file")]
-    public async Task<IActionResult> IyilestirmelerDosyasi(Guid sinavId, [FromQuery] string bicim, CancellationToken ct)
+    public async Task<IActionResult> IyilestirmeDosyasi(Guid sinavId, [FromQuery] string bicim, CancellationToken ct)
     {
         var rapor = await raporlar.KurAsync(sinavId, ct);
         return BelgeDosyasi(RaporBelgeleri.Iyilestirmeler(await basliklar.SinavAsync(sinavId, ct), rapor.Sinav, await iyilestirmeler.ListeleAsync(sinavId, ct)), bicim);
@@ -109,7 +109,7 @@ public class SinavRaporlariController(
     }
 
     /// <summary>5.3 Bir öğrencinin çıktı başarısı (sonuç ayrıntısı için).</summary>
-    [HttpGet("students/{resultId:guid}/outcomes")]
+    [HttpGet("students/{sonucId:guid}/outcomes")]
     public async Task<ActionResult<List<OgrenciCiktiDto>>> OgrenciCiktilari(Guid sinavId, Guid sonucId, CancellationToken ct) =>
         await raporlar.OgrenciCiktilariAsync(sinavId, sonucId, ct);
 

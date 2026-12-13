@@ -35,9 +35,10 @@ olusturucu.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
     {
-        o.LoginPath = "/Account/Login";
-        o.LogoutPath = "/Account/Logout";
-        o.AccessDeniedPath = "/Account/AccessDenied";
+        o.LoginPath = "/Hesap/Giris";
+        o.LogoutPath = "/Hesap/Cikis";
+        o.AccessDeniedPath = "/Hesap/ErisimEngellendi";
+        o.ReturnUrlParameter = "donusUrl";
         o.Cookie.Name = "sds.auth";
         o.Cookie.HttpOnly = true;
         o.Cookie.SameSite = SameSiteMode.Lax;
@@ -122,11 +123,11 @@ await DbTohumlayicisi.TohumVarsayilanSablonAsync(uygulama.Services);
 
 if (!uygulama.Environment.IsDevelopment())
 {
-    uygulama.UseExceptionHandler("/Home/Error");
+    uygulama.UseExceptionHandler("/Anasayfa/Hata");
     uygulama.UseHsts();
     uygulama.UseHttpsRedirection();
 }
-uygulama.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
+uygulama.UseStatusCodePagesWithReExecute("/Anasayfa/Durum/{0}");
 
 uygulama.UseStaticFiles();
 uygulama.UseRouting();
@@ -148,6 +149,6 @@ uygulama.Use(async (baglam, sonraki) =>
 });
 uygulama.UseAuthorization();
 
-uygulama.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+uygulama.MapControllerRoute("default", "{controller=Anasayfa}/{action=Liste}/{id?}");
 
 uygulama.Run();

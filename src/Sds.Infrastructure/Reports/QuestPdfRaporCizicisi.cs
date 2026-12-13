@@ -47,8 +47,8 @@ internal sealed class QuestPdfRaporCizicisi : IRaporPdfCizicisi
                 if (rapor.AiAnalizi is { } ai)
                     Analiz(sutun.Item(), ai);
                 Ciktilar(sutun.Item(), rapor.Ciktilar);
-                if (rapor.CiktiToplamlari is { EslenenSkorlar: > 0 } toplamlar)
-                    sutun.Item().Text($"Çıktılara dağıtılan puan {N(toplamlar.AtfedilenSkorlar)} / eşleştirilen puan {N(toplamlar.EslenenSkorlar)} " +
+                if (rapor.CiktiToplamlari is { EslenenPuan: > 0 } toplamlar)
+                    sutun.Item().Text($"Çıktılara dağıtılan puan {N(toplamlar.AtfedilenPuan)} / eşleştirilen puan {N(toplamlar.EslenenPuan)} " +
                         $"(her soru bir kez sayılır) • Genel çıktı başarısı " + (toplamlar.GenelBasari is { } os ? $"%{N(os)}" : "—")).FontSize(9);
                 if (rapor.Konular.Count > 0)
                     Konular(sutun.Item(), rapor.Konular);

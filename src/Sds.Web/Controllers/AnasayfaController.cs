@@ -12,7 +12,7 @@ public class AnasayfaController(DersServisi dersler, SinavServisi sinavlar) : Co
     /// <summary>Yönetici rolündekiler (Dekan, Bölüm Başkanı) için "verdiğim dersler" görünümünü tutan çerez.</summary>
     public const string OgretimGorunumCerezi = "sds_gorunum";
 
-    public async Task<IActionResult> Dizin(CancellationToken ct)
+    public async Task<IActionResult> Liste(CancellationToken ct)
     {
         var dersListelemesi = await dersler.ListeleAsync(ct);
         var sinavListelemesi = await sinavlar.ListeleAsync(null, ct);
@@ -35,7 +35,7 @@ public class AnasayfaController(DersServisi dersler, SinavServisi sinavlar) : Co
             Response.Cookies.Append(OgretimGorunumCerezi, "ogretim", new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps, MaxAge = TimeSpan.FromDays(180) });
         else
             Response.Cookies.Delete(OgretimGorunumCerezi);
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     [AllowAnonymous]
@@ -49,7 +49,7 @@ public class AnasayfaController(DersServisi dersler, SinavServisi sinavlar) : Co
             429 => "Çok fazla istek gönderildi. Lütfen biraz bekleyin.",
             _ => "İstek tamamlanamadı."
         };
-        return View("Error", new HataGorunumModeli(id, mesaj));
+        return View("Hata", new HataGorunumModeli(id, mesaj));
     }
 
     [AllowAnonymous]

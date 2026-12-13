@@ -117,12 +117,12 @@ public class SinavServisi(
             throw new HataliIstekHatasi(
                 $"Sorular 1'den {sinav.SoruSayisi}'e kadar numaralanmalı ve her numara bir kez yer almalı.");
 
-        if (!sinav.SkorlarDagitmaDinamik)
+        if (!sinav.PuanlariDinamikDagit)
         {
-            if (ogeler.Any(q => q.EnFazlaSkorlar is not > 0 || decimal.Round(q.EnFazlaSkorlar.Value, PuanOndaliklari) != q.EnFazlaSkorlar))
+            if (ogeler.Any(q => q.EnYuksekPuan is not > 0 || decimal.Round(q.EnYuksekPuan.Value, PuanOndaliklari) != q.EnYuksekPuan))
                 throw new HataliIstekHatasi(
                     $"Her sorunun puanı sıfırdan büyük olmalı (en fazla {PuanOndaliklari} ondalık).");
-            var toplam = ogeler.Sum(q => q.EnFazlaSkorlar!.Value);
+            var toplam = ogeler.Sum(q => q.EnYuksekPuan!.Value);
             if (toplam != sinav.EnFazlaPuan)
                 throw new HataliIstekHatasi(
                     $"Soru puanlarının toplamı ({toplam}) sınavın toplam puanına ({sinav.EnFazlaPuan}) eşit olmalı.");
@@ -138,8 +138,8 @@ public class SinavServisi(
                 mevcut[oge.Numara] = soru;
             }
             soru.Metin = string.IsNullOrWhiteSpace(oge.Metin) ? null : oge.Metin.Trim();
-            if (!sinav.SkorlarDagitmaDinamik)
-                soru.EnFazlaSkorlar = oge.EnFazlaSkorlar!.Value;
+            if (!sinav.PuanlariDinamikDagit)
+                soru.EnYuksekPuan = oge.EnYuksekPuan!.Value;
         }
         SorularEsitle(sinav, mevcut.Values.ToList());
 
@@ -328,7 +328,7 @@ public class SinavServisi(
         sinav.CokluSecimSayisi = istek.Bicim == SinavBicimi.Karma ? istek.CokluSecimSayisi : null;
         sinav.EnFazlaPuan = istek.EnFazlaPuan;
         sinav.KitapcikSayisi = istek.KitapcikSayisi;
-        sinav.SkorlarDagitmaDinamik = istek.SkorlarDagitmaDinamik;
+        sinav.PuanlariDinamikDagit = istek.PuanlariDinamikDagit;
         sinav.CokluDogruIzinVermeSecenekleri = istek.CokluDogruIzinVermeSecenekleri;
         sinav.OptikSablonId = istek.OptikSablonId;
     }
@@ -345,7 +345,7 @@ public class SinavServisi(
             sorular.Remove(ek);
         }
 
-        if (!sinav.SkorlarDagitmaDinamik)
+        if (!sinav.PuanlariDinamikDagit)
             return;
 
         var numaraya = sorular.ToDictionary(q => q.Numara);
@@ -357,20 +357,20 @@ public class SinavServisi(
                 soru = new SinavSorusu { SinavId = sinav.Id, Numara = numara };
                 db.SinavSorulari.Add(soru);
             }
-            soru.EnFazlaSkorlar = numara < sinav.SoruSayisi
+            soru.EnYuksekPuan = numara < sinav.SoruSayisi
                 ? pay
                 : sinav.EnFazlaPuan - pay * (sinav.SoruSayisi - 1);
         }
     }
 
-    private record SoruIstatistikleri(int Sayi, decimal Toplam, decimal EnAzSkorlar, int EnFazlaNumara);
+    private record SoruIstatistikleri(int Sayi, decimal Toplam, decimal EnAzPuan, int EnFazlaNumara);
 
     /// <summary>Numaralar 1..N aralığında ve tekil (unique index) olduğundan sayı + toplam kontrolü yeterlidir.</summary>
     private static bool SorularHazir(Sinav sinav, SoruIstatistikleri? istatistikler) =>
         istatistikler is not null
         && istatistikler.Sayi == sinav.SoruSayisi
         && istatistikler.EnFazlaNumara <= sinav.SoruSayisi
-        && istatistikler.EnAzSkorlar > 0
+        && istatistikler.EnAzPuan > 0
         && istatistikler.Toplam == sinav.EnFazlaPuan;
 
     private async Task<Dictionary<Guid, SoruIstatistikleri>> SoruIstatistikleriAsync(List<Guid> sinavIdler, CancellationToken ct) =>
@@ -380,7 +380,7 @@ public class SinavServisi(
             .Select(g => new
             {
                 SinavId = g.Key,
-                Istatistikler = new SoruIstatistikleri(g.Count(), g.Sum(q => q.EnFazlaSkorlar), g.Min(q => q.EnFazlaSkorlar), g.Max(q => q.Numara))
+                Istatistikler = new SoruIstatistikleri(g.Count(), g.Sum(q => q.EnYuksekPuan), g.Min(q => q.EnYuksekPuan), g.Max(q => q.Numara))
             })
             .ToDictionaryAsync(x => x.SinavId, x => x.Istatistikler, ct);
 
@@ -417,14 +417,14 @@ public class SinavServisi(
                 e.Id, e.DersId, x.DersKodu, x.DersAdi,
                 e.Ad, e.SinavTarihi, e.Tur.ToString(), e.Bicim.ToString(), e.Durum.ToString(),
                 e.SoruSayisi, e.EnFazlaPuan, e.KitapcikSayisi,
-                e.SkorlarDagitmaDinamik, e.CokluDogruIzinVermeSecenekleri,
+                e.PuanlariDinamikDagit, e.CokluDogruIzinVermeSecenekleri,
                 e.OptikSablonId, x.SablonAdi,
                 x.OlusturanAdi, e.OlusturmaZamani, e.KilitlenmeZamani,
                 e.ArsivlenmeZamani, e.ArsivBasvurusu,
                 SorularHazir(e, istatistikler.GetValueOrDefault(e.Id)),
                 yonetilebilir.Contains(e.DersId) && e.Durum != SinavDurumu.Arsivlenen,
                 sorular?[e.Id].OrderBy(q => q.Numara)
-                    .Select(q => new SinavSoruDto(q.Id, q.Numara, q.EnFazlaSkorlar, q.Metin, q.Konu))
+                    .Select(q => new SinavSoruDto(q.Id, q.Numara, q.EnYuksekPuan, q.Metin, q.Konu))
                     .ToList(), e.CokluSecimSayisi,
                 e.CevapAnahtarSurumleri is { } v ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(v) : null,
                 e.OptikSablonSurumu);

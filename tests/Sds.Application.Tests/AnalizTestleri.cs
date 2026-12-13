@@ -22,7 +22,7 @@ public class AnalizTestleri
         ders.Kod = kod;
         var sinav = new Sinav { DersId = ders.Id, Ad = "Vize", Tur = SinavTuru.Vize, Bicim = SinavBicimi.CokluSecim, SoruSayisi = 3, EnFazlaPuan = 3, KitapcikSayisi = 1 };
         _kurum.Db.Sinavlar.Add(sinav);
-        var qs = Enumerable.Range(1, 3).Select(n => new SinavSorusu { SinavId = sinav.Id, Numara = n, EnFazlaSkorlar = 1 }).ToList();
+        var qs = Enumerable.Range(1, 3).Select(n => new SinavSorusu { SinavId = sinav.Id, Numara = n, EnYuksekPuan = 1 }).ToList();
         _kurum.Db.SinavSorulari.AddRange(qs);
         var anahtar = new CevapAnahtari { SinavId = sinav.Id, Kitapcik = "A" };
         for (var i = 1; i <= 3; i++)
@@ -76,10 +76,10 @@ public class AnalizTestleri
     public async Task Acik_biten_puan_kutular_ve_alfa()
     {
         var ders = _kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni);
-        var sinav = new Sinav { DersId = ders.Id, Ad = "Ödev", Bicim = SinavBicimi.AcikBiten, SoruSayisi = 2, EnFazlaPuan = 20, KitapcikSayisi = 1, SkorlarDagitmaDinamik = false };
+        var sinav = new Sinav { DersId = ders.Id, Ad = "Ödev", Bicim = SinavBicimi.AcikBiten, SoruSayisi = 2, EnFazlaPuan = 20, KitapcikSayisi = 1, PuanlariDinamikDagit = false };
         _kurum.Db.Sinavlar.Add(sinav);
-        var q1 = new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnFazlaSkorlar = 10 };
-        var q2 = new SinavSorusu { SinavId = sinav.Id, Numara = 2, EnFazlaSkorlar = 10 };
+        var q1 = new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnYuksekPuan = 10 };
+        var q2 = new SinavSorusu { SinavId = sinav.Id, Numara = 2, EnYuksekPuan = 10 };
         _kurum.Db.SinavSorulari.AddRange(q1, q2);
         decimal[][] puanlar = [[10, 9], [6, 5], [2, 3], [0, 0]];
         foreach (var (s, i) in puanlar.Select((s, i) => (s, i)))

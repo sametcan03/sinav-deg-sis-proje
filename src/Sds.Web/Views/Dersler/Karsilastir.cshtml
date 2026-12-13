@@ -1,0 +1,93 @@
+@model Sds.Application.Reports.DonemKarsilastirmaDto
+@{
+    var current = Model.Donemler.FirstOrDefault(t => t.GuncelMi);
+    ViewData["Title"] = $"{Model.DersAdi} · Dönem karşılaştırması";
+    static string ChangeText(string? c) => c switch { "Changed" => "tanım farklı", "New" => "o dönemde yok", "Removed" => "bu dönemde yok", _ => "" };
+}
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Önceki Dönemlerle Karşılaştırma", $"{Model.DersKodu} — {Model.DersAdi}") { GezinmeYolu = current is null ? [] : [(Model.DersAdi, Url.Action("Donem", new { id = current.DersId })!)] })" />
+<form method="get" class="d-flex flex-wrap align-items-end gap-2 mb-3 no-print" id="term-select">
+    <div>
+        <label class="form-label small mb-0" for="termId">Dönem</label>
+        <select class="form-select form-select-sm" id="termId" name="donemId" onchange="this.form.submit()">
+            <option value="">Bütün dönemler</option>
+            @foreach (var o in (Model.DonemSecenekleri ?? []).Where(o => !o.GuncelMi))
+            {
+                <option value="@o.DonemId" selected="@(o.DonemId == Model.SeciliDonemId)">@o.Etiket@(o.DersId is null ? " (ders yok)" : "")</option>
+            }
+        </select>
+    </div>
+    @if (Model.DonemSecenekleri?.FirstOrDefault(o => o.DonemId == Model.SeciliDonemId) is { DersId: { } past, AcikMi: true } sel)
+    {
+        <a class="btn btn-soft btn-sm" asp-action="Donem" asp-route-id="@past"><i class="bi bi-bar-chart-line me-1"></i>@sel.Etiket dönem raporu</a>
+    }
+</form>
+@foreach (var n in Model.Notlar)
+{
+    <div class="note note-warning mb-2"><i class="bi bi-exclamation-circle"></i><span>@n</span></div>
+}
+<div class="card mb-3">
+    <div class="card-header">Dönem sonu başarı</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" id="term-compare">
+            <thead><tr><th>Dönem</th><th class="text-end">Öğrenci</th><th class="text-end">Ağırlıklı ort.</th><th class="text-end">Başarı oranı</th><th>Değerlendirme planı</th></tr></thead>
+            <tbody>
+            @foreach (var t in Model.Donemler)
+            {
+                <tr class="@(t.GuncelMi ? "fw-semibold" : "")"><td>@t.Etiket @(t.GuncelMi ? "(bu dönem)" : "")</td><td class="text-end">@t.OgrenciSayisi</td><td class="text-end">@Ui.N(t.AgirlikliOrtalama)</td><td class="text-end">@Ui.Yuzde(t.BasariOrani)</td><td class="small" data-term-plan="@t.Etiket">@(t.Plan ?? "—")</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+<div class="card">
+    <div class="card-header">Öğrenme çıktısı başarısı (sınavların ortalaması)</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" id="outcome-compare">
+            <thead><tr><th>Çıktı</th><th>Bugünkü tanım</th>@foreach (var t in Model.Donemler) { <th class="text-center">@t.Etiket</th> }</tr></thead>
+            <tbody>
+            @foreach (var row in Model.Ciktilar)
+            {
+                <tr>
+                    <td class="fw-semibold">@row.Kod</td>
+                    <td class="small">@(row.GuncelAciklama ?? "—")</td>
+                    @foreach (var cell in row.Hucreler)
+                    {
+                        <td class="text-center" title="@cell.Aciklama">
+                            <span class="text-@Ui.OranCss(cell.BasariOrani)">@Ui.Yuzde(cell.BasariOrani)</span>
+                            @if (cell.Degisiklik is not null) { <div class="fs-xs text-warning-emphasis">@ChangeText(cell.Degisiklik)</div> }
+                        </td>
+                    }
+                </tr>
+            }
+            @if (Model.Ciktilar.Count == 0) { <tr><td colspan="@(2 + Model.Donemler.Count)" class="text-body-secondary">Çıktı tanımlı değil.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<div class="card mt-3">
+    <div class="card-header">MÜDEK önlemleri ve sonraki dönemdeki etkileri</div>
+    <div class="table-responsive">
+        <table class="table table-sm mb-0" id="measures">
+            <thead><tr><th>Dönem</th><th>Sınav</th><th>Önlem</th><th>Çıktı</th><th class="text-end">O dönem</th><th>Sonraki dönem</th><th class="text-end">Sonra</th><th>Etki</th><th>Karar</th></tr></thead>
+            <tbody>
+            @foreach (var m in Model.Olcerme ?? [])
+            {
+                <tr>
+                    <td class="small">@m.DonemEtiketi</td><td class="small">@m.SinavAdi</td><td>@m.Metin</td><td>@(m.CiktiKodu ?? "—")</td>
+                    <td class="text-end">@Ui.Yuzde(m.Taban)</td><td class="small">@(m.SonrakiDonemEtiketi ?? "—")</td><td class="text-end">@Ui.Yuzde(m.SonrakiOran)</td>
+                    <td class="small @(m.Etki > 0 ? "text-success" : m.Etki < 0 ? "text-danger" : "")">@m.EtkiNotu
+                        @if ((m.Etkiler ?? []).Count > 1)
+                        {
+                            <div class="text-body-secondary" data-later-effects>Sonraki dönemler:
+                                @string.Join("; ", m.Etkiler!.Select(e => $"{e.DonemEtiketi} {Ui.Yuzde(e.Oran)}" + (e.Etki is { } ef ? $" ({(ef > 0 ? "+" : "")}{ef:0.#})" : "")))</div>
+                        }
+                    </td>
+                    <td class="small">@(m.Durum switch { "Own" => "Öğretim elemanı", "Edited" => "Düzenlenerek kabul", _ => "Kabul" })@(string.IsNullOrWhiteSpace(m.KararVeren) ? "" : " · " + m.KararVeren)</td>
+                </tr>
+            }
+            @if ((Model.Olcerme ?? []).Count == 0) { <tr><td colspan="9" class="text-body-secondary">Kayıtlı önlem yok. Önlemler sınav raporundaki "İyileştirme önerileri" bölümünden kabul edilir ya da yazılır.</td></tr> }
+            </tbody>
+        </table>
+    </div>
+</div>

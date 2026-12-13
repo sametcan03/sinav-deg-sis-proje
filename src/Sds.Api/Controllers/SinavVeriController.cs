@@ -9,7 +9,7 @@ namespace Sds.Api.Controllers;
 /// Değişiklik: derse atanmış öğretim elemanı (servis katmanında kontrol edilir).
 /// </summary>
 [ApiController]
-[Route("api/exams/{examId:guid}")]
+[Route("api/exams/{sinavId:guid}")]
 public class SinavVeriController(
     SinifListesiServisi sinifListesi, AcikBitenPuanServisi acikBiten, DuzeltmeServisi duzeltmeler, SonucServisi sonuclar,
     PuanTabloServisi tablo)
@@ -25,7 +25,7 @@ public class SinavVeriController(
     [HttpPost("class-list")]
     [Consumes("multipart/form-data")]
     [RequestSizeLimit(SayfaTablosu.EnFazlaDosyaBaytlari + 64 * 1024)]
-    public async Task<ActionResult<SinifListesiDto>> SinifListesiDosyaYukle(Guid sinavId, IFormFile dosya, CancellationToken ct) =>
+    public async Task<ActionResult<SinifListesiDto>> SinifListesiYukle(Guid sinavId, IFormFile dosya, CancellationToken ct) =>
         await sinifListesi.DosyaYukleAsync(sinavId, dosya.FileName, dosya.ContentType, await OkuAsync(dosya, ct), ct);
 
     [HttpDelete("class-list")]
@@ -33,7 +33,7 @@ public class SinavVeriController(
         await sinifListesi.TemizleAsync(sinavId, ct);
 
     /// <summary>Elle eşleştirmeyi ya da puanlamadan çıkarmayı geri alır.</summary>
-    [HttpPost("optical-records/{recordId:guid}/reset")]
+    [HttpPost("optical-records/{kayitId:guid}/reset")]
     public async Task<ActionResult<OptikKayitDto>> OptikKayitSifirla(Guid sinavId, Guid kayitId, CancellationToken ct) =>
         await sonuclar.KayitSifirlaAsync(sinavId, kayitId, ct);
 
@@ -47,7 +47,7 @@ public class SinavVeriController(
         CancellationToken ct) =>
         await acikBiten.IceAktarAsync(sinavId, dosya.FileName, dosya.ContentType, await OkuAsync(dosya, ct), gerekce, ct);
 
-    [HttpPut("students/{studentId:guid}/score")]
+    [HttpPut("students/{ogrenciId:guid}/score")]
     public async Task<IActionResult> AcikBitenPuanAyarla(Guid sinavId, Guid ogrenciId, AcikBitenPuanIstegi istek, CancellationToken ct)
     {
         await acikBiten.PuanAyarlaAsync(sinavId, ogrenciId, istek, ct);
@@ -86,7 +86,7 @@ public class SinavVeriController(
     public async Task<ActionResult<DuzeltmeSonucDto>> ProjePuanlariDosyaYukle(Guid sinavId, IFormFile dosya, CancellationToken ct) =>
         await duzeltmeler.ProjePuanlariIceAktarAsync(sinavId, dosya.FileName, await OkuAsync(dosya, ct), ct);
 
-    [HttpDelete("adjustments/{adjustmentId:guid}")]
+    [HttpDelete("adjustments/{duzeltmeId:guid}")]
     public async Task<IActionResult> DuzeltmeSil(Guid sinavId, Guid duzeltmeId, [FromQuery] string? gerekce, CancellationToken ct)
     {
         await duzeltmeler.SilAsync(sinavId, duzeltmeId, ct, gerekce);
@@ -95,7 +95,7 @@ public class SinavVeriController(
 
     /// <summary>Tüm ek puanları ya da bir türü (Bonus, Project, Manual) kaldırır. Tamamlanmış sınavda gerekçe (reason) zorunlu.</summary>
     [HttpDelete("adjustments")]
-    public async Task<IActionResult> DuzeltmelerTemizle(Guid sinavId, [FromQuery] DuzeltmeCesiti? cesit, [FromQuery] string? gerekce, CancellationToken ct)
+    public async Task<IActionResult> DuzeltmeleriTemizle(Guid sinavId, [FromQuery] DuzeltmeCesiti? cesit, [FromQuery] string? gerekce, CancellationToken ct)
     {
         await duzeltmeler.TemizleAsync(sinavId, cesit, ct, gerekce);
         return NoContent();

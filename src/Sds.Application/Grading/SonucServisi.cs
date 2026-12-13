@@ -132,7 +132,7 @@ public class SonucServisi(
         {
             SinavId = sinavId,
             SinavDosyaId = null,
-            SatirNumarasi = Math.Max(satir, ElleSatirBaslatmasi) + 1,
+            SatirNumarasi = Math.Max(satir, ElleSatirBaslangic) + 1,
             HamOgrenciNo = ogrenci.OgrenciNo,
             HamTamAd = ogrenci.TamAd.Kisalt(200),
             Kitapcik = kitapcik ?? (sinav.KitapcikSayisi <= 1 ? "A" : null),
@@ -148,7 +148,7 @@ public class SonucServisi(
     }
 
     /// <summary>Elle girilen kayıtların satır numaraları dosya satırlarından ayrılsın diye bu sayıdan başlar.</summary>
-    public const int ElleSatirBaslatmasi = 9000;
+    public const int ElleSatirBaslangic = 9000;
 
     /// <summary>"abc d-e" → "ABCD-E" + boşlarla soru sayısına tamamlanır. Geçersiz şık hatadır.</summary>
     public static string CevaplarNormallestir(string? girdi, int soruSayisi, int secenekSayisi)

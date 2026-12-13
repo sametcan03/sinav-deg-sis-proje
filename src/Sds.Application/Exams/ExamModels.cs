@@ -3,14 +3,14 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Exams;
 
-public record SinavSoruDto(Guid Id, int Numara, decimal EnFazlaSkorlar, string? Metin, string? Konu);
+public record SinavSoruDto(Guid Id, int Numara, decimal EnYuksekPuan, string? Metin, string? Konu);
 
 /// <summary>Listede <see cref="Questions"/> boş (null) gelir; detayda doludur.</summary>
 public record SinavDto(
     Guid Id, Guid DersId, string DersKodu, string DersAdi,
     string Ad, DateOnly SinavTarihi, string Tur, string Bicim, string Durum,
     int SoruSayisi, decimal EnFazlaPuan, int KitapcikSayisi,
-    bool SkorlarDagitmaDinamik, bool CokluDogruIzinVermeSecenekleri,
+    bool PuanlariDinamikDagit, bool CokluDogruIzinVermeSecenekleri,
     Guid? OptikSablonId, string? OptikSablonAdi,
     string OlusturanAdi, DateTime OlusturmaZamani, DateTime? KilitlenmeZamani,
     DateTime? ArsivlenmeZamani, string? ArsivBasvurusu,
@@ -47,7 +47,7 @@ public class SinavIstegi
     public int KitapcikSayisi { get; init; } = 1;
 
     /// <summary>true: soru puanlarını sistem eşit dağıtır. false: puanlar soru bazında girilir.</summary>
-    public bool SkorlarDagitmaDinamik { get; init; } = true;
+    public bool PuanlariDinamikDagit { get; init; } = true;
 
     public bool CokluDogruIzinVermeSecenekleri { get; init; }
 
@@ -66,7 +66,7 @@ public class SinavSoruOgesi
     public int Numara { get; init; }
 
     /// <summary>Puanlar dinamik dağıtılıyorsa dikkate alınmaz.</summary>
-    public decimal? EnFazlaSkorlar { get; init; }
+    public decimal? EnYuksekPuan { get; init; }
 
     [StringLength(4000)]
     public string? Metin { get; init; }

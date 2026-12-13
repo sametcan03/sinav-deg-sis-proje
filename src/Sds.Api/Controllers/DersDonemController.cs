@@ -8,7 +8,7 @@ namespace Sds.Api.Controllers;
 
 /// <summary>Dönem değerlendirmesi (vize + final/bütünleme) ve ağırlıklar. Okuma: dersi görebilen herkes.</summary>
 [ApiController]
-[Route("api/courses/{courseId:guid}")]
+[Route("api/courses/{dersId:guid}")]
 public class DersDonemController(DonemRaporServisi donemler, DersServisi dersler, IExcelDisaAktarici excel, IConfiguration ayar,
     DonemKarsilastirmaServisi karsilastirma, RaporUstBilgiServisi basliklar, IRaporBelgeCizicisi belgeler)
     : ControllerBase

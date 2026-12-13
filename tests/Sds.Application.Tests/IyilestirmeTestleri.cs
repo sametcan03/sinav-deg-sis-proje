@@ -27,7 +27,7 @@ public class IyilestirmeTestleri
         var ders = _kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni);
         _sinav = new Sinav { DersId = ders.Id, Ad = "Vize", Tur = SinavTuru.Vize, Bicim = SinavBicimi.CokluSecim, SoruSayisi = 4, EnFazlaPuan = 100, KitapcikSayisi = 1 };
         _kurum.Db.Sinavlar.Add(_sinav);
-        var qs = Enumerable.Range(1, 4).Select(n => new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnFazlaSkorlar = 25, Konu = n <= 2 ? "Önermeler" : "Sayma" }).ToList();
+        var qs = Enumerable.Range(1, 4).Select(n => new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnYuksekPuan = 25, Konu = n <= 2 ? "Önermeler" : "Sayma" }).ToList();
         _kurum.Db.SinavSorulari.AddRange(qs);
         var anahtar = new CevapAnahtari { SinavId = _sinav.Id, Kitapcik = "A" };
         for (var i = 1; i <= 4; i++)
@@ -172,12 +172,12 @@ public class IyilestirmeTestleri
             new IyilestirmeKararIstegi { Karar = "Edit", Metin = "Sayma için iki ek uygulama dersi" }, default);
         Assert.Equal(("Edited", "Sayma için ek ödev"), (duzenlenen.Durum, duzenlenen.AsilMetin));
         var reddedilen = await Iyilestirmeler.KararVerAsync(_sinav.Id, listeleme[2].Id, new IyilestirmeKararIstegi { Karar = "Reject" }, default);
-        Assert.Equal("Reddedilen", reddedilen.Durum);
+        Assert.Equal("Rejected", reddedilen.Durum);
         Assert.NotNull(reddedilen.KararVeren);
 
         var kendi = await Iyilestirmeler.KendiEkleAsync(_sinav.Id, new KendiDegerlendirmeIstegi
             { Metin = "Önermelerde başarı yeterli", CiktiNumarasi = 1, SoruNumaralari = [1, 2] }, default);
-        Assert.Equal(("OgretimElemani", "Own", 90m), (kendi.Kaynak, kendi.Durum, kendi.TabanOrani!.Value));
+        Assert.Equal(("Instructor", "Own", 90m), (kendi.Kaynak, kendi.Durum, kendi.TabanOrani!.Value));
         await Assert.ThrowsAsync<HataliIstekHatasi>(() =>
             Iyilestirmeler.KendiEkleAsync(_sinav.Id, new KendiDegerlendirmeIstegi { Metin = "Olmayan çıktı", CiktiNumarasi = 7 }, default));
 

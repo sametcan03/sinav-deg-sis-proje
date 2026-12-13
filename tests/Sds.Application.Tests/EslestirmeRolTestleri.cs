@@ -31,7 +31,7 @@ public class EslestirmeRolTestleri
         };
         _kurum.Db.Sinavlar.Add(_sinav);
         for (var n = 1; n <= 3; n++)
-            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnFazlaSkorlar = 30 });
+            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnYuksekPuan = 30 });
         _o1 = new OgrenmeCiktisi { DersId = ders.Id, Numara = 1, Aciklama = "Bir" };
         _o2 = new OgrenmeCiktisi { DersId = ders.Id, Numara = 2, Aciklama = "İki" };
         _o3 = new OgrenmeCiktisi { DersId = ders.Id, Numara = 3, Aciklama = "Üç" };

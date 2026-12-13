@@ -23,11 +23,11 @@ public class NotlandirmaServisTestleri
         _db.Sinavlar.Add(_sinav);
     }
 
-    private void Sorular(params decimal[] skorlar)
+    private void Sorular(params decimal[] puan)
     {
-        for (var i = 0; i < skorlar.Length; i++)
-            _db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = i + 1, EnFazlaSkorlar = skorlar[i] });
-        _sinav.SoruSayisi = skorlar.Length;
+        for (var i = 0; i < puan.Length; i++)
+            _db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = i + 1, EnYuksekPuan = puan[i] });
+        _sinav.SoruSayisi = puan.Length;
     }
 
     private void Anahtar(string kitapcik, string[] dogru, int[]? sira = null)
@@ -160,7 +160,7 @@ public class NotlandirmaServisTestleri
     [Fact]
     public async Task Iptal_soru_ile_sabit_skorlar_mi_verilen_icin_herkes()
     {
-        _sinav.SkorlarDagitmaDinamik = false;
+        _sinav.PuanlariDinamikDagit = false;
         Sorular(10, 20, 30, 40);
         Anahtar("A", ["A", "", "C", "D"]);
         var bos = Sayfa("A", "----");

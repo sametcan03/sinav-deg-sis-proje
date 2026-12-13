@@ -30,11 +30,11 @@ public class AnahtarAyristirmaTestleri
         _sinav = new Sinav
         {
             DersId = ders.Id, Ad = "Vize", Bicim = SinavBicimi.CokluSecim, SoruSayisi = 3, EnFazlaPuan = 30,
-            KitapcikSayisi = 1, SkorlarDagitmaDinamik = false, OlusturanKullaniciId = _kurum.CsOgretmeni.Id
+            KitapcikSayisi = 1, PuanlariDinamikDagit = false, OlusturanKullaniciId = _kurum.CsOgretmeni.Id
         };
         _kurum.Db.Sinavlar.Add(_sinav);
         for (var n = 1; n <= 3; n++)
-            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnFazlaSkorlar = 10 });
+            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnYuksekPuan = 10 });
         _kurum.Db.SaveChanges();
         _kurum.Olarak(_kurum.CsOgretmeni);
     }
@@ -44,8 +44,8 @@ public class AnahtarAyristirmaTestleri
     private CevapAnahtarAyristirmaServisi Ayristirici(string json) => new(_kurum.Db, _kurum.Guncel, _kurum.Erisim, Kagitlar, new KaydedenAi(json), Anahtarlar);
 
     private static string Json(params object[] q) => JsonSerializer.Serialize(new { questions = q });
-    private static object Q(int n, string metin, string cevap, decimal skorlar, string[]? medya = null, string[]? secenekler = null) =>
-        new { number = n, text = metin, options = secenekler ?? new[] { "a", "b", "c", "d", "e" }, answer = cevap, points = skorlar, media = medya ?? [] };
+    private static object Q(int n, string metin, string cevap, decimal puan, string[]? medya = null, string[]? secenekler = null) =>
+        new { number = n, text = metin, options = secenekler ?? new[] { "a", "b", "c", "d", "e" }, answer = cevap, points = puan, media = medya ?? [] };
 
     private async Task KagitAsync() =>
         await Kagitlar.MetinAyarlaAsync(_sinav.Id, new SinavKagitMetinIstegi { Metin = "1. ... 2. ... 3. ..." }, default);
@@ -91,14 +91,14 @@ public class AnahtarAyristirmaTestleri
             Sorular =
             [
                 new() { Numara = 1, Cevap = "A", Secenekler = ["a", "b", "c", "d", "e"] },
-                new() { Numara = 2, Cevap = "C", Skorlar = 10 },
+                new() { Numara = 2, Cevap = "C", Puan = 10 },
                 new() { Numara = 3, Cevap = "D" }
             ]
         }, default);
         // Sabit puanlı sınav: 10 + 10 + 25 = 45 ≠ 30.
         var toplam = await Assert.ThrowsAsync<HataliIstekHatasi>(() => ayristirici.OnaylaAsync(_sinav.Id, default));
         Assert.Contains("45", toplam.Message);
-        var sabitTaslak = await ayristirici.GuncelleAsync(_sinav.Id, new CevapAnahtarTaslakIstegi { Sorular = [new() { Numara = 3, Cevap = "D", Skorlar = 10 }] }, default);
+        var sabitTaslak = await ayristirici.GuncelleAsync(_sinav.Id, new CevapAnahtarTaslakIstegi { Sorular = [new() { Numara = 3, Cevap = "D", Puan = 10 }] }, default);
         Assert.Equal(5, sabitTaslak.Sorular[0].Secenekler.Count);
         Assert.Equal("Fake:fake-1", sabitTaslak.Model);                     // düzeltmede model bilgisi korunur
 
@@ -115,7 +115,7 @@ public class AnahtarAyristirmaTestleri
         await ayristirici.AyristirAsync(_sinav.Id, default);
 
         _sinav.SoruSayisi = 4;
-        _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = 4, EnFazlaSkorlar = 0 });
+        _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = 4, EnYuksekPuan = 0 });
         await _kurum.Db.SaveChangesAsync();
 
         var ex = await Assert.ThrowsAsync<CakismaHatasi>(() => ayristirici.OnaylaAsync(_sinav.Id, default));

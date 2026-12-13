@@ -11,7 +11,7 @@ namespace Sds.Web.Controllers;
 [Authorize(Policy = Politikalar.HesapYoneticisi)]
 public class KullanicilarController(KullaniciServisi kullanicilar) : Controller
 {
-    public async Task<IActionResult> Dizin(string? arama, CancellationToken ct)
+    public async Task<IActionResult> Liste(string? arama, CancellationToken ct)
     {
         ViewData["Search"] = arama;
         return View(await kullanicilar.ListeleAsync(arama, ct));
@@ -27,7 +27,7 @@ public class KullanicilarController(KullaniciServisi kullanicilar) : Controller
             return View("Form", await FormAsync(null, istek, null, ct));
         var sonuc = await kullanicilar.OlusturAsync(istek, ct);
         // Geçici şifre yalnızca bu yanıtta görünür; yönlendirme yapılmaz ki adres çubuğunda/geçmişte kalmasın.
-        return View("Password", new GeciciSifreGorunumModeli(sonuc.Kullanici, sonuc.GeciciSifre, YeniMi: true));
+        return View("Sifre", new GeciciSifreGorunumModeli(sonuc.Kullanici, sonuc.GeciciSifre, YeniMi: true));
     }
 
     public async Task<IActionResult> Duzenle(Guid id, CancellationToken ct) =>
@@ -40,14 +40,14 @@ public class KullanicilarController(KullaniciServisi kullanicilar) : Controller
             return View("Form", await FormAsync(await kullanicilar.GetirAsync(id, ct), null, istek, ct));
         await kullanicilar.GuncelleAsync(id, istek, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Kullanıcı güncellendi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     [HttpPost]
     public async Task<IActionResult> SifreSifirla(Guid id, CancellationToken ct)
     {
         var sonuc = await kullanicilar.SifreSifirlaAsync(id, ct);
-        return View("Password", new GeciciSifreGorunumModeli(await kullanicilar.GetirAsync(id, ct), sonuc.GeciciSifre, YeniMi: false));
+        return View("Sifre", new GeciciSifreGorunumModeli(await kullanicilar.GetirAsync(id, ct), sonuc.GeciciSifre, YeniMi: false));
     }
 
     private async Task<KullaniciFormGorunumModeli> FormAsync(

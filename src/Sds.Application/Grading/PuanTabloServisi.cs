@@ -12,7 +12,7 @@ public record PuanTabloDto(
     Guid SinavId, string Bicim, string Durum, bool GerekceZorunlu,
     List<PuanTabloSoruDto> Sorular, List<PuanTabloSatirDto> Satirlar);
 
-public record PuanTabloSoruDto(int Numara, decimal EnFazlaSkorlar);
+public record PuanTabloSoruDto(int Numara, decimal EnYuksekPuan);
 
 /// <param name="Scores">Açık uçlu soruların puanı (soru sırasıyla); girilmemişse null.</param>
 public record PuanTabloSatirDto(Guid OgrenciId, string OgrenciNo, string TamAd, string Katilim,
@@ -77,7 +77,7 @@ public class PuanTabloServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKull
         }).ToList();
 
         return new PuanTabloDto(sinav.Id, sinav.Bicim.ToString(), sinav.Durum.ToString(), satirlar.Any(r => r.Katilim == "Katildi"),
-            sorular.Select(q => new PuanTabloSoruDto(q.Numara, q.EnFazlaSkorlar)).ToList(), satirlar);
+            sorular.Select(q => new PuanTabloSoruDto(q.Numara, q.EnYuksekPuan)).ToList(), satirlar);
     }
 
     public async Task<int> KaydetAsync(Guid sinavId, PuanTabloIstegi istek, CancellationToken ct)
@@ -110,8 +110,8 @@ public class PuanTabloServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKull
             {
                 var q = sorular[i];
                 var value = satir.Puanlar[i];
-                if (value is { } v && (v < 0 || v > q.EnFazlaSkorlar || decimal.Round(v, 2) != v))
-                    throw new HataliIstekHatasi($"{q.Numara}. soru 0 ile {q.EnFazlaSkorlar:0.##} arasında, en fazla 2 ondalık olmalı.");
+                if (value is { } v && (v < 0 || v > q.EnYuksekPuan || decimal.Round(v, 2) != v))
+                    throw new HataliIstekHatasi($"{q.Numara}. soru 0 ile {q.EnYuksekPuan:0.##} arasında, en fazla 2 ondalık olmalı.");
                 var eski = cevaplar.GetValueOrDefault(q.Id)?.Puan;
                 if (eski is not null && eski != value)
                     degisiklikler.Add(Degisiklik(sinavId, satir.OgrenciId, q.Numara, eski, value, gerekce, kullaniciId));

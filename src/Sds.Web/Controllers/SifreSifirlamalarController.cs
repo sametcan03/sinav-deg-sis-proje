@@ -12,7 +12,7 @@ namespace Sds.Web.Controllers;
 [Authorize(Policy = Politikalar.HesapYoneticisi)]
 public class SifreSifirlamalarController(SifreSifirlamaIstekServisi sifirlarma) : Controller
 {
-    public async Task<IActionResult> Dizin(SifirlamaIstekDurumu? durum, CancellationToken ct)
+    public async Task<IActionResult> Liste(SifirlamaIstekDurumu? durum, CancellationToken ct)
     {
         ViewData["Status"] = durum;
         return View(await sifirlarma.ListeleAsync(durum, ct));
@@ -23,7 +23,7 @@ public class SifreSifirlamalarController(SifreSifirlamaIstekServisi sifirlarma) 
     {
         var sonuc = await sifirlarma.OnaylaAsync(id, ct);
         // Geçici şifre yalnızca bu yanıtta gösterilir (yönlendirme yapılmaz).
-        return View("~/Views/Users/Password.cshtml", new GeciciSifreGorunumModeli(sonuc.Kullanici, sonuc.GeciciSifre, YeniMi: false, IstektenOlustur: true));
+        return View("~/Views/Kullanicilar/Sifre.cshtml", new GeciciSifreGorunumModeli(sonuc.Kullanici, sonuc.GeciciSifre, YeniMi: false, IstektenOlustur: true));
     }
 
     [HttpPost]
@@ -31,6 +31,6 @@ public class SifreSifirlamalarController(SifreSifirlamaIstekServisi sifirlarma) 
     {
         var istek = await sifirlarma.ReddetAsync(id, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"{istek.KullaniciTamAd} kullanıcısının talebi reddedildi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 }

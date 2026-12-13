@@ -27,12 +27,12 @@ public class KarmaSinavKurallarTestleri
         _sinav = new Sinav
         {
             DersId = ders.Id, Ad = "Karma", Tur = SinavTuru.Vize, Bicim = SinavBicimi.Karma, SoruSayisi = 6,
-            CokluSecimSayisi = 4, EnFazlaPuan = 60, KitapcikSayisi = 2, SkorlarDagitmaDinamik = true,
+            CokluSecimSayisi = 4, EnFazlaPuan = 60, KitapcikSayisi = 2, PuanlariDinamikDagit = true,
             CokluDogruIzinVermeSecenekleri = true, OlusturanKullaniciId = _kurum.CsOgretmeni.Id
         };
         _kurum.Db.Sinavlar.Add(_sinav);
         for (var n = 1; n <= 6; n++)
-            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnFazlaSkorlar = 10 });
+            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnYuksekPuan = 10 });
         for (var i = 0; i < 3; i++)
         {
             var st = new Ogrenci { OgrenciNo = $"80000000{i}", TamAd = $"Öğrenci {i}" };
@@ -99,9 +99,9 @@ public class KarmaSinavKurallarTestleri
         await Acik((0, 10, 10));
 
         Assert.Equal(60m, Sonuc(0).HamPuan); // iptal edilen 3. sorunun 10 puanı herkese; toplam yine 60'ı aşmaz
-        var skorlar = NotlandirmaServisi.SoruSkorlari(_sinav, _kurum.Db.SinavSorulari.Where(x => x.SinavId == _sinav.Id).ToList(), [3]);
-        Assert.Equal(60m, skorlar.Values.Sum());
-        Assert.Equal(10m, skorlar[5]);          // açık uçlu tavan değişmez
+        var puan = NotlandirmaServisi.SoruPuanlari(_sinav, _kurum.Db.SinavSorulari.Where(x => x.SinavId == _sinav.Id).ToList(), [3]);
+        Assert.Equal(60m, puan.Values.Sum());
+        Assert.Equal(10m, puan[5]);          // açık uçlu tavan değişmez
     }
 
     [Fact]
@@ -172,7 +172,7 @@ public class KarmaSinavKurallarTestleri
         SinavIstegi IstekNesnesi(int k, int n = 6) => new()
         {
             Ad = "Karma", SinavTarihi = new DateOnly(2026, 11, 1), Tur = SinavTuru.Vize, Bicim = SinavBicimi.Karma,
-            SoruSayisi = n, CokluSecimSayisi = k, EnFazlaPuan = 60, KitapcikSayisi = 2, SkorlarDagitmaDinamik = true,
+            SoruSayisi = n, CokluSecimSayisi = k, EnFazlaPuan = 60, KitapcikSayisi = 2, PuanlariDinamikDagit = true,
             CokluDogruIzinVermeSecenekleri = true
         };
         // Sınıf listesi dışında veri yokken k değişebilir (sınıf listesi de veri sayılır; önce listeyi kaldır).

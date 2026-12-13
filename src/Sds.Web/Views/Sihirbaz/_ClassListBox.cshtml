@@ -1,0 +1,50 @@
+@model SihirbazGorunumModeli
+@{
+    var list = Model.SinifListesi!;
+}
+<div class="drop @(list.Ogrenciler.Count > 0 ? "ok" : "")">
+    <div class="drop-title"><i class="bi bi-upload"></i>Sınıf Listesi (.xlsx)<span class="count">@list.Dosyalar.Count dosya · @list.Ogrenciler.Count öğrenci</span></div>
+    @foreach (var f in list.Dosyalar)
+    {
+        <div class="file-chip">
+            <i class="bi bi-file-earmark-spreadsheet"></i>
+            <div class="flex-grow-1 min-w-0"><div class="name text-truncate">@f.DosyaAdi</div><div class="size">@Ui.N(f.BoyutBaytlari / 1024m) KB</div></div>
+        </div>
+    }
+    @if (Model.Duzenlenebilir)
+    {
+        <form asp-action="SinifListesiYukle" asp-route-id="@Model.Sinav.Id" method="post" enctype="multipart/form-data" data-autosubmit>
+            <input type="hidden" name="adim" value="@Model.Adim" />
+            <label class="btn btn-orange w-100 mb-0">
+                <i class="bi bi-plus-lg me-1"></i>@(list.Dosyalar.Count == 0 ? "Dosya Seç" : "Dosya Ekle")
+                <input type="file" name="dosya" accept=".xlsx,.csv" hidden />
+            </label>
+        </form>
+        @if (list.Dosyalar.Count > 0)
+        {
+            <form asp-action="SinifListesiTemizle" asp-route-id="@Model.Sinav.Id" method="post" class="mt-2 text-end" data-confirm="Sınıf listesi kaldırılsın mı?">
+                <input type="hidden" name="adim" value="@Model.Adim" />
+                <button class="btn-link-muted" type="submit"><i class="bi bi-x-lg me-1"></i>Listeyi kaldır</button>
+            </form>
+        }
+    }
+</div>
+<div class="accordion accordion-soft mt-3" id="cl-help">
+    <div class="accordion-item">
+        <h3 class="accordion-header">
+            <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#cl-help-body">
+                <i class="bi bi-question-circle me-2 text-success"></i>Sınıf Listesi Formatı Nasıl Olmalı?
+            </button>
+        </h3>
+        <div id="cl-help-body" class="accordion-collapse collapse" data-bs-parent="#cl-help">
+            <div class="accordion-body small">
+                OBS'den indirdiğiniz sınıf listesi olduğu gibi yüklenebilir. Sistem başlık satırını kendisi bulur; şu sütunlar olmalı:
+                <ul class="mb-1 mt-1">
+                    <li><strong>Öğrenci numarası:</strong> "OGRENCINO", "Öğrenci No" ya da "Numara"</li>
+                    <li><strong>Ad soyad:</strong> "ADSOYAD", "Adı Soyadı" ya da ayrı "Adı" ve "Soyadı" sütunları</li>
+                </ul>
+                Birden fazla şube (ör. NÖ ve İÖ) için dosyaları ayrı ayrı ekleyebilirsiniz. Listede olup sınava girmeyen öğrenciler devamsız sayılır.
+            </div>
+        </div>
+    </div>
+</div>

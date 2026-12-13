@@ -1,0 +1,63 @@
+@model SihirbazGorunumModeli
+@{
+    var e = Model.Sinav;
+    var mc = Model.CokluSecimMi;
+    ViewData["Title"] = $"{e.Ad} · {Model.Adimlar[Model.Adim - 1].Baslik}";
+    var stepView = (mc ? "_Mc" : "_Oe") + Model.Adim;
+}
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi(e.Ad, $"{e.DersKodu} — {e.DersAdi} · {Ui.SinavTuru(e.Tur)} · {Ui.Bicim(e.Bicim)}")
+{
+    GezinmeYolu = [(e.DersAdi, Url.Action("Ayrinti", "Dersler", new { id = e.DersId })!), (Ui.SinavTuru(e.Tur), Url.Action("Ayrinti", "Dersler", new { id = e.DersId })!)],
+    YolParcasi = e.Durum == nameof(SinavDurumu.Taslak) ? "Yeni Sınav Girişi" : "Sınavı Düzenle"
+})" />
+
+<nav class="stepper" aria-label="Adımlar">
+    @foreach (var s in Model.Adimlar)
+    {
+        if (s.Numara > 1)
+        {
+            <span class="bar @(Model.Adimlar[s.Numara - 2].Biten ? "done" : "")"></span>
+        }
+        var css = s.Numara == Model.Adim ? "current" : s.Biten ? "done" : "";
+        <a class="step @css" href="@Model.Url(s.Numara)" aria-current="@(s.Numara == Model.Adim ? "step" : null)">
+            <span class="dot">@(s.Biten && s.Numara != Model.Adim ? Html.Raw("<i class=\"bi bi-check-lg\"></i>") : s.Numara)</span>
+            <span class="label">@s.Baslik</span>
+        </a>
+    }
+</nav>
+
+@if (!Model.Duzenlenebilir)
+{
+    <div class="note note-info mb-3"><i class="bi bi-lock"></i><span>Bu sınav @Ui.Durum(e.Durum).Metin.ToLower(Ui.Tr); değişiklik yapılamaz.</span></div>
+}
+
+<div class="card">
+    <div class="card-body p-4">
+        <partial name="@stepView" model="Model" />
+    </div>
+</div>
+
+<div class="wizard-footer">
+    @if (Model.Duzenlenebilir)
+    {
+        <form asp-action="Sifirla" asp-route-id="@e.Id" method="post" data-confirm="Bu adımda girilen veriler silinsin mi?">
+            <input type="hidden" name="adim" value="@Model.Adim" />
+            @if (Model.Adim == 4 && e.Durum != "Taslak" && Model.Duzeltmeler.Count > 0) { <input class="form-control form-control-sm d-inline-block w-auto" name="gerekce" placeholder="Gerekçe (not değişir)" required minlength="5" /> }
+            <button class="btn-link-muted" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>Sıfırla</button>
+        </form>
+    }
+    else
+    {
+        <span></span>
+    }
+    <div class="d-flex gap-2">
+        @if (Model.Adim > 1)
+        {
+            <a class="btn btn-soft" href="@Model.Url(Model.Adim - 1)"><i class="bi bi-chevron-left me-1"></i>Geri</a>
+        }
+        @if (Model.Adim < 5)
+        {
+            <a class="btn btn-primary" href="@Model.Url(Model.Adim + 1)">İleri<i class="bi bi-chevron-right ms-1"></i></a>
+        }
+    </div>
+</div>

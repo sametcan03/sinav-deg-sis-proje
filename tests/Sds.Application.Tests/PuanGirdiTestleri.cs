@@ -36,7 +36,7 @@ public class PuanGirdiTestleri
         };
         _kurum.Db.Sinavlar.Add(sinav);
         for (var n = 1; n <= sorular; n++)
-            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = sinav.Id, Numara = n, EnFazlaSkorlar = 10 });
+            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = sinav.Id, Numara = n, EnYuksekPuan = 10 });
         _kurum.Db.SaveChanges();
         return sinav;
     }

@@ -22,7 +22,7 @@ public class CiktiSurumTestleri
         var ders = _kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni);
         var cikti = new OgrenmeCiktisi { DersId = ders.Id, Numara = 1, Aciklama = "Eski metin" };
         var sinav = _kurum.Sinav(ders);
-        var soru = new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnFazlaSkorlar = 10 };
+        var soru = new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnYuksekPuan = 10 };
         _kurum.Db.AddRange(cikti, soru, new SoruCiktisi { SinavSoruId = soru.Id, OgrenmeCiktiId = cikti.Id });
         _kurum.Db.SaveChanges();
         _kurum.Olarak(_kurum.CsOgretmeni);

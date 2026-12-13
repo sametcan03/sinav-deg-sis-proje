@@ -1,0 +1,33 @@
+@model CiktiDuzenlemeGorunumModeli
+@{
+    ViewData["Title"] = Model.Cikti.Kod;
+    var back = Url.Action("Ayrinti", "Dersler", new { id = Model.DersId })!;
+}
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi($"{Model.Cikti.Kod} düzenle", Model.DersBasligi) { GezinmeYolu = [("Dersler", Url.Action("Liste", "Dersler")!), (Model.DersBasligi, back)] })" />
+<div class="card" style="max-width: 720px">
+    <div class="card-body">
+        <form asp-action="Duzenle" asp-route-dersId="@Model.DersId" asp-route-id="@Model.Cikti.Id" method="post">
+            <div class="row g-3">
+                <div class="col-sm-3">
+                    <label class="form-label" for="Numara">Numara</label>
+                    <input class="form-control" id="Numara" name="Numara" type="number" min="1" max="999" value="@Model.Cikti.Numara" required />
+                </div>
+                <div class="col-sm-9">
+                    <label class="form-label" for="Kaynak">Kaynak</label>
+                    <select class="form-select" id="Kaynak" name="Kaynak">
+                        <option value="Elle" selected="@(Model.Cikti.Kaynak == "Elle")">Elle girildi</option>
+                        <option value="Bologna" selected="@(Model.Cikti.Kaynak == "Bologna")">Bologna bilgi paketi</option>
+                    </select>
+                </div>
+                <div class="col-12">
+                    <label class="form-label" for="Aciklama">Açıklama</label>
+                    <textarea class="form-control" id="Aciklama" name="Aciklama" rows="3" maxlength="1000" required>@Model.Cikti.Aciklama</textarea>
+                </div>
+            </div>
+            <div class="mt-3 d-flex gap-2">
+                <button class="btn btn-primary" type="submit">Kaydet</button>
+                <a class="btn btn-outline-secondary" href="@back">Vazgeç</a>
+            </div>
+        </form>
+    </div>
+</div>

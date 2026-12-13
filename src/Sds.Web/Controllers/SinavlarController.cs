@@ -45,7 +45,7 @@ public class SinavlarController(
 
     // ---------- Liste ve oluşturma ----------
 
-    public async Task<IActionResult> Dizin(SinavDurumu? durum, CancellationToken ct)
+    public async Task<IActionResult> Liste(SinavDurumu? durum, CancellationToken ct)
     {
         var listeleme = await sinavlar.ListeleAsync(null, ct);
         if (durum is { } s)
@@ -96,7 +96,7 @@ public class SinavlarController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> Durum(Guid id, string islem, string? basvuru, CancellationToken ct)
+    public async Task<IActionResult> DurumDegistir(Guid id, string islem, string? basvuru, CancellationToken ct)
     {
         string mesaj;
         switch (islem)
@@ -136,7 +136,7 @@ public class SinavlarController(
         var sinav = await sinavlar.GetirAsync(id, ct);
         await sinavlar.SilAsync(id, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"\"{sinav.Ad}\" silindi.");
-        return RedirectToAction("Details", "Courses", new { id = sinav.DersId });
+        return RedirectToAction("Ayrinti", "Dersler", new { id = sinav.DersId });
     }
 
     // ---------- Cevap anahtarı ----------
@@ -171,14 +171,14 @@ public class SinavlarController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> AnahtarTaslagiDuzenle(Guid id, Dictionary<int, string?> cevaplar, Dictionary<int, decimal?> skorlar,
+    public async Task<IActionResult> AnahtarTaslagiDuzenle(Guid id, Dictionary<int, string?> cevaplar, Dictionary<int, decimal?> puan,
         Dictionary<int, string?>? secenekler, string? onaylama, CancellationToken ct)
     {
         await ayristirici.GuncelleAsync(id, new CevapAnahtarTaslakIstegi
         {
             Sorular = cevaplar.Select(a => new TaslakSoruDuzenlemesi
             {
-                Numara = a.Key, Cevap = a.Value, Skorlar = skorlar.GetValueOrDefault(a.Key),
+                Numara = a.Key, Cevap = a.Value, Puan = puan.GetValueOrDefault(a.Key),
                 Secenekler = secenekler?.GetValueOrDefault(a.Key) is { } o ? o.Split('|', StringSplitOptions.TrimEntries).ToList() : null
             }).ToList()
         }, ct);
@@ -270,7 +270,7 @@ public class SinavlarController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> ElleCevaplarSil(Guid id, Guid kayitId, CancellationToken ct)
+    public async Task<IActionResult> ElleCevaplariSil(Guid id, Guid kayitId, CancellationToken ct)
     {
         var kayit = await sonuclar.KayitSifirlaAsync(id, kayitId, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"{kayit.HamOgrenciNo} için ekrandan girilen cevaplar silindi.");
@@ -300,7 +300,7 @@ public class SinavlarController(
     /// <summary>Açık uçlu (karmada açık uçlu kısım) puanlarını Excel'den yükler (3.4); değişiklik varsa gerekçe zorunlu.</summary>
     [HttpPost]
     [RequestSizeLimit(SayfaTablosu.EnFazlaDosyaBaytlari + 64 * 1024)]
-    public async Task<IActionResult> AcikPuanlarDosyaYukle(Guid id, IFormFile? dosya, string? gerekce, CancellationToken ct)
+    public async Task<IActionResult> AcikPuanlariYukle(Guid id, IFormFile? dosya, string? gerekce, CancellationToken ct)
     {
         if (dosya is null || dosya.Length == 0)
             throw new HataliIstekHatasi("Not dosyası (.xlsx) seçin.");
@@ -375,9 +375,9 @@ public class SinavlarController(
 
     [HttpPost]
     [RequestSizeLimit(SinavKagitServisi.EnFazlaDosyaBaytlari + 64 * 1024)]
-    public async Task<IActionResult> Kagit(Guid id, IFormFile? dosya, string? metin, string? donmeUrl, bool onerme, CancellationToken ct)
+    public async Task<IActionResult> Kagit(Guid id, IFormFile? dosya, string? metin, string? donusUrl, bool onerme, CancellationToken ct)
     {
-        var geri = Url.IsLocalUrl(donmeUrl) ? donmeUrl! : Url.Action(nameof(Eslestirme), new { id })!;
+        var geri = Url.IsLocalUrl(donusUrl) ? donusUrl! : Url.Action(nameof(Eslestirme), new { id })!;
         SinavKagitDto kagit;
         if (dosya is { Length: > 0 })
         {
@@ -410,9 +410,9 @@ public class SinavlarController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> Oner(Guid id, bool uzerineYazmaKonulari, bool taranmisOnaylamaBelgesi, string? donmeUrl, CancellationToken ct)
+    public async Task<IActionResult> Oner(Guid id, bool uzerineYazmaKonulari, bool taranmisOnaylamaBelgesi, string? donusUrl, CancellationToken ct)
     {
-        var geri = Url.IsLocalUrl(donmeUrl) ? donmeUrl! : Url.Action(nameof(Eslestirme), new { id })!;
+        var geri = Url.IsLocalUrl(donusUrl) ? donusUrl! : Url.Action(nameof(Eslestirme), new { id })!;
         SinavEslestirmeDto sonuc;
         try
         {
@@ -522,7 +522,7 @@ public class SinavlarController(
     }
 
     /// <summary>7.1 Word raporu.</summary>
-    public async Task<IActionResult> RaporKelimesi(Guid id, CancellationToken ct)
+    public async Task<IActionResult> RaporWord(Guid id, CancellationToken ct)
     {
         var rapor = await raporlar.KurAsync(id, ct);
         var baytlar = HttpContext.RequestServices.GetRequiredService<IWordRaporCizicisi>().SinavRaporu(rapor, await iyilestirmeler.ListeleAsync(id, ct),
@@ -538,7 +538,7 @@ public class SinavlarController(
     }
 
     /// <summary>6.2 Öğrenci performansı raporu (PDF, Excel, Word). Toplu rapor kimliksizdir; kimlikli indirme kayda geçer.</summary>
-    public async Task<IActionResult> OgrencilerDosyasi(Guid id, string bicim, bool kimlikli, CancellationToken ct)
+    public async Task<IActionResult> OgrenciDosyasi(Guid id, string bicim, bool kimlikli, CancellationToken ct)
     {
         var rapor = await raporlar.KurAsync(id, ct);
         var analiz = await raporlar.OgrenciAnaliziKurAsync(id, !kimlikli, ct);
@@ -550,7 +550,7 @@ public class SinavlarController(
     }
 
     /// <summary>6.2 İyileştirme raporu (PDF, Excel, Word): öneriler, dayanakları ve kararlar.</summary>
-    public async Task<IActionResult> IyilestirmelerDosyasi(Guid id, string bicim, CancellationToken ct)
+    public async Task<IActionResult> IyilestirmeDosyasi(Guid id, string bicim, CancellationToken ct)
     {
         var rapor = await raporlar.KurAsync(id, ct);
         return BelgeDosyasi(RaporBelgeleri.Iyilestirmeler(await UstBilgi(id, ct), rapor.Sinav, await iyilestirmeler.ListeleAsync(id, ct)), bicim);

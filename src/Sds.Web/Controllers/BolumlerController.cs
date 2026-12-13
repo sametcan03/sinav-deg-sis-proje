@@ -12,7 +12,7 @@ namespace Sds.Web.Controllers;
 /// <summary>Bölümler: Dekanlık Yönetimi kendi fakültesinin bölümlerini tanımlar ve düzenler.</summary>
 public class BolumlerController(BolumServisi bolumler, FakulteServisi fakulteler, KurumKapsami kurum) : Controller
 {
-    public async Task<IActionResult> Dizin(CancellationToken ct)
+    public async Task<IActionResult> Liste(CancellationToken ct)
     {
         var (benim, listeleme) = await BenimFakulteAsync(ct);
         return View(new BolumlerGorunumModeli(await bolumler.ListeleAsync(benim, ct), listeleme, benim));
@@ -24,11 +24,11 @@ public class BolumlerController(BolumServisi bolumler, FakulteServisi fakulteler
         if (!ModelState.IsValid)
         {
             var (benim, listeleme) = await BenimFakulteAsync(ct);
-            return View(nameof(Dizin), new BolumlerGorunumModeli(await bolumler.ListeleAsync(benim, ct), listeleme, benim));
+            return View(nameof(Liste), new BolumlerGorunumModeli(await bolumler.ListeleAsync(benim, ct), listeleme, benim));
         }
         var olusturulan = await bolumler.OlusturAsync(istek, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"\"{olusturulan.Ad}\" eklendi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     public async Task<IActionResult> Duzenle(Guid id, CancellationToken ct) =>
@@ -43,7 +43,7 @@ public class BolumlerController(BolumServisi bolumler, FakulteServisi fakulteler
             return View(new BolumDuzenlemeGorunumModeli(new BolumDto(id, istek.FakulteId, "", istek.Ad), (await BenimFakulteAsync(ct)).Fakulteler));
         await bolumler.GuncelleAsync(id, istek, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Bölüm güncellendi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     [HttpPost]
@@ -51,7 +51,7 @@ public class BolumlerController(BolumServisi bolumler, FakulteServisi fakulteler
     {
         await bolumler.SilAsync(id, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Bölüm silindi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     /// <summary>Dekanlığın fakültesi (seçimlerde yalnızca o görünür).</summary>

@@ -162,10 +162,10 @@ public static class DbTohumlayicisi
         var sablon = new OptikSablon
         {
             Ad = "Standart Optik Form",
-            OgrenciNoBaslatma = 1, OgrenciNoBitis = 12,
-            TamAdBaslatmasi = 13, TamAdBitisi = 30,
-            KitapcikBaslatmasi = 31, KitapcikBitisi = 31,
-            CevaplarBaslatmasi = 32, SecenekSayisi = 5,
+            OgrenciNoBaslangic = 1, OgrenciNoBitis = 12,
+            TamAdBaslangic = 13, TamAdBitis = 30,
+            KitapcikBaslangic = 31, KitapcikBitis = 31,
+            CevaplarBaslangic = 32, SecenekSayisi = 5,
             BosIsaret = " ", CokluIsaret = "*",
             Kodlama = "UTF-8",
             AktifMi = true

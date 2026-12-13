@@ -60,7 +60,7 @@ public class RaporServisi(
             secenekSayisi = 5;
         var anahtarlar = await notlandirma.AnahtarlarYukleAsync(sinav, ct);
         var iptal = NotlandirmaServisi.IptalSorular(anahtarlar.Values);
-        var skorlar = NotlandirmaServisi.SoruSkorlari(sinav, sorular, iptal);
+        var puan = NotlandirmaServisi.SoruPuanlari(sinav, sorular, iptal);
 
         var devamsizSayi = await db.SinavSonuclari.CountAsync(r => r.SinavId == sinavId && r.Katilim != KatilimDurumu.Katildi, ct);
         var sonuclar = (await db.SinavSonuclari.AsNoTracking()
@@ -109,11 +109,11 @@ public class RaporServisi(
             var kodlar = soruKodlari[q.Id].Where(ciktiKodu.ContainsKey).Select(id => ciktiKodu[id])
                 .OrderBy(c => c.Length).ThenBy(c => c).ToList();
             if (iptal.Contains(q.Numara) || sonuclar.Count == 0)
-                return new SoruIstatistikDto(q.Numara, q.Konu, q.Metin, skorlar[q.Numara], iptal.Contains(q.Numara),
+                return new SoruIstatistikDto(q.Numara, q.Konu, q.Metin, puan[q.Numara], iptal.Contains(q.Numara),
                     0, 0, 0, null, 0, null, kodlar);
 
             if (SinavKurallari.AcikSoruMi(sinav, q.Numara))
-                return AcikSoruIstatistigi(q, skorlar[q.Numara], sonuclar, sirali, grupBoyutu, kodlar, yeterli);
+                return AcikSoruIstatistigi(q, puan[q.Numara], sonuclar, sirali, grupBoyutu, kodlar, yeterli);
 
             var cevaplar = sonuclar.Select(r => r.Cevaplar.GetValueOrDefault(q.Id)).ToList();
             var dogru = cevaplar.Count(a => a.Puan > 0);
@@ -138,7 +138,7 @@ public class RaporServisi(
                 secenekler["Çoklu/geçersiz"] = Yuzde(gecersiz, cevaplar.Count);
 
             decimal? gucluk = yeterli ? decimal.Round((decimal)dogru / cevaplar.Count, 2) : null;
-            return new SoruIstatistikDto(q.Numara, q.Konu, q.Metin, decimal.Round(skorlar[q.Numara], 2), false,
+            return new SoruIstatistikDto(q.Numara, q.Konu, q.Metin, decimal.Round(puan[q.Numara], 2), false,
                 Yuzde(dogru, cevaplar.Count), Yuzde(yanlis, cevaplar.Count), Yuzde(bos, cevaplar.Count),
                 ortakYanlis?.Key, ortakYanlis is null ? 0 : Yuzde(ortakYanlis.Count(), cevaplar.Count),
                 ayirtEdicilik, kodlar, secenekler, null, gucluk, GuclukDuzeyi(gucluk), AyirtEdicilikDuzeyi(ayirtEdicilik));
@@ -154,7 +154,7 @@ public class RaporServisi(
                 .Where(q => !iptal.Contains(q.Numara) && baglantilar.Any(l => l.SinavSoruId == q.Id && l.OgrenmeCiktiId == o.Id))
                 .ToList();
             // Çok çıktılı soruda yalnızca bu çıktıya düşen pay sayılır.
-            var olasi = bagli.Sum(q => skorlar[q.Numara] * Pay(q.Id, o.Id));
+            var olasi = bagli.Sum(q => puan[q.Numara] * Pay(q.Id, o.Id));
             if (bagli.Count == 0 || olasi == 0 || analizlenebilir.Count == 0)
                 return new CiktiIstatistikDto(o.Id, o.Numara, CiktiServisi.Kod(o.Numara), o.Aciklama,
                     bagli.Select(q => q.Numara).ToList(), null, null,
@@ -178,8 +178,8 @@ public class RaporServisi(
                 {
                     var pay = Pay(q.Id, o.Id);
                     var kazanilan = analizlenebilir.Average(r => r.Cevaplar.GetValueOrDefault(q.Id).Puan) * pay;
-                    var atfedilen = skorlar[q.Numara] * pay;
-                    return new CiktiKatkiDto(q.Numara, decimal.Round(skorlar[q.Numara], 2), decimal.Round(pay * 100, 1),
+                    var atfedilen = puan[q.Numara] * pay;
+                    return new CiktiKatkiDto(q.Numara, decimal.Round(puan[q.Numara], 2), decimal.Round(pay * 100, 1),
                         decimal.Round(atfedilen, 2), decimal.Round(kazanilan, 2), atfedilen == 0 ? 0 : decimal.Round(kazanilan / atfedilen * 100, 1));
                 }).ToList(), politika.CiktiZayifEsik, ogrenciBasina.Count);
         }).ToList();
@@ -188,19 +188,19 @@ public class RaporServisi(
         var bildirilenIdler = ciktilar.Select(o => o.Id).ToHashSet();
         var eslenen = sorular.Where(q => !iptal.Contains(q.Numara)
             && baglantilar.Any(l => l.SinavSoruId == q.Id && bildirilenIdler.Contains(l.OgrenmeCiktiId))).ToList();
-        var eslenenSkorlar = eslenen.Sum(q => skorlar[q.Numara]);
-        var atfedilen = ciktiIstatistikleri.Sum(o => o.Skorlar);
-        decimal? genel = eslenenSkorlar == 0 || analizlenebilir.Count == 0 ? null : decimal.Round(
-            analizlenebilir.Average(r => eslenen.Sum(q => r.Cevaplar.GetValueOrDefault(q.Id).Puan) / eslenenSkorlar) * 100, 1);
-        var toplamlar = new CiktiToplamlariDto(decimal.Round(eslenenSkorlar, 2), decimal.Round(atfedilen, 2), genel);
+        var eslenenPuan = eslenen.Sum(q => puan[q.Numara]);
+        var atfedilen = ciktiIstatistikleri.Sum(o => o.Puan);
+        decimal? genel = eslenenPuan == 0 || analizlenebilir.Count == 0 ? null : decimal.Round(
+            analizlenebilir.Average(r => eslenen.Sum(q => r.Cevaplar.GetValueOrDefault(q.Id).Puan) / eslenenPuan) * 100, 1);
+        var toplamlar = new CiktiToplamlariDto(decimal.Round(eslenenPuan, 2), decimal.Round(atfedilen, 2), genel);
 
         // ---------- Konu istatistikleri ----------
         List<KonuIstatistikDto> konuIstatistikleri = analizlenebilir.Count == 0 ? [] : sorular
-            .Where(q => !iptal.Contains(q.Numara) && !string.IsNullOrWhiteSpace(q.Konu) && skorlar[q.Numara] > 0)
+            .Where(q => !iptal.Contains(q.Numara) && !string.IsNullOrWhiteSpace(q.Konu) && puan[q.Numara] > 0)
             .GroupBy(q => q.Konu!.Trim(), StringComparer.CurrentCultureIgnoreCase)
             .Select(g =>
             {
-                var olasi = g.Sum(q => skorlar[q.Numara]) * analizlenebilir.Count;
+                var olasi = g.Sum(q => puan[q.Numara]) * analizlenebilir.Count;
                 var kazanilan = analizlenebilir.Sum(r => g.Sum(q => r.Cevaplar.GetValueOrDefault(q.Id).Puan));
                 return new KonuIstatistikDto(g.Key, g.Select(q => q.Numara).ToList(), decimal.Round(kazanilan / olasi * 100, 1));
             })
@@ -258,7 +258,7 @@ public class RaporServisi(
             sinav.Bicim.ToString(), devamsizSayi, ders.AkademikYil, ders.Bolum, ders.Fakulte);
         return new SinavRaporDto(bilgi, ozet, histogram, soruIstatistikleri, ciktiIstatistikleri, konuIstatistikleri, uyarilar,
             await EnSonAnalizAsync(sinavId, ct), harfler, toplamlar,
-            Guvenirlik(sinav, sorular.Where(q => !iptal.Contains(q.Numara)).ToList(), skorlar, sonuclar));
+            Guvenirlik(sinav, sorular.Where(q => !iptal.Contains(q.Numara)).ToList(), puan, sonuclar));
     }
 
     /// <summary>
@@ -271,7 +271,7 @@ public class RaporServisi(
         var sorular = await db.SinavSorulari.AsNoTracking().Where(q => q.SinavId == sinavId).OrderBy(q => q.Numara).ToListAsync(ct);
         var anahtarlar = await notlandirma.AnahtarlarYukleAsync(sinav, ct);
         var iptal = NotlandirmaServisi.IptalSorular(anahtarlar.Values);
-        var skorlar = NotlandirmaServisi.SoruSkorlari(sinav, sorular, iptal);
+        var puan = NotlandirmaServisi.SoruPuanlari(sinav, sorular, iptal);
         var dogru = anahtarlar.GetValueOrDefault("A")?.SoruyaGoreDogru() ?? [];
         var satirlar = await db.SinavSonuclari.AsNoTracking()
             .Where(r => r.SinavId == sinavId && r.Katilim == KatilimDurumu.Katildi && r.HamPuan != null)
@@ -297,7 +297,7 @@ public class RaporServisi(
             var cevaplar = r.Cevaplar.ToDictionary(a => a.SinavSoruId, a => a.Puan);
             var oranlar = ciktilar.ToDictionary(o => o.Kod, o =>
             {
-                var olasi = o.Baglantilar.Sum(l => skorlar[sorular.First(q => q.Id == l.SinavSoruId).Numara] * paylar[l.SinavSoruId][l.OgrenmeCiktiId]);
+                var olasi = o.Baglantilar.Sum(l => puan[sorular.First(q => q.Id == l.SinavSoruId).Numara] * paylar[l.SinavSoruId][l.OgrenmeCiktiId]);
                 if (olasi == 0 || cevaplar.Count == 0)
                     return (decimal?)null;
                 var kazanilan = o.Baglantilar.Sum(l => cevaplar.GetValueOrDefault(l.SinavSoruId) * paylar[l.SinavSoruId][l.OgrenmeCiktiId]);
@@ -320,7 +320,7 @@ public class RaporServisi(
                 ornekler.Add(new OrnekKagitDto(aralik, $"{aralik} başarı örneği", r.Puan, sorular.Select(q =>
                 {
                     var a = cevaplar.GetValueOrDefault(q.Id);
-                    return new OrnekCevapDto(q.Numara, a?.VerilenSecenek, dogru.GetValueOrDefault(q.Numara), a?.Puan ?? 0, decimal.Round(skorlar[q.Numara], 2));
+                    return new OrnekCevapDto(q.Numara, a?.VerilenSecenek, dogru.GetValueOrDefault(q.Numara), a?.Puan ?? 0, decimal.Round(puan[q.Numara], 2));
                 }).ToList()));
             }
         }
@@ -359,7 +359,7 @@ public class RaporServisi(
         var sorular = await db.SinavSorulari.AsNoTracking()
             .Where(q => q.SinavId == sinavId).OrderBy(q => q.Numara).ToListAsync(ct);
         var iptal = NotlandirmaServisi.IptalSorular((await notlandirma.AnahtarlarYukleAsync(sinav, ct)).Values);
-        var skorlar = NotlandirmaServisi.SoruSkorlari(sinav, sorular, iptal);
+        var puan = NotlandirmaServisi.SoruPuanlari(sinav, sorular, iptal);
 
         var satirlar = await db.SinavSonuclari.AsNoTracking()
             .Where(r => r.SinavId == sinavId && r.Katilim == KatilimDurumu.Katildi && r.HamPuan != null)
@@ -372,7 +372,7 @@ public class RaporServisi(
 
         return new SinavPuanSayfaDto(
             sorular.Select(q => q.Numara).ToList(),
-            sorular.Select(q => decimal.Round(skorlar[q.Numara], 2)).ToList(),
+            sorular.Select(q => decimal.Round(puan[q.Numara], 2)).ToList(),
             satirlar.OrderByDescending(r => r.Puan).ThenBy(r => r.OgrenciNo)
                 .Select((r, i) =>
                 {
@@ -394,7 +394,7 @@ public class RaporServisi(
         if (rapor.Sinav.OgrenciSayisi == 0)
             throw new HataliIstekHatasi("Yorum için önce sınav sonuçları olmalı.");
 
-        var istatistikler = JsonSerializer.Serialize(rapor with { AiAnalizi = null }, Json);
+        var istatistikler = JsonSerializer.Serialize(rapor with { AiAnalizi = null }, AiIstatistikAdlandirma.Secenekler);
         // 4.3 Kimliksizleştirme ve denetim kaydı geçitte.
         var yanit = await new AiGecidi(db, ai, guncelKullanici).TamamlaAsync(AiOzellikleri.RaporAnalizi, sinavId,
             AnalizSistemIstemi, _ => AnalizIstemiKur(istatistikler), AnalizSemasi, null, false, ct);
@@ -443,12 +443,12 @@ public class RaporServisi(
 
     /// <summary>Açık uçlu soru: doğru oranı yerine alınan puanın soru puanına oranı kullanılır.</summary>
     private static SoruIstatistikDto AcikSoruIstatistigi(
-        SinavSorusu q, decimal skorlar, List<OgrenciSatiri> sonuclar, List<OgrenciSatiri> sirali, int grupBoyutu, List<string> kodlar, bool yeterli)
+        SinavSorusu q, decimal puan, List<OgrenciSatiri> sonuclar, List<OgrenciSatiri> sirali, int grupBoyutu, List<string> kodlar, bool yeterli)
     {
-        decimal Oran(OgrenciSatiri r) => skorlar == 0 ? 0 : r.Cevaplar.GetValueOrDefault(q.Id).Puan / skorlar;
+        decimal Oran(OgrenciSatiri r) => puan == 0 ? 0 : r.Cevaplar.GetValueOrDefault(q.Id).Puan / puan;
         var cevaplanan = sonuclar.Where(r => r.Cevaplar.ContainsKey(q.Id)).ToList();
         if (cevaplanan.Count == 0)
-            return new SoruIstatistikDto(q.Numara, q.Konu, q.Metin, decimal.Round(skorlar, 2), false, 0, 0, 0, null, 0, null, kodlar);
+            return new SoruIstatistikDto(q.Numara, q.Konu, q.Metin, decimal.Round(puan, 2), false, 0, 0, 0, null, 0, null, kodlar);
 
         var basari = decimal.Round(cevaplanan.Average(Oran) * 100, 1);
         var sifir = Yuzde(cevaplanan.Count(r => r.Cevaplar[q.Id].Puan <= 0), cevaplanan.Count);
@@ -461,7 +461,7 @@ public class RaporServisi(
         decimal? ayirtEdicilik = grupBoyutu == 0 ? null : decimal.Round(
             sirali.Take(grupBoyutu).Average(Oran) - sirali.TakeLast(grupBoyutu).Average(Oran), 2);
         decimal? gucluk = yeterli ? decimal.Round(cevaplanan.Average(Oran), 2) : null;
-        return new SoruIstatistikDto(q.Numara, q.Konu, q.Metin, decimal.Round(skorlar, 2), false,
+        return new SoruIstatistikDto(q.Numara, q.Konu, q.Metin, decimal.Round(puan, 2), false,
             basari, 100 - basari, sifir, null, 0, ayirtEdicilik, kodlar, null, kutular,
             gucluk, GuclukDuzeyi(gucluk), AyirtEdicilikDuzeyi(ayirtEdicilik));
     }
@@ -471,11 +471,11 @@ public class RaporServisi(
     /// α = k/(k-1) · (1 - Σ soru varyansı / toplam puan varyansı). Yalnız doğru/yanlış puanlanan (çoktan seçmeli)
     /// sınavda bu KR-20'ye eşittir.
     /// </summary>
-    private static GuvenirlikDto Guvenirlik(Sinav sinav, List<SinavSorusu> sorular, Dictionary<int, decimal> skorlar, List<OgrenciSatiri> sonuclar)
+    private static GuvenirlikDto Guvenirlik(Sinav sinav, List<SinavSorusu> sorular, Dictionary<int, decimal> puan, List<OgrenciSatiri> sonuclar)
     {
         var yontem = sinav.Bicim == SinavBicimi.CokluSecim ? "KR-20" : "Cronbach alfa";
         var satirlar = sonuclar.Where(r => r.Cevaplar.Count > 0).ToList();
-        var ogeler = sorular.Where(q => skorlar[q.Numara] > 0).ToList();
+        var ogeler = sorular.Where(q => puan[q.Numara] > 0).ToList();
         if (ogeler.Count < 2 || satirlar.Count < 2)
             return new GuvenirlikDto(yontem, null, ogeler.Count, satirlar.Count, "Hesaplanamadı (en az 2 soru ve 2 öğrenci gerekir).");
 

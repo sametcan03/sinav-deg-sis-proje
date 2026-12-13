@@ -134,7 +134,7 @@ public static class RaporBelgeleri
         };
         bolumler.AddRange(a.Ornekler.Select(p => new RaporKismi($"{p.Etiket} — {N(p.Puan)} / {N(sinav.EnFazlaPuan)}", [],
             new RaporTablosu(["Soru", "Cevap", "Doğru", "Puan"],
-                p.Cevaplar.Select(x => new[] { x.Numara.ToString(), x.Verilen ?? "—", x.Dogru ?? "—", $"{N(x.Puan)} / {N(x.EnFazlaSkorlar)}" }).ToList()))));
+                p.Cevaplar.Select(x => new[] { x.Numara.ToString(), x.Verilen ?? "—", x.Dogru ?? "—", $"{N(x.Puan)} / {N(x.EnYuksekPuan)}" }).ToList()))));
         bolumler.Add(new RaporKismi("Not", ["Örnek kâğıtlar en yüksek, ortanca ve en düşük puanlı öğrenciden alınır; kimlik her zaman gizlidir."]));
         return new RaporBelgesi($"{sinav.Ad} — Öğrenci Performansı Raporu", $"{sinav.DersKodu}-{sinav.Ad}-ogrenci-performansi", ustBilgi, bolumler);
     }
@@ -204,17 +204,17 @@ public static class RaporBelgeleri
         var satirlar = listeleme.Select(a => new[]
         {
             a.Metin,
-            a.Kaynak == "OgretimElemani" ? "Öğretim elemanı" : $"Yapay zekâ{(a.AiModeli is { } m ? $" ({m})" : "")}",
+            a.Kaynak == "Instructor" ? "Öğretim elemanı" : $"Yapay zekâ{(a.AiModeli is { } m ? $" ({m})" : "")}",
             string.Join(" · ", new[]
             {
                 a.CiktiKodu, a.SoruNumaralari.Count > 0 ? $"sorular {string.Join(", ", a.SoruNumaralari)}" : null, a.OranDayanagi,
                 a.BelirtilenOran is { } cr ? $"belirtilen {P(cr)}" : null, a.TabanOrani is { } br ? $"ölçülen {P(br)}" : null,
                 a.Dayanak is { Length: > 0 } neden ? neden : null
             }.Where(x => !string.IsNullOrEmpty(x))),
-            a.Kaynak == "OgretimElemani" ? "—" : a.Tutarli ? "Sayılarla tutarlı" : $"Sayılarla tutarsız: {a.DogrulamaNotu}",
+            a.Kaynak == "Instructor" ? "—" : a.Tutarli ? "Sayılarla tutarlı" : $"Sayılarla tutarsız: {a.DogrulamaNotu}",
             a.Durum switch
             {
-                "Accepted" => "Kabul edildi", "Edited" => "Düzenlenerek kabul", "Reddedilen" => "Reddedildi", "Own" => "Öğretim elemanı değerlendirmesi",
+                "Accepted" => "Kabul edildi", "Edited" => "Düzenlenerek kabul", "Rejected" => "Reddedildi", "Own" => "Öğretim elemanı değerlendirmesi",
                 _ => "Karar bekliyor"
             } + (a.AsilMetin is { } o ? $" (yapay zekânın önerisi: {o})" : ""),
             a.KararVeren is null ? "—" : $"{a.KararVeren} · {a.KararZamani?.ToLocalTime().ToString(RaporUstBilgiDto.TarihBicimi, RaporBicimi.Tr)}"
