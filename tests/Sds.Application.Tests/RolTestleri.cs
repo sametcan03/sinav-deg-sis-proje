@@ -152,21 +152,31 @@ public class RolTestleri
     }
 
     [Fact]
-    public async Task Baskan_atar_ogretimElemanlari_den_kendi_fakulte()
+    public async Task Baskan_atar_ogretimElemanlari_baska_fakulteden_de()
     {
         var ders = _kurum.Ders(_kurum.Cs);
         _kurum.Olarak(_kurum.CsBaskani);
 
         await _kurum.Dersler.OgretimElemaniEkleAsync(ders.Id, _kurum.CsOgretmeni.Id, default);
         await _kurum.Dersler.OgretimElemaniEkleAsync(ders.Id, _kurum.EeOgretmeni.Id, default);
-        await Assert.ThrowsAsync<HataliIstekHatasi>(() => _kurum.Dersler.OgretimElemaniEkleAsync(ders.Id, _kurum.BenOgretmeni.Id, default));
         await Assert.ThrowsAsync<CakismaHatasi>(() => _kurum.Dersler.OgretimElemaniEkleAsync(ders.Id, _kurum.CsOgretmeni.Id, default));
 
+        // Başka fakültedeki öğretim elemanı aday listesinde bölüm · fakülte adıyla, kendi fakültesindekilerden sonra çıkar.
         var adaylar = await _kurum.Dersler.AtanabilirOgretimElemanlariAsync(ders.Id, default);
-        Assert.DoesNotContain(adaylar, c => c.Id == _kurum.CsOgretmeni.Id || c.Id == _kurum.BenOgretmeni.Id);
+        Assert.DoesNotContain(adaylar, c => c.Id == _kurum.CsOgretmeni.Id);
         Assert.Contains(adaylar, c => c.Id == _kurum.CsOgretmen2.Id);
+        var baska = Assert.Single(adaylar, c => c.Id == _kurum.BenOgretmeni.Id);
+        Assert.Contains(" · ", baska.BolumAdi);
+        Assert.True(adaylar.FindIndex(c => c.Id == _kurum.CsOgretmen2.Id) < adaylar.FindIndex(c => c.Id == _kurum.BenOgretmeni.Id));
+
+        // Aynı hesapla başka fakültenin dersi: atanır ve öğretim elemanı dersi görür.
+        await _kurum.Dersler.OgretimElemaniEkleAsync(ders.Id, _kurum.BenOgretmeni.Id, default);
+        _kurum.Olarak(_kurum.BenOgretmeni);
+        Assert.Contains(ders.Id, (await _kurum.Kapsam.GorunurDerslerAsync(default)).Select(c => c.Id).ToList());
+        _kurum.Olarak(_kurum.CsBaskani);
 
         await _kurum.Dersler.OgretimElemaniKaldirAsync(ders.Id, _kurum.EeOgretmeni.Id, default);
+        await _kurum.Dersler.OgretimElemaniKaldirAsync(ders.Id, _kurum.BenOgretmeni.Id, default);
         Assert.Single(_kurum.Db.DersOgretimElemanlari.Where(ci => ci.DersId == ders.Id));
     }
 
