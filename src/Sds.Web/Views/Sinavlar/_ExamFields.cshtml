@@ -1,0 +1,94 @@
+@model SinavFormGorunumModeli
+@{
+    var mc = Model.Bicim == nameof(SinavBicimi.CokluSecim);
+    var templates = Model.Sablonlar.Where(t => t.AktifMi || t.Id == Model.SablonId).ToList();
+    // Yeni sınavda ilk aktif şablon hazır seçili gelir.
+    var selectedTemplate = Model.SablonId ?? templates.FirstOrDefault(t => t.AktifMi)?.Id;
+}
+@* Puanlar her zaman sorulara eşit dağıtılır, her sorunun tek doğru şıkkı vardır. *@
+<input type="hidden" name="PuanlariDinamikDagit" value="true" />
+<input type="hidden" name="CokluDogruIzinVermeSecenekleri" value="false" />
+<div class="row g-3">
+    <div class="col-md-8">
+        <label class="form-label" for="Ad">Sınav adı</label>
+        <input class="form-control" id="Ad" name="Ad" value="@Model.Ad" maxlength="200" required placeholder="Ör. 1. Ara Sınav" />
+        @Html.ValidationMessage("Ad", null, new { @class = "invalid-feedback d-block small" })
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="SinavTarihi">Tarih</label>
+        <input class="form-control" id="SinavTarihi" name="SinavTarihi" type="date" value="@Model.SinavTarihi.ToString("yyyy-MM-dd")" required />
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="Tur">Tür</label>
+        <select class="form-select" id="Tur" name="Tur">
+            @foreach (var t in Enum.GetValues<SinavTuru>()) { <option value="@t" selected="@(t.ToString() == Model.Tur)">@Ui.SinavTuru(t.ToString())</option> }
+        </select>
+    </div>
+    <div class="col-md-4">
+        <label class="form-label" for="Bicim">Biçim</label>
+        <select class="form-select" id="Bicim" name="Bicim" data-exam-format>
+            @foreach (var f in Enum.GetValues<SinavBicimi>()) { <option value="@f" selected="@(f.ToString() == Model.Bicim)">@Ui.Bicim(f.ToString())</option> }
+        </select>
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="SoruSayisi">Soru sayısı</label>
+        <input class="form-control" id="SoruSayisi" name="SoruSayisi" type="number" min="1" max="200" value="@Model.SoruSayisi" required />
+        @Html.ValidationMessage("SoruSayisi", null, new { @class = "invalid-feedback d-block small" })
+    </div>
+    <div class="col-6 col-md-2" data-mixed-only>
+        <label class="form-label" for="CokluSecimSayisi">Çoktan seçmeli</label>
+        <input class="form-control" id="CokluSecimSayisi" name="CokluSecimSayisi" type="number" min="1" max="199" value="@Model.CokluSecimSayisi" placeholder="ilk k soru" />
+        @Html.ValidationMessage("CokluSecimSayisi", null, new { @class = "invalid-feedback d-block small" })
+    </div>
+    <div class="col-6 col-md-2">
+        <label class="form-label" for="EnFazlaPuan">Toplam puan</label>
+        <input class="form-control" id="EnFazlaPuan" name="EnFazlaPuan" type="number" min="0.01" max="1000" step="0.01" value="@Model.EnFazlaPuan.ToString(System.Globalization.CultureInfo.InvariantCulture)" required />
+        @Html.ValidationMessage("EnFazlaPuan", null, new { @class = "invalid-feedback d-block small" })
+    </div>
+    <div class="col-md-4" data-mc-only>
+        <label class="form-label" for="OptikSablonId">Optik şablon</label>
+        <select class="form-select" id="OptikSablonId" name="OptikSablonId">
+            @if (templates.Count == 0)
+            {
+                <option value="">Tanımlı şablon yok</option>
+            }
+            @foreach (var t in templates)
+            {
+                <option value="@t.Id" selected="@(t.Id == selectedTemplate)">@t.Ad@(t.AktifMi ? "" : " (pasif)")</option>
+            }
+        </select>
+        @if (templates.Count == 0)
+        {
+            <div class="form-text text-danger">Önce yönetici bir optik şablon tanımlamalı (Yönetim → Optik şablonlar).</div>
+        }
+        @Html.ValidationMessage("OptikSablonId", null, new { @class = "invalid-feedback d-block small" })
+    </div>
+    <div class="col-6 col-md-2" data-mc-only>
+        <label class="form-label" for="KitapcikSayisi">Kitapçık</label>
+        <select class="form-select" id="KitapcikSayisi" name="KitapcikSayisi">
+            @for (var n = 1; n <= 6; n++) { <option value="@n" selected="@(n == Model.KitapcikSayisi)">@n (A@(n > 1 ? $"–{(char)('A' + n - 1)}" : ""))</option> }
+        </select>
+    </div>
+    <div class="col-12 form-text mt-1">Toplam puan sorulara eşit dağıtılır. Soru metinleri sınav kağıdı yüklenince otomatik doldurulur.</div>
+</div>
+<script>
+    // Açık uçlu sınavda optik şablon ve kitapçık alanları gizlenir.
+    (function () {
+        const select = document.querySelector('[data-exam-format]');
+        // Karma: ilk k soru optik (şablon, kitapçık), kalanı açık uçlu.
+        const apply = () => {
+            document.querySelectorAll('[data-mc-only]').forEach(el => {
+                const mc = select.value === 'CokluSecim' || select.value === 'Karma';
+                el.classList.toggle('d-none', !mc);
+                el.querySelectorAll('select').forEach(s => s.disabled = !mc);
+            });
+            document.querySelectorAll('[data-mixed-only]').forEach(el => {
+                const mixed = select.value === 'Karma';
+                el.classList.toggle('d-none', !mixed);
+                el.querySelectorAll('input').forEach(i => i.disabled = !mixed);
+            });
+        };
+        select.addEventListener('change', apply);
+        apply();
+    })();
+</script>

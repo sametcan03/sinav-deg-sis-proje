@@ -8,7 +8,7 @@ public class SinavSorusu : TemelVarlik
     public Sinav Sinav { get; set; } = null!;
 
     public int Numara { get; set; }
-    public decimal EnFazlaSkorlar { get; set; }
+    public decimal EnYuksekPuan { get; set; }
     public string? Metin { get; set; }
 
     /// <summary>Sorunun konusu (ör. "Koşullu olasılık"). Yapay zeka önerir, öğretim üyesi düzeltebilir.</summary>

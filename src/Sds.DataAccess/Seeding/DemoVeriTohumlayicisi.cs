@@ -97,7 +97,7 @@ public static class DemoVeriTohumlayicisi
         foreach (var (ders, sinav, oran) in new[] { (gecmisDers, sinavlar[1], 42m), (ders1, final1, 68m) })
             db.IyilestirmeIslemleri.Add(new IyilestirmeIslemi
             {
-                SinavId = sinav.Id, DersId = ders.Id, Kaynak = "Elle", Durum = "Own", CiktiNumarasi = 4, SoruNumaralari = "4, 8, 12",
+                SinavId = sinav.Id, DersId = ders.Id, Kaynak = "Manual", Durum = "Own", CiktiNumarasi = 4, SoruNumaralari = "4, 8, 12",
                 Metin = "ÖÇ4 (özyineleme) için haftalık uygulama saati eklenecek ve ara değerlendirme yapılacak.",
                 TabanOrani = oran, OlusturanKullaniciId = ogretimElemani.Id
             });
@@ -117,8 +117,8 @@ public static class DemoVeriTohumlayicisi
         {
             Cesit = OnayCesiti.OptikSablonDegisikligi, IsteyenKullaniciId = ogretimElemani.Id, BolumId = bolum.Id, FakulteId = bolum.FakulteId,
             Baslik = "Yeni optik form: Demo 100 soruluk form", IstekNotu = "Yeni optik okuyucu formu için.",
-            Yuk = JsonSerializer.Serialize(new { ad = "Demo 100 soruluk form", ogrenciNoBaslatma = 1, ogrenciNoBitis = 10, tamAdBaslatmasi = 11,
-                tamAdBitisi = 40, kitapcikBaslatmasi = 41, kitapcikBitisi = 41, cevaplarBaslatmasi = 43, secenekSayisi = 5, bosIsaret = " ", cokluIsaret = "*", aktifMi = true })
+            Yuk = JsonSerializer.Serialize(new { ad = "Demo 100 soruluk form", ogrenciNoBaslangic = 1, ogrenciNoBitis = 10, tamAdBaslangic = 11,
+                tamAdBitis = 40, kitapcikBaslangic = 41, kitapcikBitis = 41, cevaplarBaslangic = 43, secenekSayisi = 5, bosIsaret = " ", cokluIsaret = "*", aktifMi = true })
         });
         db.DenetimKayitlari.Add(new DenetimGunlugu
         {
@@ -268,7 +268,7 @@ public static class DemoVeriTohumlayicisi
         var cevapAnahtari = new CevapAnahtari { SinavId = sinav.Id, Kitapcik = "A" };
         for (var i = 1; i <= soruSayisi; i++)
         {
-            var soru = new SinavSorusu { SinavId = sinav.Id, Numara = i, EnFazlaSkorlar = 5, Konu = $"Konu {(i - 1) % 4 + 1}" };
+            var soru = new SinavSorusu { SinavId = sinav.Id, Numara = i, EnYuksekPuan = 5, Konu = $"Konu {(i - 1) % 4 + 1}" };
             db.SinavSorulari.Add(soru);
             db.SoruCiktilari.Add(new SoruCiktisi
             {

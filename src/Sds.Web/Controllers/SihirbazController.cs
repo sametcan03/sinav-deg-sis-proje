@@ -67,22 +67,22 @@ public class SihirbazController(
             CokluSecimSayisi = bicim == SinavBicimi.Karma ? 15 : null,
             EnFazlaPuan = 100,
             KitapcikSayisi = 1,
-            SkorlarDagitmaDinamik = true,
+            PuanlariDinamikDagit = true,
             OptikSablonId = sablonId
         }, ct);
         // Karma sınav sihirbaz yerine sınav sayfalarında yürür (optik + puan tablosu).
         if (bicim == SinavBicimi.Karma)
-            return RedirectToAction("Details", "Exams", new { id = olusturulan.Id });
-        return RedirectToAction(nameof(Dizin), new { id = olusturulan.Id, adim = 1 });
+            return RedirectToAction("Ayrinti", "Sinavlar", new { id = olusturulan.Id });
+        return RedirectToAction(nameof(Liste), new { id = olusturulan.Id, adim = 1 });
     }
 
     // ---------- Adımlar ----------
 
-    public async Task<IActionResult> Dizin(Guid id, int? adim, CancellationToken ct)
+    public async Task<IActionResult> Liste(Guid id, int? adim, CancellationToken ct)
     {
         var sinav = await sinavlar.GetirAsync(id, ct);
         if (sinav.Bicim == nameof(SinavBicimi.Karma))
-            return RedirectToAction("Details", "Exams", new { id });
+            return RedirectToAction("Ayrinti", "Sinavlar", new { id });
         var ders = await dersler.GetirAsync(sinav.DersId, ct);
         var mc = sinav.Bicim == nameof(SinavBicimi.CokluSecim);
 
@@ -162,7 +162,7 @@ public class SihirbazController(
 
     [HttpPost]
     [RequestSizeLimit(OptikIceAktarmaServisi.EnFazlaDosyaBaytlari + 64 * 1024)]
-    public async Task<IActionResult> OptikDosyaYukle(Guid id, IFormFile? dosya, CancellationToken ct)
+    public async Task<IActionResult> OptikYukle(Guid id, IFormFile? dosya, CancellationToken ct)
     {
         if (dosya is null || dosya.Length == 0)
             throw new HataliIstekHatasi("Bir optik okuyucu dosyası seçin.");
@@ -196,7 +196,7 @@ public class SihirbazController(
 
     [HttpPost]
     [RequestSizeLimit(SayfaTablosu.EnFazlaDosyaBaytlari + 64 * 1024)]
-    public async Task<IActionResult> SinifListesiDosyaYukle(Guid id, IFormFile? dosya, int adim, CancellationToken ct)
+    public async Task<IActionResult> SinifListesiYukle(Guid id, IFormFile? dosya, int adim, CancellationToken ct)
     {
         if (dosya is null || dosya.Length == 0)
             throw new HataliIstekHatasi("Bir sınıf listesi dosyası (.xlsx) seçin.");
@@ -251,7 +251,7 @@ public class SihirbazController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> EslestirSifirla(Guid id, Guid kayitId, CancellationToken ct)
+    public async Task<IActionResult> EslestirmeyiSifirla(Guid id, Guid kayitId, CancellationToken ct)
     {
         var kayit = await sonuclar.KayitSifirlaAsync(id, kayitId, ct);
         TempData.Bildirim(BildirimCesiti.Basari, kayit.ElleMi
@@ -293,7 +293,7 @@ public class SihirbazController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> DuzeltmelerTemizle(Guid id, string? gerekce, CancellationToken ct)
+    public async Task<IActionResult> DuzeltmeleriTemizle(Guid id, string? gerekce, CancellationToken ct)
     {
         await duzeltmeler.TemizleAsync(id, null, ct, gerekce);
         TempData.Bildirim(BildirimCesiti.Basari, "Tüm ek puanlar kaldırıldı.");
@@ -302,7 +302,7 @@ public class SihirbazController(
 
     /// <summary>Açık uçlu sınavda tablodan değiştirilen ham puanlar (boş: sınava girmedi).</summary>
     [HttpPost]
-    public async Task<IActionResult> PuanlarKaydet(Guid id, Dictionary<Guid, string>? puanlar, string? gerekce, CancellationToken ct)
+    public async Task<IActionResult> PuanlariKaydet(Guid id, Dictionary<Guid, string>? puanlar, string? gerekce, CancellationToken ct)
     {
         var guncel = (await sonuclar.ListeleAsync(id, ct)).ToDictionary(r => r.OgrenciId);
         var degisen = 0;
@@ -319,7 +319,7 @@ public class SihirbazController(
         return Adim(id, 4);
     }
 
-    public async Task<IActionResult> PuanlarDisaaktar(Guid id, CancellationToken ct)
+    public async Task<IActionResult> PuanlariDisaAktar(Guid id, CancellationToken ct)
     {
         var sinav = await sinavlar.GetirAsync(id, ct);
         var baytlar = excel.SinavPuanlari(sinav, await sonuclar.ListeleAsync(id, ct));
@@ -331,7 +331,7 @@ public class SihirbazController(
 
     [HttpPost]
     [RequestSizeLimit(SayfaTablosu.EnFazlaDosyaBaytlari + 64 * 1024)]
-    public async Task<IActionResult> PuanlarDosyaYukle(Guid id, IFormFile? dosya, string? gerekce, CancellationToken ct)
+    public async Task<IActionResult> PuanlariYukle(Guid id, IFormFile? dosya, string? gerekce, CancellationToken ct)
     {
         if (dosya is null || dosya.Length == 0)
             throw new HataliIstekHatasi("Not dosyası (.xlsx) seçin.");
@@ -380,7 +380,7 @@ public class SihirbazController(
         if (sinav.Durum == nameof(SinavDurumu.Taslak))
             await sinavlar.TamamlaAsync(id, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Sınav kaydedildi.");
-        return RedirectToAction("Report", "Exams", new { id });
+        return RedirectToAction("Rapor", "Sinavlar", new { id });
     }
 
     // ---------- Sıfırla ----------
@@ -431,7 +431,7 @@ public class SihirbazController(
 
     // ---------- Yardımcılar ----------
 
-    private RedirectToActionResult Adim(Guid id, int adim) => RedirectToAction(nameof(Dizin), new { id, adim });
+    private RedirectToActionResult Adim(Guid id, int adim) => RedirectToAction(nameof(Liste), new { id, adim });
 
     private async Task<SinavKagitDto?> DeneKagidiAsync(Guid id, CancellationToken ct)
     {
@@ -455,7 +455,7 @@ public class SihirbazController(
         CokluSecimSayisi = e.CokluSecimSayisi,
         EnFazlaPuan = enFazlaPuan ?? e.EnFazlaPuan,
         KitapcikSayisi = e.Bicim == nameof(SinavBicimi.AcikBiten) ? 1 : Math.Clamp(kitapcikSayisi ?? e.KitapcikSayisi, 1, 6),
-        SkorlarDagitmaDinamik = true,
+        PuanlariDinamikDagit = true,
         CokluDogruIzinVermeSecenekleri = false,
         OptikSablonId = e.OptikSablonId
     };

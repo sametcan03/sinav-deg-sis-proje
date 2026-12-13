@@ -6,7 +6,7 @@ namespace Sds.Api.Controllers;
 
 /// <summary>Derse ait öğrenme çıktıları. Okuma: dersi görebilen herkes. Değişiklik: derse atanmış öğretim elemanı.</summary>
 [ApiController]
-[Route("api/courses/{courseId:guid}/outcomes")]
+[Route("api/courses/{dersId:guid}/outcomes")]
 public class CiktilarController(CiktiServisi ciktilar) : ControllerBase
 {
     private const long EnFazlaIceAktarmaBaytlari = 10 * 1024 * 1024;

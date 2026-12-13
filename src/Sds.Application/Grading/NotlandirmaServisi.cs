@@ -85,7 +85,7 @@ public class NotlandirmaServisi(IUygulamaDbBaglami db)
         if (anahtarlar.Count == 0)
             uyarilar.Add("Cevap anahtarı girilmemiş; puanlama yapılamadı.");
 
-        var skorlar = SoruSkorlari(sinav, sorular.Values, iptal);
+        var soruPuanlari = SoruPuanlari(sinav, sorular.Values, iptal);
         // Karma sınavda açık uçlu soruların puanları ekrandan/Excel'den gelir; optik puanlama onlara dokunmaz.
         var acikIdler = sorular.Values.Where(q => SinavKurallari.AcikSoruMi(sinav, q.Numara)).Select(q => q.Id).ToHashSet();
         decimal AcikToplam(SinavSonucu r) => r.Cevaplar.Where(a => acikIdler.Contains(a.SinavSoruId)).Sum(a => a.Puan);
@@ -144,7 +144,7 @@ public class NotlandirmaServisi(IUygulamaDbBaglami db)
                 var verilen = VerilenSecenek(kayit.HamCevaplar, konum);
                 var dogru = anahtar.KonumaGoreDogru[konum - 1];
                 var puan = iptal.Contains(numara) || (verilen is { Length: 1 } && dogru.Contains(verilen))
-                    ? skorlar[numara]
+                    ? soruPuanlari[numara]
                     : 0m;
                 toplam += puan;
 
@@ -247,13 +247,13 @@ public class NotlandirmaServisi(IUygulamaDbBaglami db)
     }
 
     /// <summary>Asıl soru numarasına göre bir sorunun doğru cevap puanı (iptal edilenler dahil).</summary>
-    public static Dictionary<int, decimal> SoruSkorlari(Sinav sinav, IEnumerable<SinavSorusu> sorular, HashSet<int> iptal)
+    public static Dictionary<int, decimal> SoruPuanlari(Sinav sinav, IEnumerable<SinavSorusu> sorular, HashSet<int> iptal)
     {
         var listeleme = sorular.ToList();
         // Karma sınavda soru puanları sabittir (açık uçlu soruların tavanı değişmesin): iptal edilen çoktan seçmeli
         // sorunun puanı yeniden dağıtılmaz, herkese tam verilir; sınavın toplamı korunur.
-        if (!sinav.SkorlarDagitmaDinamik || sinav.Bicim == SinavBicimi.Karma)
-            return listeleme.ToDictionary(q => q.Numara, q => q.EnFazlaSkorlar);
+        if (!sinav.PuanlariDinamikDagit || sinav.Bicim == SinavBicimi.Karma)
+            return listeleme.ToDictionary(q => q.Numara, q => q.EnYuksekPuan);
 
         // Dinamik dağıtım: iptal edilen sorunun puanı kalan sorulara eşit bölünür.
         var gecerli = listeleme.Count(q => !iptal.Contains(q.Numara));

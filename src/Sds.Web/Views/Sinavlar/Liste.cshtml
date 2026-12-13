@@ -1,0 +1,41 @@
+@model List<Sds.Application.Exams.SinavDto>
+@{
+    ViewData["Title"] = "Sınavlar";
+    var status = ViewData["Status"] as SinavDurumu?;
+}
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Sınavlar", $"{Model.Count} sınav"))" />
+<div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
+    <div class="btn-group btn-group-sm" role="group">
+        <a class="btn btn-outline-secondary @(status is null ? "active" : "")" asp-action="Liste">Tümü</a>
+        @foreach (var s in Enum.GetValues<SinavDurumu>())
+        {
+            <a class="btn btn-outline-secondary @(status == s ? "active" : "")" asp-action="Liste" asp-route-durum="@s">@Ui.Durum(s.ToString()).Metin</a>
+        }
+    </div>
+    <a class="btn btn-sm btn-primary ms-auto" asp-action="Olustur"><i class="bi bi-plus-lg me-1"></i>Yeni sınav</a>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead><tr><th>Sınav</th><th>Ders</th><th>Tür</th><th>Tarih</th><th>Soru</th><th>Durum</th></tr></thead>
+            <tbody>
+            @foreach (var e in Model)
+            {
+                var (text, css) = Ui.Durum(e.Durum);
+                <tr>
+                    <td class="fw-semibold"><a asp-action="Ayrinti" asp-route-id="@e.Id">@e.Ad</a></td>
+                    <td class="small">@e.DersKodu <span class="text-body-secondary">@e.DersAdi</span></td>
+                    <td class="small">@Ui.SinavTuru(e.Tur) · @Ui.Bicim(e.Bicim)</td>
+                    <td class="small nowrap">@Ui.Tarih(e.SinavTarihi)</td>
+                    <td>@e.SoruSayisi</td>
+                    <td><span class="badge text-bg-@css">@text</span></td>
+                </tr>
+            }
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="6" class="text-body-secondary">Sınav yok.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

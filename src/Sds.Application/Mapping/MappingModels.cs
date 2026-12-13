@@ -18,7 +18,7 @@ public record CiktiBaglantiDto(
     string Durum, string Kaynak, decimal? Guven, string? Dayanak, string? AiModeli,
     bool BirincilMi = false, decimal Pay = 100);
 
-public record SoruEslestirmeDto(int Numara, string? Metin, string? Konu, decimal EnFazlaSkorlar, List<CiktiBaglantiDto> Ciktilar);
+public record SoruEslestirmeDto(int Numara, string? Metin, string? Konu, decimal EnYuksekPuan, List<CiktiBaglantiDto> Ciktilar);
 
 public record SinavEslestirmeDto(
     Guid SinavId, bool KagitVarMi, string? KagitDosyaAdi, bool AiYapilandirilmis,

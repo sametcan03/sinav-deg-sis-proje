@@ -38,7 +38,7 @@ public class AkademikDonemlerController(AkademikDonemServisi donemler) : Control
 
     [HttpPost("{id:guid}/archive")]
     [Authorize(Policy = Politikalar.Dekan)]
-    public async Task<ActionResult<AkademikDonemDto>> Arsiv(Guid id, CancellationToken ct) =>
+    public async Task<ActionResult<AkademikDonemDto>> Arsivle(Guid id, CancellationToken ct) =>
         await donemler.ArsivAsync(id, ct);
 
     [HttpDelete("{id:guid}")]

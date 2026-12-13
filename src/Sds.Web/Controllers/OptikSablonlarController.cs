@@ -10,7 +10,7 @@ namespace Sds.Web.Controllers;
 [Authorize(Policy = Politikalar.Dekan)]
 public class OptikSablonlarController(OptikSablonServisi sablonlar) : Controller
 {
-    public async Task<IActionResult> Dizin(CancellationToken ct) => View(await sablonlar.ListeleAsync(ct));
+    public async Task<IActionResult> Liste(CancellationToken ct) => View(await sablonlar.ListeleAsync(ct));
 
     public IActionResult Olustur() => View("Form", new OptikSablonFormGorunumModeli(null));
 
@@ -34,7 +34,7 @@ public class OptikSablonlarController(OptikSablonServisi sablonlar) : Controller
             return View("Form", new OptikSablonFormGorunumModeli(await sablonlar.GetirAsync(id, ct), istek));
         await sablonlar.GuncelleAsync(id, istek, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Şablon güncellendi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     [HttpPost]
@@ -42,7 +42,7 @@ public class OptikSablonlarController(OptikSablonServisi sablonlar) : Controller
     {
         await sablonlar.SilAsync(id, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Şablon silindi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     // Önizleme yalnızca Dekanlık Yönetimine açık; öğretim elemanları sınav ekranında şablonun okuduğu değerleri görür.

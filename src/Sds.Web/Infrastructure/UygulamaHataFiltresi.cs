@@ -27,13 +27,13 @@ internal sealed class UygulamaHataFiltresi(ITempDataDictionaryFactory geciciVeri
             var yonlendiren = http.Request.Headers.Referer.ToString();
             baglam.Result = Uri.TryCreate(yonlendiren, UriKind.Absolute, out var uri) && uri.Host == http.Request.Host.Host
                 ? new RedirectResult(uri.PathAndQuery + uri.Fragment)
-                : new RedirectToActionResult("Index", "Home", null);
+                : new RedirectToActionResult("Liste", "Anasayfa", null);
         }
         else
         {
             baglam.Result = new ViewResult
             {
-                ViewName = "Error",
+                ViewName = "Hata",
                 StatusCode = ex.DurumKodu,
                 ViewData = new ViewDataDictionary(
                     new Microsoft.AspNetCore.Mvc.ModelBinding.EmptyModelMetadataProvider(), baglam.ModelState)

@@ -250,7 +250,7 @@ public class IyilestirmeServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKu
                 islem.Durum = "Edited";
                 break;
             case "Reject":
-                islem.Durum = "Reddedilen";
+                islem.Durum = "Rejected";
                 break;
             default:
                 throw new HataliIstekHatasi("Karar Accept, Edit ya da Reject olmalı.");
@@ -275,7 +275,7 @@ public class IyilestirmeServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKu
         var kullaniciId = guncelKullanici.KullaniciId ?? throw new YetkisizHatasi();
         var islem = new IyilestirmeIslemi
         {
-            SinavId = sinavId, DersId = sinav.DersId, Kaynak = "OgretimElemani", Durum = "Own", Metin = istek.Metin.Trim(),
+            SinavId = sinavId, DersId = sinav.DersId, Kaynak = "Instructor", Durum = "Own", Metin = istek.Metin.Trim(),
             Dayanak = Kirp(istek.Dayanak, 2000), CiktiNumarasi = istek.CiktiNumarasi,
             SoruNumaralari = string.Join(",", (istek.SoruNumaralari ?? []).Distinct()), TabanOrani = gercek,
             Tutarli = true, OlusturanKullaniciId = kullaniciId, KararVerenKullaniciId = kullaniciId, KararZamani = DateTime.UtcNow

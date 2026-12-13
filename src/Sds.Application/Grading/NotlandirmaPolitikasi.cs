@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Text.Json;
 using Sds.Core.Entities;
 
@@ -19,33 +20,42 @@ public class NotlandirmaPolitikasi
     ];
 
     /// <summary>Sınav bazında başarılı sayılmak için gereken en düşük puan (100 üzerinden).</summary>
+    [ConfigurationKeyName("PassingScore")]
     public decimal GecenPuan { get; set; } = 50;
 
     /// <summary>Dönem notunda final ya da bütünleme sınavından alınması gereken en düşük puan; altı FF.</summary>
+    [ConfigurationKeyName("MinFinalScore")]
     public decimal EnAzFinalPuani { get; set; } = 50;
 
     /// <summary>Dönem sonunda başarılı sayılan en düşük harf notu.</summary>
+    [ConfigurationKeyName("PassingLetter")]
     public string GecenHarf { get; set; } = "DD";
 
     /// <summary>Yüksekten düşüğe harf notu aralıkları; boşsa <see cref="DefaultLetterGrades"/>.</summary>
+    [ConfigurationKeyName("LetterGrades")]
     public List<HarfNotAraligi>? HarfNotlari { get; set; }
 
     /// <summary>Yeni derslerde varsayılan vize ağırlığı (yüzde).</summary>
+    [ConfigurationKeyName("DefaultMidtermWeight")]
     public int VarsayilanVizeAgirligi { get; set; } = 40;
 
     /// <summary>Yeni derslerin varsayılan değerlendirme planı; boşsa vize <see cref="DefaultMidtermWeight"/> + final.</summary>
+    [ConfigurationKeyName("DefaultPlan")]
     public IReadOnlyList<DegerlendirmeBileseni>? VarsayilanPlan { get; set; }
 
     public IReadOnlyList<DegerlendirmeBileseni> GecerliVarsayilanPlan =>
         VarsayilanPlan is { Count: > 0 } p ? p : DegerlendirmePlani.Eski(VarsayilanVizeAgirligi);
 
     /// <summary>Öğrenme çıktısı başarısı bunun altındaysa "Yetersiz".</summary>
+    [ConfigurationKeyName("OutcomeWeakThreshold")]
     public decimal CiktiZayifEsik { get; set; } = 50;
 
     /// <summary>Öğrenme çıktısı başarısı bu ve üstündeyse "Yeterli"; arası "Gelişmeli".</summary>
+    [ConfigurationKeyName("OutcomeGoodThreshold")]
     public decimal CiktiIyiEsik { get; set; } = 70;
 
     /// <summary>Hangi kural sürümünden geldiği (0: ayar dosyası varsayılanı).</summary>
+    [ConfigurationKeyName("Version")]
     public int Surum { get; set; }
 
     /// <summary>Öğrenme çıktısı başarı düzeyi.</summary>

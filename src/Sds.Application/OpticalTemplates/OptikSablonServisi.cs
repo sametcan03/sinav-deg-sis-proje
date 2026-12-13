@@ -108,8 +108,8 @@ public class OptikSablonServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKu
     /// <summary>Sürüm içeriği (geçiş migration'ı aynı alanları yazar).</summary>
     public static object AnlikIcerigi(OptikSablon t) => new
     {
-        t.Ad, t.AktifMi, t.OgrenciNoBaslatma, t.OgrenciNoBitis, t.TamAdBaslatmasi, t.TamAdBitisi, t.KitapcikBaslatmasi, t.KitapcikBitisi,
-        t.SinavTurBaslatmasi, t.SinavTurBitisi, t.CevaplarBaslatmasi, t.SecenekSayisi, t.BosIsaret, t.CokluIsaret, t.Kodlama
+        t.Ad, t.AktifMi, t.OgrenciNoBaslangic, t.OgrenciNoBitis, t.TamAdBaslangic, t.TamAdBitis, t.KitapcikBaslangic, t.KitapcikBitis,
+        t.SinavTurBaslangic, t.SinavTurBitis, t.CevaplarBaslangic, t.SecenekSayisi, t.BosIsaret, t.CokluIsaret, t.Kodlama
     };
 
     private IQueryable<OptikSablon> GorunurSablonlar()
@@ -121,11 +121,11 @@ public class OptikSablonServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKu
     private IQueryable<OptikSablonDto> DtolaraDonustur(IQueryable<OptikSablon> sorgu) =>
         sorgu.Select(t => new OptikSablonDto(
             t.Id, t.Ad,
-            t.OgrenciNoBaslatma, t.OgrenciNoBitis,
-            t.TamAdBaslatmasi, t.TamAdBitisi,
-            t.KitapcikBaslatmasi, t.KitapcikBitisi,
-            t.SinavTurBaslatmasi, t.SinavTurBitisi,
-            t.CevaplarBaslatmasi, t.SecenekSayisi,
+            t.OgrenciNoBaslangic, t.OgrenciNoBitis,
+            t.TamAdBaslangic, t.TamAdBitis,
+            t.KitapcikBaslangic, t.KitapcikBitis,
+            t.SinavTurBaslangic, t.SinavTurBitis,
+            t.CevaplarBaslangic, t.SecenekSayisi,
             t.BosIsaret, t.CokluIsaret, t.Kodlama,
             t.AktifMi,
             db.Sinavlar.Count(e => e.OptikSablonId == t.Id)));
@@ -139,29 +139,29 @@ public class OptikSablonServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKu
 
     private static void Dogrula(OptikSablonIstegi r)
     {
-        if ((r.SinavTurBaslatmasi is null) != (r.SinavTurBitisi is null))
+        if ((r.SinavTurBaslangic is null) != (r.SinavTurBitis is null))
             throw new HataliIstekHatasi("Sınav türü alanı için başlangıç ve bitiş birlikte girilmeli.");
 
-        var alanlar = new List<(string Ad, int Baslatma, int Bitis)>
+        var alanlar = new List<(string Ad, int Baslangic, int Bitis)>
         {
-            ("Öğrenci no", r.OgrenciNoBaslatma, r.OgrenciNoBitis),
-            ("Ad soyad", r.TamAdBaslatmasi, r.TamAdBitisi),
-            ("Kitapçık", r.KitapcikBaslatmasi, r.KitapcikBitisi)
+            ("Öğrenci no", r.OgrenciNoBaslangic, r.OgrenciNoBitis),
+            ("Ad soyad", r.TamAdBaslangic, r.TamAdBitis),
+            ("Kitapçık", r.KitapcikBaslangic, r.KitapcikBitis)
         };
-        if (r.SinavTurBaslatmasi is { } ets && r.SinavTurBitisi is { } ete)
+        if (r.SinavTurBaslangic is { } ets && r.SinavTurBitis is { } ete)
             alanlar.Add(("Sınav türü", ets, ete));
 
         foreach (var f in alanlar)
         {
-            if (f.Bitis < f.Baslatma)
+            if (f.Bitis < f.Baslangic)
                 throw new HataliIstekHatasi($"{f.Ad}: bitiş konumu başlangıçtan küçük olamaz.");
-            if (f.Bitis >= r.CevaplarBaslatmasi)
-                throw new HataliIstekHatasi($"{f.Ad} alanı cevap alanından ({r.CevaplarBaslatmasi}) önce bitmeli.");
+            if (f.Bitis >= r.CevaplarBaslangic)
+                throw new HataliIstekHatasi($"{f.Ad} alanı cevap alanından ({r.CevaplarBaslangic}) önce bitmeli.");
         }
 
-        var sirali = alanlar.OrderBy(f => f.Baslatma).ToList();
+        var sirali = alanlar.OrderBy(f => f.Baslangic).ToList();
         for (var i = 1; i < sirali.Count; i++)
-            if (sirali[i].Baslatma <= sirali[i - 1].Bitis)
+            if (sirali[i].Baslangic <= sirali[i - 1].Bitis)
                 throw new HataliIstekHatasi($"{sirali[i - 1].Ad} ve {sirali[i].Ad} alanları çakışıyor.");
 
         if (r.BosIsaret == r.CokluIsaret)
@@ -183,26 +183,26 @@ public class OptikSablonServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKu
             : DesteklenenKodlamalar.FirstOrDefault(e => e.Equals(value.Trim(), StringComparison.OrdinalIgnoreCase));
 
     private static bool DuzenDegisen(OptikSablon t, OptikSablonIstegi r) =>
-        t.OgrenciNoBaslatma != r.OgrenciNoBaslatma || t.OgrenciNoBitis != r.OgrenciNoBitis
-        || t.TamAdBaslatmasi != r.TamAdBaslatmasi || t.TamAdBitisi != r.TamAdBitisi
-        || t.KitapcikBaslatmasi != r.KitapcikBaslatmasi || t.KitapcikBitisi != r.KitapcikBitisi
-        || t.SinavTurBaslatmasi != r.SinavTurBaslatmasi || t.SinavTurBitisi != r.SinavTurBitisi
-        || t.CevaplarBaslatmasi != r.CevaplarBaslatmasi || t.SecenekSayisi != r.SecenekSayisi
+        t.OgrenciNoBaslangic != r.OgrenciNoBaslangic || t.OgrenciNoBitis != r.OgrenciNoBitis
+        || t.TamAdBaslangic != r.TamAdBaslangic || t.TamAdBitis != r.TamAdBitis
+        || t.KitapcikBaslangic != r.KitapcikBaslangic || t.KitapcikBitis != r.KitapcikBitis
+        || t.SinavTurBaslangic != r.SinavTurBaslangic || t.SinavTurBitis != r.SinavTurBitis
+        || t.CevaplarBaslangic != r.CevaplarBaslangic || t.SecenekSayisi != r.SecenekSayisi
         || t.BosIsaret != r.BosIsaret || t.CokluIsaret != r.CokluIsaret
         || t.Kodlama != StandartKodlama(r.Kodlama);
 
     private static void Uygula(OptikSablon t, OptikSablonIstegi r, string ad)
     {
         t.Ad = ad;
-        t.OgrenciNoBaslatma = r.OgrenciNoBaslatma;
+        t.OgrenciNoBaslangic = r.OgrenciNoBaslangic;
         t.OgrenciNoBitis = r.OgrenciNoBitis;
-        t.TamAdBaslatmasi = r.TamAdBaslatmasi;
-        t.TamAdBitisi = r.TamAdBitisi;
-        t.KitapcikBaslatmasi = r.KitapcikBaslatmasi;
-        t.KitapcikBitisi = r.KitapcikBitisi;
-        t.SinavTurBaslatmasi = r.SinavTurBaslatmasi;
-        t.SinavTurBitisi = r.SinavTurBitisi;
-        t.CevaplarBaslatmasi = r.CevaplarBaslatmasi;
+        t.TamAdBaslangic = r.TamAdBaslangic;
+        t.TamAdBitis = r.TamAdBitis;
+        t.KitapcikBaslangic = r.KitapcikBaslangic;
+        t.KitapcikBitis = r.KitapcikBitis;
+        t.SinavTurBaslangic = r.SinavTurBaslangic;
+        t.SinavTurBitis = r.SinavTurBitis;
+        t.CevaplarBaslangic = r.CevaplarBaslangic;
         t.SecenekSayisi = r.SecenekSayisi;
         t.BosIsaret = r.BosIsaret;
         t.CokluIsaret = r.CokluIsaret;

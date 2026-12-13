@@ -52,11 +52,11 @@ public class AiAsamaTestleri
         _sinav = new Sinav
         {
             DersId = _ders.Id, Ad = "Vize", Bicim = SinavBicimi.CokluSecim, SoruSayisi = 4, EnFazlaPuan = 100,
-            KitapcikSayisi = 1, SkorlarDagitmaDinamik = true
+            KitapcikSayisi = 1, PuanlariDinamikDagit = true
         };
         _kurum.Db.Sinavlar.Add(_sinav);
         for (var n = 1; n <= 4; n++)
-            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnFazlaSkorlar = 25 });
+            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnYuksekPuan = 25 });
         _kurum.Db.SaveChanges();
         _kurum.Olarak(_kurum.CsOgretmeni);
     }
@@ -164,12 +164,12 @@ public class AiAsamaTestleri
 
         var oc1 = rapor.Ciktilar.Single(o => o.Numara == 1);
         var oc2 = rapor.Ciktilar.Single(o => o.Numara == 2);
-        Assert.Equal(42.5m, oc1.Skorlar);                 // 25 + 0,7 × 25
-        Assert.Equal(32.5m, oc2.Skorlar);                 // 25 + 0,3 × 25
+        Assert.Equal(42.5m, oc1.Puan);                 // 25 + 0,7 × 25
+        Assert.Equal(32.5m, oc2.Puan);                 // 25 + 0,3 × 25
         Assert.Equal(100m, oc1.BasariOrani);             // (25 + 17,5) / 42,5
         Assert.Equal(23.1m, oc2.BasariOrani);            // 7,5 / 32,5
-        Assert.Equal(75m, rapor.CiktiToplamlari!.EslenenSkorlar);
-        Assert.Equal(rapor.CiktiToplamlari.EslenenSkorlar, rapor.CiktiToplamlari.AtfedilenSkorlar); // çift sayım yok
+        Assert.Equal(75m, rapor.CiktiToplamlari!.EslenenPuan);
+        Assert.Equal(rapor.CiktiToplamlari.EslenenPuan, rapor.CiktiToplamlari.AtfedilenPuan); // çift sayım yok
         Assert.Equal(66.7m, rapor.CiktiToplamlari.GenelBasari); // 50 / 75
     }
 

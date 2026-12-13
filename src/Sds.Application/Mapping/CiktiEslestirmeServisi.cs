@@ -337,7 +337,7 @@ public class CiktiEslestirmeServisi(
         var sorular = await db.SinavSorulari.AsNoTracking()
             .Where(q => q.SinavId == sinav.Id)
             .OrderBy(q => q.Numara)
-            .Select(q => new { q.Id, q.Numara, q.Metin, q.Konu, q.EnFazlaSkorlar })
+            .Select(q => new { q.Id, q.Numara, q.Metin, q.Konu, q.EnYuksekPuan })
             .ToListAsync(ct);
         var baglantilar = (await db.SoruCiktilari.AsNoTracking()
                 .Where(l => l.SinavSorusu.SinavId == sinav.Id)
@@ -357,7 +357,7 @@ public class CiktiEslestirmeServisi(
         {
             var aktif = baglantilar[q.Id].Where(l => l.Durum != BaglantiDurumu.Reddedilen).ToList();
             var paylar = CiktiPaylari.Icin(aktif.Select(l => (l.OgrenmeCiktiId, l.Agirlik)).ToList());
-            return new SoruEslestirmeDto(q.Numara, q.Metin, q.Konu, q.EnFazlaSkorlar,
+            return new SoruEslestirmeDto(q.Numara, q.Metin, q.Konu, q.EnYuksekPuan,
                 baglantilar[q.Id].OrderByDescending(l => l.BirincilMi).ThenBy(l => l.Numara).Select(l => new CiktiBaglantiDto(
                     l.OgrenmeCiktiId, l.Numara, CiktiServisi.Kod(l.Numara), l.Aciklama,
                     l.Durum.ToString(), l.Kaynak.ToString(), l.Guven, l.Dayanak, l.AiModeli,

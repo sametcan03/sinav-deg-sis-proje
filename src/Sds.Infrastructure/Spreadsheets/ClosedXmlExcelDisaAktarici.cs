@@ -81,11 +81,11 @@ public sealed class ClosedXmlExcelDisaAktarici : IExcelDisaAktarici
         satir = Kisim(ws, satir + 1, "SORU ANALİZİ", sonSutun);
         string[] qBasliklari = ["Soru", "Puan", "Doğru %", "Yanlış %", "Boş %", "Ayırt edicilik", "En çok seçilen yanlış", "Öğrenme çıktıları", "Güçlük (p)"];
         satir = TabloUstBilgisi(ws, satir, qBasliklari);
-        var qBaslatmasi = satir;
+        var qBaslangic = satir;
         foreach (var q in rapor.Sorular)
         {
             ws.Cell(satir, 1).Value = q.Numara;
-            ws.Cell(satir, 2).Value = q.EnFazlaSkorlar;
+            ws.Cell(satir, 2).Value = q.EnYuksekPuan;
             if (q.Iptal)
             {
                 ws.Cell(satir, 3).Value = "İptal";
@@ -104,13 +104,13 @@ public sealed class ClosedXmlExcelDisaAktarici : IExcelDisaAktarici
             ws.Cell(satir, 8).Value = string.Join(", ", q.CiktiKodlari);
             satir++;
         }
-        if (satir > qBaslatmasi) Kenarlik(ws.Range(qBaslatmasi, 1, satir - 1, qBasliklari.Length));
+        if (satir > qBaslangic) Kenarlik(ws.Range(qBaslangic, 1, satir - 1, qBasliklari.Length));
 
         if (rapor.HarfDagilimi is { Count: > 0 } harfler)
         {
             satir = Kisim(ws, satir + 1, "HARF NOTU DAĞILIMI", sonSutun);
             satir = TabloUstBilgisi(ws, satir, ["Harf", "Öğrenci", "Oran"]);
-            var lBaslatmasi = satir;
+            var lBaslangic = satir;
             var toplam = Math.Max(1, harfler.Sum(l => l.Sayi));
             foreach (var l in harfler)
             {
@@ -120,7 +120,7 @@ public sealed class ClosedXmlExcelDisaAktarici : IExcelDisaAktarici
                 ws.Cell(satir, 3).Style.NumberFormat.Format = "0.0%";
                 satir++;
             }
-            Kenarlik(ws.Range(lBaslatmasi, 1, satir - 1, 3));
+            Kenarlik(ws.Range(lBaslangic, 1, satir - 1, 3));
         }
         if (rapor.Uyarilar.Count > 0)
         {
@@ -194,7 +194,7 @@ public sealed class ClosedXmlExcelDisaAktarici : IExcelDisaAktarici
         var ocSatiri = FormUstBilgisi(oc, ustBilgi, bilgi.BolumAdi, baslik, "ÖĞRENME ÇIKTILARI BAŞARI ANALİZİ", 7) + 1;
         ocSatiri = TabloUstBilgisi(oc, ocSatiri, ["Kod", "Öğrenme çıktısı", "Sorular", "Başarı %",
             $"%{rapor.Ciktilar.FirstOrDefault()?.Esik ?? 50:0.##} altı öğrenci", "Düzey", "Öğrenci"]);
-        var ocBaslatmasi = ocSatiri;
+        var ocBaslangic = ocSatiri;
         foreach (var o in rapor.Ciktilar)
         {
             oc.Cell(ocSatiri, 1).Value = o.Kod;
@@ -208,7 +208,7 @@ public sealed class ClosedXmlExcelDisaAktarici : IExcelDisaAktarici
             if (o.OgrenciSayisi > 0) oc.Cell(ocSatiri, 7).Value = o.OgrenciSayisi;
             ocSatiri++;
         }
-        if (ocSatiri > ocBaslatmasi) Kenarlik(oc.Range(ocBaslatmasi, 1, ocSatiri - 1, 7));
+        if (ocSatiri > ocBaslangic) Kenarlik(oc.Range(ocBaslangic, 1, ocSatiri - 1, 7));
         oc.Column(1).Width = 7; oc.Column(2).Width = 60; oc.Column(3).Width = 18;
         oc.Column(4).Width = 11; oc.Column(5).Width = 16; oc.Column(6).Width = 12;
 
@@ -245,7 +245,7 @@ public sealed class ClosedXmlExcelDisaAktarici : IExcelDisaAktarici
             ("Standart sapma", sm.AgirlikliStdSapmaDev), ("En düşük / en yüksek", $"{sm.AgirlikliEnAz:0.##} / {sm.AgirlikliEnFazla:0.##}"),
             ("Başarılı", sm.GecenSayi), ("Başarısız", sm.BasarisizSayi), ("Başarı oranı", sm.BasariOrani / 100)
         ];
-        var baslatma = satir;
+        var baslangic = satir;
         foreach (var (etiket, value) in ogeler)
         {
             ozet.Cell(satir, 1).Value = etiket;
@@ -255,16 +255,16 @@ public sealed class ClosedXmlExcelDisaAktarici : IExcelDisaAktarici
             ozet.Cell(satir, 2).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Left;
             satir++;
         }
-        Kenarlik(ozet.Range(baslatma, 1, satir - 1, 2));
+        Kenarlik(ozet.Range(baslangic, 1, satir - 1, 2));
         satir = TabloUstBilgisi(ozet, satir + 1, ["Harf notu", "Öğrenci"]);
-        baslatma = satir;
+        baslangic = satir;
         foreach (var l in rapor.HarfDagilimi)
         {
             ozet.Cell(satir, 1).Value = l.Harf;
             ozet.Cell(satir, 2).Value = l.Sayi;
             satir++;
         }
-        Kenarlik(ozet.Range(baslatma, 1, satir - 1, 2));
+        Kenarlik(ozet.Range(baslangic, 1, satir - 1, 2));
         ozet.Column(1).Width = 24; ozet.Column(2).Width = 40; ozet.Column(3).Width = 12; ozet.Column(4).Width = 12;
 
         var ogrenciler = calismaKitabi.AddWorksheet("Öğrenci Puanları");

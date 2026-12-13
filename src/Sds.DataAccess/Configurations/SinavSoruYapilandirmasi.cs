@@ -12,7 +12,7 @@ public class SinavSoruYapilandirmasi : IEntityTypeConfiguration<SinavSorusu>
         olusturucu.HasKey(q => q.Id);
         olusturucu.Property(q => q.Id).ValueGeneratedNever();
 
-        olusturucu.Property(q => q.EnFazlaSkorlar).HasPrecision(8, 4);
+        olusturucu.Property(q => q.EnYuksekPuan).HasPrecision(8, 4);
         olusturucu.Property(q => q.Metin).HasColumnType("text");
         olusturucu.Property(q => q.Konu).HasMaxLength(200);
 

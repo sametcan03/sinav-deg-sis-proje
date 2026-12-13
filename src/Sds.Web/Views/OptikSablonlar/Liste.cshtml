@@ -1,0 +1,44 @@
+@model List<Sds.Application.OpticalTemplates.OptikSablonDto>
+@{
+    ViewData["Title"] = "Optik şablonlar";
+}
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Optik şablonlar", "Optik okuyucu dosyasındaki alanların konumları"))" />
+<div class="d-flex mb-2">
+    <a class="btn btn-sm btn-primary ms-auto" asp-action="Olustur"><i class="bi bi-plus-lg me-1"></i>Yeni şablon</a>
+</div>
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead>
+            <tr><th>Ad</th><th>Öğrenci no</th><th>Ad soyad</th><th>Kitapçık</th><th>Cevaplar</th><th>Şık</th><th>Kodlama</th><th>Sınav</th><th>Durum</th><th></th></tr>
+            </thead>
+            <tbody>
+            @foreach (var t in Model)
+            {
+                <tr>
+                    <td class="fw-semibold">@t.Ad</td>
+                    <td class="mono small">@t.OgrenciNoBaslangic–@t.OgrenciNoBitis</td>
+                    <td class="mono small">@t.TamAdBaslangic–@t.TamAdBitis</td>
+                    <td class="mono small">@t.KitapcikBaslangic–@t.KitapcikBitis</td>
+                    <td class="mono small">@t.CevaplarBaslangic+</td>
+                    <td>@t.SecenekSayisi</td>
+                    <td class="small">@(t.Kodlama ?? "UTF-8")</td>
+                    <td>@t.SinavSayisi</td>
+                    <td>@if (t.AktifMi) { <span class="badge text-bg-success">Aktif</span> } else { <span class="badge text-bg-secondary">Pasif</span> }</td>
+                    <td class="text-end nowrap">
+                        <a class="btn btn-sm btn-outline-secondary" asp-action="Onizleme" asp-route-id="@t.Id" title="Önizleme"><i class="bi bi-eye"></i></a>
+                        <a class="btn btn-sm btn-outline-primary" asp-action="Duzenle" asp-route-id="@t.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                        <form asp-action="Sil" asp-route-id="@t.Id" method="post" class="d-inline" data-confirm="&quot;@t.Ad&quot; silinsin mi?">
+                            <button class="btn btn-sm btn-outline-danger" title="@(t.SinavSayisi > 0 ? "Sınavlarda kullanılıyor; pasife alabilirsiniz" : "Sil")" disabled="@(t.SinavSayisi > 0)"><i class="bi bi-trash"></i></button>
+                        </form>
+                    </td>
+                </tr>
+            }
+            @if (Model.Count == 0)
+            {
+                <tr><td colspan="10" class="text-body-secondary">Henüz şablon yok.</td></tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>

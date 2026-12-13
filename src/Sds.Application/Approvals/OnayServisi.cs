@@ -301,10 +301,10 @@ public class OnayServisi(
         OptikSablonIstegi t =>
         [
             new("Şablon adı", t.Ad),
-            new("Öğrenci no", $"{t.OgrenciNoBaslatma}-{t.OgrenciNoBitis}"),
-            new("Ad soyad", $"{t.TamAdBaslatmasi}-{t.TamAdBitisi}"),
-            new("Kitapçık", $"{t.KitapcikBaslatmasi}-{t.KitapcikBitisi}"),
-            new("Cevaplar başlangıcı", t.CevaplarBaslatmasi.ToString()),
+            new("Öğrenci no", $"{t.OgrenciNoBaslangic}-{t.OgrenciNoBitis}"),
+            new("Ad soyad", $"{t.TamAdBaslangic}-{t.TamAdBitis}"),
+            new("Kitapçık", $"{t.KitapcikBaslangic}-{t.KitapcikBitis}"),
+            new("Cevaplar başlangıcı", t.CevaplarBaslangic.ToString()),
             new("Seçenek sayısı", t.SecenekSayisi.ToString()),
             new("Aktif", t.AktifMi ? "Evet" : "Hayır")
         ],

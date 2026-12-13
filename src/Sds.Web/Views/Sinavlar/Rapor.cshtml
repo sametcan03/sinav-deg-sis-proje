@@ -1,0 +1,335 @@
+@model RaporSayfaGorunumModeli
+@using System.Text.Json
+@{
+    var e = Model.Sinav;
+    var r = Model.Rapor;
+    ViewData["Title"] = $"{e.Ad} · Rapor";
+    var hasResults = r.Sinav.OgrenciSayisi > 0;
+    var chartData = JsonSerializer.Serialize(new
+    {
+        outcomes = r.Ciktilar.Select(o => new { label = o.Kod, description = o.Aciklama, value = o.BasariOrani }),
+        questions = r.Sorular.Select(q => new { label = q.Numara.ToString(), topic = q.Konu, value = q.Iptal ? (decimal?)null : q.DogruOran }),
+        histogram = r.PuanDagilimi.Select(b => new { label = $"{Ui.N(b.Kimden)}–{Ui.N(b.Kime)}", value = b.Sayi })
+    });
+}
+<partial name="_ExamHeader" model="@(new SinavUstBilgiGorunumModeli(e, "report"))" />
+
+<div class="toolbar mb-3 no-print">
+    <a class="btn btn-sm btn-soft" asp-controller="Dersler" asp-action="Donem" asp-route-id="@e.DersId"><i class="bi bi-bar-chart-line me-1"></i>Dönem analizi</a>
+    <div class="toolbar-group ms-auto">
+        <span class="toolbar-label" title="Öğrenci kimlikleri gizli">İndir</span>
+        <div class="btn-group btn-group-sm">
+            <a class="btn btn-soft" asp-action="RaporPdf" asp-route-id="@e.Id"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
+            <a class="btn btn-soft" asp-action="RaporWord" asp-route-id="@e.Id"><i class="bi bi-file-earmark-word me-1"></i>Word</a>
+            <a class="btn btn-soft" asp-action="RaporExcel" asp-route-id="@e.Id" title="Öğrenci kimlikleri gizli"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel</a>
+        </div>
+        <a class="btn btn-sm btn-soft" asp-action="RaporExcel" asp-route-id="@e.Id" asp-route-kimlikli="true" id="excel-identified" title="Öğrenci numarası ve adıyla; indirme kayda geçer"><i class="bi bi-person-vcard me-1"></i>Kimlikli Excel</a>
+        <button class="btn btn-sm btn-soft" type="button" onclick="window.print()" title="Yazdır"><i class="bi bi-printer"></i></button>
+    </div>
+</div>
+
+@foreach (var w in r.Uyarilar)
+{
+    <div class="alert alert-warning py-2 small mb-2"><i class="bi bi-exclamation-triangle me-1"></i>@w</div>
+}
+
+@if (hasResults)
+{
+    <div class="row g-3 mb-3">
+        @foreach (var (label, value) in new[] { ("Öğrenci", r.Sinav.OgrenciSayisi.ToString()), ("Ortalama", Ui.N(r.Ozet.Ortalama)), ("Medyan", Ui.N(r.Ozet.Medyan)), ("Std. sapma", Ui.N(r.Ozet.StdSapmaDev)), ("En düşük / en yüksek", $"{Ui.N(r.Ozet.EnAz)} / {Ui.N(r.Ozet.EnFazla)}"), ($"Başarı (≥{Ui.N(r.Ozet.GecmeEsigi)})", Ui.Yuzde(r.Ozet.BasariOrani)) })
+        {
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card stat-card h-100"><div class="card-body py-2"><div class="label">@label</div><div class="value fs-5">@value</div></div></div>
+            </div>
+        }
+    </div>
+
+    @if (r.Guvenirlik is { } rel)
+    {
+        <div class="note @(rel.Katsayi is >= 0.7m ? "note-info" : "note-warning") mb-3" id="reliability">
+            <i class="bi bi-rulers"></i>
+            <span><strong>Güvenirlik (@rel.Yontem):</strong> @(rel.Katsayi is { } c ? $"{Ui.N(c)} — {rel.Yorum}" : rel.Yorum)
+                <span class="text-body-secondary">· @rel.OgeSayisi soru, @rel.OgrenciSayisi öğrenci. 0,70 ve üstü yeterli kabul edilir.</span></span>
+        </div>
+    }
+    <div class="card mb-3" id="analysis">
+        <div class="card-header d-flex align-items-center">
+            <span class="flex-grow-1"><i class="bi bi-stars me-1"></i>Yapay zeka değerlendirmesi</span>
+            @if (e.YonetmeYetkisi && Model.AiYapilandirilmis)
+            {
+                <form asp-action="Analiz" asp-route-id="@e.Id" method="post" class="no-print" data-loading="Yorum hazırlanıyor…">
+                    <button class="btn btn-sm btn-outline-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>@(r.AiAnalizi is null ? "Yorum oluştur" : "Yenile")</button>
+                </form>
+            }
+        </div>
+        <div class="card-body">
+            @if (r.AiAnalizi is { } ai)
+            {
+                <p>@ai.Ozet</p>
+                <ul class="mb-3">
+                    @foreach (var f in ai.Bulgular)
+                    {
+                        <li class="mb-1"><strong>@f.Baslik:</strong> @f.Ayrinti</li>
+                    }
+                </ul>
+                @if (ai.Tavsiyeler.Count > 0)
+                {
+                    <div class="fw-semibold mb-1">Öneriler</div>
+                    <ul class="mb-2">@foreach (var rec in ai.Tavsiyeler) { <li>@rec</li> }</ul>
+                }
+                <div class="small text-body-secondary">@ai.Model · @Ui.TarihZamani(ai.OlusturmaZamani) · Yapay zeka yorumudur; öğretim üyesince değerlendirilmelidir.</div>
+            }
+            else
+            {
+                <p class="small text-body-secondary mb-0">
+                    @(Model.AiYapilandirilmis
+                        ? "Henüz yorum oluşturulmadı. Yapay zeka, aşağıdaki istatistiklere dayanarak hangi kazanım ve konularda eksik olunduğunu yazar."
+                        : "Yapay zeka yapılandırılmamış; istatistikler aşağıda.")
+                </p>
+            }
+        </div>
+    </div>
+
+    @if (Model.Iyilestirmeler is { } imps)
+    {
+        var canDecide = e.YonetmeYetkisi && e.Durum != nameof(SinavDurumu.Arsivlenen);
+        <div class="card mb-3" id="improvements">
+            <div class="card-header d-flex flex-wrap align-items-center gap-2"><span class="flex-grow-1">İyileştirme önerileri ve değerlendirme</span>
+                <partial name="_Downloads" model="@(new IndirmeBaglantilari("improvements", "İyileştirme raporu", f => Url.Action("IyilestirmeDosyasi", new { id = e.Id, bicim = f })!))" /></div>
+            <div class="list-group list-group-flush">
+                @foreach (var a in imps)
+                {
+                    var (badge, css) = a.Durum switch
+                    {
+                        "Accepted" => ("Kabul edildi", "success"), "Edited" => ("Düzenlenerek kabul", "success"),
+                        "Rejected" => ("Reddedildi", "secondary"), "Own" => ("Öğretim elemanı değerlendirmesi", "primary"),
+                        _ => ("Karar bekliyor", "warning")
+                    };
+                    <div class="list-group-item" data-improvement="@a.Durum">
+                        <div class="d-flex flex-wrap gap-2 align-items-center">
+                            <span class="badge text-bg-@css">@badge</span>
+                            @if (a.Kaynak == "Ai")
+                            {
+                                <span class="badge @(a.Tutarli ? "text-bg-light" : "text-bg-danger")">@(a.Tutarli ? "Sayılarla tutarlı" : "Sayılarla tutarsız")</span>
+                            }
+                            <strong class="flex-grow-1">@a.Metin</strong>
+                        </div>
+                        <div class="small text-body-secondary mt-1" data-rate-kind="@a.OranCesiti">
+                            Dayanak: @(a.CiktiKodu ?? "—")@(a.SoruNumaralari.Count > 0 ? $" · sorular {string.Join(", ", a.SoruNumaralari)}" : "")
+                            @(a.OranDayanagi is { } rb ? $" · {rb}" : "")@(a.BelirtilenOran is { } cr ? $" · belirtilen %{Ui.N(cr)}" : "")@(a.TabanOrani is { } br ? $" · ölçülen %{Ui.N(br)}" : "")
+                            @(a.Dayanak is { Length: > 0 } why ? $" · {why}" : "")
+                        </div>
+                        @if (a.DogrulamaNotu is not null) { <div class="small text-danger">@a.DogrulamaNotu</div> }
+                        @if (a.AsilMetin is not null) { <div class="small text-body-secondary">Yapay zekânın önerisi: @a.AsilMetin</div> }
+                        @if (a.KararVeren is not null) { <div class="small text-body-secondary">@a.KararVeren · @Ui.TarihZamani(a.KararZamani)@(a.KararNotu is { } dn ? $" · {dn}" : "")</div> }
+                        @if (canDecide && a.Durum == "Proposed")
+                        {
+                            <form asp-action="Iyilestirme" asp-route-id="@e.Id" method="post" class="d-flex flex-wrap gap-2 mt-2 no-print">
+                                <input type="hidden" name="islemId" value="@a.Id" />
+                                <input class="form-control form-control-sm" style="max-width:420px" name="metin" placeholder="Düzenlenmiş öneri (Düzenle için)" aria-label="Düzenlenmiş öneri" />
+                                <input class="form-control form-control-sm" style="max-width:240px" name="not" placeholder="Not (isteğe bağlı)" aria-label="Karar notu" />
+                                <button class="btn btn-sm btn-outline-success" name="karar" value="Accept" disabled="@(!a.Tutarli)">Kabul</button>
+                                <button class="btn btn-sm btn-outline-primary" name="karar" value="Edit">Düzenle</button>
+                                <button class="btn btn-sm btn-outline-secondary" name="karar" value="Reject">Reddet</button>
+                            </form>
+                        }
+                    </div>
+                }
+                @if (imps.Count == 0)
+                {
+                    <div class="list-group-item small text-body-secondary">Henüz öneri yok. Yapay zekâ yorumu oluşturunca gerekçeli öneriler burada karar bekler; kendi değerlendirmenizi de yazabilirsiniz.</div>
+                }
+            </div>
+            @if (canDecide)
+            {
+                <form asp-action="KendiDegerlendirme" asp-route-id="@e.Id" method="post" class="card-footer row g-2 no-print" id="own-evaluation">
+                    <div class="col-md-5"><input class="form-control form-control-sm" name="metin" required minlength="5" placeholder="Kendi değerlendirmeniz / önleminiz" aria-label="Kendi değerlendirmeniz" /></div>
+                    <div class="col-md-3"><input class="form-control form-control-sm" name="dayanak" placeholder="Gerekçe" aria-label="Gerekçe" /></div>
+                    <div class="col-md-1"><input class="form-control form-control-sm" name="ciktiNumarasi" type="number" min="1" placeholder="ÖÇ" aria-label="Çıktı numarası" /></div>
+                    <div class="col-md-2"><input class="form-control form-control-sm" name="sorular" placeholder="Sorular: 3,5" aria-label="Sorular" /></div>
+                    <div class="col-md-1"><button class="btn btn-sm btn-primary w-100" type="submit">Ekle</button></div>
+                </form>
+            }
+        </div>
+    }
+
+    <div class="row g-3 mb-3">
+        <div class="col-xl-6">
+            <div class="card h-100">
+                <div class="card-header">Öğrenme çıktılarına göre başarı</div>
+                <div class="card-body"><div style="position: relative; height: @(Math.Max(160, r.Ciktilar.Count * 36))px"><canvas id="outcomeChart"></canvas></div></div>
+            </div>
+        </div>
+        <div class="col-xl-6">
+            <div class="card h-100">
+                <div class="card-header">Puan dağılımı</div>
+                <div class="card-body"><div style="position: relative; height: 240px"><canvas id="histogramChart"></canvas></div></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card mb-3">
+        <div class="card-header">Kazanım analizi</div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>Kod</th><th>Kazanım</th><th>Sorular</th><th class="text-end" title="Çok çıktılı sorularda yalnızca bu çıktıya düşen pay">Puan</th><th class="text-center">Başarı</th><th class="text-center" title="İlişkili öğrenci sayısı">Öğrenci</th><th class="text-center">%@Ui.N(r.Ciktilar.FirstOrDefault()?.Esik ?? 50) altı öğrenci</th><th>Düzey</th><th>En zayıf sorular</th></tr></thead>
+                <tbody>
+                @foreach (var o in r.Ciktilar)
+                {
+                    var css = Ui.OranCss(o.BasariOrani);
+                    <tr>
+                        <td class="fw-semibold">@o.Kod</td>
+                        <td class="small">@o.Aciklama</td>
+                        <td class="small">@(o.SoruNumaralari.Count == 0 ? "—" : string.Join(", ", o.SoruNumaralari))</td>
+                        <td class="text-end small">@Ui.N(o.Puan)</td>
+                        <td class="text-center fw-semibold text-@css">@Ui.Yuzde(o.BasariOrani)</td>
+                        <td class="text-center" data-outcome-students="@o.Kod">@(o.OgrenciSayisi == 0 ? "—" : o.OgrenciSayisi.ToString())</td>
+                        <td class="text-center">@Ui.Yuzde(o.EsikOraniAltindaOgrenciler)</td>
+                        <td><span class="badge text-bg-@css">@o.Duzey</span></td>
+                        <td class="small">@string.Join(", ", o.EnZayifSorular.Select(w => $"{w.Numara} ({Ui.Yuzde(w.YanlisVeyaBosOran)})"))</td>
+                    </tr>
+                    @if (o.Katkilar is { Count: > 0 } parts)
+                    {
+                        <tr class="small text-body-secondary" data-breakdown="@o.Kod">
+                            <td></td>
+                            <td colspan="7">
+                                Hesap: @string.Join(" + ", parts.Select(p => $"S{p.SoruNumarasi} ({Ui.N(p.AtfedilenPuan)} puan{(p.Pay < 100 ? $", pay %{Ui.N(p.Pay)}" : "")}, ort. {Ui.N(p.OrtalamaKazanilan)} → {Ui.Yuzde(p.BasariOrani)})"))
+                                = @Ui.N(parts.Sum(p => p.OrtalamaKazanilan)) / @Ui.N(parts.Sum(p => p.AtfedilenPuan)) → @Ui.Yuzde(o.BasariOrani).
+                                Eşik: %@Ui.N(o.Esik) (not kuralları).
+                            </td>
+                        </tr>
+                    }
+                }
+                @if (r.Ciktilar.Count == 0)
+                {
+                    <tr><td colspan="8" class="text-body-secondary small">Dersin kazanımları girilmemiş.</td></tr>
+                }
+                </tbody>
+                @if (r.CiktiToplamlari is { EslenenPuan: > 0 } totals)
+                {
+                    <tfoot><tr class="small" id="outcome-totals">
+                        <td colspan="3" class="text-body-secondary">Toplam (çok çıktılı soruların puanı paylaştırılır; her soru bir kez sayılır)</td>
+                        <td class="text-end fw-semibold">@Ui.N(totals.AtfedilenPuan) / @Ui.N(totals.EslenenPuan)</td>
+                        <td class="text-center fw-semibold">@Ui.Yuzde(totals.GenelBasari)</td>
+                        <td colspan="3" class="text-body-secondary">Genel çıktı başarısı</td>
+                    </tr></tfoot>
+                }
+            </table>
+        </div>
+    </div>
+
+    @if (r.Konular.Count > 0)
+    {
+        <div class="card mb-3">
+            <div class="card-header">Konulara göre başarı</div>
+            <div class="table-responsive">
+                <table class="table table-sm mb-0">
+                    <thead><tr><th>Konu</th><th>Sorular</th><th class="text-end">Başarı</th></tr></thead>
+                    <tbody>
+                    @foreach (var t in r.Konular)
+                    {
+                        <tr>
+                            <td>@t.Konu</td>
+                            <td class="small">@string.Join(", ", t.SoruNumaralari)</td>
+                            <td class="text-end fw-semibold text-@Ui.OranCss(t.BasariOrani)">@Ui.Yuzde(t.BasariOrani)</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <div class="card mb-3">
+        <div class="card-header">Soru analizi</div>
+        <div class="card-body"><div style="position: relative; height: 220px"><canvas id="questionChart"></canvas></div></div>
+        <div class="table-responsive">
+            <table class="table table-sm mb-0">
+                <thead><tr><th>No</th><th>Konu</th><th>Kazanım</th><th class="text-center">Doğru</th><th class="text-center">Yanlış</th><th class="text-center">Boş</th><th>En sık yanlış</th><th class="text-center" title="Madde güçlük indeksi p: doğru cevaplayanların oranı">Güçlük</th><th class="text-center" title="Üst ve alt %27'lik grupların doğru oranı farkı">Ayırt edicilik</th><th>Şık / puan dağılımı</th></tr></thead>
+                <tbody>
+                @foreach (var q in r.Sorular)
+                {
+                    <tr class="@(q.Iptal ? "text-body-secondary" : "")">
+                        <td class="fw-semibold">@q.Numara</td>
+                        <td class="small">@(q.Iptal ? "İptal edildi" : q.Konu ?? "—")
+                            @if (Model.Gecmis?.GetValueOrDefault(q.Numara) is { Count: > 0 } past)
+                            {
+                                <div class="fs-xs text-body-secondary" data-history="@q.Numara">Daha önce: @string.Join(" · ", past.Select(u => $"{u.DonemEtiketi} {Ui.Yuzde(u.DogruOran)}"))</div>
+                            }
+                        </td>
+                        <td class="small">@(q.CiktiKodlari.Count == 0 ? "—" : string.Join(", ", q.CiktiKodlari))</td>
+                        <td class="text-center text-@(q.Iptal ? "secondary" : Ui.OranCss(q.DogruOran))">@(q.Iptal ? "—" : Ui.Yuzde(q.DogruOran))</td>
+                        <td class="text-center">@(q.Iptal ? "—" : Ui.Yuzde(q.YanlisOran))</td>
+                        <td class="text-center">@(q.Iptal ? "—" : Ui.Yuzde(q.BosOran))</td>
+                        <td class="small">@(q.EnCokOrtakYanlisSecenek is { } w ? $"{w} ({Ui.Yuzde(q.EnCokOrtakYanlisOran)})" : "—")</td>
+                        <td class="text-center small" data-difficulty="@q.Numara">@(q.Iptal ? "—" : q.Gucluk is { } p ? $"{Ui.N(p)} {q.GuclukDuzeyi}" : q.GuclukDuzeyi)</td>
+                        <td class="text-center small @(q.AyirtEdicilik < 0.2m ? "text-danger" : "")" data-discrimination="@q.Numara">@(q.Iptal ? "—" : q.AyirtEdicilik is { } d ? $"{Ui.N(d)} {q.AyirtEdicilikDuzeyi}" : q.AyirtEdicilikDuzeyi)</td>
+                        <td class="small text-nowrap" data-dist="@q.Numara">
+                            @if (q.SecenekOranlari is { } opts)
+                            {
+                                @string.Join(" · ", opts.Where(o => o.Value > 0).Select(o => $"{o.Key} {Ui.Yuzde(o.Value)}"))
+                            }
+                            else if (q.PuanKutulari is { } bins)
+                            {
+                                @string.Join(" · ", bins.Where(b => b.Sayi > 0).Select(b => $"{b.Etiket}: {b.Sayi}"))
+                            }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+        <div class="card-footer small text-body-secondary">Güçlük (p): 0,20 altı çok zor, 0,20–0,39 zor, 0,40–0,59 orta, 0,60–0,79 kolay, 0,80 ve üstü çok kolay. Ayırt edicilik: 0,40 ve üstü çok iyi, 0,30–0,39 iyi, 0,20–0,29 düzeltilmeli, 0,20 altı zayıf, negatif değer cevap anahtarının ya da sorunun gözden geçirilmesi gerektiğini gösterir. İkisi de en az @Sds.Application.Reports.RaporServisi.EnAzOgeAnalizOgrencileri öğrenciyle hesaplanır; daha azında "Yetersiz veri".</div>
+    </div>
+}
+
+@section Scripts {
+    @if (hasResults)
+    {
+        <script src="~/lib/chartjs/chart.umd.min.js"></script>
+        <script>
+            (function () {
+                const data = @Html.Raw(chartData);
+                const rateColor = v => v === null ? '#9e9e9e' : v < 50 ? '#d32f2f' : v < 70 ? '#f57c00' : '#388e3c';
+                const charts = [];
+                const style = () => {
+                    const css = getComputedStyle(document.body);
+                    Chart.defaults.color = css.getPropertyValue('--bs-body-color').trim();
+                    Chart.defaults.borderColor = css.getPropertyValue('--bs-border-color-translucent').trim();
+                };
+                style();
+                charts.push(new Chart(document.getElementById('outcomeChart'), {
+                    type: 'bar',
+                    data: { labels: data.outcomes.map(o => o.label), datasets: [{ data: data.outcomes.map(o => o.value ?? 0), backgroundColor: data.outcomes.map(o => rateColor(o.value)) }] },
+                    options: {
+                        indexAxis: 'y', responsive: true, maintainAspectRatio: false,
+                        scales: { x: { min: 0, max: 100, ticks: { callback: v => '%' + v } } },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => data.outcomes[i[0].dataIndex].label + ' · ' + data.outcomes[i[0].dataIndex].description, label: i => data.outcomes[i.dataIndex].value === null ? 'Ölçülmedi' : 'Başarı %' + i.raw } } }
+                    }
+                }));
+                charts.push(new Chart(document.getElementById('histogramChart'), {
+                    type: 'bar',
+                    data: { labels: data.histogram.map(b => b.label), datasets: [{ data: data.histogram.map(b => b.value), backgroundColor: '#1976d2' }] },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: i => i.raw + ' öğrenci' } } } }
+                }));
+                charts.push(new Chart(document.getElementById('questionChart'), {
+                    type: 'bar',
+                    data: { labels: data.questions.map(q => q.label), datasets: [{ data: data.questions.map(q => q.value ?? 0), backgroundColor: data.questions.map(q => q.value === null ? '#bdbdbd' : rateColor(q.value)) }] },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        scales: { y: { min: 0, max: 100, ticks: { callback: v => '%' + v } } },
+                        plugins: { legend: { display: false }, tooltip: { callbacks: { title: i => i[0].label + '. soru' + (data.questions[i[0].dataIndex].topic ? ' · ' + data.questions[i[0].dataIndex].topic : ''), label: i => data.questions[i.dataIndex].value === null ? 'İptal' : 'Doğru %' + i.raw } } }
+                    }
+                }));
+                document.addEventListener('sds:theme', () => { style(); charts.forEach(c => c.update()); });
+            })();
+        </script>
+    }
+    <script>
+        document.querySelectorAll('form[data-loading]').forEach(f => f.addEventListener('submit', () => {
+            const btn = f.querySelector('button[type=submit]');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + f.getAttribute('data-loading');
+        }));
+    </script>
+}

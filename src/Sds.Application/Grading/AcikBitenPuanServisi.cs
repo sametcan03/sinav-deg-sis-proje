@@ -198,8 +198,8 @@ public class AcikBitenPuanServisi(
             for (var i = 0; i < sorular.Count; i++)
             {
                 var value = qs[i] ?? 0;
-                if (value < 0 || value > sorular[i].EnFazlaSkorlar)
-                    throw new HataliIstekHatasi($"{sorular[i].Numara}. soru en fazla {sorular[i].EnFazlaSkorlar:0.##} puan olabilir.");
+                if (value < 0 || value > sorular[i].EnYuksekPuan)
+                    throw new HataliIstekHatasi($"{sorular[i].Numara}. soru en fazla {sorular[i].EnYuksekPuan:0.##} puan olabilir.");
                 puanlar[sorular[i].Numara] = value;
             }
             toplam = puanlar.Values.Sum();
@@ -299,9 +299,9 @@ public class AcikBitenPuanServisi(
                 if (v is { } value)
                 {
                     herhangi = true;
-                    if (value < 0 || value > q.EnFazlaSkorlar)
+                    if (value < 0 || value > q.EnYuksekPuan)
                     {
-                        hata = $"S{q.Numara} en fazla {q.EnFazlaSkorlar:0.##} puan olabilir ({value}).";
+                        hata = $"S{q.Numara} en fazla {q.EnYuksekPuan:0.##} puan olabilir ({value}).";
                         return false;
                     }
                 }

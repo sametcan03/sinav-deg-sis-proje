@@ -1,0 +1,95 @@
+@model SinavUstBilgiGorunumModeli
+@{
+    var e = Model.Sinav;
+    var (statusText, statusCss) = Ui.Durum(e.Durum);
+    var draft = e.Durum == nameof(SinavDurumu.Taslak);
+    var completed = e.Durum == nameof(SinavDurumu.Tamamlanan);
+    var locked = e.Durum == nameof(SinavDurumu.Kilitli);
+    var mc = e.Bicim is nameof(SinavBicimi.CokluSecim) or nameof(SinavBicimi.Karma);
+    var open = e.Bicim is nameof(SinavBicimi.AcikBiten) or nameof(SinavBicimi.Karma);
+    var tabs = new List<(string Key, string Action, string Icon, string Text)> { ("details", "Ayrinti", "info-circle", "Genel ve sorular") };
+    if (mc)
+    {
+        tabs.Add(("optical", "Optik", "upc-scan", "Optik veri"));
+        tabs.Add(("key", "CevapAnahtari", "key", "Cevap anahtarı"));
+    }
+    if (open)
+        tabs.Add(("scores", "Puanlar", "table", "Puan tablosu"));
+    tabs.Add(("results", "Sonuclar", "people", "Sonuçlar"));
+    tabs.Add(("mapping", "Eslestirme", "diagram-2", "Kazanım eşleştirme"));
+    tabs.Add(("report", "Rapor", "bar-chart", "Rapor"));
+    tabs.Add(("students", "Ogrenciler", "person-lines-fill", "Öğrenci analizi"));
+    tabs.Add(("history", "Gecmis", "clock-history", "Sürümler"));
+}
+@{
+    var activeTab = tabs.FirstOrDefault(t => t.Key == Model.AktifSekme).Text;
+    Context.Items[SayfaUstBilgisi.GezinmeYoluAnahtari] = new List<(string Text, string? Url)>
+    {
+        ($"{e.DersKodu} · {e.DersAdi}", Url.Action("Ayrinti", "Dersler", new { id = e.DersId })),
+        (e.Ad, Model.AktifSekme == "details" ? null : Url.Action("Ayrinti", "Sinavlar", new { id = e.Id })),
+    }.Concat(Model.AktifSekme == "details" || activeTab is null ? [] : new List<(string Text, string? Url)> { (activeTab, null) }).ToList();
+}
+<div class="page-header mb-3">
+    <a class="small text-muted-app text-decoration-none d-inline-block mb-1" asp-controller="Dersler" asp-action="Ayrinti" asp-route-id="@e.DersId"><i class="bi bi-arrow-left me-1"></i>@e.DersKodu · @e.DersAdi</a>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+        <h1 class="h4 mb-0 me-2">@e.Ad</h1>
+        <span class="badge text-bg-@statusCss">@statusText</span>
+        <span class="text-body-secondary small">@Ui.SinavTuru(e.Tur) · @Ui.Bicim(e.Bicim) · @Ui.Tarih(e.SinavTarihi) · @e.SoruSayisi soru · @Ui.N(e.EnFazlaPuan) puan</span>
+        <div class="ms-auto d-flex flex-wrap gap-2">
+            @if (e.YonetmeYetkisi && draft)
+            {
+                <form asp-action="DurumDegistir" asp-route-id="@e.Id" method="post">
+                    <input type="hidden" name="islem" value="complete" />
+                    <button class="btn btn-sm btn-primary" disabled="@(!e.SorularHazir)" title="@(e.SorularHazir ? "" : "Önce tüm soru puanlarını girin")"><i class="bi bi-check2-circle me-1"></i>Tamamla</button>
+                </form>
+            }
+            @if (e.YonetmeYetkisi && completed)
+            {
+                <form asp-action="DurumDegistir" asp-route-id="@e.Id" method="post" data-confirm="Sınav taslağa döndürülsün mü? Sorular yeniden düzenlenebilir hale gelir.">
+                    <input type="hidden" name="islem" value="reopen" />
+                    <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise me-1"></i>Taslağa döndür</button>
+                </form>
+                <form asp-action="DurumDegistir" asp-route-id="@e.Id" method="post" data-confirm="Sınav kilitlensin mi? Kilitli sınavda anahtar, optik veri ve sonuçlar değiştirilemez.">
+                    <input type="hidden" name="islem" value="lock" />
+                    <button class="btn btn-sm btn-warning"><i class="bi bi-lock me-1"></i>Kilitle</button>
+                </form>
+            }
+            @if (locked && User.DekanMi())
+            {
+                <form asp-action="DurumDegistir" asp-route-id="@e.Id" method="post" data-confirm="Kilit açılsın mı?">
+                    <input type="hidden" name="islem" value="unlock" />
+                    <button class="btn btn-sm btn-outline-warning"><i class="bi bi-unlock me-1"></i>Kilidi aç</button>
+                </form>
+                <button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="collapse" data-bs-target="#archiveForm"><i class="bi bi-archive me-1"></i>Arşivle</button>
+            }
+            @if (e.YonetmeYetkisi && draft)
+            {
+                <form asp-action="Sil" asp-route-id="@e.Id" method="post" data-confirm="&quot;@e.Ad&quot; silinsin mi?">
+                    <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                </form>
+            }
+        </div>
+    </div>
+    @if (locked && User.DekanMi())
+    {
+        <div class="collapse mt-2" id="archiveForm">
+            <form asp-action="DurumDegistir" asp-route-id="@e.Id" method="post" class="d-flex gap-2" style="max-width: 520px" data-confirm="Arşivleme geri alınamaz. Devam edilsin mi?">
+                <input type="hidden" name="islem" value="archive" />
+                <input class="form-control form-control-sm" name="basvuru" placeholder="Arşiv referansı (klasör/belge no)" maxlength="500" required />
+                <button class="btn btn-sm btn-dark nowrap">Arşivle</button>
+            </form>
+        </div>
+    }
+    @if (e.ArsivBasvurusu is not null)
+    {
+        <div class="small text-body-secondary mt-1"><i class="bi bi-archive me-1"></i>Arşiv: @e.ArsivBasvurusu (@Ui.TarihZamani(e.ArsivlenmeZamani))</div>
+    }
+</div>
+<ul class="nav nav-tabs mb-3">
+    @foreach (var t in tabs)
+    {
+        <li class="nav-item">
+            <a class="nav-link @(t.Key == Model.AktifSekme ? "active" : "")" asp-action="@t.Action" asp-route-id="@e.Id"><i class="bi bi-@t.Icon me-1"></i>@t.Text</a>
+        </li>
+    }
+</ul>

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Net;
 using System.Net.Mail;
 using System.Text;
@@ -9,20 +10,27 @@ namespace Sds.Infrastructure.Email;
 /// <summary>Email bölümü: Smtp:Host doluysa SMTP ile gönderilir; değilse ileti PickupDirectory klasörüne/günlüğe yazılır.</summary>
 public class EpostaSecenekleri
 {
+    [ConfigurationKeyName("From")]
     public string Kimden { get; set; } = "sds@localhost";
+    [ConfigurationKeyName("FromName")]
     public string GonderenAdi { get; set; } = "Sınav Değerlendirme Sistemi";
     public SmtpSecenekleri Smtp { get; set; } = new();
 
     /// <summary>SMTP yokken iletilerin .eml olarak yazılacağı klasör (geliştirme/test).</summary>
+    [ConfigurationKeyName("PickupDirectory")]
     public string? SecimKlasoru { get; set; }
 }
 
 public class SmtpSecenekleri
 {
+    [ConfigurationKeyName("Host")]
     public string? Sunucu { get; set; }
     public int Port { get; set; } = 587;
+    [ConfigurationKeyName("EnableSsl")]
     public bool EtkinlestirmeSsl { get; set; } = true;
+    [ConfigurationKeyName("UserName")]
     public string? KullaniciAdi { get; set; }
+    [ConfigurationKeyName("Password")]
     public string? Sifre { get; set; }
 }
 

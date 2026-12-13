@@ -15,7 +15,7 @@ namespace Sds.Web.Controllers;
 /// </summary>
 public class OnaylarController(OnayServisi onaylar, IServiceProvider servisler) : Controller
 {
-    public async Task<IActionResult> Dizin(string? sekme, CancellationToken ct)
+    public async Task<IActionResult> Liste(string? sekme, CancellationToken ct)
     {
         var kararVermeYetkisi = User.DekanMi() || User.BolumBaskaniMi();
         var gelenKutusu = kararVermeYetkisi ? await onaylar.GelenKutusuAsync(false, ct) : [];
@@ -29,7 +29,7 @@ public class OnaylarController(OnayServisi onaylar, IServiceProvider servisler) 
     {
         var r = await onaylar.OnaylaAsync(id, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"Talep onaylandı: {r.Baslik}.");
-        return RedirectToAction(nameof(Dizin), new { sekme = "inbox" });
+        return RedirectToAction(nameof(Liste), new { sekme = "inbox" });
     }
 
     [HttpPost]
@@ -37,7 +37,7 @@ public class OnaylarController(OnayServisi onaylar, IServiceProvider servisler) 
     {
         var r = await onaylar.ReddetAsync(id, gerekce, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"Talep reddedildi: {r.Baslik}.");
-        return RedirectToAction(nameof(Dizin), new { sekme = "inbox" });
+        return RedirectToAction(nameof(Liste), new { sekme = "inbox" });
     }
 
     [HttpPost]
@@ -45,60 +45,60 @@ public class OnaylarController(OnayServisi onaylar, IServiceProvider servisler) 
     {
         var r = await onaylar.IptalEtAsync(id, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"Talep geri çekildi: {r.Baslik}.");
-        return RedirectToAction(nameof(Dizin), new { sekme = "mine" });
+        return RedirectToAction(nameof(Liste), new { sekme = "mine" });
     }
 
     // ---------- Ders açma talebi ----------
 
-    public async Task<IActionResult> IstekDersi(CancellationToken ct) => View("../Courses/Form", await DersFormuAsync(null, ct));
+    public async Task<IActionResult> DersTalebi(CancellationToken ct) => View("../Dersler/Form", await DersFormuAsync(null, ct));
 
     [HttpPost]
-    public async Task<IActionResult> IstekDersi(DersIstegi istek, string? istekNotu, CancellationToken ct)
+    public async Task<IActionResult> DersTalebi(DersIstegi istek, string? istekNotu, CancellationToken ct)
     {
         ModelState.Remove(nameof(DersIstegi.BolumId));
         if (!ModelState.IsValid)
-            return View("../Courses/Form", await DersFormuAsync(istek, ct));
+            return View("../Dersler/Form", await DersFormuAsync(istek, ct));
         var r = await onaylar.IstekDersiAsync(istek, istekNotu, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"Ders açma talebi Bölüm Başkanlığının onayına gönderildi: {r.Baslik}.");
-        return RedirectToAction(nameof(Dizin), new { sekme = "mine" });
+        return RedirectToAction(nameof(Liste), new { sekme = "mine" });
     }
 
     // ---------- Optik form talebi ----------
 
-    public async Task<IActionResult> IstekOptik(Guid? sablonId, CancellationToken ct)
+    public async Task<IActionResult> OptikTalebi(Guid? sablonId, CancellationToken ct)
     {
         var sablon = sablonId is { } id ? await servisler.GetRequiredService<OptikSablonServisi>().GetirAsync(id, ct) : null;
         OptikIstekGorunumuAyarla(sablonId);
-        return View("../OpticalTemplates/Form", new OptikSablonFormGorunumModeli(sablon));
+        return View("../OptikSablonlar/Form", new OptikSablonFormGorunumModeli(sablon));
     }
 
     [HttpPost]
-    public async Task<IActionResult> IstekOptik(Guid? sablonId, OptikSablonIstegi istek, string? istekNotu, CancellationToken ct)
+    public async Task<IActionResult> OptikTalebi(Guid? sablonId, OptikSablonIstegi istek, string? istekNotu, CancellationToken ct)
     {
         if (!ModelState.IsValid)
         {
             var sablon = sablonId is { } id ? await servisler.GetRequiredService<OptikSablonServisi>().GetirAsync(id, ct) : null;
             OptikIstekGorunumuAyarla(sablonId);
-            return View("../OpticalTemplates/Form", new OptikSablonFormGorunumModeli(sablon, istek));
+            return View("../OptikSablonlar/Form", new OptikSablonFormGorunumModeli(sablon, istek));
         }
         var r = await onaylar.IstekOptikSablonAsync(sablonId, istek, istekNotu, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"Optik form talebi Dekanlığın onayına gönderildi: {r.Baslik}.");
-        return RedirectToAction(nameof(Dizin), new { sekme = "mine" });
+        return RedirectToAction(nameof(Liste), new { sekme = "mine" });
     }
 
     private void OptikIstekGorunumuAyarla(Guid? sablonId)
     {
         ViewData["RequestMode"] = true;
-        ViewData["FormController"] = "Approvals";
-        ViewData["FormAction"] = "RequestOptical";
+        ViewData["FormController"] = "Onaylar";
+        ViewData["FormAction"] = "OptikTalebi";
         ViewData["FormRouteTemplateId"] = sablonId;
     }
 
     private async Task<DersFormGorunumModeli> DersFormuAsync(DersIstegi? gonderilen, CancellationToken ct)
     {
         ViewData["RequestMode"] = true;
-        ViewData["FormController"] = "Approvals";
-        ViewData["FormAction"] = "RequestCourse";
+        ViewData["FormController"] = "Onaylar";
+        ViewData["FormAction"] = "DersTalebi";
         var donemler = (await servisler.GetRequiredService<AkademikDonemServisi>().ListeleAsync(ct))
             .Where(t => t.Durum == nameof(DonemDurumu.Acik)).ToList();
         return new DersFormGorunumModeli(null, [], donemler, gonderilen);

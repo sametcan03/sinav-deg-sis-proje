@@ -86,7 +86,7 @@ public class CiktilarController(CiktiServisi ciktilar, DersServisi dersler) : Co
         return DerseDon(dersId);
     }
 
-    /// <summary>Formda "returnUrl" varsa (ör. sınav sihirbazı) oraya, yoksa ders sayfasına döner.</summary>
+    /// <summary>Formda "donusUrl" varsa (ör. sınav sihirbazı) oraya, yoksa ders sayfasına döner.</summary>
     private IActionResult DerseDon(Guid dersId) =>
-        this.VeyaDon(RedirectToAction("Details", "Courses", new { id = dersId }));
+        this.VeyaDon(RedirectToAction("Ayrinti", "Dersler", new { id = dersId }));
 }

@@ -1,0 +1,171 @@
+@model SihirbazGorunumModeli
+@{
+    var e = Model.Sinav;
+    var pending = Model.Kayitlar.Where(r => r.EslestirmeDurumu is nameof(EslestirmeDurumu.Eslesmeyen) or nameof(EslestirmeDurumu.OnerilenEslestirme)).ToList();
+    var manual = Model.Kayitlar.Where(r => !r.ElleMi && r.EslestirmeDurumu is nameof(EslestirmeDurumu.ElleEslesen) or nameof(EslestirmeDurumu.Yoksayilan)).ToList();
+    var roster = Model.SinifListesi!.Ogrenciler;
+    var hasRoster = roster.Count > 0;
+    var free = roster.Where(s => !s.OptikKayitVarMi).ToList();
+    var duplicates = Model.Kayitlar.Count(r => r.EslestirmeDurumu == nameof(EslestirmeDurumu.Yinelenen));
+}
+<div class="d-flex align-items-center mb-3">
+    <h2 class="card-title-sm mb-0 flex-grow-1">Veri Eşleştirme</h2>
+    <span class="small text-muted-app">@Model.Kayitlar.Count(r => r.EslestirmeDurumu is nameof(EslestirmeDurumu.OtomatikEslesen) or nameof(EslestirmeDurumu.ElleEslesen)) / @Model.Kayitlar.Count satır eşleşti</span>
+</div>
+
+@if (Model.Kayitlar.Count(r => !r.ElleMi) == 0)
+{
+    <div class="empty-panel">Önce <a href="@Model.Url(1)">1. adımda</a> optik dosyayı yükleyin.</div>
+}
+else
+{
+    <form asp-action="Eslestir" asp-route-id="@e.Id" method="post" id="match-form">
+        <div class="row g-3">
+            <div class="col-lg-6">
+                <div class="inner-card h-100">
+                    <div class="fw-semibold mb-2">Optik Verisi</div>
+                    @if (pending.Count == 0)
+                    {
+                        <div class="done-panel">
+                            <div class="ring"><i class="bi bi-check2-circle"></i></div>
+                            <div class="fw-semibold">Tüm Kayıtlar İşlendi</div>
+                            <div class="small">Optik listesinde işlenmemiş öğrenci kalmadı, bir sonraki adıma ilerleyebilirsiniz.</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="pick-list">
+                            <table class="table table-sm mb-0">
+                                <thead><tr><th>Seç</th><th>Satır</th><th>Okunan No</th><th>Okunan Ad</th></tr></thead>
+                                <tbody>
+                                @foreach (var r in pending)
+                                {
+                                    <tr data-pick-row>
+                                        <td><input class="form-check-input" type="radio" name="kayitId" value="@r.Id" required disabled="@(!Model.Duzenlenebilir)" /></td>
+                                        <td>@r.SatirNumarasi</td>
+                                        <td class="mono">@(string.IsNullOrWhiteSpace(r.HamOgrenciNo) ? "—" : r.HamOgrenciNo)</td>
+                                        <td>
+                                            @r.HamTamAd
+                                            @if (r.EslestirmeDurumu == nameof(EslestirmeDurumu.OnerilenEslestirme))
+                                            {
+                                                <div class="fs-xs text-success"><i class="bi bi-lightbulb me-1"></i>@r.Not</div>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="inner-card h-100">
+                    @if (hasRoster)
+                    {
+                        <div class="fw-semibold mb-2">Sınıf Listesi <span class="text-muted-app fw-normal">(@free.Count eşleşmemiş)</span></div>
+                        <input class="form-control form-control-sm mb-2" type="search" placeholder="Öğrenci ara..." data-filter="[data-roster-row]" aria-label="Öğrenci ara" />
+                        <div class="pick-list">
+                            <table class="table table-sm mb-0">
+                                <thead><tr><th>Seç</th><th>No</th><th>Ad Soyad</th></tr></thead>
+                                <tbody>
+                                @foreach (var s in free)
+                                {
+                                    <tr data-pick-row data-roster-row data-filter-text="@s.OgrenciNo @s.TamAd">
+                                        <td><input class="form-check-input" type="radio" name="ogrenciNo" value="@s.OgrenciNo" disabled="@(!Model.Duzenlenebilir)" /></td>
+                                        <td class="mono">@s.OgrenciNo</td>
+                                        <td>@s.TamAd</td>
+                                    </tr>
+                                }
+                                @if (free.Count == 0)
+                                {
+                                    <tr><td colspan="3" class="small text-muted-app">Listedeki tüm öğrenciler eşleşti.</td></tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="fw-semibold mb-2">Öğrenci</div>
+                        <p class="small text-muted-app">Sınıf listesi yüklenmedi; öğrenci numarasını yazın. Kayıtlı değilse öğrenci oluşturulur. Listeyi <a href="@Model.Url(1)">1. adımda</a> ekleyebilirsiniz.</p>
+                        <label class="form-label" for="studentNo">Öğrenci no</label>
+                        <input class="form-control mb-2" id="studentNo" name="ogrenciNo" maxlength="20" disabled="@(!Model.Duzenlenebilir)" />
+                        <label class="form-label" for="fullName">Ad soyad (yeni öğrenci için)</label>
+                        <input class="form-control" id="fullName" name="tamAd" maxlength="200" disabled="@(!Model.Duzenlenebilir)" />
+                    }
+                </div>
+            </div>
+        </div>
+        @if (Model.Duzenlenebilir && pending.Count > 0)
+        {
+            <div class="text-center mt-3 d-flex justify-content-center gap-2 flex-wrap">
+                <button class="btn btn-primary px-4" type="submit">Seçili Kayıtları Eşleştir</button>
+                <button class="btn btn-soft" type="submit" formaction="@Url.Action("Yoksay", new { id = e.Id })" formnovalidate data-confirm-click="Seçili satır puanlamadan çıkarılsın mı?">Satırı puanlamadan çıkar</button>
+            </div>
+        }
+    </form>
+
+    @foreach (var r in pending.Where(r => r.EslestirmeDurumu == nameof(EslestirmeDurumu.OnerilenEslestirme) && r.OgrenciNo is not null))
+    {
+        <form asp-action="Eslestir" asp-route-id="@e.Id" method="post" class="d-none" id="accept-@r.Id">
+            <input type="hidden" name="kayitId" value="@r.Id" /><input type="hidden" name="ogrenciNo" value="@r.OgrenciNo" />
+        </form>
+    }
+    @if (pending.Any(r => r.EslestirmeDurumu == nameof(EslestirmeDurumu.OnerilenEslestirme)) && Model.Duzenlenebilir)
+    {
+        <div class="pending-box mt-4">
+            <div class="fw-semibold mb-1">Önerilen Eşleştirmeler</div>
+            <div class="small text-muted-app">Numarası listede bulunamayan satırlar için adı ve numarası benzeyen öğrenci önerildi.</div>
+            @foreach (var r in pending.Where(r => r.EslestirmeDurumu == nameof(EslestirmeDurumu.OnerilenEslestirme)))
+            {
+                <div class="pair">
+                    <div class="side"><small>Optik</small><div class="no mono">@r.HamOgrenciNo</div><div class="nm">@r.HamTamAd</div></div>
+                    <i class="bi bi-arrow-right text-warning"></i>
+                    <div class="side flex-grow-1"><small>Sınıf Listesi</small><div class="no mono">@r.OgrenciNo</div><div class="nm">@r.OgrenciAdi</div></div>
+                    <button class="btn btn-sm btn-primary" type="submit" form="accept-@r.Id">Onayla</button>
+                </div>
+            }
+        </div>
+    }
+
+    @if (manual.Count > 0)
+    {
+        <div class="mt-4">
+            <div class="fw-semibold mb-1">Elle Yapılan İşlemler</div>
+            @foreach (var r in manual)
+            {
+                <div class="pair">
+                    <div class="side"><small>Optik · satır @r.SatirNumarasi</small><div class="no mono">@(string.IsNullOrWhiteSpace(r.HamOgrenciNo) ? "—" : r.HamOgrenciNo)</div><div class="nm">@r.HamTamAd</div></div>
+                    <i class="bi bi-arrow-right text-muted-app"></i>
+                    <div class="side flex-grow-1">
+                        @if (r.EslestirmeDurumu == nameof(EslestirmeDurumu.Yoksayilan))
+                        {
+                            <small>Durum</small><div class="nm">Puanlamadan çıkarıldı</div>
+                        }
+                        else
+                        {
+                            <small>Öğrenci</small><div class="no mono">@r.OgrenciNo</div><div class="nm">@r.OgrenciAdi</div>
+                        }
+                    </div>
+                    @if (Model.Duzenlenebilir)
+                    {
+                        <form asp-action="EslestirmeyiSifirla" asp-route-id="@e.Id" method="post">
+                            <input type="hidden" name="kayitId" value="@r.Id" />
+                            <button class="btn-link-muted text-warning" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>Geri Al</button>
+                        </form>
+                    }
+                </div>
+            }
+        </div>
+    }
+    @if (duplicates > 0)
+    {
+        <div class="note note-warning mt-3"><i class="bi bi-exclamation-triangle"></i><span>@duplicates satırda öğrenci numarası tekrar ediyor; yalnızca ilk satır puanlandı.</span></div>
+    }
+}
+
+@if (Model.Duzenlenebilir)
+{
+    <partial name="_ManualAnswers" model="@(new ElleCevaplarGorunumModeli(e, "Sihirbaz", free.Select(s => (s.OgrenciNo, s.TamAd)).ToList(), Model.Sablon?.SecenekSayisi ?? 5, Model.Kayitlar.Where(r => r.ElleMi).ToList()))" />
+}

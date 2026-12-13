@@ -25,11 +25,11 @@ public class OnaylarController(OnayServisi onaylar) : ControllerBase
     public async Task<ActionResult<OnayIstekDto>> Getir(Guid id, CancellationToken ct) => await onaylar.GetirAsync(id, ct);
 
     [HttpPost("course")]
-    public async Task<ActionResult<OnayIstekDto>> IstekDersi(DersAcikGovde govde, CancellationToken ct) =>
+    public async Task<ActionResult<OnayIstekDto>> DersTalebi(DersAcikGovde govde, CancellationToken ct) =>
         StatusCode(201, await onaylar.IstekDersiAsync(govde, govde.IstekNotu, ct));
 
     [HttpPost("optical-template")]
-    public async Task<ActionResult<OnayIstekDto>> IstekOptik(OptikGovde govde, CancellationToken ct) =>
+    public async Task<ActionResult<OnayIstekDto>> OptikTalebi(OptikGovde govde, CancellationToken ct) =>
         StatusCode(201, await onaylar.IstekOptikSablonAsync(govde.SablonId, govde, govde.IstekNotu, ct));
 
     [HttpPost("{id:guid}/approve")]

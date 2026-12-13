@@ -9,10 +9,10 @@ namespace Sds.Web.Controllers;
 public class KurumRaporlariController(OrganizasyonRaporServisi kurum, KurtarmaServisi kurtarma) : Controller
 {
     public async Task<IActionResult> Bolum(Guid? bolumId, Guid? donemId, CancellationToken ct) =>
-        View("Organization", await kurum.BolumAsync(bolumId, donemId, ct));
+        View("Kurum", await kurum.BolumAsync(bolumId, donemId, ct));
 
     public async Task<IActionResult> Fakulte(Guid? donemId, CancellationToken ct) =>
-        View("Organization", await kurum.FakulteAsync(donemId, ct));
+        View("Kurum", await kurum.FakulteAsync(donemId, ct));
 
     /// <summary>6.2 Bölüm/fakülte raporu (PDF, Excel, Word); değerler ekrandakiyle aynı.</summary>
     public async Task<IActionResult> BolumDosyasi(Guid? bolumId, Guid? donemId, string bicim, [FromServices] IRaporBelgeCizicisi cizici,
@@ -45,6 +45,6 @@ public class KurumRaporlariController(OrganizasyonRaporServisi kurum, KurtarmaSe
     {
         await kurtarma.PuanDegisikligiGeriAlAsync(sinavId, degisiklikId, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Puan değişikliği geri alındı.");
-        return RedirectToAction("History", "Exams", new { id = sinavId });
+        return RedirectToAction("Gecmis", "Sinavlar", new { id = sinavId });
     }
 }

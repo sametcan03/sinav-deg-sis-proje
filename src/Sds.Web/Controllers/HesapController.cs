@@ -15,8 +15,8 @@ namespace Sds.Web.Controllers;
 public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi sifirlarma, SifreSifirlamaKodServisi kodlar) : Controller
 {
     [HttpGet, AllowAnonymous]
-    public IActionResult Giris(string? donmeUrl) =>
-        User.Identity?.IsAuthenticated == true ? RedirectToAction("Index", "Home") : View(new GirisGorunumModeli { DonusUrl = donmeUrl });
+    public IActionResult Giris(string? donusUrl) =>
+        User.Identity?.IsAuthenticated == true ? RedirectToAction("Liste", "Anasayfa") : View(new GirisGorunumModeli { DonusUrl = donusUrl });
 
     [HttpPost, AllowAnonymous, EnableRateLimiting("login")]
     public async Task<IActionResult> Giris(GirisGorunumModeli model, CancellationToken ct)
@@ -38,7 +38,7 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
 
         if (yanit.SifreDegistirmesiGerekir)
             return RedirectToAction(nameof(SifreDegistir));
-        return Url.IsLocalUrl(model.DonusUrl) ? Redirect(model.DonusUrl) : RedirectToAction("Index", "Home");
+        return Url.IsLocalUrl(model.DonusUrl) ? Redirect(model.DonusUrl) : RedirectToAction("Liste", "Anasayfa");
     }
 
     [HttpGet, AllowAnonymous]
@@ -58,7 +58,7 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
             return RedirectToAction(nameof(KodlaSifirla), new { eposta = model.Eposta });
         }
         await sifirlarma.TeslimEtAsync(new SifreSifirlamaTeslimIstegi { Eposta = model.Eposta }, ct);
-        return View("ForgotPasswordSent", model);
+        return View("UnutulanSifreGonderildi", model);
     }
 
     [HttpGet, AllowAnonymous]
@@ -102,7 +102,7 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
         var me = await oturum.GuncelKullaniciGetirAsync(HttpContext.RequestAborted);
         await OturumAcAsync(me.Id, me.Eposta ?? "", me.Ad ?? "", me.Roller, sifreDegistirmesiGerekir: false);
         TempData.Bildirim(BildirimCesiti.Basari, "Şifreniz değiştirildi.");
-        return RedirectToAction("Index", "Home");
+        return RedirectToAction("Liste", "Anasayfa");
     }
 
     [HttpPost, Authorize(Policy = Politikalar.KimligiDogrulanmis)]
@@ -113,12 +113,12 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
     }
 
     [HttpGet, Authorize(Policy = Politikalar.KimligiDogrulanmis)]
-    public IActionResult ErisimReddedilen()
+    public IActionResult ErisimEngellendi()
     {
         if (User.FindFirst(Talepler.SifreDegisikligi)?.Value == "true")
             return RedirectToAction(nameof(SifreDegistir));
         Response.StatusCode = StatusCodes.Status403Forbidden;
-        return View("Error", new HataGorunumModeli(403, "Bu sayfayı görüntüleme yetkiniz yok."));
+        return View("Hata", new HataGorunumModeli(403, "Bu sayfayı görüntüleme yetkiniz yok."));
     }
 
     private Task OturumAcAsync(Guid id, string eposta, string ad, IEnumerable<string> roller, bool sifreDegistirmesiGerekir)

@@ -4,11 +4,11 @@ namespace Sds.Application.OpticalTemplates;
 
 public record OptikSablonDto(
     Guid Id, string Ad,
-    int OgrenciNoBaslatma, int OgrenciNoBitis,
-    int TamAdBaslatmasi, int TamAdBitisi,
-    int KitapcikBaslatmasi, int KitapcikBitisi,
-    int? SinavTurBaslatmasi, int? SinavTurBitisi,
-    int CevaplarBaslatmasi, int SecenekSayisi,
+    int OgrenciNoBaslangic, int OgrenciNoBitis,
+    int TamAdBaslangic, int TamAdBitis,
+    int KitapcikBaslangic, int KitapcikBitis,
+    int? SinavTurBaslangic, int? SinavTurBitis,
+    int CevaplarBaslangic, int SecenekSayisi,
     string BosIsaret, string CokluIsaret, string? Kodlama,
     bool AktifMi, int SinavSayisi);
 
@@ -18,15 +18,15 @@ public class OptikSablonIstegi
     [Required, StringLength(100)]
     public string Ad { get; init; } = string.Empty;
 
-    [Range(1, 1000)] public int OgrenciNoBaslatma { get; init; }
+    [Range(1, 1000)] public int OgrenciNoBaslangic { get; init; }
     [Range(1, 1000)] public int OgrenciNoBitis { get; init; }
-    [Range(1, 1000)] public int TamAdBaslatmasi { get; init; }
-    [Range(1, 1000)] public int TamAdBitisi { get; init; }
-    [Range(1, 1000)] public int KitapcikBaslatmasi { get; init; }
-    [Range(1, 1000)] public int KitapcikBitisi { get; init; }
-    [Range(1, 1000)] public int? SinavTurBaslatmasi { get; init; }
-    [Range(1, 1000)] public int? SinavTurBitisi { get; init; }
-    [Range(1, 1000)] public int CevaplarBaslatmasi { get; init; }
+    [Range(1, 1000)] public int TamAdBaslangic { get; init; }
+    [Range(1, 1000)] public int TamAdBitis { get; init; }
+    [Range(1, 1000)] public int KitapcikBaslangic { get; init; }
+    [Range(1, 1000)] public int KitapcikBitis { get; init; }
+    [Range(1, 1000)] public int? SinavTurBaslangic { get; init; }
+    [Range(1, 1000)] public int? SinavTurBitis { get; init; }
+    [Range(1, 1000)] public int CevaplarBaslangic { get; init; }
 
     /// <summary>Seçenek sayısı: 5 ise A-E.</summary>
     [Range(2, 10)]

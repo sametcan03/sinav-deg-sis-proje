@@ -26,11 +26,11 @@ public class KarmaSinavTestleri
         _sinav = new Sinav
         {
             DersId = _ders.Id, Ad = "Karma Vize", Bicim = SinavBicimi.Karma, SoruSayisi = 4, CokluSecimSayisi = 2,
-            EnFazlaPuan = 100, KitapcikSayisi = 1, SkorlarDagitmaDinamik = true
+            EnFazlaPuan = 100, KitapcikSayisi = 1, PuanlariDinamikDagit = true
         };
         _kurum.Db.Sinavlar.Add(_sinav);
         for (var n = 1; n <= 4; n++)
-            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnFazlaSkorlar = 25 });
+            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnYuksekPuan = 25 });
         _kurum.Db.Ogrenciler.AddRange(_ali, _ayse);
         _kurum.Db.SinavOgrencileri.AddRange(new SinavOgrencisi { SinavId = _sinav.Id, OgrenciId = _ali.Id },
             new SinavOgrencisi { SinavId = _sinav.Id, OgrenciId = _ayse.Id });

@@ -21,7 +21,7 @@ public class Sinav : TemelVarlik, IYumusakSilinebilir
     public int? CokluSecimSayisi { get; set; }
     public decimal EnFazlaPuan { get; set; } = 100;
     public int KitapcikSayisi { get; set; } = 1;
-    public bool SkorlarDagitmaDinamik { get; set; } = true;
+    public bool PuanlariDinamikDagit { get; set; } = true;
     public bool CokluDogruIzinVermeSecenekleri { get; set; }
 
     public Guid? OptikSablonId { get; set; }

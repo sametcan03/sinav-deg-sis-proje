@@ -31,11 +31,11 @@ public class SurumTestleri
         _sinav = new Sinav
         {
             DersId = ders.Id, Ad = "Vize", Tur = SinavTuru.Vize, Bicim = SinavBicimi.CokluSecim, SoruSayisi = 3,
-            EnFazlaPuan = 30, KitapcikSayisi = 2, SkorlarDagitmaDinamik = true, OlusturanKullaniciId = _kurum.CsOgretmeni.Id
+            EnFazlaPuan = 30, KitapcikSayisi = 2, PuanlariDinamikDagit = true, OlusturanKullaniciId = _kurum.CsOgretmeni.Id
         };
         _kurum.Db.Sinavlar.Add(_sinav);
         for (var n = 1; n <= 3; n++)
-            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnFazlaSkorlar = 10 });
+            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnYuksekPuan = 10 });
         _kurum.Db.Ogrenciler.Add(_ali);
         _kurum.Db.OptikKayitlar.Add(new OptikKayit
         {
@@ -118,10 +118,10 @@ public class SurumTestleri
     {
         _kurum.Olarak(_kurum.TeknikDekani);
         var sablonlar = new OptikSablonServisi(_kurum.Db, _kurum.Guncel);
-        OptikSablonIstegi IstekNesnesi(string ad, int cevaplarBaslatmasi) => new()
+        OptikSablonIstegi IstekNesnesi(string ad, int cevaplarBaslangic) => new()
         {
-            Ad = ad, OgrenciNoBaslatma = 1, OgrenciNoBitis = 9, TamAdBaslatmasi = 10, TamAdBitisi = 20, KitapcikBaslatmasi = 21, KitapcikBitisi = 21,
-            CevaplarBaslatmasi = cevaplarBaslatmasi, SecenekSayisi = 5, BosIsaret = " ", CokluIsaret = "*"
+            Ad = ad, OgrenciNoBaslangic = 1, OgrenciNoBitis = 9, TamAdBaslangic = 10, TamAdBitis = 20, KitapcikBaslangic = 21, KitapcikBitis = 21,
+            CevaplarBaslangic = cevaplarBaslangic, SecenekSayisi = 5, BosIsaret = " ", CokluIsaret = "*"
         };
         var t = await sablonlar.OlusturAsync(IstekNesnesi("Form", 22), default);
         await sablonlar.GuncelleAsync(t.Id, IstekNesnesi("Form 2", 22), default);   // yalnız ad: v2

@@ -62,6 +62,6 @@ public class SinavlarController(SinavServisi sinavlar) : ControllerBase
 
     [HttpPost("{id:guid}/archive")]
     [Authorize(Policy = Politikalar.Dekan)]
-    public async Task<ActionResult<SinavDto>> Arsiv(Guid id, ArsivSinavIstegi istek, CancellationToken ct) =>
+    public async Task<ActionResult<SinavDto>> Arsivle(Guid id, ArsivSinavIstegi istek, CancellationToken ct) =>
         await sinavlar.ArsivAsync(id, istek, ct);
 }

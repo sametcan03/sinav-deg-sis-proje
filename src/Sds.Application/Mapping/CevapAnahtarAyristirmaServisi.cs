@@ -15,7 +15,7 @@ namespace Sds.Application.Mapping;
 /// <param name="Points">Soru puanı; kağıtta yoksa null (dinamik dağıtımda gerekmez).</param>
 /// <param name="Issues">Bu sorudaki okunamayan kısımlar (öğretim elemanı düzeltmeli).</param>
 /// <param name="Media">Soruda korunan özel içerik: Görsel, Tablo, Denklem, Kod (metinde [Görsel: ...], LaTeX, kod bloğu, Markdown tablo).</param>
-public record TaslakSoruDto(int Numara, string? Metin, List<string> Secenekler, string? Cevap, decimal? Skorlar, List<string> Sorunlar,
+public record TaslakSoruDto(int Numara, string? Metin, List<string> Secenekler, string? Cevap, decimal? Puan, List<string> Sorunlar,
     List<string>? Medya = null);
 
 /// <param name="Status">Draft (onay bekliyor) ya da Approved (anahtar olarak kaydedildi).</param>
@@ -29,7 +29,7 @@ public class TaslakSoruDuzenlemesi
 {
     public int Numara { get; init; }
     public string? Cevap { get; init; }
-    public decimal? Skorlar { get; init; }
+    public decimal? Puan { get; init; }
     public string? Metin { get; init; }
 
     /// <summary>Şıkların düzeltilmiş metinleri (A'dan sırayla); verilmezse değişmez.</summary>
@@ -103,7 +103,7 @@ public class CevapAnahtarAyristirmaServisi(
         var numaraya = ayristirilan.Sorular.GroupBy(q => q.Numara).ToDictionary(g => g.Key, g => g.First());
         var sorular = Enumerable.Range(1, sayi).Select(n => numaraya.TryGetValue(n, out var q)
             ? KontrolEt(sinav, secenekSayisi, n, Temizle(q.Metin, 4000), q.Secenekler.Select(o => o.Trim()).Where(o => o.Length > 0).ToList(),
-                q.Cevap, q.Skorlar, q.Medya)
+                q.Cevap, q.Puan, q.Medya)
             : KontrolEt(sinav, secenekSayisi, n, null, [], null, null)).ToList();
         return await KaydetAsync(sinav, new Taslak("Taslak", "Ai", sorular, $"{ai.SaglayiciAdi}:{yanit.Model}".Kisalt(100), notlar), ct);
     }
@@ -120,7 +120,7 @@ public class CevapAnahtarAyristirmaServisi(
         var sorular = guncel.Sorular.Select(q => duzenlemeler.TryGetValue(q.Numara, out var e)
             ? KontrolEt(sinav, secenekSayisi, q.Numara, e.Metin is null ? q.Metin : Temizle(e.Metin, 4000),
                 e.Secenekler is null ? q.Secenekler : e.Secenekler.Select(o => o.Trim()).Where(o => o.Length > 0).ToList(),
-                e.Cevap, e.Skorlar ?? q.Skorlar, q.Medya)
+                e.Cevap, e.Puan ?? q.Puan, q.Medya)
             : q).ToList();
         return await KaydetAsync(sinav, guncel with { Durum = "Taslak", Kaynak = "Edited", Sorular = sorular }, ct);
     }
@@ -138,13 +138,13 @@ public class CevapAnahtarAyristirmaServisi(
         if (taslak.Sorular.Count != SinavKurallari.CoktanSecmeliSayisi(sinav))
             throw new CakismaHatasi(
                 $"Taslak {taslak.Sorular.Count} soru için; sınavın çoktan seçmeli soru sayısı {SinavKurallari.CoktanSecmeliSayisi(sinav)}. Soru dosyasını yeniden ayrıştırın.");
-        if (!sinav.SkorlarDagitmaDinamik && taslak.Sorular.Any(q => q.Skorlar is null))
+        if (!sinav.PuanlariDinamikDagit && taslak.Sorular.Any(q => q.Puan is null))
             throw new HataliIstekHatasi("Sabit puanlı sınavda her sorunun puanı girilmeli.");
-        if (!sinav.SkorlarDagitmaDinamik)
+        if (!sinav.PuanlariDinamikDagit)
         {
             // Taslaktaki puanlar + (karmada) açık uçlu soruların puanları sınavın toplam puanını tutmalı.
-            var digerleri = await db.SinavSorulari.Where(q => q.SinavId == sinavId && q.Numara > taslak.Sorular.Count).SumAsync(q => q.EnFazlaSkorlar, ct);
-            var toplam = taslak.Sorular.Sum(q => q.Skorlar!.Value) + digerleri;
+            var digerleri = await db.SinavSorulari.Where(q => q.SinavId == sinavId && q.Numara > taslak.Sorular.Count).SumAsync(q => q.EnYuksekPuan, ct);
+            var toplam = taslak.Sorular.Sum(q => q.Puan!.Value) + digerleri;
             if (toplam != sinav.EnFazlaPuan)
                 throw new HataliIstekHatasi($"Soru puanlarının toplamı {toplam:0.##}; sınavın toplam puanı {sinav.EnFazlaPuan:0.##} olmalı.");
         }
@@ -157,8 +157,8 @@ public class CevapAnahtarAyristirmaServisi(
                 continue;
             if (soru.Metin is null && q.Metin is not null)
                 soru.Metin = q.Metin;
-            if (!sinav.SkorlarDagitmaDinamik && q.Skorlar is { } p)
-                soru.EnFazlaSkorlar = p;
+            if (!sinav.PuanlariDinamikDagit && q.Puan is { } p)
+                soru.EnYuksekPuan = p;
         }
         await db.SaveChangesAsync(ct);
         await anahtarlar.AyarlaAsync(sinavId, "A", new CevapAnahtarIstegi { Cevaplar = taslak.Sorular.Select(q => q.Cevap!).ToList() }, ct);
@@ -181,7 +181,7 @@ public class CevapAnahtarAyristirmaServisi(
         sinav.OptikSablonId is { } id ? await db.OptikSablonlar.Where(t => t.Id == id).Select(t => t.SecenekSayisi).FirstAsync(ct) : 5;
 
     /// <summary>Bir soruyu denetler: geçersiz cevap boşaltılır, okunamayan kısımlar soruya yazılır.</summary>
-    public static TaslakSoruDto KontrolEt(Sinav sinav, int secenekSayisi, int numara, string? metin, List<string> secenekler, string? cevap, decimal? skorlar,
+    public static TaslakSoruDto KontrolEt(Sinav sinav, int secenekSayisi, int numara, string? metin, List<string> secenekler, string? cevap, decimal? puan,
         IEnumerable<string>? medya = null)
     {
         var turler = (medya ?? []).Select(m => MedyaTurleri.FirstOrDefault(k => string.Equals(k, m?.Trim(), StringComparison.OrdinalIgnoreCase)))
@@ -198,15 +198,15 @@ public class CevapAnahtarAyristirmaServisi(
             sorunlar.Add("Soru metni bulunamadı.");
         if (secenekler.Count > 0 && secenekler.Count < secenekSayisi)
             sorunlar.Add($"Şıklar eksik okundu ({secenekler.Count}/{secenekSayisi}).");
-        if (skorlar is <= 0)
-            skorlar = null;
-        if (skorlar is null && !sinav.SkorlarDagitmaDinamik)
+        if (puan is <= 0)
+            puan = null;
+        if (puan is null && !sinav.PuanlariDinamikDagit)
             sorunlar.Add("Puan okunamadı.");
         if (secenekler.Count > secenekSayisi)
             sorunlar.Add($"{secenekler.Count} şık okundu; optik formda {secenekSayisi} şık var.");
         if (turler.Contains(MedyaResimi))
             sorunlar.Add("Soruda görsel var; metinde yalnız açıklaması bulunur, kâğıtla karşılaştırın.");
-        return new TaslakSoruDto(numara, metin, secenekler, a, skorlar, sorunlar, turler.Count == 0 ? null : turler);
+        return new TaslakSoruDto(numara, metin, secenekler, a, puan, sorunlar, turler.Count == 0 ? null : turler);
     }
 
     private async Task<CevapAnahtarTaslakDto> KaydetAsync(Sinav sinav, Taslak taslak, CancellationToken ct)
@@ -318,5 +318,5 @@ public class CevapAnahtarAyristirmaServisi(
 
     private record AyristirilanSonuc([property: JsonPropertyName("questions")] List<AyristirilanSoru> Sorular);
 
-    private record AyristirilanSoru([property: JsonPropertyName("number")] int Numara, [property: JsonPropertyName("text")] string? Metin, [property: JsonPropertyName("options")] List<string> Secenekler, [property: JsonPropertyName("answer")] string? Cevap, [property: JsonPropertyName("points")] decimal? Skorlar, [property: JsonPropertyName("media")] List<string>? Medya = null);
+    private record AyristirilanSoru([property: JsonPropertyName("number")] int Numara, [property: JsonPropertyName("text")] string? Metin, [property: JsonPropertyName("options")] List<string> Secenekler, [property: JsonPropertyName("answer")] string? Cevap, [property: JsonPropertyName("points")] decimal? Puan, [property: JsonPropertyName("media")] List<string>? Medya = null);
 }

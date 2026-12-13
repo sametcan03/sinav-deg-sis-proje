@@ -13,14 +13,14 @@ namespace Sds.Web.Controllers;
 [Authorize(Policy = Politikalar.Dekan)]
 public class NotKurallariController(NotKurallariServisi kurallar, AkademikDonemServisi donemler) : Controller
 {
-    public async Task<IActionResult> Dizin(CancellationToken ct) => View(await ModelAsync(ct));
+    public async Task<IActionResult> Liste(CancellationToken ct) => View(await ModelAsync(ct));
 
     [HttpPost]
     public async Task<IActionResult> Yayinla(NotKurallariIstegi istek, Dictionary<string, int>? planAgirliklari,
         Dictionary<string, int>? planSayilari, CancellationToken ct)
     {
         // Boş bırakılan harf satırları gönderilmiş sayılmaz; aralıkların kuralları serviste doğrulanır.
-        foreach (var anahtar in ModelState.Keys.Where(k => k.StartsWith("LetterGrades[")).ToList())
+        foreach (var anahtar in ModelState.Keys.Where(k => k.StartsWith("HarfNotlari[")).ToList())
             ModelState.Remove(anahtar);
         istek = new NotKurallariIstegi
         {
@@ -35,11 +35,11 @@ public class NotKurallariController(NotKurallariServisi kurallar, AkademikDonemS
             GecerliTarih = istek.GecerliTarih
         };
         if (!ModelState.IsValid)
-            return View(nameof(Dizin), await ModelAsync(ct, istek));
+            return View(nameof(Liste), await ModelAsync(ct, istek));
         var olusturulan = await kurallar.YayinlaAsync(istek, ct);
         TempData.Bildirim(BildirimCesiti.Basari,
             $"Not kuralları {olusturulan.Surum}. sürüm yayımlandı; {olusturulan.Donemler.Count} açık döneme uygulandı.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     private async Task<NotKurallariGorunumModeli> ModelAsync(CancellationToken ct, NotKurallariIstegi? gonderilen = null) =>

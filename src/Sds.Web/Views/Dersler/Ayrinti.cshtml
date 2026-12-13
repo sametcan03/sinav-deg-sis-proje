@@ -1,0 +1,417 @@
+@model DersAyrintiGorunumModeli
+@{
+    var c = Model.Ders;
+    ViewData["Title"] = c.Ad;
+    var types = new[]
+    {
+        (Type: "Vize", Icon: "clipboard2-check"),
+        (Type: "Final", Icon: "journal-check"),
+        (Type: "Butunleme", Icon: "arrow-repeat"),
+        (Type: "Proje", Icon: "kanban"),
+        (Type: "Odev", Icon: "pencil-square"),
+        (Type: "Uygulama", Icon: "pc-display"),
+        (Type: "KisaSinav", Icon: "stopwatch")
+    };
+    var examsByType = Model.Sinavlar.ToLookup(e => e.Tur);
+    // 3.2 Kutucuklar değerlendirme planına göre: plandaki bileşenler (adet ve ağırlıkla), finalli planda bütünleme;
+    // planda olmayan türlerden yalnız sınavı girilmiş olanlar ("plan dışı").
+    var plan = c.Plan ?? [];
+    var planTypes = plan.ToDictionary(p => p.Tur);
+    var shown = types.Where(t => planTypes.ContainsKey(t.Type)
+                                 || (t.Type == "Butunleme" && planTypes.ContainsKey("Final"))
+                                 || examsByType[t.Type].Any()).ToList();
+    var hidden = types.Where(t => !shown.Contains(t)).ToList();
+}
+<div class="d-flex flex-wrap align-items-start gap-2">
+    <div class="flex-grow-1">
+        <partial name="_PageHeader" model="@(new SayfaUstBilgisi(c.Ad, c.Kod + (c.Yariyil is { } sm ? $" · {sm}. yarıyıl" : "") + (c.Kredi is { } cr ? $" · Kredi {Ui.N(cr)}" : "") + (c.Akts is { } ec ? $" · AKTS {Ui.N(ec)}" : "")) { Rozet = $"{c.AkademikYil} {Ui.Donem(c.Donem)}" })" />
+    </div>
+    @if (Model.IdareYetkisi)
+    {
+        <div class="page-actions">
+            <a class="btn btn-soft btn-sm" asp-action="Duzenle" asp-route-id="@c.Id"><i class="bi bi-pencil me-1"></i>Dersi düzenle</a>
+            <form asp-action="Sil" asp-route-id="@c.Id" method="post" class="d-inline" data-confirm="@c.Kod dersi silinsin mi? Sınavları da gizlenir.">
+                <button class="btn btn-soft btn-sm text-danger"><i class="bi bi-trash me-1"></i>Sil</button>
+            </form>
+        </div>
+    }
+</div>
+@if (c.DonemDurumu != "Acik")
+{
+    <div class="alert alert-secondary d-flex align-items-center gap-2" role="status">
+        <i class="bi bi-@(c.DonemDurumu == "Arsivlenen" ? "archive" : "lock")"></i>
+        <span>
+            @c.AkademikYil @Ui.Donem(c.Donem) dönemi <b>@Ui.DonemDurumu(c.DonemDurumu).ToLowerInvariant()</b>:
+            kayıtlar ve raporlar görüntülenebilir, değişiklik yapılamaz.
+        </span>
+    </div>
+}
+
+<div class="row g-3 mb-4" id="type-cards">
+    @foreach (var (type, icon) in shown)
+    {
+        planTypes.TryGetValue(type, out var part);
+        var partText = part is null ? (type == "Butunleme" ? "finalin yerine" : "plan dışı") : $"%{part.Agirlik}" + (part.Sayi > 1 ? $" · {examsByType[type].Count()}/{part.Sayi}" : "");
+        var list = examsByType[type].OrderByDescending(e => e.SinavTarihi).ThenByDescending(e => e.OlusturmaZamani).ToList();
+        string? blocker = null;
+        Model.Engeller?.TryGetValue(type, out blocker);
+        // Sırası gelmemiş ve hiç girilmemiş sınav türü kilitli gösterilir.
+        if (blocker is not null && list.Count == 0)
+        {
+            <div class="col-sm-6 col-lg-3">
+                <div class="type-card locked" title="@blocker" aria-disabled="true">
+                    <span class="icon"><i class="bi bi-lock"></i></span>
+                    <span class="name">@Ui.SinavTuru(type)</span>
+                    <span class="count px-3 text-center">@blocker</span>
+                </div>
+            </div>
+            continue;
+        }
+        <div class="col-sm-6 col-lg-3">
+            <button class="type-card" type="button" data-type-card="@type" aria-expanded="false" aria-controls="menu-@type">
+                <span class="icon"><i class="bi bi-@icon"></i></span>
+                <span class="name">@Ui.SinavTuru(type) <span class="fs-xs text-muted-app fw-normal" data-plan-part="@type">@partText</span> <i class="bi bi-chevron-down small ms-1"></i></span>
+                <span class="count">@(list.Count == 0 ? "Sınav girilmedi" : list.Count == 1 ? Ui.Durum(list[0].Durum).Metin : $"{list.Count} sınav")</span>
+            </button>
+            <div class="type-menu d-none" id="menu-@type">
+                @if (Model.YonetmeYetkisi && blocker is null)
+                {
+                    <button class="item" type="button" data-bs-toggle="modal" data-bs-target="#new-exam" data-new-exam="@type">
+                        <i class="bi bi-plus-lg"></i>Yeni Sınav Girişi
+                    </button>
+                }
+                @foreach (var e in list)
+                {
+                    var suffix = list.Count > 1 ? e.Ad : null;
+                    @if (e.YonetmeYetkisi)
+                    {
+                        <a class="item" asp-controller="Sihirbaz" asp-action="Liste" asp-route-id="@e.Id">
+                            <i class="bi bi-pencil-square"></i>Sınavı Düzenle @if (suffix is not null) { <small>@suffix</small> }
+                        </a>
+                    }
+                    <a class="item primary" asp-controller="Sinavlar" asp-action="Rapor" asp-route-id="@e.Id">
+                        <i class="bi bi-bar-chart"></i>Analiz @if (suffix is not null) { <small class="text-dark">@suffix</small> }
+                    </a>
+                }
+                @if (list.Count == 0 && !Model.YonetmeYetkisi)
+                {
+                    <div class="small text-muted-app p-2">Bu türde sınav yok.</div>
+                }
+            </div>
+        </div>
+    }
+    <div class="col-sm-6 col-lg-3">
+        <a class="type-card text-decoration-none" asp-action="Donem" asp-route-id="@c.Id">
+            <span class="icon"><i class="bi bi-bar-chart-line"></i></span>
+            <span class="name">Dönem Değerlendirme</span>
+            <span class="count">@Ui.Plan(c.Plan, c.VizeAgirligi)</span>
+        </a>
+    </div>
+</div>
+@if (Model.YonetmeYetkisi && hidden.Count > 0)
+{
+    <div class="small text-muted-app mb-3">
+        Plan dışı sınav da girilebilir (dönem notuna katılmaz):
+        @foreach (var (type, _) in hidden)
+        {
+            <button class="btn btn-link btn-sm p-0 ms-2" type="button" data-bs-toggle="modal" data-bs-target="#new-exam" data-new-exam="@type">@Ui.SinavTuru(type)</button>
+        }
+    </div>
+}
+
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="card">
+            <div class="card-header d-flex align-items-center">
+                <span class="flex-grow-1">Öğrenme çıktıları</span>
+                <span class="pill pill-yellow fs-xs">@Model.Ciktilar.Count</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-app mb-0">
+                    <thead><tr><th style="width:70px">Kod</th><th>Açıklama</th><th class="nowrap text-center">Bağlı soru</th>@if (Model.SorumluMi){<th></th>}</tr></thead>
+                    <tbody>
+                    @foreach (var o in Model.Ciktilar)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@o.Kod</td>
+                            <td>@o.Aciklama @if (o.Kaynak == nameof(CiktiKaynagi.Bologna)) { <span class="badge text-bg-light border ms-1">Bologna</span> }</td>
+                            <td class="text-center">@o.BagliSoruSayisi</td>
+                            @if (Model.SorumluMi)
+                            {
+                                <td class="text-end nowrap">
+                                    <a class="btn btn-sm btn-soft" asp-controller="Ciktilar" asp-action="Duzenle" asp-route-dersId="@c.Id" asp-route-id="@o.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
+                                    <form asp-controller="Ciktilar" asp-action="Sil" asp-route-dersId="@c.Id" asp-route-id="@o.Id" method="post" class="d-inline" data-confirm="@o.Kod silinsin mi?">
+                                        <button class="btn btn-sm btn-soft text-danger" title="Sil" disabled="@(o.BagliSoruSayisi > 0)"><i class="bi bi-trash"></i></button>
+                                    </form>
+                                </td>
+                            }
+                        </tr>
+                    }
+                    @if (Model.Ciktilar.Count == 0)
+                    {
+                        <tr><td colspan="4" class="text-muted-app">Öğrenme çıktısı girilmemiş.</td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+            @if (Model.SorumluMi)
+            {
+                <div class="card-body border-top">
+                    <ul class="nav nav-pills nav-sm mb-3" role="tablist">
+                        <li class="nav-item"><button class="nav-link active py-1" data-bs-toggle="pill" data-bs-target="#oc-add" type="button">Tek ekle</button></li>
+                        <li class="nav-item"><button class="nav-link py-1" data-bs-toggle="pill" data-bs-target="#oc-text" type="button">Metinden aktar</button></li>
+                        <li class="nav-item"><button class="nav-link py-1" data-bs-toggle="pill" data-bs-target="#oc-file" type="button">Dosyadan aktar</button></li>
+                    </ul>
+                    <div class="tab-content">
+                        <div class="tab-pane fade show active" id="oc-add">
+                            <form asp-controller="Ciktilar" asp-action="Olustur" asp-route-dersId="@c.Id" method="post" class="row g-2">
+                                <div class="col-sm-2"><input class="form-control" name="Numara" type="number" min="1" max="999" placeholder="No" /></div>
+                                <div class="col-sm-7"><input class="form-control" name="Aciklama" placeholder="Ör: Programlama temel kavramlarını anlama ve uygulama" maxlength="1000" required /></div>
+                                <div class="col-sm-3"><button class="btn btn-primary w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Ekle</button></div>
+                            </form>
+                        </div>
+                        <div class="tab-pane fade" id="oc-text">
+                            <form asp-controller="Ciktilar" asp-action="IceAktar" asp-route-dersId="@c.Id" method="post">
+                                <textarea class="form-control mb-2" name="Metin" rows="6" required
+                                          placeholder="Her satıra bir öğrenme çıktısı:&#10;1. Önerme mantığını kavrar.&#10;2. Küme işlemlerini uygular."></textarea>
+                                <partial name="_OutcomeImportOptions" />
+                                <button class="btn btn-primary" type="submit"><i class="bi bi-box-arrow-in-down me-1"></i>İçe aktar</button>
+                            </form>
+                        </div>
+                        <div class="tab-pane fade" id="oc-file">
+                            <form asp-controller="Ciktilar" asp-action="DosyaIceAktar" asp-route-dersId="@c.Id" method="post" enctype="multipart/form-data">
+                                <input class="form-control mb-2" type="file" name="dosya" accept=".pdf,.docx,.txt" required />
+                                <div class="form-text mb-2">PDF, Word (.docx) ya da metin dosyası. "1.", "ÖÇ1:", "K1)" gibi numaralı satırlar tanınır.</div>
+                                <partial name="_OutcomeImportOptions" />
+                                <button class="btn btn-primary" type="submit"><i class="bi bi-upload me-1"></i>Yükle</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card mb-3" id="plan">
+            <div class="card-header d-flex align-items-center">
+                <span class="flex-grow-1">Değerlendirme planı</span>
+                <span class="fs-xs text-muted-app">dönem notu</span>
+            </div>
+            @if (Model.SorumluMi)
+            {
+                <form asp-action="Plan" asp-route-id="@c.Id" method="post" class="card-body" id="plan-form">
+                    <table class="table table-sm align-middle mb-2">
+                        <thead><tr><th>Bileşen</th><th style="width:70px">Adet</th><th style="width:80px">Ağırlık %</th></tr></thead>
+                        <tbody>
+                        @foreach (var t in Sds.Application.Grading.DegerlendirmePlani.Bilesenler)
+                        {
+                            var name = t.ToString();
+                            planTypes.TryGetValue(name, out var cur);
+                            <tr>
+                                <td><label for="w-@name" class="mb-0">@Ui.SinavTuru(name)</label></td>
+                                <td><input class="form-control form-control-sm" id="n-@name" name="sayilar[@name]" type="number" min="1" max="10" value="@(cur?.Sayi ?? 1)" readonly="@(name == "Final")" aria-label="@Ui.SinavTuru(name) adedi" /></td>
+                                <td><input class="form-control form-control-sm" id="w-@name" name="agirliklar[@name]" type="number" min="0" max="100" value="@(cur?.Agirlik ?? 0)" data-plan-weight aria-label="@Ui.SinavTuru(name) ağırlığı" /></td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                    <div class="d-flex align-items-center gap-2">
+                        <span class="small fw-semibold">Toplam: <span id="plan-total">100</span></span>
+                        <button class="btn btn-primary btn-sm ms-auto" type="submit">Planı kaydet</button>
+                    </div>
+                    <div class="form-text">Ağırlığı 0 olan bileşen plana girmez. Aynı türden sınavlar eşit ağırlıkla ortalanır. Bütünleme yalnızca finalin yerine geçer. Tek finalli ders: Final 100.</div>
+                </form>
+            }
+            else
+            {
+                <ul class="list-group list-group-flush">
+                    @foreach (var p in plan)
+                    {
+                        <li class="list-group-item d-flex"><span class="flex-grow-1">@Ui.SinavTuru(p.Tur)@(p.Sayi > 1 ? $" ×{p.Sayi}" : "")</span><span class="fw-semibold">%@p.Agirlik</span></li>
+                    }
+                </ul>
+                <div class="card-body small text-muted-app pt-2">Planı dersin sorumlu öğretim elemanı@(c.DonemDurumu == "Acik" ? "" : ", açık dönemde,") düzenler.</div>
+            }
+        </div>
+        @if (Model.Gecmis is { Count: > 0 } history)
+        {
+            <div class="card mb-3" id="course-history">
+                <div class="card-header d-flex align-items-center">
+                    <span class="flex-grow-1">Geçmiş Dönemler</span>
+                    <a class="small" asp-action="Karsilastir" asp-route-id="@c.Id">Karşılaştır <i class="bi bi-arrow-right"></i></a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 report-table">
+                        <thead><tr><th style="width:34%">Dönem</th><th class="text-center">Öğrenci</th><th class="text-center">Ort.</th><th class="text-center">Başarı</th></tr></thead>
+                        <tbody>
+                        @foreach (var t in history)
+                        {
+                            <tr class="@(t.GuncelMi ? "table-warning" : "")">
+                                <td>@t.Etiket@if (t.GuncelMi) { <span class="badge text-bg-warning ms-1">Bu dönem</span> }</td>
+                                <td class="text-center">@t.OgrenciSayisi</td>
+                                <td class="text-center">@(t.OgrenciSayisi > 0 ? Ui.N(t.AgirlikliOrtalama) : "—")</td>
+                                <td class="text-center">@(t.OgrenciSayisi > 0 ? $"%{t.BasariOrani:0.#}" : "—")</td>
+                            </tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+                @if (history.Count == 1)
+                {
+                    <div class="card-body small text-muted-app py-2">Bu dersin önceki dönem kaydı yok.</div>
+                }
+            </div>
+        }
+        <div class="card mb-3">
+            <div class="card-header">Tüm sınavlar</div>
+            <div class="list-group list-group-flush">
+                @foreach (var e in Model.Sinavlar.OrderByDescending(e => e.SinavTarihi))
+                {
+                    var (text, css) = Ui.Durum(e.Durum);
+                    <a class="list-group-item list-group-item-action d-flex align-items-center gap-2" asp-controller="Sinavlar" asp-action="Ayrinti" asp-route-id="@e.Id">
+                        <div class="flex-grow-1 min-w-0">
+                            <div class="fw-semibold text-truncate">@e.Ad</div>
+                            <div class="fs-xs text-muted-app">@Ui.SinavTuru(e.Tur) · @Ui.Bicim(e.Bicim) · @Ui.Tarih(e.SinavTarihi)</div>
+                        </div>
+                        <span class="badge text-bg-@css">@text</span>
+                    </a>
+                }
+                @if (Model.Sinavlar.Count == 0)
+                {
+                    <div class="list-group-item text-muted-app small">Sınav yok.</div>
+                }
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">Öğretim elemanları</div>
+            <ul class="list-group list-group-flush">
+                @foreach (var i in c.OgretimElemanlari)
+                {
+                    var assistant = i.Rol == nameof(DersRolu.Yardimci);
+                    <li class="list-group-item d-flex align-items-center gap-2">
+                        <span class="app-avatar" style="width:28px;height:28px;font-size:.7rem">@Ui.BasHarfler(i.TamAd)</span>
+                        <span class="flex-grow-1">@i.TamAd</span>
+                        <span class="badge @(assistant ? "text-bg-light border" : "text-bg-warning")">@(assistant ? "Yardımcı" : "Sorumlu")</span>
+                        @if (Model.IdareYetkisi || (assistant && Model.SorumluMi))
+                        {
+                            <form asp-action="@(assistant ? "YardimciKaldir" : "OgretimElemaniKaldir")" asp-route-id="@c.Id" asp-route-kullaniciId="@i.KullaniciId" method="post"
+                                  data-confirm="@(assistant ? $"{i.TamAd} adlı yardımcının yetkisi kaldırılsın mı?" : $"{i.TamAd} dersten çıkarılsın mı?")">
+                                <button class="btn btn-sm btn-soft text-danger" title="Kaldır"><i class="bi bi-x-lg"></i></button>
+                            </form>
+                        }
+                    </li>
+                }
+                @if (c.OgretimElemanlari.Count == 0)
+                {
+                    <li class="list-group-item text-muted-app small">Atanmış öğretim elemanı yok.</li>
+                }
+            </ul>
+            @if (Model.IdareYetkisi)
+            {
+                <div class="card-body border-top">
+                    <form asp-action="OgretimElemaniEkle" asp-route-id="@c.Id" method="post" class="d-flex flex-wrap gap-2">
+                        <select class="form-select form-select-sm flex-grow-1" name="kullaniciId" required>
+                            <option value="">Öğretim elemanı seçin</option>
+                            @foreach (var u in Model.AtanabilirOgretimElemanlari)
+                            {
+                                <option value="@u.Id">@u.TamAd (@u.BolumAdi)</option>
+                            }
+                        </select>
+                        <select class="form-select form-select-sm w-auto" name="rol" aria-label="Görev">
+                            <option value="Sorumlu">Sorumlu</option>
+                            <option value="Yardimci">Yardımcı</option>
+                        </select>
+                        <button class="btn btn-sm btn-primary nowrap" type="submit">Ata</button>
+                    </form>
+                </div>
+            }
+            else if (Model.SorumluMi)
+            {
+                <div class="card-body border-top">
+                    <form asp-action="YardimciEkle" asp-route-id="@c.Id" method="post" class="d-flex gap-2">
+                        <select class="form-select form-select-sm" name="kullaniciId" required>
+                            <option value="">Yardımcı öğretim elemanı seçin</option>
+                            @foreach (var u in Model.AtanabilirOgretimElemanlari)
+                            {
+                                <option value="@u.Id">@u.TamAd (@u.BolumAdi)</option>
+                            }
+                        </select>
+                        <button class="btn btn-sm btn-primary nowrap" type="submit">Yardımcı ata</button>
+                    </form>
+                    <div class="form-text">Yardımcı sınav, puanlama, eşleştirme ve rapor işlerini yapar; ders ayarlarını değiştiremez, başka yardımcı atayamaz.</div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@if (Model.YonetmeYetkisi)
+{
+    <div class="modal fade" id="new-exam" tabindex="-1" aria-labelledby="new-exam-title" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content" style="border-radius:14px">
+                <div class="modal-body p-4">
+                    <div class="d-flex align-items-start mb-3">
+                        <div class="flex-grow-1">
+                            <h2 class="h6 fw-bold mb-1" id="new-exam-title"><span data-new-exam-type>Vize</span> için sınav giriş türü seçin</h2>
+                            <div class="small text-muted-app">Devam etmeden önce hangi sınav türü ile ilerleyeceğinizi belirleyin.</div>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Kapat"></button>
+                    </div>
+                    @foreach (var (format, icon, title, desc) in new[]
+                    {
+                        ("CokluSecim", "ui-radios-grid", "Çoktan Seçmeli", "Optik ve cevap anahtarı odaklı akışla devam edin."),
+                        ("AcikBiten", "pencil-square", "Açık Uçlu", "Açık uçlu değerlendirme akışı için bu seçimi yapın."),
+                        ("Karma", "intersect", "Karma", "Aynı sınavda çoktan seçmeli (optik) ve açık uçlu (puan tablosu) sorular.")
+                    })
+                    {
+                        <form asp-controller="Sihirbaz" asp-action="Baslat" method="post">
+                            <input type="hidden" name="dersId" value="@c.Id" />
+                            <input type="hidden" name="tur" value="Vize" data-new-exam-input />
+                            <input type="hidden" name="bicim" value="@format" />
+                            <button class="choice" type="submit">
+                                <i class="bi bi-@icon icon"></i>
+                                <span><span class="title d-block">@title</span><span class="desc">@desc</span></span>
+                            </button>
+                        </form>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        (function () {
+            const inputs = document.querySelectorAll('[data-plan-weight]');
+            const total = document.getElementById('plan-total');
+            if (!total) return;
+            const update = () => {
+                const sum = [...inputs].reduce((a, i) => a + (parseInt(i.value) || 0), 0);
+                total.textContent = sum;
+                total.className = sum === 100 ? 'text-success' : 'text-danger';
+            };
+            inputs.forEach(i => i.addEventListener('input', update));
+            update();
+        })();
+
+        // Sınav türü kartları: tıklanan kartın menüsü açılır, diğerleri kapanır.
+        document.querySelectorAll('[data-type-card]').forEach(card => card.addEventListener('click', () => {
+            const menu = document.getElementById('menu-' + card.dataset.typeCard);
+            const open = menu.classList.contains('d-none');
+            document.querySelectorAll('.type-menu').forEach(m => m.classList.add('d-none'));
+            document.querySelectorAll('[data-type-card]').forEach(c => { c.classList.remove('open'); c.setAttribute('aria-expanded', 'false'); });
+            if (open) { menu.classList.remove('d-none'); card.classList.add('open'); card.setAttribute('aria-expanded', 'true'); }
+        }));
+        // Yeni sınav penceresi hangi tür için açıldıysa formlara o tür yazılır.
+        const names = @Json.Serialize(Enum.GetNames<SinavTuru>().ToDictionary(t => t, Ui.SinavTuru));
+        document.getElementById('new-exam')?.addEventListener('show.bs.modal', e => {
+            const type = e.relatedTarget?.dataset.newExam || 'Vize';
+            e.target.querySelector('[data-new-exam-type]').textContent = names[type];
+            e.target.querySelectorAll('[data-new-exam-input]').forEach(i => i.value = type);
+        });
+    </script>
+}

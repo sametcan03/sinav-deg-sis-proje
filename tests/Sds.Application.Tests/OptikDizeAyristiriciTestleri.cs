@@ -8,10 +8,10 @@ public class OptikDizeAyristiriciTestleri
     // no: 1-9, ad: 10-19, kitapçık: 20, cevaplar: 21'den itibaren
     private static readonly OptikSablon Sablon = new()
     {
-        OgrenciNoBaslatma = 1, OgrenciNoBitis = 9,
-        TamAdBaslatmasi = 10, TamAdBitisi = 19,
-        KitapcikBaslatmasi = 20, KitapcikBitisi = 20,
-        CevaplarBaslatmasi = 21,
+        OgrenciNoBaslangic = 1, OgrenciNoBitis = 9,
+        TamAdBaslangic = 10, TamAdBitis = 19,
+        KitapcikBaslangic = 20, KitapcikBitis = 20,
+        CevaplarBaslangic = 21,
         SecenekSayisi = 5, BosIsaret = " ", CokluIsaret = "*"
     };
 

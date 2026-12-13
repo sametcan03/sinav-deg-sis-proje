@@ -24,7 +24,7 @@ public class OgeAnalizTestleri
         var ders = _kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni);
         var sinav = new Sinav { DersId = ders.Id, Ad = "Vize", Bicim = SinavBicimi.CokluSecim, SoruSayisi = 2, EnFazlaPuan = 2, KitapcikSayisi = 1 };
         _kurum.Db.Sinavlar.Add(sinav);
-        var qs = Enumerable.Range(1, 2).Select(n => new SinavSorusu { SinavId = sinav.Id, Numara = n, EnFazlaSkorlar = 1 }).ToList();
+        var qs = Enumerable.Range(1, 2).Select(n => new SinavSorusu { SinavId = sinav.Id, Numara = n, EnYuksekPuan = 1 }).ToList();
         _kurum.Db.SinavSorulari.AddRange(qs);
         var anahtar = new CevapAnahtari { SinavId = sinav.Id, Kitapcik = "A" };
         anahtar.Ogeler.Add(new CevapAnahtarOgesi { CevapAnahtarId = anahtar.Id, Konum = 1, DogruSecenekler = "A" });
@@ -107,7 +107,7 @@ public class OgeAnalizTestleri
         var r = await Raporlar.KurAsync(CoktanSecmeliSinavi(10, 7, 2).Id, default);
         var (o1, o3) = (r.Ciktilar.Single(o => o.Kod == "ÖÇ1"), r.Ciktilar.Single(o => o.Kod == "ÖÇ3"));
         Assert.Equal([1], o1.SoruNumaralari);   // ölçen soru sayısı
-        Assert.Equal(1m, o1.Skorlar);             // toplam puan
+        Assert.Equal(1m, o1.Puan);             // toplam puan
         Assert.Equal(70m, o1.BasariOrani);
         Assert.Equal(10, o1.OgrenciSayisi);       // ilişkili öğrenci
         Assert.Equal("Ölçülmedi", o3.Duzey);

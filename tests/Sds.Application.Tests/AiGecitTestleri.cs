@@ -33,11 +33,11 @@ public class AiGecitTestleri
         _sinav = new Sinav
         {
             DersId = ders.Id, Ad = "Vize", Bicim = SinavBicimi.CokluSecim, SoruSayisi = 2, EnFazlaPuan = 100,
-            KitapcikSayisi = 1, SkorlarDagitmaDinamik = true
+            KitapcikSayisi = 1, PuanlariDinamikDagit = true
         };
         _kurum.Db.Sinavlar.Add(_sinav);
         for (var n = 1; n <= 2; n++)
-            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnFazlaSkorlar = 50 });
+            _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = _sinav.Id, Numara = n, EnYuksekPuan = 50 });
         _kurum.Db.OgrenmeCiktilari.Add(new OgrenmeCiktisi { DersId = ders.Id, Numara = 1, Aciklama = "Bir" });
         _ogrenci = new Ogrenci { OgrenciNo = "203301099", TamAd = "Zeynep Kara" };
         _kurum.Db.Ogrenciler.Add(_ogrenci);
@@ -155,7 +155,7 @@ public class AiGecitTestleri
         {
             anahtarlar = _kurum.Db.CevapAnahtarlari.AsNoTracking().Include(k => k.Ogeler).Select(k => new { k.Kitapcik, ogeler = k.Ogeler.OrderBy(i => i.Konum).Select(i => i.DogruSecenekler).ToList() }).ToList(),
             sonuclar = _kurum.Db.SinavSonuclari.AsNoTracking().Include(r => r.Cevaplar).Select(r => new { r.HamPuan, r.FinalPuani, cevaplar = r.Cevaplar.OrderBy(a => a.Puan).Select(a => new { a.Puan, a.VerilenSecenek }).ToList() }).ToList(),
-            skorlar = _kurum.Db.SinavSorulari.AsNoTracking().Where(q => q.SinavId == _sinav.Id).OrderBy(q => q.Numara).Select(q => q.EnFazlaSkorlar).ToList()
+            puan = _kurum.Db.SinavSorulari.AsNoTracking().Where(q => q.SinavId == _sinav.Id).OrderBy(q => q.Numara).Select(q => q.EnYuksekPuan).ToList()
         });
         var once = Anlik();
 

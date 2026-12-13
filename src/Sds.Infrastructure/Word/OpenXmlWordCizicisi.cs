@@ -38,14 +38,14 @@ public sealed class OpenXmlWordCizicisi : IWordRaporCizicisi
 
         AltBaslik(govde, "Öğrenme çıktılarına göre başarı", 2);
         Tablo(govde, ["Kod", "Kazanım", "Sorular", "Puan", "Başarı", "Öğrenci", "Eşik altı", "Düzey"],
-            r.Ciktilar.Select(o => new[] { o.Kod, o.Aciklama, string.Join(", ", o.SoruNumaralari), N(o.Skorlar), P(o.BasariOrani),
+            r.Ciktilar.Select(o => new[] { o.Kod, o.Aciklama, string.Join(", ", o.SoruNumaralari), N(o.Puan), P(o.BasariOrani),
                 o.OgrenciSayisi == 0 ? "—" : o.OgrenciSayisi.ToString(), P(o.EsikOraniAltindaOgrenciler), o.Duzey }).ToList());
         foreach (var o in r.Ciktilar.Where(o => o.Katkilar is { Count: > 0 }))
             Para(govde, $"{o.Kod} hesabı: " + string.Join(" + ", o.Katkilar!.Select(c =>
-                $"S{c.SoruNumarasi} ({N(c.AtfedilenSkorlar)} puan{(c.Pay < 100 ? $", pay %{N(c.Pay)}" : "")}, ort. {N(c.OrtalamaKazanilan)})")) +
+                $"S{c.SoruNumarasi} ({N(c.AtfedilenPuan)} puan{(c.Pay < 100 ? $", pay %{N(c.Pay)}" : "")}, ort. {N(c.OrtalamaKazanilan)})")) +
                 $" → {P(o.BasariOrani)}", kucuk: true);
-        if (r.CiktiToplamlari is { EslenenSkorlar: > 0 } t)
-            Para(govde, $"Çıktılara dağıtılan puan {N(t.AtfedilenSkorlar)} / eşleştirilen puan {N(t.EslenenSkorlar)} (her soru bir kez sayılır) • " +
+        if (r.CiktiToplamlari is { EslenenPuan: > 0 } t)
+            Para(govde, $"Çıktılara dağıtılan puan {N(t.AtfedilenPuan)} / eşleştirilen puan {N(t.EslenenPuan)} (her soru bir kez sayılır) • " +
                        $"Genel çıktı başarısı {P(t.GenelBasari)}");
 
         AltBaslik(govde, "Soru analizi", 2);
@@ -73,8 +73,8 @@ public sealed class OpenXmlWordCizicisi : IWordRaporCizicisi
             Tablo(govde, ["Öneri", "Dayanak", "Doğrulama", "Karar"], iyilestirmeler.Select(a => new[]
             {
                 a.Metin, $"{a.CiktiKodu} {string.Join(",", a.SoruNumaralari)} {(a.TabanOrani is { } br ? $"({a.OranDayanagi ?? "ölçülen"} {P(br)})" : "")}".Trim(),
-                a.Kaynak == "OgretimElemani" ? "Öğretim elemanı" : a.Tutarli ? "Tutarlı" : $"Tutarsız: {a.DogrulamaNotu}",
-                a.Durum switch { "Accepted" => "Kabul", "Edited" => "Düzenlenerek kabul", "Reddedilen" => "Red", "Own" => "Kendi değerlendirmesi", _ => "Bekliyor" }
+                a.Kaynak == "Instructor" ? "Öğretim elemanı" : a.Tutarli ? "Tutarlı" : $"Tutarsız: {a.DogrulamaNotu}",
+                a.Durum switch { "Accepted" => "Kabul", "Edited" => "Düzenlenerek kabul", "Rejected" => "Red", "Own" => "Kendi değerlendirmesi", _ => "Bekliyor" }
                     + (a.KararNotu is { } dn ? $" — {dn}" : "")
             }).ToList());
         }

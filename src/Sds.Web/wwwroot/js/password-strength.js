@@ -2,9 +2,9 @@
 (() => {
     const form = document.querySelector('[data-password-form]');
     if (!form) return;
-    const current = form.querySelector('#CurrentPassword') || form.querySelector('#Code'); // kodla sıfırlamada kod alanı
-    const next = form.querySelector('#NewPassword');
-    const confirm = form.querySelector('#ConfirmPassword');
+    const current = form.querySelector('#GuncelSifre') || form.querySelector('#Kod'); // kodla sıfırlamada kod alanı
+    const next = form.querySelector('#YeniSifre');
+    const confirm = form.querySelector('#OnaylamaSifresi');
     const submit = form.querySelector('button[type=submit]');
     const bar = form.querySelector('[data-strength-bar]');
     const label = form.querySelector('[data-strength-label]');

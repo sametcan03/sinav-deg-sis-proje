@@ -113,7 +113,7 @@ internal sealed class RaporBelgeCizicisi : IRaporBelgeCizicisi
             }
             if (s.Tablo is { Basliklar.Length: > 0 } t)
             {
-                var baslatma = satir;
+                var baslangic = satir;
                 for (var i = 0; i < t.Basliklar.Length; i++)
                     ws.Cell(satir, i + 1).Value = t.Basliklar[i];
                 ws.Range(satir, 1, satir, t.Basliklar.Length).Style.Font.Bold = true;
@@ -125,7 +125,7 @@ internal sealed class RaporBelgeCizicisi : IRaporBelgeCizicisi
                         ws.Cell(satir, i + 1).SetValue(r[i]);
                     satir++;
                 }
-                var aralik = ws.Range(baslatma, 1, satir - 1, t.Basliklar.Length);
+                var aralik = ws.Range(baslangic, 1, satir - 1, t.Basliklar.Length);
                 aralik.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
                 aralik.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
             }
@@ -143,7 +143,7 @@ internal sealed class RaporBelgeCizicisi : IRaporBelgeCizicisi
         ws.Cell(satir, sutun).Value = "Rapor üst bilgisi";
         ws.Cell(satir, sutun).Style.Font.Bold = true;
         satir++;
-        var baslatma = satir;
+        var baslangic = satir;
         foreach (var (etiket, value) in ustBilgi.Alanlar)
         {
             ws.Cell(satir, sutun).Value = etiket;
@@ -151,7 +151,7 @@ internal sealed class RaporBelgeCizicisi : IRaporBelgeCizicisi
             ws.Cell(satir, sutun + 1).SetValue(value);
             satir++;
         }
-        var aralik = ws.Range(baslatma, sutun, satir - 1, sutun + 1);
+        var aralik = ws.Range(baslangic, sutun, satir - 1, sutun + 1);
         aralik.Style.Border.OutsideBorder = XLBorderStyleValues.Thin;
         aralik.Style.Border.InsideBorder = XLBorderStyleValues.Thin;
         return satir;

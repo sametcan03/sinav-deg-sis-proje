@@ -11,7 +11,7 @@ namespace Sds.Api.Controllers;
 /// Değişiklik: derse atanmış öğretim elemanı (servis katmanında kontrol edilir).
 /// </summary>
 [ApiController]
-[Route("api/exams/{examId:guid}")]
+[Route("api/exams/{sinavId:guid}")]
 public class SinavNotlandirmaController(
     CevapAnahtarServisi cevapAnahtarlari, OptikIceAktarmaServisi optikIceAktarma, SonucServisi sonuclar,
     SinavServisi sinavlar, IExcelDisaAktarici excel, Sds.Application.Mapping.CevapAnahtarAyristirmaServisi ayristirici) : ControllerBase
@@ -51,16 +51,16 @@ public class SinavNotlandirmaController(
         await ayristirici.OnaylaAsync(sinavId, ct);
 
     /// <summary>Cevap anahtarını eski bir sürüme döndürür (3.5); yeni sürüm olarak kaydedilir.</summary>
-    [HttpPost("answer-keys/{booklet}/versions/{version:int}/restore")]
+    [HttpPost("answer-keys/{kitapcik}/versions/{surum:int}/restore")]
     public async Task<ActionResult<CevapAnahtarDto>> CevapAnahtariGeriYukle(Guid sinavId, string kitapcik, int surum, CancellationToken ct) =>
         await cevapAnahtarlari.SurumGeriYukleAsync(sinavId, kitapcik, surum, ct);
 
-    [HttpPut("answer-keys/{booklet}")]
+    [HttpPut("answer-keys/{kitapcik}")]
     public async Task<ActionResult<CevapAnahtarDto>> CevapAnahtariAyarla(
         Guid sinavId, string kitapcik, CevapAnahtarIstegi istek, CancellationToken ct) =>
         await cevapAnahtarlari.AyarlaAsync(sinavId, kitapcik, istek, ct);
 
-    [HttpDelete("answer-keys/{booklet}")]
+    [HttpDelete("answer-keys/{kitapcik}")]
     public async Task<IActionResult> CevapAnahtariSil(Guid sinavId, string kitapcik, CancellationToken ct)
     {
         await cevapAnahtarlari.SilAsync(sinavId, kitapcik, ct);
@@ -86,7 +86,7 @@ public class SinavNotlandirmaController(
         Guid sinavId, [FromQuery] EslestirmeDurumu? durum, CancellationToken ct) =>
         await sonuclar.KayitlarListeleAsync(sinavId, durum, ct);
 
-    [HttpPut("optical-records/{recordId:guid}")]
+    [HttpPut("optical-records/{kayitId:guid}")]
     public async Task<ActionResult<OptikKayitDto>> OptikKayitEslestir(
         Guid sinavId, Guid kayitId, OptikKayitEslestirmeIstegi istek, CancellationToken ct) =>
         await sonuclar.KayitEslestirAsync(sinavId, kayitId, istek, ct);
@@ -116,7 +116,7 @@ public class SinavNotlandirmaController(
             FormUstBilgisi.DosyaAdi($"{sinav.DersKodu}-{sinav.Ad}-notlar.xlsx"));
     }
 
-    [HttpGet("results/{resultId:guid}")]
+    [HttpGet("results/{sonucId:guid}")]
     public async Task<ActionResult<SinavSonucAyrintiDto>> SonucGetir(Guid sinavId, Guid sonucId, CancellationToken ct) =>
         await sonuclar.GetirAsync(sinavId, sonucId, ct);
 }

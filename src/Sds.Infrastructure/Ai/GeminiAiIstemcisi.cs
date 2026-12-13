@@ -140,9 +140,9 @@ internal sealed class GeminiAiIstemcisi(IOptions<AiSecenekleri> secenekler, ILog
         var t = metin.Trim();
         if (!t.StartsWith("```"))
             return t;
-        var baslatma = t.IndexOf('\n');
+        var baslangic = t.IndexOf('\n');
         var bitis = t.LastIndexOf("```", StringComparison.Ordinal);
-        return baslatma >= 0 && bitis > baslatma ? t[(baslatma + 1)..bitis].Trim() : t;
+        return baslangic >= 0 && bitis > baslangic ? t[(baslangic + 1)..bitis].Trim() : t;
     }
 
     private sealed class GeminiSemaReddiHatasi(string mesaj) : Exception(mesaj);

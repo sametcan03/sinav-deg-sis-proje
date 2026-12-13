@@ -25,12 +25,12 @@ public static class OptikDizeAyristiricisi
         var uyarilar = new List<string>();
         dize = dize.TrimEnd('\r', '\n');
 
-        var ogrenciNo = Alan(dize, t.OgrenciNoBaslatma, t.OgrenciNoBitis, "Öğrenci no", uyarilar).Trim();
+        var ogrenciNo = Alan(dize, t.OgrenciNoBaslangic, t.OgrenciNoBitis, "Öğrenci no", uyarilar).Trim();
         var tamAd = string.Join(' ',
-            Alan(dize, t.TamAdBaslatmasi, t.TamAdBitisi, "Ad soyad", uyarilar)
+            Alan(dize, t.TamAdBaslangic, t.TamAdBitis, "Ad soyad", uyarilar)
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        var kitapcik = NullBos(Alan(dize, t.KitapcikBaslatmasi, t.KitapcikBitisi, "Kitapçık", uyarilar).Trim().ToUpperInvariant());
-        var sinavTuru = t.SinavTurBaslatmasi is { } ets && t.SinavTurBitisi is { } ete
+        var kitapcik = NullBos(Alan(dize, t.KitapcikBaslangic, t.KitapcikBitis, "Kitapçık", uyarilar).Trim().ToUpperInvariant());
+        var sinavTuru = t.SinavTurBaslangic is { } ets && t.SinavTurBitis is { } ete
             ? NullBos(Alan(dize, ets, ete, "Sınav türü", uyarilar).Trim())
             : null;
 
@@ -39,13 +39,13 @@ public static class OptikDizeAyristiricisi
 
         var cevaplar = new StringBuilder(soruSayisi);
         int bos = 0, coklu = 0, gecersiz = 0;
-        var sonCevap = t.CevaplarBaslatmasi + soruSayisi - 1;
+        var sonCevap = t.CevaplarBaslangic + soruSayisi - 1;
         if (dize.Length < sonCevap)
             uyarilar.Add($"Satır kısa: {sonCevap}. karaktere kadar olmalı, {dize.Length} karakter. Eksik cevaplar boş sayıldı.");
 
         for (var i = 0; i < soruSayisi; i++)
         {
-            var dizin = t.CevaplarBaslatmasi - 1 + i;
+            var dizin = t.CevaplarBaslangic - 1 + i;
             var simge = dizin < dize.Length ? Siniflandir(t, dize[dizin]) : BosSimge;
             switch (simge)
             {
@@ -73,13 +73,13 @@ public static class OptikDizeAyristiricisi
         return ust >= 'A' && ust < 'A' + t.SecenekSayisi ? ust : GecersizSimge;
     }
 
-    private static string Alan(string dize, int baslatma, int bitis, string ad, List<string> uyarilar)
+    private static string Alan(string dize, int baslangic, int bitis, string ad, List<string> uyarilar)
     {
         if (dize.Length < bitis)
-            uyarilar.Add($"{ad} alanı satırda tam yok ({baslatma}-{bitis}).");
-        if (dize.Length < baslatma)
+            uyarilar.Add($"{ad} alanı satırda tam yok ({baslangic}-{bitis}).");
+        if (dize.Length < baslangic)
             return string.Empty;
-        return dize.Substring(baslatma - 1, Math.Min(bitis, dize.Length) - baslatma + 1);
+        return dize.Substring(baslangic - 1, Math.Min(bitis, dize.Length) - baslangic + 1);
     }
 
     private static string? NullBos(string value) => value.Length == 0 ? null : value;

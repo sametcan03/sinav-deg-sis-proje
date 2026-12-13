@@ -39,8 +39,8 @@ public class OrganizasyonTestleri
         _kurum.Db.DersOgretimElemanlari.Add(new DersOgretimElemani { DersId = ders.Id, KullaniciId = _kurum.CsOgretmeni.Id });
         var sinav = new Sinav { DersId = ders.Id, Ad = "Vize", Tur = SinavTuru.Vize, Bicim = SinavBicimi.CokluSecim, SoruSayisi = 2, EnFazlaPuan = 100, KitapcikSayisi = 1, Durum = durum };
         _kurum.Db.Sinavlar.Add(sinav);
-        var q1 = new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnFazlaSkorlar = 50, Metin = "Önerme  nedir?" };
-        var q2 = new SinavSorusu { SinavId = sinav.Id, Numara = 2, EnFazlaSkorlar = 50, Metin = $"Soru {Guid.NewGuid()}" };
+        var q1 = new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnYuksekPuan = 50, Metin = "Önerme  nedir?" };
+        var q2 = new SinavSorusu { SinavId = sinav.Id, Numara = 2, EnYuksekPuan = 50, Metin = $"Soru {Guid.NewGuid()}" };
         _kurum.Db.SinavSorulari.AddRange(q1, q2);
         var o = new OgrenmeCiktisi { DersId = ders.Id, Numara = 1, Aciklama = "Önermeleri açıklar" };
         _kurum.Db.OgrenmeCiktilari.Add(o);
@@ -146,7 +146,7 @@ public class OrganizasyonTestleri
         _kurum.Db.Dersler.Add(diger);
         var taslak = new Sinav { DersId = diger.Id, Ad = "Final", Tur = SinavTuru.Final, SoruSayisi = 1, EnFazlaPuan = 100, Durum = SinavDurumu.Taslak };
         _kurum.Db.Sinavlar.Add(taslak);
-        _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = taslak.Id, Numara = 1, EnFazlaSkorlar = 100, Metin = "Gizli final sorusu" });
+        _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = taslak.Id, Numara = 1, EnYuksekPuan = 100, Metin = "Gizli final sorusu" });
         _kurum.Db.DersOgretimElemanlari.Add(new DersOgretimElemani { DersId = diger.Id, KullaniciId = _kurum.CsOgretmeni.Id });
         _kurum.Db.SaveChanges();
         _kurum.Olarak(_kurum.CsOgretmeni);
@@ -205,7 +205,7 @@ public class OrganizasyonTestleri
         var ders = _kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni);
         var sinav = new Sinav { DersId = ders.Id, Ad = "Ödev", Tur = SinavTuru.Odev, Bicim = SinavBicimi.AcikBiten, SoruSayisi = 1, EnFazlaPuan = 10, KitapcikSayisi = 1 };
         _kurum.Db.Sinavlar.Add(sinav);
-        _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnFazlaSkorlar = 10 });
+        _kurum.Db.SinavSorulari.Add(new SinavSorusu { SinavId = sinav.Id, Numara = 1, EnYuksekPuan = 10 });
         var st = new Ogrenci { OgrenciNo = "500000001", TamAd = "C D" };
         _kurum.Db.Ogrenciler.Add(st);
         _kurum.Db.SinavOgrencileri.Add(new SinavOgrencisi { SinavId = sinav.Id, OgrenciId = st.Id });

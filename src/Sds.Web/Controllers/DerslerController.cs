@@ -21,7 +21,7 @@ public class DerslerController(
     DersServisi dersler, DersKapsami kapsam, CiktiServisi ciktilar, SinavServisi sinavlar,
     IServiceProvider servisler) : Controller
 {
-    public async Task<IActionResult> Dizin(string? arama, CancellationToken ct)
+    public async Task<IActionResult> Liste(string? arama, CancellationToken ct)
     {
         var listeleme = await dersler.ListeleAsync(ct);
         if (!string.IsNullOrWhiteSpace(arama))
@@ -74,7 +74,7 @@ public class DerslerController(
     // ---------- Devamsızlık / imza eksikliği ----------
 
     [HttpPost]
-    public async Task<IActionResult> BasarisizlikIsaretle(Guid id, DersBasarisizlikIstegi istek, CancellationToken ct)
+    public async Task<IActionResult> KalmaIsaretle(Guid id, DersBasarisizlikIstegi istek, CancellationToken ct)
     {
         var oge = await servisler.GetRequiredService<DersBasarisizlikServisi>().IsaretleAsync(id, istek, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"{oge.OgrenciNo} {oge.TamAd}: {oge.CesitMetni} olarak işaretlendi.");
@@ -83,7 +83,7 @@ public class DerslerController(
 
     /// <summary>Toplu işaretleme: her satırda bir öğrenci numarası (virgül/boşlukla da ayrılabilir).</summary>
     [HttpPost]
-    public async Task<IActionResult> BasarisizliklarIceAktar(Guid id, string? numaralar, DersKalmaTuru cesit, string? not, CancellationToken ct)
+    public async Task<IActionResult> KalmalariIceAktar(Guid id, string? numaralar, DersKalmaTuru cesit, string? not, CancellationToken ct)
     {
         var listeleme = (numaralar ?? "").Split(['\n', '\r', ',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries)
             .Distinct().Select(n => new DersBasarisizlikIstegi { OgrenciNo = n, Cesit = cesit, Not = not }).ToList();
@@ -96,7 +96,7 @@ public class DerslerController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> BasarisizlikKaldir(Guid id, Guid basarisizlikId, CancellationToken ct)
+    public async Task<IActionResult> KalmaKaldir(Guid id, Guid basarisizlikId, CancellationToken ct)
     {
         await servisler.GetRequiredService<DersBasarisizlikServisi>().KaldirAsync(id, basarisizlikId, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Kalma işareti kaldırıldı; öğrencinin harfi notuna göre hesaplanır.");
@@ -135,7 +135,7 @@ public class DerslerController(
     }
 
     /// <summary>7.1 Dönem raporu (Word).</summary>
-    public async Task<IActionResult> DonemKelimesi(Guid id, bool kimlikli, CancellationToken ct)
+    public async Task<IActionResult> DonemWord(Guid id, bool kimlikli, CancellationToken ct)
     {
         var rapor = await IndirmeIcinDonemAsync(id, kimlikli, "dönem raporu (Word)", ct);
         var baytlar = servisler.GetRequiredService<IWordRaporCizicisi>().DonemRaporu(rapor, await DonemUstBilgisi(id, ct));
@@ -158,7 +158,7 @@ public class DerslerController(
     }
 
     /// <summary>6.2 Ders öğrenme çıktısı raporu (PDF, Excel, Word).</summary>
-    public async Task<IActionResult> CiktilarDosyasi(Guid id, string bicim, CancellationToken ct)
+    public async Task<IActionResult> CiktiDosyasi(Guid id, string bicim, CancellationToken ct)
     {
         var rapor = await servisler.GetRequiredService<DonemRaporServisi>().KurAsync(id, ct);
         return BelgeDosyasi(RaporBelgeleri.DersCiktilari(await DonemUstBilgisi(id, ct), rapor), bicim);
@@ -206,7 +206,7 @@ public class DerslerController(
     {
         await dersler.SilAsync(id, ct);
         TempData.Bildirim(BildirimCesiti.Basari, "Ders silindi.");
-        return RedirectToAction(nameof(Dizin));
+        return RedirectToAction(nameof(Liste));
     }
 
     [HttpPost, Authorize(Policy = Politikalar.BolumBaskani)]

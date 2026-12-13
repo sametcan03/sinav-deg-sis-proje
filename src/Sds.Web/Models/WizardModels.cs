@@ -36,5 +36,5 @@ public class SihirbazGorunumModeli
     public List<OgrenmeCiktiDto> Ciktilar { get; init; } = [];
     public SinavKagitDto? Kagit { get; init; }
 
-    public string Url(int adim) => $"/Wizard/Index/{Sinav.Id}?step={adim}";
+    public string Url(int adim) => $"/Sihirbaz/Liste/{Sinav.Id}?adim={adim}";
 }

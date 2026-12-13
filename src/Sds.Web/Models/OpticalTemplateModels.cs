@@ -6,15 +6,15 @@ public record OptikSablonFormGorunumModeli(OptikSablonDto? Sablon, OptikSablonIs
     List<Sds.Application.Common.SurumDto>? Surumler = null)
 {
     public string Ad => Gonderilen?.Ad ?? Sablon?.Ad ?? "";
-    public int OgrenciNoBaslatma => Gonderilen?.OgrenciNoBaslatma ?? Sablon?.OgrenciNoBaslatma ?? 1;
+    public int OgrenciNoBaslangic => Gonderilen?.OgrenciNoBaslangic ?? Sablon?.OgrenciNoBaslangic ?? 1;
     public int OgrenciNoBitis => Gonderilen?.OgrenciNoBitis ?? Sablon?.OgrenciNoBitis ?? 10;
-    public int TamAdBaslatmasi => Gonderilen?.TamAdBaslatmasi ?? Sablon?.TamAdBaslatmasi ?? 11;
-    public int TamAdBitisi => Gonderilen?.TamAdBitisi ?? Sablon?.TamAdBitisi ?? 40;
-    public int KitapcikBaslatmasi => Gonderilen?.KitapcikBaslatmasi ?? Sablon?.KitapcikBaslatmasi ?? 41;
-    public int KitapcikBitisi => Gonderilen?.KitapcikBitisi ?? Sablon?.KitapcikBitisi ?? 41;
-    public int? SinavTurBaslatmasi => Gonderilen is not null ? Gonderilen.SinavTurBaslatmasi : Sablon?.SinavTurBaslatmasi;
-    public int? SinavTurBitisi => Gonderilen is not null ? Gonderilen.SinavTurBitisi : Sablon?.SinavTurBitisi;
-    public int CevaplarBaslatmasi => Gonderilen?.CevaplarBaslatmasi ?? Sablon?.CevaplarBaslatmasi ?? 42;
+    public int TamAdBaslangic => Gonderilen?.TamAdBaslangic ?? Sablon?.TamAdBaslangic ?? 11;
+    public int TamAdBitis => Gonderilen?.TamAdBitis ?? Sablon?.TamAdBitis ?? 40;
+    public int KitapcikBaslangic => Gonderilen?.KitapcikBaslangic ?? Sablon?.KitapcikBaslangic ?? 41;
+    public int KitapcikBitis => Gonderilen?.KitapcikBitis ?? Sablon?.KitapcikBitis ?? 41;
+    public int? SinavTurBaslangic => Gonderilen is not null ? Gonderilen.SinavTurBaslangic : Sablon?.SinavTurBaslangic;
+    public int? SinavTurBitis => Gonderilen is not null ? Gonderilen.SinavTurBitis : Sablon?.SinavTurBitis;
+    public int CevaplarBaslangic => Gonderilen?.CevaplarBaslangic ?? Sablon?.CevaplarBaslangic ?? 42;
     public int SecenekSayisi => Gonderilen?.SecenekSayisi ?? Sablon?.SecenekSayisi ?? 5;
     public string BosIsaret => Gonderilen?.BosIsaret ?? Sablon?.BosIsaret ?? " ";
     public string CokluIsaret => Gonderilen?.CokluIsaret ?? Sablon?.CokluIsaret ?? "*";
