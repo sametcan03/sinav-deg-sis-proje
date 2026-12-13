@@ -84,6 +84,15 @@ bölüme yazılır (enstitü dersleri yalnızca başka birimde dersi olmayanlar 
 dotnet user-secrets set "Seed:OrganizationFile" "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json;Seeding/Data/selcuk-bologna-2026.json"
 ```
 
+Aynı kaynaktan çıkarılan ders kataloğu (`selcuk-bologna-dersler-2026.json`, 19.877 ders) `Seed:CourseCatalogFile` ile
+yüklenir (yalnız Web uygulaması yükler; kurum verisinden sonra çalışır). Tek yarıyıl dersleri fakültenin 2026-2027 Güz,
+çift yarıyıl dersleri 2026-2027 Bahar dönemine eklenir; dönem yoksa açılır. Dersin koordinatörü dersin sorumlusu olur.
+İlk yükleme birkaç dakika sürer.
+
+```bash
+dotnet user-secrets set "Seed:CourseCatalogFile" "Seeding/Data/selcuk-bologna-dersler-2026.json"
+```
+
 - Her dosya bir kez uygulanır (denetim kaydına işlenir). Kişi aynı e-postayla ya da bölümde aynı ad soyadla
   zaten kayıtlıysa atlanır; sonradan arayüzde yapılan düzeltmeler yeniden başlatmada geri alınmaz.
 - Görev dağılımında e-posta yoktur; dosyadaki adresler `ad.soyad@selcuk.edu.tr` biçiminde **tahmindir**.
