@@ -301,6 +301,7 @@ const ok = (cond, label, detail = '') => {
     console.log('\n== Öğretim elemanı: öğrenme çıktıları');
     const teacherPassword = `WebHoca${suf}Sifre.`;
     await firstLogin(teacherEmail, teacherPassword);
+    const teacherCodeAt = Date.now(); // aynı adrese dakikada en fazla bir kod gider
     ok(!page.url().includes('/Hesap/Giris'), 'Öğretim elemanı ilk girişini kodla yaptı', page.url());
     ok(!(await page.locator('nav').first().innerText()).includes('Yönetim'), 'Öğretim elemanı yönetim menüsünü görmez');
 
@@ -582,6 +583,8 @@ const ok = (cond, label, detail = '') => {
 
     console.log('\n== Şifremi unuttum: e-postaya kod');
     await logout();
+    const waitMs = teacherCodeAt + 61000 - Date.now();
+    if (waitMs > 0) { console.log(`  (aynı adrese yeni kod için ${Math.ceil(waitMs / 1000)} sn bekleniyor)`); await page.waitForTimeout(waitMs); }
     await page.click('#first-login');
     await page.waitForURL(/KodIste/);
     const resetMail = await requestAndVerify(teacherEmail);

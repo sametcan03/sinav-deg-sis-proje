@@ -2,7 +2,7 @@
 (() => {
     const form = document.querySelector('[data-password-form]');
     if (!form) return;
-    const current = form.querySelector('#GuncelSifre') || form.querySelector('#Kod'); // kodla sıfırlamada kod alanı
+    const current = form.querySelector('#GuncelSifre'); // yalnız şifre değiştirmede; kodla belirlemede yok
     const next = form.querySelector('#YeniSifre');
     const confirm = form.querySelector('#OnaylamaSifresi');
     const submit = form.querySelector('button[type=submit]');
@@ -48,9 +48,9 @@
             label.textContent = level.text;
             label.style.color = level.color;
         }
-        submit.disabled = !ok || current.value.length === 0;
+        submit.disabled = !ok || (current && current.value.length === 0);
     };
-    [current, next, confirm].forEach(i => i.addEventListener('input', update));
+    [current, next, confirm].filter(Boolean).forEach(i => i.addEventListener('input', update));
     form.addEventListener('submit', e => { update(); if (submit.disabled) e.preventDefault(); });
     update();
 })();
