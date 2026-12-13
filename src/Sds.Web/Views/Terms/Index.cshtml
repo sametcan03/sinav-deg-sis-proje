@@ -1,11 +1,11 @@
-@model List<Sds.Application.Terms.AcademicTermDto>
+@model List<Sds.Application.Terms.AkademikDonemDto>
 @{
     ViewData["Title"] = "Dönemler";
     var now = DateTime.Today;
     var start = now.Month >= 8 ? now.Year : now.Year - 1;
     var defaultYear = $"{start}-{start + 1}";
 }
-<partial name="_PageHeader" model="@(new PageHeader("Akademik dönemler", $"{Model.Count} dönem"))" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Akademik dönemler", $"{Model.Count} dönem"))" />
 <div class="row g-3">
     <div class="col-lg-8">
         <div class="card">
@@ -15,24 +15,24 @@
                     <tbody>
                     @foreach (var t in Model)
                     {
-                        var title = $"{t.Year} {Ui.Term(t.Season)}";
+                        var title = $"{t.Yil} {Ui.Donem(t.Sezon)}";
                         <tr>
-                            <td>@t.Year</td>
-                            <td>@Ui.Term(t.Season)</td>
+                            <td>@t.Yil</td>
+                            <td>@Ui.Donem(t.Sezon)</td>
                             <td>
-                                <span class="badge @Ui.TermStatusBadge(t.Status)">@Ui.TermStatus(t.Status)</span>
-                                @if (t.ArchivedAt is { } a) { <span class="small text-body-secondary ms-1">@a.ToLocalTime().ToString("dd.MM.yyyy")</span> }
-                                else if (t.ClosedAt is { } c) { <span class="small text-body-secondary ms-1">@c.ToLocalTime().ToString("dd.MM.yyyy")</span> }
+                                <span class="badge @Ui.DonemDurumRozeti(t.Durum)">@Ui.DonemDurumu(t.Durum)</span>
+                                @if (t.ArsivlenmeZamani is { } a) { <span class="small text-body-secondary ms-1">@a.ToLocalTime().ToString("dd.MM.yyyy")</span> }
+                                else if (t.KapanisZamani is { } c) { <span class="small text-body-secondary ms-1">@c.ToLocalTime().ToString("dd.MM.yyyy")</span> }
                             </td>
-                            <td class="text-end">@t.CourseCount</td>
+                            <td class="text-end">@t.DersSayisi</td>
                             <td class="text-end nowrap">
-                                @if (t.Status == "Open")
+                                @if (t.Durum == "Acik")
                                 {
                                     <form asp-action="Close" asp-route-id="@t.Id" method="post" class="d-inline" data-confirm="@title kapatılsın mı? Derslerin sınav ve not verileri değiştirilemez hale gelir.">
                                         <button class="btn btn-sm btn-outline-warning"><i class="bi bi-lock me-1"></i>Kapat</button>
                                     </form>
                                 }
-                                else if (t.Status == "Closed")
+                                else if (t.Durum == "Kapali")
                                 {
                                     <form asp-action="Reopen" asp-route-id="@t.Id" method="post" class="d-inline">
                                         <button class="btn btn-sm btn-outline-secondary"><i class="bi bi-unlock me-1"></i>Yeniden aç</button>
@@ -41,7 +41,7 @@
                                         <button class="btn btn-sm btn-outline-dark"><i class="bi bi-archive me-1"></i>Arşivle</button>
                                     </form>
                                 }
-                                @if (t.CourseCount == 0 && t.Status != "Archived")
+                                @if (t.DersSayisi == 0 && t.Durum != "Arsivlenen")
                                 {
                                     <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-inline" data-confirm="@title silinsin mi?">
                                         <button class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
@@ -73,9 +73,9 @@
                     @Html.ValidationMessage("Year", null, new { @class = "invalid-feedback d-block small" })
                     <label class="form-label mt-2" for="Season">Dönem</label>
                     <select class="form-select" id="Season" name="Season">
-                        @foreach (var s in Enum.GetValues<Sds.Core.Enums.Term>())
+                        @foreach (var s in Enum.GetValues<Sds.Core.Enums.Donem>())
                         {
-                            <option value="@s">@Ui.Term(s.ToString())</option>
+                            <option value="@s">@Ui.Donem(s.ToString())</option>
                         }
                     </select>
                     @Html.ValidationMessage("Season", null, new { @class = "invalid-feedback d-block small" })

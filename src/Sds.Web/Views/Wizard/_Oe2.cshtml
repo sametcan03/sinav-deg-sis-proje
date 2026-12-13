@@ -1,6 +1,6 @@
-@model WizardViewModel
+@model SihirbazGorunumModeli
 @{
-    var e = Model.Exam;
+    var e = Model.Sinav;
 }
 <h2 class="card-title-sm mb-3">Açık Uçlu - Sınav Ayarları</h2>
 <div class="row g-3">
@@ -8,23 +8,23 @@
         <form asp-action="Settings" asp-route-id="@e.Id" method="post" class="inner-card">
             <div class="fw-semibold mb-3">Soru Sayısı ve Maksimum Puan</div>
             <label class="form-label" for="questionCount">Soru Sayısı</label>
-            <input class="form-control mb-3" id="questionCount" name="questionCount" type="number" min="1" max="200" value="@e.QuestionCount" disabled="@(!Model.Editable)" />
+            <input class="form-control mb-3" id="questionCount" name="questionCount" type="number" min="1" max="200" value="@e.SoruSayisi" disabled="@(!Model.Duzenlenebilir)" />
             <label class="form-label" for="maxScore">Maksimum Puan</label>
-            <input class="form-control mb-3" id="maxScore" name="maxScore" type="number" min="1" max="1000" step="0.01" value="@e.MaxScore.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@(!Model.Editable)" />
-            <div class="note note-info mb-3"><i class="bi bi-info-circle"></i><span>@e.QuestionCount soru, maksimum @Ui.N(e.MaxScore) puan olarak tanımlandı; her soru @Ui.N(e.Questions?.FirstOrDefault()?.MaxPoints) puan.</span></div>
-            @if (Model.Editable) { <button class="btn btn-primary" type="submit">Kaydet</button> }
+            <input class="form-control mb-3" id="maxScore" name="maxScore" type="number" min="1" max="1000" step="0.01" value="@e.EnFazlaPuan.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@(!Model.Duzenlenebilir)" />
+            <div class="note note-info mb-3"><i class="bi bi-info-circle"></i><span>@e.SoruSayisi soru, maksimum @Ui.N(e.EnFazlaPuan) puan olarak tanımlandı; her soru @Ui.N(e.Sorular?.FirstOrDefault()?.EnFazlaSkorlar) puan.</span></div>
+            @if (Model.Duzenlenebilir) { <button class="btn btn-primary" type="submit">Kaydet</button> }
         </form>
     </div>
     <div class="col-lg-6">
         <div class="inner-card">
             <div class="fw-semibold mb-1">Sınav Kağıdı (isteğe bağlı)</div>
             <p class="small text-muted-app">Soruların metni kağıttan okunur; öğrenme çıktısı eşleştirmesinde yapay zeka da bunu kullanır.</p>
-            @if (Model.Paper is { } p) { <div class="file-chip"><i class="bi bi-file-earmark-text"></i><div class="name">@p.FileName</div></div> }
-            @if (Model.Editable)
+            @if (Model.Kagit is { } p) { <div class="file-chip"><i class="bi bi-file-earmark-text"></i><div class="name">@p.DosyaAdi</div></div> }
+            @if (Model.Duzenlenebilir)
             {
                 <form asp-controller="Exams" asp-action="Paper" asp-route-id="@e.Id" method="post" enctype="multipart/form-data" data-autosubmit>
                     <input type="hidden" name="returnUrl" value="@Model.Url(2)" />
-                    <label class="btn btn-orange w-100 mb-0"><i class="bi bi-upload me-1"></i>@(Model.Paper is null ? "Dosya Seç" : "Kağıdı Değiştir")<input type="file" name="file" accept=".pdf,.docx,.txt" hidden /></label>
+                    <label class="btn btn-orange w-100 mb-0"><i class="bi bi-upload me-1"></i>@(Model.Kagit is null ? "Dosya Seç" : "Kağıdı Değiştir")<input type="file" name="file" accept=".pdf,.docx,.txt" hidden /></label>
                 </form>
             }
         </div>

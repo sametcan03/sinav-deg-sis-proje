@@ -1,15 +1,15 @@
-@model List<Sds.Application.Exams.ExamDto>
+@model List<Sds.Application.Exams.SinavDto>
 @{
     ViewData["Title"] = "Sınavlar";
-    var status = ViewData["Status"] as ExamStatus?;
+    var status = ViewData["Status"] as SinavDurumu?;
 }
-<partial name="_PageHeader" model="@(new PageHeader("Sınavlar", $"{Model.Count} sınav"))" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Sınavlar", $"{Model.Count} sınav"))" />
 <div class="d-flex flex-wrap gap-2 mb-2 align-items-center">
     <div class="btn-group btn-group-sm" role="group">
         <a class="btn btn-outline-secondary @(status is null ? "active" : "")" asp-action="Index">Tümü</a>
-        @foreach (var s in Enum.GetValues<ExamStatus>())
+        @foreach (var s in Enum.GetValues<SinavDurumu>())
         {
-            <a class="btn btn-outline-secondary @(status == s ? "active" : "")" asp-action="Index" asp-route-status="@s">@Ui.Status(s.ToString()).Text</a>
+            <a class="btn btn-outline-secondary @(status == s ? "active" : "")" asp-action="Index" asp-route-status="@s">@Ui.Durum(s.ToString()).Metin</a>
         }
     </div>
     <a class="btn btn-sm btn-primary ms-auto" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Yeni sınav</a>
@@ -21,13 +21,13 @@
             <tbody>
             @foreach (var e in Model)
             {
-                var (text, css) = Ui.Status(e.Status);
+                var (text, css) = Ui.Durum(e.Durum);
                 <tr>
-                    <td class="fw-semibold"><a asp-action="Details" asp-route-id="@e.Id">@e.Name</a></td>
-                    <td class="small">@e.CourseCode <span class="text-body-secondary">@e.CourseName</span></td>
-                    <td class="small">@Ui.ExamType(e.Type) · @Ui.Format(e.Format)</td>
-                    <td class="small nowrap">@Ui.Date(e.ExamDate)</td>
-                    <td>@e.QuestionCount</td>
+                    <td class="fw-semibold"><a asp-action="Details" asp-route-id="@e.Id">@e.Ad</a></td>
+                    <td class="small">@e.DersKodu <span class="text-body-secondary">@e.DersAdi</span></td>
+                    <td class="small">@Ui.SinavTuru(e.Tur) · @Ui.Bicim(e.Bicim)</td>
+                    <td class="small nowrap">@Ui.Tarih(e.SinavTarihi)</td>
+                    <td>@e.SoruSayisi</td>
                     <td><span class="badge text-bg-@css">@text</span></td>
                 </tr>
             }

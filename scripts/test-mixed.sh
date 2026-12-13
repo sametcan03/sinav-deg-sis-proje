@@ -61,7 +61,7 @@ req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Karma Bölüm $S
 open_term; make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"code":"K%s","name":"Karma Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "khoca.$SUF@test.local" "Karma Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
+new_user "khoca.$SUF@test.local" "Karma Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
 TPL='{"name":"TEST Karma Şablon %s","studentNoStart":1,"studentNoEnd":12,"fullNameStart":13,"fullNameEnd":30,"bookletStart":31,"bookletEnd":31,"answersStart":32,"optionCount":%s,"blankMarker":" ","multipleMarker":"*"}'
 req POST /api/optical-templates "$ADM" "$(printf "$TPL" "$SUF" 5)"; check "Optik şablon" 201; T=$(jget '["id"]')
@@ -76,13 +76,13 @@ req PUT "/api/optical-templates/$T" "$ADM" "$(printf "$TPL" "$SUF" 5)"; check "�
 
 echo; echo "== 3.3 Karma sınav"
 activate "khoca.$SUF@test.local" "$PWH"; H=$TOKEN
-MIX='{"courseId":"%s","name":"Karma Vize","examDate":"2026-11-20","type":"Midterm","format":"Mixed","questionCount":4,%s"maxScore":100,"bookletCount":1,"opticalTemplateId":"%s"}'
+MIX='{"courseId":"%s","name":"Karma Vize","examDate":"2026-11-20","type":"Vize","format":"Karma","questionCount":4,%s"maxScore":100,"bookletCount":1,"opticalTemplateId":"%s"}'
 req POST /api/exams "$H" "$(printf "$MIX" "$C" "" "$T")"; check "Karma: çoktan seçmeli sayısı zorunlu" 400
 req POST /api/exams "$H" "$(printf "$MIX" "$C" '"multipleChoiceCount":4,' "$T")"; check "Karma: hepsi çoktan seçmeli olamaz" 400
 req POST /api/exams "$H" "$(printf "$MIX" "$C" '"multipleChoiceCount":2,' "$T")"; check "Karma sınav (1-2 optik, 3-4 açık uçlu)" 201; E=$(jget '["id"]')
-contains "Biçim Mixed" '"format":"Mixed"'
+contains "Biçim Mixed" '"format":"Karma"'
 contains "Çoktan seçmeli sayısı 2" '"multipleChoiceCount":2'
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"x","examDate":"2026-11-20","type":"Quiz","format":"OpenEnded","questionCount":3,"multipleChoiceCount":1,"maxScore":100,"bookletCount":1}' "$C")"
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"x","examDate":"2026-11-20","type":"KisaSinav","format":"AcikBiten","questionCount":3,"multipleChoiceCount":1,"maxScore":100,"bookletCount":1}' "$C")"
 check "Açık uçlu sınavda çoktan seçmeli sayısı verilemez" 400
 req PUT "/api/exams/$E/answer-keys/A" "$H" '{"answers":["A","B","C","D"]}'; check "Anahtar yalnız çoktan seçmeli kısım (4 cevap reddedilir)" 400
 req PUT "/api/exams/$E/answer-keys/A" "$H" '{"answers":["A","C"]}'; check "Anahtar (2 soru)" 200
@@ -135,7 +135,7 @@ req GET "/api/exams/$E/score-changes" "$H"; check "Değişiklik geçmişi" 200
 req GET "/api/exams/$E/results" "$H"
 [ "$(score_of "$N1")" = "57.00" ] && pass "Toplam güncellendi (57)" || fail "Ali: $(score_of "$N1")"
 
-req PUT "/api/exams/$E" "$H" "$(printf '{"name":"Karma Vize","examDate":"2026-11-20","type":"Midterm","format":"Mixed","questionCount":4,"multipleChoiceCount":3,"maxScore":100,"bookletCount":1,"opticalTemplateId":"%s"}' "$T")"
+req PUT "/api/exams/$E" "$H" "$(printf '{"name":"Karma Vize","examDate":"2026-11-20","type":"Vize","format":"Karma","questionCount":4,"multipleChoiceCount":3,"maxScore":100,"bookletCount":1,"opticalTemplateId":"%s"}' "$T")"
 check "Veri varken çoktan seçmeli kısım değiştirilemez" 400
 req GET "/api/exams/$E/results" "$H"
 [ "$(echo "$BODY" | python3 -c 'import sys,json;r=[x for x in json.load(sys.stdin) if x["studentNo"]==sys.argv[1]][0];print(r["correctCount"]+r["wrongCount"]+r["blankCount"])' "$N1")" = "2" ] \

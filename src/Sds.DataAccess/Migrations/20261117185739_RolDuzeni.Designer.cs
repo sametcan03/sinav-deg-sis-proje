@@ -11,7 +11,7 @@ using Sds.DataAccess;
 
 namespace Sds.DataAccess.Migrations
 {
-    [DbContext(typeof(AppDbContext))]
+    [DbContext(typeof(UygulamaDbBaglami))]
     [Migration("20261117185739_RolDuzeni")]
     partial class RolDuzeni
     {

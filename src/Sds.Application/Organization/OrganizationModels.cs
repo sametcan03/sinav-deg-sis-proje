@@ -3,21 +3,21 @@ using System.ComponentModel.DataAnnotations;
 namespace Sds.Application.Organization;
 
 /// <param name="IsMine">Kullanıcının (Dekanlık) kendi fakültesi; yalnız bunun adı düzenlenebilir.</param>
-public record FacultyDto(Guid Id, string Name, bool IsMine = false);
+public record FakulteDto(Guid Id, string Ad, bool BenimMi = false);
 
-public class FacultyRequest
+public class FakulteIstegi
 {
     [Required, StringLength(200)]
-    public string Name { get; init; } = string.Empty;
+    public string Ad { get; init; } = string.Empty;
 }
 
-public record DepartmentDto(Guid Id, Guid FacultyId, string FacultyName, string Name);
+public record BolumDto(Guid Id, Guid FakulteId, string FakulteAdi, string Ad);
 
-public class DepartmentRequest
+public class BolumIstegi
 {
     [Required]
-    public Guid FacultyId { get; init; }
+    public Guid FakulteId { get; init; }
 
     [Required, StringLength(200)]
-    public string Name { get; init; } = string.Empty;
+    public string Ad { get; init; } = string.Empty;
 }

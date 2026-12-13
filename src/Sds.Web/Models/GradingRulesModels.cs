@@ -5,24 +5,24 @@ namespace Sds.Web.Models;
 
 /// <param name="Versions">Yeniden eskiye sürümler; ilki en son yayımlanan.</param>
 /// <param name="OpenTerms">Yürürlük dönemi olarak seçilebilecek açık dönemler.</param>
-public record GradingRulesViewModel(List<GradingRuleSetDto> Versions, List<AcademicTermDto> OpenTerms, GradingRulesRequest? Posted)
+public record NotKurallariGorunumModeli(List<NotlandirmaKuralSetDto> Surumler, List<AkademikDonemDto> AcikDonemler, NotKurallariIstegi? Gonderilen)
 {
-    public GradingRuleSetDto? Latest => Versions.FirstOrDefault();
+    public NotlandirmaKuralSetDto? EnSon => Surumler.FirstOrDefault();
 
     /// <summary>Formdaki harf satırları: gönderilen ya da son sürümünkiler, düzenleme için iki boş satırla.</summary>
-    public List<LetterGradeBand> FormBands =>
-        [.. Posted?.LetterGrades ?? Latest?.LetterGrades ?? GradingPolicy.DefaultLetterGrades.ToList(), new(), new()];
+    public List<HarfNotAraligi> FormAraliklari =>
+        [.. Gonderilen?.HarfNotlari ?? EnSon?.HarfNotlari ?? NotlandirmaPolitikasi.VarsayilanHarfNotlari.ToList(), new(), new()];
 
-    public string PassingLetter => Posted?.PassingLetter ?? Latest?.PassingLetter ?? "DD";
-    public decimal PassingScore => Posted?.PassingScore ?? Latest?.PassingScore ?? 50;
-    public decimal MinFinalScore => Posted?.MinFinalScore ?? Latest?.MinFinalScore ?? 50;
-    public int DefaultMidtermWeight => Posted?.DefaultMidtermWeight ?? Latest?.DefaultMidtermWeight ?? 40;
+    public string GecenHarf => Gonderilen?.GecenHarf ?? EnSon?.GecenHarf ?? "DD";
+    public decimal GecenPuan => Gonderilen?.GecenPuan ?? EnSon?.GecenPuan ?? 50;
+    public decimal EnAzFinalPuani => Gonderilen?.EnAzFinalPuani ?? EnSon?.EnAzFinalPuani ?? 50;
+    public int VarsayilanVizeAgirligi => Gonderilen?.VarsayilanVizeAgirligi ?? EnSon?.VarsayilanVizeAgirligi ?? 40;
 
     /// <summary>Varsayılan değerlendirme planı (tür → adet, ağırlık); formda her bileşenin satırı.</summary>
-    public Dictionary<string, Sds.Application.Reports.PlanItemDto> DefaultPlan =>
-        (Posted?.DefaultPlan ?? Latest?.DefaultPlan
-         ?? AssessmentPlan.Legacy(DefaultMidtermWeight).Select(p => new Sds.Application.Reports.PlanItemDto(p.Type.ToString(), p.Weight, p.Count)).ToList())
-        .ToDictionary(p => p.Type);
-    public decimal OutcomeWeakThreshold => Posted?.OutcomeWeakThreshold ?? Latest?.OutcomeWeakThreshold ?? 50;
-    public decimal OutcomeGoodThreshold => Posted?.OutcomeGoodThreshold ?? Latest?.OutcomeGoodThreshold ?? 70;
+    public Dictionary<string, Sds.Application.Reports.PlanOgeDto> VarsayilanPlan =>
+        (Gonderilen?.VarsayilanPlan ?? EnSon?.VarsayilanPlan
+         ?? DegerlendirmePlani.Eski(VarsayilanVizeAgirligi).Select(p => new Sds.Application.Reports.PlanOgeDto(p.Tur.ToString(), p.Agirlik, p.Sayi)).ToList())
+        .ToDictionary(p => p.Tur);
+    public decimal CiktiZayifEsik => Gonderilen?.CiktiZayifEsik ?? EnSon?.CiktiZayifEsik ?? 50;
+    public decimal CiktiIyiEsik => Gonderilen?.CiktiIyiEsik ?? EnSon?.CiktiIyiEsik ?? 70;
 }

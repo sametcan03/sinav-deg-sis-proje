@@ -1,39 +1,39 @@
-@model ResultDetailViewModel
+@model SonucAyrintiGorunumModeli
 @{
-    var e = Model.Exam;
-    var r = Model.Detail.Result;
-    ViewData["Title"] = $"{r.StudentName} · {e.Name}";
+    var e = Model.Sinav;
+    var r = Model.Ayrinti.Sonuc;
+    ViewData["Title"] = $"{r.OgrenciAdi} · {e.Ad}";
 }
-<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "results"))" />
+<partial name="_ExamHeader" model="@(new SinavUstBilgiGorunumModeli(e, "results"))" />
 <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
     <a class="btn btn-sm btn-outline-secondary" asp-action="Results" asp-route-id="@e.Id"><i class="bi bi-arrow-left"></i></a>
     <div>
-        <div class="fw-semibold">@r.StudentName <span class="mono text-body-secondary">@r.StudentNo</span></div>
-        <div class="small text-body-secondary">Kitapçık @(r.Booklet ?? "—") · @r.CorrectCount doğru, @r.WrongCount yanlış, @r.BlankCount boş</div>
+        <div class="fw-semibold">@r.OgrenciAdi <span class="mono text-body-secondary">@r.OgrenciNo</span></div>
+        <div class="small text-body-secondary">Kitapçık @(r.Kitapcik ?? "—") · @r.DogruSayi doğru, @r.YanlisSayi yanlış, @r.BosSayi boş</div>
     </div>
-    <div class="ms-auto fs-4 fw-semibold">@Ui.N(r.FinalScore) <span class="fs-6 text-body-secondary">/ @Ui.N(e.MaxScore)</span></div>
+    <div class="ms-auto fs-4 fw-semibold">@Ui.N(r.FinalPuani) <span class="fs-6 text-body-secondary">/ @Ui.N(e.EnFazlaPuan)</span></div>
 </div>
 <div class="card">
     <div class="table-responsive">
         <table class="table table-sm mb-0">
             <thead><tr><th>Soru</th><th>Verilen</th><th>Doğru cevap</th><th>Sonuç</th><th class="text-end">Puan</th></tr></thead>
             <tbody>
-            @foreach (var a in Model.Detail.Answers)
+            @foreach (var a in Model.Ayrinti.Cevaplar)
             {
-                var (text, css) = a.IsCanceled ? ("İptal", "secondary") : a.IsCorrect ? ("Doğru", "success") : a.GivenOption is null ? ("Boş", "light") : ("Yanlış", "danger");
+                var (text, css) = a.IptalEdildiMi ? ("İptal", "secondary") : a.DogruMi ? ("Doğru", "success") : a.VerilenSecenek is null ? ("Boş", "light") : ("Yanlış", "danger");
                 <tr>
-                    <td>@a.QuestionNumber</td>
-                    <td class="mono">@(a.GivenOption ?? "—")</td>
-                    <td class="mono">@(a.CorrectOptions.Length == 0 ? "—" : a.CorrectOptions)</td>
+                    <td>@a.SoruNumarasi</td>
+                    <td class="mono">@(a.VerilenSecenek ?? "—")</td>
+                    <td class="mono">@(a.DogruSecenekler.Length == 0 ? "—" : a.DogruSecenekler)</td>
                     <td><span class="badge text-bg-@css @(css == "light" ? "border" : "")">@text</span></td>
-                    <td class="text-end">@Ui.N(a.Score)</td>
+                    <td class="text-end">@Ui.N(a.Puan)</td>
                 </tr>
             }
             </tbody>
         </table>
     </div>
 </div>
-@if (Model.Outcomes is { Count: > 0 } outcomes)
+@if (Model.Ciktilar is { Count: > 0 } outcomes)
 {
     <div class="card mt-3" id="student-outcomes">
         <div class="card-header">Öğrenme çıktılarına göre başarı</div>
@@ -43,11 +43,11 @@
                 <tbody>
                 @foreach (var o in outcomes)
                 {
-                    <tr data-student-outcome="@o.Code">
-                        <td class="fw-semibold">@o.Code</td>
-                        <td class="small">@o.Description</td>
-                        <td class="text-center text-@Ui.RateCss(o.SuccessRate)">@Ui.Pct(o.SuccessRate)</td>
-                        <td><span class="badge text-bg-@Ui.RateCss(o.SuccessRate)">@o.Level</span></td>
+                    <tr data-student-outcome="@o.Kod">
+                        <td class="fw-semibold">@o.Kod</td>
+                        <td class="small">@o.Aciklama</td>
+                        <td class="text-center text-@Ui.OranCss(o.BasariOrani)">@Ui.Yuzde(o.BasariOrani)</td>
+                        <td><span class="badge text-bg-@Ui.OranCss(o.BasariOrani)">@o.Duzey</span></td>
                     </tr>
                 }
                 </tbody>

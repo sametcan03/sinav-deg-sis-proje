@@ -1,6 +1,6 @@
-@model DownloadLinks
+@model IndirmeBaglantilari
 <span class="d-inline-flex align-items-center gap-1 no-print" data-downloads="@Model.Id">
-    <span class="small text-body-secondary">@Model.Label</span>
+    <span class="small text-body-secondary">@Model.Etiket</span>
     <a class="btn btn-sm btn-soft" href="@Model.Url("pdf")" data-format="pdf"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</a>
     <a class="btn btn-sm btn-soft" href="@Model.Url("excel")" data-format="excel"><i class="bi bi-file-earmark-spreadsheet me-1"></i>Excel</a>
     <a class="btn btn-sm btn-soft" href="@Model.Url("word")" data-format="word"><i class="bi bi-file-earmark-word me-1"></i>Word</a>

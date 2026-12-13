@@ -1,9 +1,9 @@
-@model ExamFormViewModel
+@model SinavFormGorunumModeli
 @{
     ViewData["Title"] = "Yeni sınav";
 }
-<partial name="_PageHeader" model="@(new PageHeader("Yeni sınav") { Breadcrumbs = [("Sınavlar", Url.Action("Index")!)] })" />
-@if (Model.Courses.Count == 0)
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Yeni sınav") { GezinmeYolu = [("Sınavlar", Url.Action("Index")!)] })" />
+@if (Model.Dersler.Count == 0)
 {
     <div class="alert alert-info">Sınav oluşturabilmek için bir derse öğretim üyesi olarak atanmış olmanız gerekir.</div>
 }
@@ -15,9 +15,9 @@ else
                 <div class="mb-3">
                     <label class="form-label" for="CourseId">Ders</label>
                     <select class="form-select" id="CourseId" name="CourseId" required>
-                        @foreach (var c in Model.Courses)
+                        @foreach (var c in Model.Dersler)
                         {
-                            <option value="@c.Id" selected="@(c.Id == Model.SelectedCourseId)">@c.Code · @c.Name (@c.AcademicYear @Ui.Term(c.Term))</option>
+                            <option value="@c.Id" selected="@(c.Id == Model.SeciliDersId)">@c.Kod · @c.Ad (@c.AkademikYil @Ui.Donem(c.Donem))</option>
                         }
                     </select>
                 </div>

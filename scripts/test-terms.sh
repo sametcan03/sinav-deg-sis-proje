@@ -55,7 +55,7 @@ SUF=$(date +%s)
 exam_json() { # dersId ad soruSayisi puan dinamik(true/false) bicim kitapcik [ekAlanlar]
   local course=""
   [ -n "$1" ] && course="\"courseId\":\"$1\","
-  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Midterm","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
+  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Vize","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
     "$course" "$2" "$6" "$3" "$4" "$7" "$5" "$8"
 }
 
@@ -70,9 +70,9 @@ Y=$(( 2100 + SUF % 7000 )); YEAR="$Y-$((Y+1))"
 
 echo; echo "== Dönem açma"
 req POST /api/terms "$ADM" "{\"year\":\"$YEAR\",\"season\":\"Fall\"}"; check "Dönem aç ($YEAR Güz)" 201; T=$(jget '["id"]')
-contains "Yeni dönem açık" '"status":"Open"'
+contains "Yeni dönem açık" '"status":"Acik"'
 req POST /api/terms "$ADM" "{\"year\":\"$YEAR\",\"season\":\"Fall\"}"; check "Aynı dönem ikinci kez açılamaz" 409
-req POST /api/terms "$ADM" '{"year":"2026-2028","season":"Fall"}'; check "Hatalı yıl reddedilir" 400
+req POST /api/terms "$ADM" '{"year":"2026-2028","season":"Guz"}'; check "Hatalı yıl reddedilir" 400
 req POST /api/terms "$ADM" "{\"year\":\"$YEAR\",\"season\":\"Spring\"}"; check "Boş dönem (silinecek)" 201; TBOS=$(jget '["id"]')
 req DELETE "/api/terms/$TBOS" "$ADM"; check "Dersi olmayan dönem silinir" 204
 
@@ -84,9 +84,9 @@ req POST /api/courses "$ADM" "{\"code\":\"Y$SUF\",\"name\":\"x\",\"academicTermI
 req POST /api/courses "$BB" "{\"code\":\"D$SUF\",\"name\":\"Dönem Test Dersi\",\"academicTermId\":\"$T\",\"departmentId\":\"$D\"}"
 check "Ders açık döneme eklenir" 201; C=$(jget '["id"]')
 contains "Ders yanıtında dönem yılı" "\"academicYear\":\"$YEAR\""
-contains "Ders yanıtında dönem durumu" '"termStatus":"Open"'
-new_user "dhoca.$SUF@test.local" "Donem Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
-new_user "ddekan.$SUF@test.local" "Donem Dekan" '["Dean"]' "$D"; PWDK=$LASTPW
+contains "Ders yanıtında dönem durumu" '"termStatus":"Acik"'
+new_user "dhoca.$SUF@test.local" "Donem Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
+new_user "ddekan.$SUF@test.local" "Donem Dekan" '["Dekan"]' "$D"; PWDK=$LASTPW
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Bölüm başkanı hocayı derse atar" 200
 
 echo; echo "== Hoca: açık dönemde sınav"
@@ -98,7 +98,7 @@ req POST /api/exams "$H" "$(exam_json "$C" "Vize" 3 100 true MultipleChoice 1)";
 echo; echo "== Dekan dönemi kapatır"
 activate "ddekan.$SUF@test.local" "$PWDK"; DK=$TOKEN
 req POST "/api/terms/$T/close" "$DK"; check "Dekan dönemi kapatır" 200
-contains "Durum kapalı" '"status":"Closed"'
+contains "Durum kapalı" '"status":"Kapali"'
 
 echo; echo "== Kapalı dönemde değişiklik yok"
 req PUT "/api/exams/$E" "$H" "$(exam_json "" "Vize (değişti)" 3 100 true MultipleChoice 1)"; check "Sınav güncellenemez" 409

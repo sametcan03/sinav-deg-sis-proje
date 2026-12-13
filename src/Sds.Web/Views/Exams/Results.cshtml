@@ -1,12 +1,12 @@
-@model ResultsPageViewModel
+@model SonuclarSayfaGorunumModeli
 @{
-    var e = Model.Exam;
-    var s = Model.Summary;
-    ViewData["Title"] = $"{e.Name} · Sonuçlar";
+    var e = Model.Sinav;
+    var s = Model.Ozet;
+    ViewData["Title"] = $"{e.Ad} · Sonuçlar";
 }
-<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "results"))" />
+<partial name="_ExamHeader" model="@(new SinavUstBilgiGorunumModeli(e, "results"))" />
 <div class="row g-3 mb-3">
-    @foreach (var (label, value) in new[] { ("Öğrenci", Model.Results.Count.ToString()), ("Ortalama", Ui.N(s.Mean)), ("Medyan", Ui.N(s.Median)), ("Std. sapma", Ui.N(s.StdDev)), ("En düşük / en yüksek", $"{Ui.N(s.Min)} / {Ui.N(s.Max)}"), ($"Başarı (≥{Ui.N(s.PassThreshold)})", Ui.Pct(s.SuccessRate)) })
+    @foreach (var (label, value) in new[] { ("Öğrenci", Model.Sonuclar.Count.ToString()), ("Ortalama", Ui.N(s.Ortalama)), ("Medyan", Ui.N(s.Medyan)), ("Std. sapma", Ui.N(s.StdSapmaDev)), ("En düşük / en yüksek", $"{Ui.N(s.EnAz)} / {Ui.N(s.EnFazla)}"), ($"Başarı (≥{Ui.N(s.GecmeEsigi)})", Ui.Yuzde(s.BasariOrani)) })
     {
         <div class="col-6 col-md-4 col-xl-2">
             <div class="card stat-card h-100"><div class="card-body py-2"><div class="label">@label</div><div class="value fs-5">@value</div></div></div>
@@ -16,7 +16,7 @@
 <div class="card">
     <div class="card-header d-flex align-items-center">
         <span class="flex-grow-1">Öğrenci sonuçları</span>
-        @if (e.CanManage && e.Status == nameof(ExamStatus.Completed))
+        @if (e.YonetmeYetkisi && e.Durum == nameof(SinavDurumu.Tamamlanan))
         {
             <form asp-action="Regrade" asp-route-id="@e.Id" method="post"><button class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-repeat me-1"></i>Yeniden puanla</button></form>
         }
@@ -25,23 +25,23 @@
         <table class="table table-hover table-sm mb-0">
             <thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th>Kitapçık</th><th class="text-center">Doğru</th><th class="text-center">Yanlış</th><th class="text-center">Boş</th><th class="text-end">Puan</th><th></th></tr></thead>
             <tbody>
-            @foreach (var r in Model.Results)
+            @foreach (var r in Model.Sonuclar)
             {
-                var ratio = e.MaxScore == 0 ? 0 : (r.FinalScore ?? 0) / e.MaxScore * 100;
+                var ratio = e.EnFazlaPuan == 0 ? 0 : (r.FinalPuani ?? 0) / e.EnFazlaPuan * 100;
                 <tr>
-                    <td class="mono">@r.StudentNo</td>
-                    <td>@r.StudentName</td>
-                    <td>@(r.Booklet ?? "—")</td>
-                    <td class="text-center text-success">@r.CorrectCount</td>
-                    <td class="text-center text-danger">@r.WrongCount</td>
-                    <td class="text-center text-body-secondary">@r.BlankCount</td>
-                    <td class="text-end fw-semibold text-@Ui.RateCss(ratio)">@Ui.N(r.FinalScore)</td>
+                    <td class="mono">@r.OgrenciNo</td>
+                    <td>@r.OgrenciAdi</td>
+                    <td>@(r.Kitapcik ?? "—")</td>
+                    <td class="text-center text-success">@r.DogruSayi</td>
+                    <td class="text-center text-danger">@r.YanlisSayi</td>
+                    <td class="text-center text-body-secondary">@r.BosSayi</td>
+                    <td class="text-end fw-semibold text-@Ui.OranCss(ratio)">@Ui.N(r.FinalPuani)</td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-secondary" asp-action="Result" asp-route-id="@e.Id" asp-route-resultId="@r.Id" title="Cevaplar"><i class="bi bi-list-check"></i></a></td>
                 </tr>
             }
-            @if (Model.Results.Count == 0)
+            @if (Model.Sonuclar.Count == 0)
             {
-                <tr><td colspan="8" class="text-body-secondary">Henüz sonuç yok. @(e.Format == nameof(ExamFormat.MultipleChoice) ? "Cevap anahtarını girip optik veriyi yükleyin." : "")</td></tr>
+                <tr><td colspan="8" class="text-body-secondary">Henüz sonuç yok. @(e.Bicim == nameof(SinavBicimi.CokluSecim) ? "Cevap anahtarını girip optik veriyi yükleyin." : "")</td></tr>
             }
             </tbody>
         </table>

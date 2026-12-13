@@ -125,7 +125,7 @@ req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Optik Bölüm $S
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"code":"O%s","name":"Optik Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ohoca.$SUF@test.local" "Optik Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
+new_user "ohoca.$SUF@test.local" "Optik Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
 
 echo; echo "== Öğretim üyesi yetkileri"
@@ -140,7 +140,7 @@ req PUT "/api/optical-templates/$T1" "$H" "$(tpl "TEST Hoca $SUF")"
 check "Hoca şablon düzenleyemez" 403
 
 echo; echo "== Sınavlarla ilişki"
-EXAM=$(printf '{"courseId":"%s","name":"Optik Vize","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":10,"maxScore":100,"opticalTemplateId":"%s"}' "$C" "$T1")
+EXAM=$(printf '{"courseId":"%s","name":"Optik Vize","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":10,"maxScore":100,"opticalTemplateId":"%s"}' "$C" "$T1")
 req POST /api/exams "$H" "$EXAM"; check "Şablonlu sınav oluştur" 201; E=$(jget '["id"]')
 contains "Sınavda şablon adı görünür" "TEST Şablon $SUF"
 req GET "/api/optical-templates/$T1" "$ADM"

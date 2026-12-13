@@ -1,18 +1,18 @@
-@inject Sds.Application.Users.PasswordResetRequestService PasswordResets
+@inject Sds.Application.Users.SifreSifirlamaIstekServisi PasswordResets
 @inject Microsoft.Extensions.Configuration.IConfiguration Config
-@inject Sds.Application.Approvals.ApprovalService Approvals
+@inject Sds.Application.Approvals.OnayServisi Approvals
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
-    var mustChange = User.FindFirst(Sds.Web.Security.Claims.PasswordChange)?.Value == "true";
+    var mustChange = User.FindFirst(Sds.Web.Security.Talepler.SifreDegisikligi)?.Value == "true";
     var controller = ViewContext.RouteData.Values["controller"]?.ToString();
     string Active(params string[] names) => names.Contains(controller) ? "active" : "";
     // Yönetim menüsündeki bekleyen şifre talebi sayısı (yönetebildiği hesaplar için).
-    var pendingApprovals = signedIn && !mustChange && User.IsAccountManager() ? await Approvals.PendingCountAsync(Context.RequestAborted) : 0;
-    var pendingResets = signedIn && !mustChange && User.IsAccountManager() ? await PasswordResets.PendingCountAsync(Context.RequestAborted) : 0;
+    var pendingApprovals = signedIn && !mustChange && User.HesapYoneticisiMi() ? await Approvals.BekleyenSayiAsync(Context.RequestAborted) : 0;
+    var pendingResets = signedIn && !mustChange && User.HesapYoneticisiMi() ? await PasswordResets.BekleyenSayiAsync(Context.RequestAborted) : 0;
     var organization = Config["Branding:Organization"] ?? "";
     var logo = Config["Branding:Logo"];
     // Sayfanın içerik yolu (_PageHeader doldurur); sayfa gövdesi düzenden önce çizildiği için burada okunabilir.
-    var crumbs = Context.Items[PageHeader.BreadcrumbsKey] as List<(string Text, string? Url)> ?? [];
+    var crumbs = Context.Items[SayfaUstBilgisi.GezinmeYoluAnahtari] as List<(string Text, string? Url)> ?? [];
 }
 <!DOCTYPE html>
 <html lang="tr" data-bs-theme="light">
@@ -65,7 +65,7 @@
                     <ul class="navbar-nav app-nav ms-lg-4 me-auto">
                         <li class="nav-item"><a class="nav-link @Active("Home", "Courses", "Outcomes", "Wizard")" asp-controller="Home" asp-action="Index">Derslerim</a></li>
                         <li class="nav-item"><a class="nav-link @Active("Exams")" asp-controller="Exams" asp-action="Index">Sınavlar</a></li>
-                        @if (User.IsAccountManager())
+                        @if (User.HesapYoneticisiMi())
                         {
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle @Active("Faculties", "Departments", "Users", "PasswordResets", "OpticalTemplates", "Terms", "GradingRules")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -74,7 +74,7 @@
                                 </a>
                                 <ul class="dropdown-menu">
                                     <li><a class="dropdown-item" asp-controller="Courses" asp-action="Index"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
-                                    @if (User.IsDean())
+                                    @if (User.DekanMi())
                                     {
                                         <li><a class="dropdown-item" asp-controller="Terms" asp-action="Index"><i class="bi bi-calendar3 me-2"></i>Dönemler</a></li>
                                         <li><a class="dropdown-item" asp-controller="GradingRules" asp-action="Index"><i class="bi bi-sliders me-2"></i>Not kuralları</a></li>
@@ -88,13 +88,13 @@
                                             @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning ms-2">@pendingResets</span> }
                                         </a>
                                     </li>
-                                    @if (User.IsDean())
+                                    @if (User.DekanMi())
                                     {
                                         <li><a class="dropdown-item" asp-controller="OpticalTemplates" asp-action="Index"><i class="bi bi-upc-scan me-2"></i>Optik şablonlar</a></li>
                                     }
                                     <li><hr class="dropdown-divider" /></li>
                                     <li><a class="dropdown-item" asp-controller="OrgReports" asp-action="Department"><i class="bi bi-clipboard-data me-2"></i>Bölüm raporu</a></li>
-                                    @if (User.IsDean())
+                                    @if (User.DekanMi())
                                     {
                                         <li><a class="dropdown-item" asp-controller="OrgReports" asp-action="Faculty"><i class="bi bi-buildings me-2"></i>Fakülte raporu</a></li>
                                     }
@@ -107,16 +107,16 @@
                                 Onaylar / Talepler @if (pendingApprovals > 0) { <span class="badge rounded-pill text-bg-warning ms-1" title="Onayınızı bekleyen talep">@pendingApprovals</span> }
                             </a>
                         </li>
-                        @if (User.IsDean())
+                        @if (User.DekanMi())
                         {
                             <li class="nav-item"><a class="nav-link @Active("AuditLogs")" asp-controller="AuditLogs" asp-action="Index">Denetim kayıtları</a></li>
                         }
                     </ul>
                 }
                 <div class="d-flex align-items-center gap-2 ms-auto py-2 py-lg-0">
-                    @if (!mustChange && User.IsAccountManager() && User.IsInRole(nameof(UserRoles.Instructor)))
+                    @if (!mustChange && User.HesapYoneticisiMi() && User.IsInRole(nameof(KullaniciRolleri.OgretimElemani)))
                     {
-                        var teachingView = Context.Request.Cookies[Sds.Web.Controllers.HomeController.TeachingViewCookie] == "ogretim";
+                        var teachingView = Context.Request.Cookies[Sds.Web.Controllers.AnasayfaController.OgretimGorunumCerezi] == "ogretim";
                         <form asp-controller="Home" asp-action="SwitchView" method="post" class="m-0">
                             <input type="hidden" name="teaching" value="@(teachingView ? "false" : "true")" />
                             <button class="btn btn-sm text-nowrap @(teachingView ? "btn-primary" : "btn-soft")" type="submit" id="switch-view"
@@ -137,11 +137,11 @@
                     </button>
                     <div class="dropdown">
                         <button class="app-user dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
-                            <span class="app-avatar">@Ui.Initials(User.DisplayName())</span>
-                            <span class="app-user-name">@User.DisplayName()</span>
+                            <span class="app-avatar">@Ui.BasHarfler(User.AdGoster())</span>
+                            <span class="app-user-name">@User.AdGoster()</span>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><span class="dropdown-item-text small text-body-secondary">@string.Join(", ", User.FindAll(Sds.Web.Security.Claims.Role).Select(r => Ui.Role(r.Value)))</span></li>
+                            <li><span class="dropdown-item-text small text-body-secondary">@string.Join(", ", User.FindAll(Sds.Web.Security.Talepler.Rol).Select(r => Ui.Rol(r.Value)))</span></li>
                             <li><hr class="dropdown-divider" /></li>
                             <li><a class="dropdown-item" asp-controller="Account" asp-action="ChangePassword"><i class="bi bi-key me-2"></i>Şifre değiştir</a></li>
                             <li>

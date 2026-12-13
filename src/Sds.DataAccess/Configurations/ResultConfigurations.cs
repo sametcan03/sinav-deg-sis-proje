@@ -4,137 +4,137 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess.Configurations;
 
-public class OpticalRecordConfiguration : IEntityTypeConfiguration<OpticalRecord>
+public class OptikKayitYapilandirmasi : IEntityTypeConfiguration<OptikKayit>
 {
-    public void Configure(EntityTypeBuilder<OpticalRecord> builder)
+    public void Configure(EntityTypeBuilder<OptikKayit> olusturucu)
     {
-        builder.ToTable("optical_records");
-        builder.HasKey(r => r.Id);
-        builder.Property(r => r.Id).ValueGeneratedNever();
+        olusturucu.ToTable("optical_records");
+        olusturucu.HasKey(r => r.Id);
+        olusturucu.Property(r => r.Id).ValueGeneratedNever();
 
-        builder.Property(r => r.RawStudentNo).IsRequired().HasMaxLength(50);
-        builder.Property(r => r.RawFullName).IsRequired().HasMaxLength(200);
-        builder.Property(r => r.Booklet).HasMaxLength(5);
-        builder.Property(r => r.RawAnswers).IsRequired().HasMaxLength(1000);
-        builder.Property(r => r.MatchStatus).HasConversion<string>().HasMaxLength(30);
-        builder.Property(r => r.Note).HasMaxLength(500);
+        olusturucu.Property(r => r.HamOgrenciNo).IsRequired().HasMaxLength(50);
+        olusturucu.Property(r => r.HamTamAd).IsRequired().HasMaxLength(200);
+        olusturucu.Property(r => r.Kitapcik).HasMaxLength(5);
+        olusturucu.Property(r => r.HamCevaplar).IsRequired().HasMaxLength(1000);
+        olusturucu.Property(r => r.EslestirmeDurumu).HasConversion<string>().HasMaxLength(30);
+        olusturucu.Property(r => r.Not).HasMaxLength(500);
 
-        builder.HasIndex(r => new { r.ExamFileId, r.RowNumber }).IsUnique();
-        builder.HasIndex(r => r.ExamId);
+        olusturucu.HasIndex(r => new { r.SinavDosyaId, r.SatirNumarasi }).IsUnique();
+        olusturucu.HasIndex(r => r.SinavId);
 
-        builder.HasOne(r => r.ExamFile)
+        olusturucu.HasOne(r => r.SinavDosyasi)
             .WithMany()
-            .HasForeignKey(r => r.ExamFileId)
+            .HasForeignKey(r => r.SinavDosyaId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<Exam>()
+        olusturucu.HasOne<Sinav>()
             .WithMany()
-            .HasForeignKey(r => r.ExamId)
+            .HasForeignKey(r => r.SinavId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<Student>()
+        olusturucu.HasOne<Ogrenci>()
             .WithMany()
-            .HasForeignKey(r => r.SuggestedStudentId)
+            .HasForeignKey(r => r.OnerilenOgrenciId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }
 
-public class ExamResultConfiguration : IEntityTypeConfiguration<ExamResult>
+public class SinavSonucYapilandirmasi : IEntityTypeConfiguration<SinavSonucu>
 {
-    public void Configure(EntityTypeBuilder<ExamResult> builder)
+    public void Configure(EntityTypeBuilder<SinavSonucu> olusturucu)
     {
-        builder.ToTable("exam_results");
-        builder.HasKey(r => r.Id);
-        builder.Property(r => r.Id).ValueGeneratedNever();
+        olusturucu.ToTable("exam_results");
+        olusturucu.HasKey(r => r.Id);
+        olusturucu.Property(r => r.Id).ValueGeneratedNever();
 
-        builder.Property(r => r.Attendance).HasConversion<string>().HasMaxLength(30);
-        builder.Property(r => r.Booklet).HasMaxLength(5);
-        builder.Property(r => r.RawScore).HasPrecision(8, 2);
-        builder.Property(r => r.FinalScore).HasPrecision(8, 2);
+        olusturucu.Property(r => r.Katilim).HasConversion<string>().HasMaxLength(30);
+        olusturucu.Property(r => r.Kitapcik).HasMaxLength(5);
+        olusturucu.Property(r => r.HamPuan).HasPrecision(8, 2);
+        olusturucu.Property(r => r.FinalPuani).HasPrecision(8, 2);
 
-        builder.HasIndex(r => new { r.ExamId, r.StudentId }).IsUnique();
+        olusturucu.HasIndex(r => new { r.SinavId, r.OgrenciId }).IsUnique();
 
-        builder.HasOne(r => r.Exam)
-            .WithMany(e => e.Results)
-            .HasForeignKey(r => r.ExamId)
+        olusturucu.HasOne(r => r.Sinav)
+            .WithMany(e => e.Sonuclar)
+            .HasForeignKey(r => r.SinavId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(r => r.Student)
+        olusturucu.HasOne(r => r.Ogrenci)
             .WithMany()
-            .HasForeignKey(r => r.StudentId)
+            .HasForeignKey(r => r.OgrenciId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne(r => r.OpticalRecord)
+        olusturucu.HasOne(r => r.OptikKayit)
             .WithOne()
-            .HasForeignKey<ExamResult>(r => r.OpticalRecordId)
+            .HasForeignKey<SinavSonucu>(r => r.OptikKayitId)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }
 
-public class ExamAnswerConfiguration : IEntityTypeConfiguration<ExamAnswer>
+public class SinavCevapYapilandirmasi : IEntityTypeConfiguration<SinavCevabi>
 {
-    public void Configure(EntityTypeBuilder<ExamAnswer> builder)
+    public void Configure(EntityTypeBuilder<SinavCevabi> olusturucu)
     {
-        builder.ToTable("exam_answers");
-        builder.HasKey(a => new { a.ExamResultId, a.ExamQuestionId });
+        olusturucu.ToTable("exam_answers");
+        olusturucu.HasKey(a => new { a.SinavSonucId, a.SinavSoruId });
 
-        builder.Property(a => a.GivenOption).HasMaxLength(10);
-        builder.Property(a => a.Score).HasPrecision(8, 4);
+        olusturucu.Property(a => a.VerilenSecenek).HasMaxLength(10);
+        olusturucu.Property(a => a.Puan).HasPrecision(8, 4);
 
-        builder.HasOne(a => a.ExamResult)
-            .WithMany(r => r.Answers)
-            .HasForeignKey(a => a.ExamResultId)
+        olusturucu.HasOne(a => a.SinavSonucu)
+            .WithMany(r => r.Cevaplar)
+            .HasForeignKey(a => a.SinavSonucId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(a => a.ExamQuestion)
+        olusturucu.HasOne(a => a.SinavSorusu)
             .WithMany()
-            .HasForeignKey(a => a.ExamQuestionId)
+            .HasForeignKey(a => a.SinavSoruId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-public class ScoreAdjustmentConfiguration : IEntityTypeConfiguration<ScoreAdjustment>
+public class PuanDuzeltmeYapilandirmasi : IEntityTypeConfiguration<PuanDuzeltmesi>
 {
-    public void Configure(EntityTypeBuilder<ScoreAdjustment> builder)
+    public void Configure(EntityTypeBuilder<PuanDuzeltmesi> olusturucu)
     {
-        builder.ToTable("score_adjustments");
-        builder.HasKey(a => a.Id);
-        builder.Property(a => a.Id).ValueGeneratedNever();
+        olusturucu.ToTable("score_adjustments");
+        olusturucu.HasKey(a => a.Id);
+        olusturucu.Property(a => a.Id).ValueGeneratedNever();
 
-        builder.Property(a => a.Kind).HasConversion<string>().HasMaxLength(20);
-        builder.Property(a => a.Amount).HasPrecision(8, 2);
-        builder.Property(a => a.Reason).IsRequired().HasMaxLength(500);
+        olusturucu.Property(a => a.Cesit).HasConversion<string>().HasMaxLength(20);
+        olusturucu.Property(a => a.Miktar).HasPrecision(8, 2);
+        olusturucu.Property(a => a.Gerekce).IsRequired().HasMaxLength(500);
 
-        builder.HasOne(a => a.ExamResult)
-            .WithMany(r => r.Adjustments)
-            .HasForeignKey(a => a.ExamResultId)
+        olusturucu.HasOne(a => a.SinavSonucu)
+            .WithMany(r => r.Duzeltmeler)
+            .HasForeignKey(a => a.SinavSonucId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<User>()
+        olusturucu.HasOne<Kullanici>()
             .WithMany()
-            .HasForeignKey(a => a.CreatedByUserId)
+            .HasForeignKey(a => a.OlusturanKullaniciId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
-public class ExamStudentConfiguration : IEntityTypeConfiguration<ExamStudent>
+public class SinavOgrenciYapilandirmasi : IEntityTypeConfiguration<SinavOgrencisi>
 {
-    public void Configure(EntityTypeBuilder<ExamStudent> builder)
+    public void Configure(EntityTypeBuilder<SinavOgrencisi> olusturucu)
     {
-        builder.ToTable("exam_students");
-        builder.HasKey(s => s.Id);
-        builder.Property(s => s.Id).ValueGeneratedNever();
+        olusturucu.ToTable("exam_students");
+        olusturucu.HasKey(s => s.Id);
+        olusturucu.Property(s => s.Id).ValueGeneratedNever();
 
-        builder.HasIndex(s => new { s.ExamId, s.StudentId }).IsUnique();
+        olusturucu.HasIndex(s => new { s.SinavId, s.OgrenciId }).IsUnique();
 
-        builder.HasOne(s => s.Exam)
-            .WithMany(e => e.Students)
-            .HasForeignKey(s => s.ExamId)
+        olusturucu.HasOne(s => s.Sinav)
+            .WithMany(e => e.Ogrenciler)
+            .HasForeignKey(s => s.SinavId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(s => s.Student)
+        olusturucu.HasOne(s => s.Ogrenci)
             .WithMany()
-            .HasForeignKey(s => s.StudentId)
+            .HasForeignKey(s => s.OgrenciId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

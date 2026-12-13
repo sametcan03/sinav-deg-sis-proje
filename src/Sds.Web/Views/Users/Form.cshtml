@@ -1,17 +1,17 @@
-@model UserFormViewModel
+@model KullaniciFormGorunumModeli
 @{
-    var isNew = Model.User is null;
+    var isNew = Model.Kullanici is null;
     ViewData["Title"] = isNew ? "Yeni kullanıcı" : "Kullanıcı düzenle";
 }
-<partial name="_PageHeader" model="@(new PageHeader((string)ViewData["Title"]!, Model.User?.Email) { Breadcrumbs = [("Kullanıcılar", Url.Action("Index")!)] })" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi((string)ViewData["Title"]!, Model.Kullanici?.Eposta) { GezinmeYolu = [("Kullanıcılar", Url.Action("Index")!)] })" />
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card">
             <div class="card-body">
-                <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.User?.Id" method="post">
+                <form asp-action="@(isNew ? "Create" : "Edit")" asp-route-id="@Model.Kullanici?.Id" method="post">
                     <div class="mb-3">
                         <label class="form-label" for="Email">E-posta</label>
-                        <input class="form-control" id="Email" name="Email" type="email" value="@Model.Email" maxlength="254" required />
+                        <input class="form-control" id="Email" name="Email" type="email" value="@Model.Eposta" maxlength="254" required />
                         @Html.ValidationMessage("Email", null, new { @class = "invalid-feedback d-block small" })
                         @if (!isNew)
                         {
@@ -21,22 +21,22 @@
                     <div class="row g-3 mb-3">
                         <div class="col-md-8">
                             <label class="form-label" for="FullName">Ad soyad</label>
-                            <input class="form-control" id="FullName" name="FullName" value="@Model.FullName" maxlength="200" required />
+                            <input class="form-control" id="FullName" name="FullName" value="@Model.TamAd" maxlength="200" required />
                             @Html.ValidationMessage("FullName", null, new { @class = "invalid-feedback d-block small" })
                         </div>
                         <div class="col-md-4">
                             <label class="form-label" for="StaffNumber">Sicil no</label>
-                            <input class="form-control" id="StaffNumber" name="StaffNumber" value="@Model.StaffNumber" maxlength="50" />
+                            <input class="form-control" id="StaffNumber" name="StaffNumber" value="@Model.KadroNumarasi" maxlength="50" />
                         </div>
                     </div>
                     <div class="mb-3">
                         <div class="form-label">Roller</div>
-                        @foreach (var role in Model.AssignableRoles)
+                        @foreach (var role in Model.AtanabilirRoller)
                         {
                             var id = $"role-{role}";
                             <div class="form-check form-check-inline">
-                                <input class="form-check-input" type="checkbox" id="@id" name="Roles" value="@role" checked="@Model.Roles.Contains(role.ToString())" />
-                                <label class="form-check-label" for="@id">@Ui.Role(role.ToString())</label>
+                                <input class="form-check-input" type="checkbox" id="@id" name="Roles" value="@role" checked="@Model.Roller.Contains(role.ToString())" />
+                                <label class="form-check-label" for="@id">@Ui.Rol(role.ToString())</label>
                             </div>
                         }
                         @Html.ValidationMessage("Roles", null, new { @class = "invalid-feedback d-block small" })
@@ -45,16 +45,16 @@
                     <div class="mb-3">
                         <label class="form-label" for="DepartmentId">Bölüm</label>
                         <select class="form-select" id="DepartmentId" name="DepartmentId" required>
-                            @foreach (var d in Model.Departments)
+                            @foreach (var d in Model.Bolumler)
                             {
-                                <option value="@d.Id" selected="@(d.Id == Model.DepartmentId)">@d.FacultyName / @d.Name</option>
+                                <option value="@d.Id" selected="@(d.Id == Model.BolumId)">@d.FakulteAdi / @d.Ad</option>
                             }
                         </select>
                     </div>
                     @if (!isNew)
                     {
                         <div class="form-check form-switch mb-3">
-                            <input class="form-check-input" type="checkbox" role="switch" id="IsActive" name="IsActive" value="true" checked="@Model.IsActive" />
+                            <input class="form-check-input" type="checkbox" role="switch" id="IsActive" name="IsActive" value="true" checked="@Model.AktifMi" />
                             <input type="hidden" name="IsActive" value="false" /> @* işaretsizse yalnızca bu gönderilir; ilk değer geçerli olduğundan kutudan sonra gelmeli *@
                             <label class="form-check-label" for="IsActive">Aktif (giriş yapabilir)</label>
                         </div>
@@ -78,7 +78,7 @@
                 <div class="card-header">Şifre</div>
                 <div class="card-body">
                     <p class="small text-body-secondary">Yeni bir geçici şifre oluşturur, hesap kilidini kaldırır. Kullanıcı ilk girişte şifresini değiştirmelidir.</p>
-                    <form asp-action="ResetPassword" asp-route-id="@Model.User!.Id" method="post" data-confirm="Şifre sıfırlansın mı? Mevcut şifre geçersiz olacak.">
+                    <form asp-action="ResetPassword" asp-route-id="@Model.Kullanici!.Id" method="post" data-confirm="Şifre sıfırlansın mı? Mevcut şifre geçersiz olacak.">
                         <button class="btn btn-outline-warning" type="submit"><i class="bi bi-key me-1"></i>Şifreyi sıfırla</button>
                     </form>
                 </div>

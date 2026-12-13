@@ -142,7 +142,7 @@ const ok = (cond, label, detail = '') => {
     await snap('not-kurallari');
 
     const headEmail = `webbb.${suf}@test.local`;
-    const headTemp = await createUser(headEmail, 'Web Bölüm Başkanı', department, ['Instructor', 'DepartmentHead']);
+    const headTemp = await createUser(headEmail, 'Web Bölüm Başkanı', department, ['OgretimElemani', 'BolumBaskani']);
     ok(headTemp.length >= 8, 'Bölüm başkanı atandı, geçici şifre gösterildi');
     await snap('gecici-sifre');
 
@@ -194,7 +194,7 @@ const ok = (cond, label, detail = '') => {
     ok(roleText.includes('Öğretim Elemanı') && !roleText.includes('Bölüm Başkanlığı'), 'Bölüm başkanı yalnızca öğretim elemanı hesabı açar');
     const teacherEmail = `webhoca.${suf}@test.local`;
     const teacherName = `Web Test Hoca ${suf}`; // benzersiz: atama menüsünde önceki çalıştırmalarla karışmasın
-    const teacherTemp = await createUser(teacherEmail, teacherName, null, ['Instructor']);
+    const teacherTemp = await createUser(teacherEmail, teacherName, null, ['OgretimElemani']);
     ok(teacherTemp.length >= 8, 'Öğretim elemanı hesabı açıldı');
 
     // Bologna'dan dersleri getir: önce karşılaştırma, onayla uygulama
@@ -377,7 +377,7 @@ const ok = (cond, label, detail = '') => {
     ok((await page.locator('#course-failures').count()) === 1, 'Dönem raporunda devamsızlık/imza işaretleme kutusu');
     const failNo = (await page.locator('[data-term-row] td.mono').first().textContent()).trim();
     await page.locator('#mark-failure-form input[name=StudentNo]').fill(failNo);
-    await page.locator('#mark-failure-form select[name=Kind]').selectOption('MissingSignature');
+    await page.locator('#mark-failure-form select[name=Kind]').selectOption('EksikImza');
     await submit(page.locator('#mark-failure-form'));
     ok((await flash()).includes('İmza kağıdında eksik olarak işaretlendi'), 'Öğrenci imza eksikliğinden kaldı işaretlendi', await flash());
     const failRow = page.locator('[data-term-row]', { hasText: failNo });
@@ -456,7 +456,7 @@ const ok = (cond, label, detail = '') => {
         if (await acceptBtn.count() > 0) {
           const acc = await acceptBtn.getAttribute('data-accept');
           await Promise.all([page.waitForNavigation(), acceptBtn.click()]);
-          ok((await flash()).includes('kabul edildi') && (await page.locator(`[data-suggestion="${acc}"]`).getAttribute('data-status')) === 'Approved', 'Tek öneri kabul edildi (4.2)', await flash());
+          ok((await flash()).includes('kabul edildi') && (await page.locator(`[data-suggestion="${acc}"]`).getAttribute('data-status')) === 'Onayli', 'Tek öneri kabul edildi (4.2)', await flash());
         }
       } else ok(false, 'Onay bekleyen öneri yok (Sil düğmesi bekleniyordu)');
       await go(keyUrl);

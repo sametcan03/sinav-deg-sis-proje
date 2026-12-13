@@ -111,13 +111,13 @@ req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Eşleştirme Bö
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"code":"E%s","name":"Olasılık","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ehoca.$SUF@test.local" "Eşleştirme Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
+new_user "ehoca.$SUF@test.local" "Eşleştirme Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
 activate "ehoca.$SUF@test.local" "$PWH"; H=$TOKEN
 req POST "/api/courses/$C/outcomes/import" "$H" '{"text":"1. Olasılık kavramını tanımlar.\n2. Koşullu olasılık hesaplar.\n3. Rastgele değişkenleri yorumlar."}'
 check "3 kazanım" 200
 OC=$(echo "$BODY" | python3 -c 'import sys,json;print(" ".join(o["id"] for o in json.load(sys.stdin)["outcomes"]))'); read -r OC1 OC2 OC3 <<< "$OC"
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Olasılık Vize (çok çıktılı)","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":4,"maxScore":100}' "$C")"
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Olasılık Vize (çok çıktılı)","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":4,"maxScore":100}' "$C")"
 check "Sınav (4 soru)" 201; E=$(jget '["id"]')
 
 echo; echo "== Sınav kağıdı"
@@ -134,7 +134,7 @@ echo; echo "== Yapay zeka önerisi (PDF)"
 : > "$FAKE_LOG"
 req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Öneri iste" 200
 [ "$(jget '["suggestedCount"]')/$(jget '["approvedCount"]')" = "5/0" ] && pass "5 öneri (1. soru iki çıktılı), onaylı yok" || fail "sayılar: ${BODY:0:300}"
-roles() { q "$1" '",".join(f"{o["code"]}:{"B" if o["isPrimary"] else "İ"}:{o["share"]:g}" for o in q["outcomes"] if o["status"]!="Rejected")'; }
+roles() { q "$1" '",".join(f"{o["code"]}:{"B" if o["isPrimary"] else "İ"}:{o["share"]:g}" for o in q["outcomes"] if o["status"]!="Reddedilen")'; }
 [ "$(roles 1)" = "ÖÇ1:B:50,ÖÇ2:İ:50" ] && pass "S1 → ÖÇ1 birincil, ÖÇ2 ikincil (güveni yüksek olsa da), pay %50/%50 (4.2)" || fail "soru 1: $(roles 1)"
 [ "$(q 1 '[o["rationale"] for o in q["outcomes"] if o["code"]=="ÖÇ2"][0]')" = "Soru 1, ÖÇ2 kazanımını ikincil olarak ölçüyor." ] && pass "İkincil ilişkinin gerekçesi saklandı" || fail "gerekçe: $(q 1 'q["outcomes"]')"
 [ "$(q 1 'q["topic"]')" = "Konu 1" ] && pass "Soru konusu kaydedildi" || fail "konu: $(q 1 'q["topic"]')"

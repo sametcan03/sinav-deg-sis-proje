@@ -1,57 +1,57 @@
-@model StudentAnalysisPageViewModel
+@model OgrenciAnalizSayfaGorunumModeli
 @{
-    var e = Model.Exam;
-    var a = Model.Analysis;
-    ViewData["Title"] = $"{e.Name} · Öğrenci analizi";
+    var e = Model.Sinav;
+    var a = Model.Analiz;
+    ViewData["Title"] = $"{e.Ad} · Öğrenci analizi";
 }
-<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "students"))" />
+<partial name="_ExamHeader" model="@(new SinavUstBilgiGorunumModeli(e, "students"))" />
 <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-    <span class="small text-body-secondary flex-grow-1">Çıktı başarısı: öğrencinin çıktıya bağlı sorulardan aldığı puanın (çok çıktılı soruda payı kadar) alınabilecek puana oranı. Eşik %@Ui.N(a.Threshold).</span>
-    <partial name="_Downloads" model="@(new DownloadLinks("students", a.Anonymized ? "Rapor (kimliksiz)" : "Rapor (kimlikli, kayda geçer)",
-        f => Url.Action("StudentsFile", new { id = e.Id, format = f, kimlikli = !a.Anonymized })!))" />
-    <a class="btn btn-sm btn-outline-secondary" asp-action="Students" asp-route-id="@e.Id" asp-route-anonim="@(!a.Anonymized)">
-        <i class="bi bi-incognito me-1"></i>@(a.Anonymized ? "Kimlikleri göster" : "Kimliği gizle (toplu rapor)")
+    <span class="small text-body-secondary flex-grow-1">Çıktı başarısı: öğrencinin çıktıya bağlı sorulardan aldığı puanın (çok çıktılı soruda payı kadar) alınabilecek puana oranı. Eşik %@Ui.N(a.Esik).</span>
+    <partial name="_Downloads" model="@(new IndirmeBaglantilari("students", a.Anonimlestirilmis ? "Rapor (kimliksiz)" : "Rapor (kimlikli, kayda geçer)",
+        f => Url.Action("StudentsFile", new { id = e.Id, format = f, kimlikli = !a.Anonimlestirilmis })!))" />
+    <a class="btn btn-sm btn-outline-secondary" asp-action="Students" asp-route-id="@e.Id" asp-route-anonim="@(!a.Anonimlestirilmis)">
+        <i class="bi bi-incognito me-1"></i>@(a.Anonimlestirilmis ? "Kimlikleri göster" : "Kimliği gizle (toplu rapor)")
     </a>
 </div>
 <div class="card mb-3">
-    <div class="card-header">Öğrenci bazında çıktı başarısı @(a.Anonymized ? "(kimlik gizli)" : "")</div>
+    <div class="card-header">Öğrenci bazında çıktı başarısı @(a.Anonimlestirilmis ? "(kimlik gizli)" : "")</div>
     <div class="table-responsive">
         <table class="table table-sm mb-0" id="student-outcomes">
             <thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th class="text-end">Puan</th>
-                @foreach (var c in a.OutcomeCodes) { <th class="text-center">@c</th> }
+                @foreach (var c in a.CiktiKodlari) { <th class="text-center">@c</th> }
                 <th class="text-center">Eşik altı</th></tr></thead>
             <tbody>
-            @foreach (var s in a.Students)
+            @foreach (var s in a.Ogrenciler)
             {
                 <tr>
-                    <td class="mono">@s.StudentNo</td><td>@s.FullName</td><td class="text-end">@Ui.N(s.Score)</td>
-                    @foreach (var c in a.OutcomeCodes)
+                    <td class="mono">@s.OgrenciNo</td><td>@s.TamAd</td><td class="text-end">@Ui.N(s.Puan)</td>
+                    @foreach (var c in a.CiktiKodlari)
                     {
-                        var v = s.Rates.GetValueOrDefault(c);
-                        <td class="text-center text-@Ui.RateCss(v)">@Ui.Pct(v)</td>
+                        var v = s.Oranlar.GetValueOrDefault(c);
+                        <td class="text-center text-@Ui.OranCss(v)">@Ui.Yuzde(v)</td>
                     }
-                    <td class="text-center">@(s.WeakCount == 0 ? "—" : s.WeakCount.ToString())</td>
+                    <td class="text-center">@(s.ZayifSayi == 0 ? "—" : s.ZayifSayi.ToString())</td>
                 </tr>
             }
-            @if (a.Students.Count == 0) { <tr><td colspan="@(4 + a.OutcomeCodes.Count)" class="text-body-secondary">Henüz puanlanmış sonuç yok.</td></tr> }
+            @if (a.Ogrenciler.Count == 0) { <tr><td colspan="@(4 + a.CiktiKodlari.Count)" class="text-body-secondary">Henüz puanlanmış sonuç yok.</td></tr> }
             </tbody>
         </table>
     </div>
 </div>
 <div class="row g-3" id="samples">
-    @foreach (var p in a.Samples)
+    @foreach (var p in a.Ornekler)
     {
         <div class="col-lg-4">
             <div class="card h-100">
-                <div class="card-header d-flex"><span class="flex-grow-1">@p.Label</span><span class="fw-semibold">@Ui.N(p.Score) / @Ui.N(e.MaxScore)</span></div>
+                <div class="card-header d-flex"><span class="flex-grow-1">@p.Etiket</span><span class="fw-semibold">@Ui.N(p.Puan) / @Ui.N(e.EnFazlaPuan)</span></div>
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 small">
                         <thead><tr><th>Soru</th><th>Cevap</th><th>Doğru</th><th class="text-end">Puan</th></tr></thead>
                         <tbody>
-                        @foreach (var x in p.Answers)
+                        @foreach (var x in p.Cevaplar)
                         {
-                            <tr class="@(x.Score >= x.MaxPoints && x.MaxPoints > 0 ? "" : "table-warning")">
-                                <td>@x.Number</td><td>@(x.Given ?? "—")</td><td>@(x.Correct ?? "—")</td><td class="text-end">@Ui.N(x.Score) / @Ui.N(x.MaxPoints)</td>
+                            <tr class="@(x.Puan >= x.EnFazlaSkorlar && x.EnFazlaSkorlar > 0 ? "" : "table-warning")">
+                                <td>@x.Numara</td><td>@(x.Verilen ?? "—")</td><td>@(x.Dogru ?? "—")</td><td class="text-end">@Ui.N(x.Puan) / @Ui.N(x.EnFazlaSkorlar)</td>
                             </tr>
                         }
                         </tbody>

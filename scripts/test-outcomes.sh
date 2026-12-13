@@ -102,8 +102,8 @@ req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Kazanım Bölüm
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"code":"K%s","name":"Kazanım Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "khoca1.$SUF@test.local" "Kazanım Hoca 1" '["Instructor"]' "$D"; PW1=$LASTPW; H1ID=$(jget '["user"]["id"]')
-new_user "khoca2.$SUF@test.local" "Kazanım Hoca 2" '["Instructor"]' "$D"; PW2=$LASTPW
+new_user "khoca1.$SUF@test.local" "Kazanım Hoca 1" '["OgretimElemani"]' "$D"; PW1=$LASTPW; H1ID=$(jget '["user"]["id"]')
+new_user "khoca2.$SUF@test.local" "Kazanım Hoca 2" '["OgretimElemani"]' "$D"; PW2=$LASTPW
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$H1ID")"; check "Hoca 1 derse atanır" 200
 O="/api/courses/$C/outcomes"
 

@@ -9,7 +9,7 @@ namespace Sds.DataAccess.Migrations
     /// audit_logs tablosunu veritabanı seviyesinde değiştirilemez yapar:
     /// UPDATE, DELETE ve TRUNCATE tetikleyici (trigger) ile engellenir. Yalnızca INSERT çalışır.
     /// </summary>
-    [DbContext(typeof(AppDbContext))]
+    [DbContext(typeof(UygulamaDbBaglami))]
     [Migration("20261024210000_AuditLogImmutable")]
     public partial class AuditLogImmutable : Migration
     {

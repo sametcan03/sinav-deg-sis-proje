@@ -1,8 +1,8 @@
-@model List<Sds.Application.OpticalTemplates.OpticalTemplateDto>
+@model List<Sds.Application.OpticalTemplates.OptikSablonDto>
 @{
     ViewData["Title"] = "Optik şablonlar";
 }
-<partial name="_PageHeader" model="@(new PageHeader("Optik şablonlar", "Optik okuyucu dosyasındaki alanların konumları"))" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Optik şablonlar", "Optik okuyucu dosyasındaki alanların konumları"))" />
 <div class="d-flex mb-2">
     <a class="btn btn-sm btn-primary ms-auto" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Yeni şablon</a>
 </div>
@@ -16,20 +16,20 @@
             @foreach (var t in Model)
             {
                 <tr>
-                    <td class="fw-semibold">@t.Name</td>
-                    <td class="mono small">@t.StudentNoStart–@t.StudentNoEnd</td>
-                    <td class="mono small">@t.FullNameStart–@t.FullNameEnd</td>
-                    <td class="mono small">@t.BookletStart–@t.BookletEnd</td>
-                    <td class="mono small">@t.AnswersStart+</td>
-                    <td>@t.OptionCount</td>
-                    <td class="small">@(t.Encoding ?? "UTF-8")</td>
-                    <td>@t.ExamCount</td>
-                    <td>@if (t.IsActive) { <span class="badge text-bg-success">Aktif</span> } else { <span class="badge text-bg-secondary">Pasif</span> }</td>
+                    <td class="fw-semibold">@t.Ad</td>
+                    <td class="mono small">@t.OgrenciNoBaslatma–@t.OgrenciNoBitis</td>
+                    <td class="mono small">@t.TamAdBaslatmasi–@t.TamAdBitisi</td>
+                    <td class="mono small">@t.KitapcikBaslatmasi–@t.KitapcikBitisi</td>
+                    <td class="mono small">@t.CevaplarBaslatmasi+</td>
+                    <td>@t.SecenekSayisi</td>
+                    <td class="small">@(t.Kodlama ?? "UTF-8")</td>
+                    <td>@t.SinavSayisi</td>
+                    <td>@if (t.AktifMi) { <span class="badge text-bg-success">Aktif</span> } else { <span class="badge text-bg-secondary">Pasif</span> }</td>
                     <td class="text-end nowrap">
                         <a class="btn btn-sm btn-outline-secondary" asp-action="Preview" asp-route-id="@t.Id" title="Önizleme"><i class="bi bi-eye"></i></a>
                         <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@t.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
-                        <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-inline" data-confirm="&quot;@t.Name&quot; silinsin mi?">
-                            <button class="btn btn-sm btn-outline-danger" title="@(t.ExamCount > 0 ? "Sınavlarda kullanılıyor; pasife alabilirsiniz" : "Sil")" disabled="@(t.ExamCount > 0)"><i class="bi bi-trash"></i></button>
+                        <form asp-action="Delete" asp-route-id="@t.Id" method="post" class="d-inline" data-confirm="&quot;@t.Ad&quot; silinsin mi?">
+                            <button class="btn btn-sm btn-outline-danger" title="@(t.SinavSayisi > 0 ? "Sınavlarda kullanılıyor; pasife alabilirsiniz" : "Sil")" disabled="@(t.SinavSayisi > 0)"><i class="bi bi-trash"></i></button>
                         </form>
                     </td>
                 </tr>

@@ -8,17 +8,17 @@ namespace Sds.Web.Models;
 /// <param name="Create">Doğrulama hatasında formu yeniden doldurmak için gönderilen değerler.</param>
 /// <param name="Departments">Hesabın bağlanabileceği bölümler (isteği yapanın kapsamı).</param>
 /// <param name="AssignableRoles">Verebileceği roller: Dekanlık hepsini, Bölüm Başkanlığı yalnızca öğretim elemanını.</param>
-public record UserFormViewModel(
-    UserDto? User, List<DepartmentDto> Departments, UserRoles[] AssignableRoles,
-    CreateUserRequest? Create = null, UpdateUserRequest? Update = null)
+public record KullaniciFormGorunumModeli(
+    KullaniciDto? Kullanici, List<BolumDto> Bolumler, KullaniciRolleri[] AtanabilirRoller,
+    KullaniciOlusturmaIstegi? Olusturma = null, KullaniciGuncellemeIstegi? Guncelleme = null)
 {
-    public string Email => Update?.Email ?? Create?.Email ?? User?.Email ?? "";
-    public string FullName => Update?.FullName ?? Create?.FullName ?? User?.FullName ?? "";
-    public string? StaffNumber => Update?.StaffNumber ?? Create?.StaffNumber ?? User?.StaffNumber;
-    public string[] Roles => Update?.Roles ?? Create?.Roles ?? User?.Roles ?? [nameof(UserRoles.Instructor)];
-    public Guid? DepartmentId => Update?.DepartmentId ?? Create?.DepartmentId ?? User?.DepartmentId;
-    public bool IsActive => Update?.IsActive ?? User?.IsActive ?? true;
+    public string Eposta => Guncelleme?.Eposta ?? Olusturma?.Eposta ?? Kullanici?.Eposta ?? "";
+    public string TamAd => Guncelleme?.TamAd ?? Olusturma?.TamAd ?? Kullanici?.TamAd ?? "";
+    public string? KadroNumarasi => Guncelleme?.KadroNumarasi ?? Olusturma?.KadroNumarasi ?? Kullanici?.KadroNumarasi;
+    public string[] Roller => Guncelleme?.Roller ?? Olusturma?.Roller ?? Kullanici?.Roller ?? [nameof(KullaniciRolleri.OgretimElemani)];
+    public Guid? BolumId => Guncelleme?.BolumId ?? Olusturma?.BolumId ?? Kullanici?.BolumId;
+    public bool AktifMi => Guncelleme?.AktifMi ?? Kullanici?.AktifMi ?? true;
 }
 
 /// <param name="FromRequest">Şifre sıfırlama talebinin onayından gelindiyse true (dönüş bağlantısı taleplere gider).</param>
-public record TemporaryPasswordViewModel(UserDto User, string TemporaryPassword, bool IsNew, bool FromRequest = false);
+public record GeciciSifreGorunumModeli(KullaniciDto Kullanici, string GeciciSifre, bool YeniMi, bool IstektenOlustur = false);

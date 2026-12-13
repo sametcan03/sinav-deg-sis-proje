@@ -1,18 +1,18 @@
-@model ApprovalsPageViewModel
-@inject Sds.Application.OpticalTemplates.OpticalTemplateService Templates
+@model OnaylarSayfaGorunumModeli
+@inject Sds.Application.OpticalTemplates.OptikSablonServisi Templates
 @{
-    var templateList = await Templates.ListAsync(Context.RequestAborted);
+    var templateList = await Templates.ListeleAsync(Context.RequestAborted);
     ViewData["Title"] = "Onaylar / Talepler";
-    var list = Model.Tab == "inbox" ? Model.Inbox : Model.Mine;
-    var pending = Model.Inbox.Count(r => r.CanDecide);
-    string Css(string status) => status switch { "Pending" => "warning", "Approved" => "success", "Rejected" => "danger", _ => "secondary" };
+    var list = Model.Sekme == "inbox" ? Model.GelenKutusu : Model.Benim;
+    var pending = Model.GelenKutusu.Count(r => r.KararVermeYetkisi);
+    string Css(string status) => status switch { "Bekleyen" => "warning", "Onayli" => "success", "Reddedilen" => "danger", _ => "secondary" };
 }
 <div class="d-flex flex-wrap align-items-start gap-2">
     <div class="flex-grow-1">
-        <partial name="_PageHeader" model="@(new PageHeader("Onaylar / Talepler", "Ders açma ve optik form talepleri"))" />
+        <partial name="_PageHeader" model="@(new SayfaUstBilgisi("Onaylar / Talepler", "Ders açma ve optik form talepleri"))" />
     </div>
     <div class="page-actions">
-        @if (User.IsInRole("Instructor"))
+        @if (User.IsInRole("OgretimElemani"))
         {
             <a class="btn btn-soft" asp-action="RequestCourse" id="request-course"><i class="bi bi-journal-plus me-1"></i>Ders açma talebi</a>
         }
@@ -26,7 +26,7 @@
                     <li><h6 class="dropdown-header">Değişiklik iste</h6></li>
                     @foreach (var t in templateList)
                     {
-                        <li><a class="dropdown-item" asp-action="RequestOptical" asp-route-templateId="@t.Id" data-request-template="@t.Id">@t.Name</a></li>
+                        <li><a class="dropdown-item" asp-action="RequestOptical" asp-route-templateId="@t.Id" data-request-template="@t.Id">@t.Ad</a></li>
                     }
                 }
             </ul>
@@ -35,73 +35,73 @@
 </div>
 
 <ul class="nav nav-tabs mb-3">
-    @if (Model.CanDecide)
+    @if (Model.KararVermeYetkisi)
     {
         <li class="nav-item">
-            <a class="nav-link @(Model.Tab == "inbox" ? "active" : "")" asp-action="Index" asp-route-tab="inbox" id="tab-inbox">
+            <a class="nav-link @(Model.Sekme == "inbox" ? "active" : "")" asp-action="Index" asp-route-tab="inbox" id="tab-inbox">
                 Onayıma düşenler @if (pending > 0) { <span class="badge rounded-pill text-bg-warning ms-1">@pending</span> }
             </a>
         </li>
     }
-    <li class="nav-item"><a class="nav-link @(Model.Tab == "mine" ? "active" : "")" asp-action="Index" asp-route-tab="mine" id="tab-mine">Taleplerim (@Model.Mine.Count)</a></li>
+    <li class="nav-item"><a class="nav-link @(Model.Sekme == "mine" ? "active" : "")" asp-action="Index" asp-route-tab="mine" id="tab-mine">Taleplerim (@Model.Benim.Count)</a></li>
 </ul>
-@if (Model.Tab == "inbox")
+@if (Model.Sekme == "inbox")
 {
     <p class="small text-muted-app">
-        @(User.IsDean() && User.IsDepartmentHead() ? "Ders açma talepleri bölümünüzden, optik form talepleri fakültenizden gelir."
-          : User.IsDean() ? "Fakültenizdeki optik form talepleri burada onaylanır." : "Bölümünüzdeki öğretim elemanlarının ders açma talepleri burada onaylanır.")
+        @(User.DekanMi() && User.BolumBaskaniMi() ? "Ders açma talepleri bölümünüzden, optik form talepleri fakültenizden gelir."
+          : User.DekanMi() ? "Fakültenizdeki optik form talepleri burada onaylanır." : "Bölümünüzdeki öğretim elemanlarının ders açma talepleri burada onaylanır.")
     </p>
 }
 
 @if (list.Count == 0)
 {
-    <div class="empty-panel" id="approvals-empty">@(Model.Tab == "inbox" ? "Onayınıza düşen talep yok." : "Henüz talep göndermediniz.")</div>
+    <div class="empty-panel" id="approvals-empty">@(Model.Sekme == "inbox" ? "Onayınıza düşen talep yok." : "Henüz talep göndermediniz.")</div>
 }
 <div class="vstack gap-3" id="approval-list">
     @foreach (var r in list)
     {
-        <div class="card approval-card" data-approval="@r.Id" data-status="@r.Status">
+        <div class="card approval-card" data-approval="@r.Id" data-status="@r.Durum">
             <div class="card-header section-header d-flex flex-wrap align-items-center gap-2">
-                <span class="badge text-bg-dark">@r.KindText</span>
-                <span class="flex-grow-1">@r.Title</span>
-                <span class="badge text-bg-@Css(r.Status)">@r.StatusText</span>
+                <span class="badge text-bg-dark">@r.CesitMetni</span>
+                <span class="flex-grow-1">@r.Baslik</span>
+                <span class="badge text-bg-@Css(r.Durum)">@r.DurumMetni</span>
             </div>
             <div class="card-body">
                 <div class="row g-3">
                     <div class="col-lg-7">
                         <dl class="row small mb-0 approval-details">
-                            @foreach (var d in r.Details)
+                            @foreach (var d in r.Ayrinti)
                             {
-                                <dt class="col-5 col-md-4 fw-normal text-muted-app">@d.Label</dt><dd class="col-7 col-md-8 mb-1">@d.Value</dd>
+                                <dt class="col-5 col-md-4 fw-normal text-muted-app">@d.Etiket</dt><dd class="col-7 col-md-8 mb-1">@d.Deger</dd>
                             }
                         </dl>
                     </div>
                     <div class="col-lg-5 small">
-                        <div><span class="text-muted-app">Talep eden:</span> @r.RequestedBy</div>
-                        <div><span class="text-muted-app">Tarih:</span> @r.CreatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
-                        @if (r.RequestNote is not null) { <div class="mt-1"><span class="text-muted-app">Not:</span> @r.RequestNote</div> }
-                        @if (r.DecidedAt is { } at)
+                        <div><span class="text-muted-app">Talep eden:</span> @r.Isteyen</div>
+                        <div><span class="text-muted-app">Tarih:</span> @r.OlusturmaZamani.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                        @if (r.IstekNotu is not null) { <div class="mt-1"><span class="text-muted-app">Not:</span> @r.IstekNotu</div> }
+                        @if (r.KararZamani is { } at)
                         {
-                            <div class="mt-2"><span class="text-muted-app">Karar:</span> @r.DecidedBy · @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
+                            <div class="mt-2"><span class="text-muted-app">Karar:</span> @r.KararVeren · @at.ToLocalTime().ToString("dd.MM.yyyy HH:mm")</div>
                         }
-                        @if (r.RejectionReason is not null)
+                        @if (r.RetGerekcesi is not null)
                         {
-                            <div class="note note-danger mt-2" data-rejection-reason><i class="bi bi-x-circle"></i><span><strong>Red gerekçesi:</strong> @r.RejectionReason</span></div>
+                            <div class="note note-danger mt-2" data-rejection-reason><i class="bi bi-x-circle"></i><span><strong>Red gerekçesi:</strong> @r.RetGerekcesi</span></div>
                         }
-                        @if (r.Status == "Approved" && r.ResultId is { } resultId)
+                        @if (r.Durum == "Onayli" && r.SonucId is { } resultId)
                         {
                             <div class="mt-2">
-                                @if (r.Kind == "CourseOpen") { <a asp-controller="Courses" asp-action="Details" asp-route-id="@resultId">Açılan derse git <i class="bi bi-arrow-right"></i></a> }
-                                else if (User.IsDean()) { <a asp-controller="OpticalTemplates" asp-action="Edit" asp-route-id="@resultId">Şablona git <i class="bi bi-arrow-right"></i></a> }
+                                @if (r.Cesit == "DersAcik") { <a asp-controller="Courses" asp-action="Details" asp-route-id="@resultId">Açılan derse git <i class="bi bi-arrow-right"></i></a> }
+                                else if (User.DekanMi()) { <a asp-controller="OpticalTemplates" asp-action="Edit" asp-route-id="@resultId">Şablona git <i class="bi bi-arrow-right"></i></a> }
                             </div>
                         }
                     </div>
                 </div>
             </div>
-            @if (r.CanDecide || r.CanCancel)
+            @if (r.KararVermeYetkisi || r.IptalEtmeYetkisi)
             {
                 <div class="card-footer d-flex flex-wrap gap-2 align-items-start">
-                    @if (r.CanDecide)
+                    @if (r.KararVermeYetkisi)
                     {
                         <form asp-action="Approve" asp-route-id="@r.Id" method="post" data-confirm="Talep onaylansın mı? İşlem hemen uygulanır.">
                             <button class="btn btn-sm btn-success" type="submit" data-approve><i class="bi bi-check2 me-1"></i>Onayla</button>
@@ -111,7 +111,7 @@
                             <button class="btn btn-sm btn-outline-danger" type="submit" data-reject><i class="bi bi-x-lg me-1"></i>Reddet</button>
                         </form>
                     }
-                    @if (r.CanCancel)
+                    @if (r.IptalEtmeYetkisi)
                     {
                         <form asp-action="Cancel" asp-route-id="@r.Id" method="post" data-confirm="Talep geri çekilsin mi?">
                             <button class="btn btn-sm btn-link text-danger p-0" type="submit">Talebi geri çek</button>

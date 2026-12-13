@@ -55,7 +55,7 @@ SUF=$(date +%s)
 exam_json() { # dersId ad soruSayisi puan dinamik(true/false) bicim kitapcik [ekAlanlar]
   local course=""
   [ -n "$1" ] && course="\"courseId\":\"$1\","
-  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Midterm","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
+  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Vize","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
     "$course" "$2" "$6" "$3" "$4" "$7" "$5" "$8"
 }
 
@@ -72,18 +72,18 @@ open_term
 make_head "$D"
 req POST /api/courses "$BB" "{\"code\":\"Y$SUF\",\"name\":\"Yardımcı Test Dersi\",\"academicTermId\":\"$TERM_ID\",\"departmentId\":\"$D\"}"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ysorumlu.$SUF@test.local" "Y Sorumlu" '["Instructor"]' "$D"; PWS=$LASTPW; SID=$(jget '["user"]["id"]')
-new_user "yyardimci.$SUF@test.local" "Y Yardimci" '["Instructor"]' "$D"; PWY=$LASTPW; YID=$(jget '["user"]["id"]')
-new_user "ydiger.$SUF@test.local" "Y Diger" '["Instructor"]' "$D"; DID=$(jget '["user"]["id"]')
+new_user "ysorumlu.$SUF@test.local" "Y Sorumlu" '["OgretimElemani"]' "$D"; PWS=$LASTPW; SID=$(jget '["user"]["id"]')
+new_user "yyardimci.$SUF@test.local" "Y Yardimci" '["OgretimElemani"]' "$D"; PWY=$LASTPW; YID=$(jget '["user"]["id"]')
+new_user "ydiger.$SUF@test.local" "Y Diger" '["OgretimElemani"]' "$D"; DID=$(jget '["user"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$SID")"; check "Bölüm başkanı sorumlu atar" 200
-contains "Görev: sorumlu" '"role":"Responsible"'
+contains "Görev: sorumlu" '"role":"Sorumlu"'
 
 echo; echo "== Sorumlu öğretim elemanı yardımcı atar"
 activate "ysorumlu.$SUF@test.local" "$PWS"; HS=$TOKEN
 activate "yyardimci.$SUF@test.local" "$PWY"; HY=$TOKEN
 req GET "/api/courses/$C" "$HY"; check "Atanmadan önce yardımcı dersi görmez" 404
 req POST "/api/courses/$C/assistants" "$HS" "$(J userId "$YID")"; check "Sorumlu yardımcı atar" 200
-contains "Görev: yardımcı" '"role":"Assistant"'
+contains "Görev: yardımcı" '"role":"Yardimci"'
 req POST "/api/courses/$C/assistants" "$HS" "$(J userId "$YID")"; check "Aynı yardımcı ikinci kez atanamaz" 409
 
 echo; echo "== Yardımcı: sınav işleri evet, atama ve ayar hayır"
@@ -98,16 +98,16 @@ req POST "/api/courses/$C/instructors" "$HY" "$(J userId "$DID")"; check "Yardı
 req PUT "/api/courses/$C/weights" "$HS" '{"midtermWeight":30}'; check "Sorumlu ağırlığı değiştirir" 200
 
 echo; echo "== Değerlendirme planı (3.2)"
-PLAN='{"components":[{"type":"Midterm","weight":30},{"type":"Project","weight":20},{"type":"Final","weight":50}]}'
+PLAN='{"components":[{"type":"Vize","weight":30},{"type":"Proje","weight":20},{"type":"Final","weight":50}]}'
 req PUT "/api/courses/$C/plan" "$HY" "$PLAN"; check "Yardımcı planı değiştiremez" 403
-req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Midterm","weight":30},{"type":"Final","weight":50}]}'
+req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Vize","weight":30},{"type":"Final","weight":50}]}'
 check "Toplamı 100 olmayan plan reddedilir" 400
-req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Makeup","weight":40},{"type":"Final","weight":60}]}'
+req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Butunleme","weight":40},{"type":"Final","weight":60}]}'
 check "Bütünleme plana giremez" 400
 req PUT "/api/courses/$C/plan" "$HS" "$PLAN"; check "Sorumlu planı kaydeder" 200
-contains "Planda proje var" '"type":"Project","weight":20'
+contains "Planda proje var" '"type":"Proje","weight":20'
 req GET "/api/courses/$C/term-report" "$HS"; check "Dönem raporu" 200
-contains "Rapor planı gösterir" '"type":"Project","weight":20'
+contains "Rapor planı gösterir" '"type":"Proje","weight":20'
 contains "Sınavı olmayan bileşen uyarısı" 'proje bileşeni için sınav yok'
 req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Final","weight":100}]}'; check "Tek finalli plan" 200
 contains "Vize ağırlığı 0" '"midtermWeight":0'
@@ -124,7 +124,7 @@ echo; echo "== Denetim kaydı"
 req GET "/api/audit-logs?entityType=CourseInstructor&entityId=$C/$YID" "$ADM"
 COUNT=$(jget '["totalCount"]')
 [ "${COUNT:-0}" -ge 4 ] && pass "Yardımcı atama ve kaldırmaları denetimde ($COUNT kayıt)" || fail "Denetimde 4 kayıt olmalı (gelen: $COUNT)"
-contains "Görev bilgisi kayıtta" "Assistant"
+contains "Görev bilgisi kayıtta" "Yardimci"
 
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"

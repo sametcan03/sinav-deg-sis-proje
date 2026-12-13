@@ -1,11 +1,11 @@
-@model ExamDetailsViewModel
+@model SinavAyrintiGorunumModeli
 @{
-    var e = Model.Exam;
-    ViewData["Title"] = e.Name;
-    var editable = e.CanManage && (e.Status == nameof(ExamStatus.Draft) || e.Status == nameof(ExamStatus.Completed));
-    var questions = e.Questions ?? [];
+    var e = Model.Sinav;
+    ViewData["Title"] = e.Ad;
+    var editable = e.YonetmeYetkisi && (e.Durum == nameof(SinavDurumu.Taslak) || e.Durum == nameof(SinavDurumu.Tamamlanan));
+    var questions = e.Sorular ?? [];
 }
-<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "details"))" />
+<partial name="_ExamHeader" model="@(new SinavUstBilgiGorunumModeli(e, "details"))" />
 
 
 <div class="row g-3">
@@ -24,10 +24,10 @@
             else
             {
                 <ul class="list-group list-group-flush small">
-                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Optik şablon</span>@(e.OpticalTemplateName ?? "—")</li>
-                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Kitapçık</span>@e.BookletCount</li>
-                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Oluşturan</span>@e.CreatedByName</li>
-                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Kilitlendi</span>@Ui.DateTime(e.LockedAt)</li>
+                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Optik şablon</span>@(e.OptikSablonAdi ?? "—")</li>
+                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Kitapçık</span>@e.KitapcikSayisi</li>
+                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Oluşturan</span>@e.OlusturanAdi</li>
+                    <li class="list-group-item d-flex"><span class="text-body-secondary flex-grow-1">Kilitlendi</span>@Ui.TarihZamani(e.KilitlenmeZamani)</li>
                 </ul>
             }
         </div>
@@ -36,7 +36,7 @@
         <div class="card">
             <div class="card-header d-flex align-items-center gap-2">
                 <span class="flex-grow-1">Sorular</span>
-                <span class="small text-muted-app">@e.QuestionCount soru · her biri @Ui.N(questions.FirstOrDefault()?.MaxPoints) puan</span>
+                <span class="small text-muted-app">@e.SoruSayisi soru · her biri @Ui.N(questions.FirstOrDefault()?.EnFazlaSkorlar) puan</span>
             </div>
             @if (editable)
             {
@@ -52,19 +52,19 @@
                 <table class="table table-app mb-0">
                     <thead class="sticky-top"><tr><th style="width:56px">No</th><th>Soru</th><th style="width:160px">Konu</th></tr></thead>
                     <tbody>
-                    @for (var n = 1; n <= e.QuestionCount; n++)
+                    @for (var n = 1; n <= e.SoruSayisi; n++)
                     {
-                        var q = questions.FirstOrDefault(x => x.Number == n);
+                        var q = questions.FirstOrDefault(x => x.Numara == n);
                         <tr>
                             <td class="fw-semibold">@n</td>
-                            <td class="small" style="white-space:pre-line">@(string.IsNullOrWhiteSpace(q?.Text) ? "—" : q!.Text)</td>
-                            <td class="small text-muted-app">@(q?.Topic ?? "—")</td>
+                            <td class="small" style="white-space:pre-line">@(string.IsNullOrWhiteSpace(q?.Metin) ? "—" : q!.Metin)</td>
+                            <td class="small text-muted-app">@(q?.Konu ?? "—")</td>
                         </tr>
                     }
                     </tbody>
                 </table>
             </div>
-            @if (questions.All(q => string.IsNullOrWhiteSpace(q.Text)))
+            @if (questions.All(q => string.IsNullOrWhiteSpace(q.Metin)))
             {
                 <div class="card-footer small text-muted-app">Soru metinleri henüz yok. Sınav kağıdını yüklediğinizde otomatik doldurulur; puanlama için gerekli değildir.</div>
             }

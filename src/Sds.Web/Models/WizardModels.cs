@@ -8,33 +8,33 @@ using Sds.Application.Reports;
 
 namespace Sds.Web.Models;
 
-public record WizardStep(int Number, string Title, bool Done);
+public record SihirbazAdimi(int Numara, string Baslik, bool Biten);
 
 /// <summary>Sınav sihirbazının bir adımı. Yalnızca o adımın ihtiyaç duyduğu alanlar doludur.</summary>
-public class WizardViewModel
+public class SihirbazGorunumModeli
 {
-    public required ExamDto Exam { get; init; }
-    public required CourseDto Course { get; init; }
-    public required int Step { get; init; }
-    public required List<WizardStep> Steps { get; init; }
-    public bool IsMultipleChoice => Exam.Format == "MultipleChoice";
-    public bool Editable => Exam.CanManage && Exam.Status is "Draft" or "Completed";
+    public required SinavDto Sinav { get; init; }
+    public required DersDto Ders { get; init; }
+    public required int Adim { get; init; }
+    public required List<SihirbazAdimi> Adimlar { get; init; }
+    public bool CokluSecimMi => Sinav.Bicim == "CokluSecim";
+    public bool Duzenlenebilir => Sinav.YonetmeYetkisi && Sinav.Durum is "Taslak" or "Tamamlanan";
 
-    public ClassListDto? ClassList { get; init; }
-    public ClassListFileDto? OpticalFile { get; init; }
-    public OpticalTemplateDto? Template { get; init; }
-    public List<OpticalRecordDto> Records { get; init; } = [];
-    public AnswerKeyPageViewModel? Keys { get; init; }
-    public List<ExamResultDto> Results { get; init; } = [];
-    public ScoreSummaryDto? Summary { get; init; }
-    public List<ScoreAdjustmentDto> Adjustments { get; init; } = [];
+    public SinifListesiDto? SinifListesi { get; init; }
+    public SinifListesiDosyaDto? OptikDosya { get; init; }
+    public OptikSablonDto? Sablon { get; init; }
+    public List<OptikKayitDto> Kayitlar { get; init; } = [];
+    public CevapAnahtarSayfaGorunumModeli? Anahtarlar { get; init; }
+    public List<SinavSonucDto> Sonuclar { get; init; } = [];
+    public PuanOzetDto? Ozet { get; init; }
+    public List<PuanDuzeltmeDto> Duzeltmeler { get; init; } = [];
 
     /// <summary>Final/bütünlemede öğrencinin dönem harf notu (vize ile ağırlıklı).</summary>
-    public Dictionary<Guid, string> TermLetters { get; init; } = [];
+    public Dictionary<Guid, string> DonemHarfleri { get; init; } = [];
 
-    public ExamMappingDto? Mapping { get; init; }
-    public List<LearningOutcomeDto> Outcomes { get; init; } = [];
-    public ExamPaperDto? Paper { get; init; }
+    public SinavEslestirmeDto? Eslestirme { get; init; }
+    public List<OgrenmeCiktiDto> Ciktilar { get; init; } = [];
+    public SinavKagitDto? Kagit { get; init; }
 
-    public string Url(int step) => $"/Wizard/Index/{Exam.Id}?step={step}";
+    public string Url(int adim) => $"/Wizard/Index/{Sinav.Id}?step={adim}";
 }

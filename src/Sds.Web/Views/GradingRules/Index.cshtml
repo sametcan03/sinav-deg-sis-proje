@@ -1,9 +1,9 @@
-@model GradingRulesViewModel
+@model NotKurallariGorunumModeli
 @{
     ViewData["Title"] = "Not kuralları";
-    var latest = Model.Latest;
+    var latest = Model.EnSon;
 }
-<partial name="_PageHeader" model="@(new PageHeader("Not kuralları", latest is null ? "Henüz sürüm yok" : $"Geçerli son sürüm: {latest.Version}"))" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Not kuralları", latest is null ? "Henüz sürüm yok" : $"Geçerli son sürüm: {latest.Surum}"))" />
 <div class="row g-3">
     <div class="col-xl-7">
         <div class="card">
@@ -13,7 +13,7 @@
                     Yeni sürüm seçilen <b>yürürlük dönemi</b> ve sonraki <b>açık</b> dönemlere uygulanır. Kapalı ve arşivdeki
                     dönemler bağlı oldukları sürümde kalır; kesinleşmiş sonuçlar değişmez. Yayımlanan sürüm değiştirilmez.
                 </p>
-                @if (Model.OpenTerms.Count == 0)
+                @if (Model.AcikDonemler.Count == 0)
                 {
                     <div class="alert alert-warning py-2">Açık dönem yok; yeni sürüm yayımlamak için önce <a asp-controller="Terms" asp-action="Index">dönem açın</a>.</div>
                 }
@@ -22,13 +22,13 @@
                         <table class="table table-sm align-middle mb-2" id="bands">
                             <thead><tr><th>Harf</th><th>Alt sınır (100 üzerinden)</th><th>Katsayı</th></tr></thead>
                             <tbody>
-                            @for (var i = 0; i < Model.FormBands.Count; i++)
+                            @for (var i = 0; i < Model.FormAraliklari.Count; i++)
                             {
-                                var b = Model.FormBands[i];
+                                var b = Model.FormAraliklari[i];
                                 <tr>
-                                    <td><input class="form-control form-control-sm mono" name="LetterGrades[@i].Letter" value="@b.Letter" maxlength="4" style="width:80px" aria-label="Harf" /></td>
-                                    <td><input class="form-control form-control-sm" name="LetterGrades[@i].Min" type="number" step="0.01" min="0" max="100" value="@(string.IsNullOrEmpty(b.Letter) ? "" : Ui.N(b.Min).Replace(',', '.'))" aria-label="Alt sınır" /></td>
-                                    <td><input class="form-control form-control-sm" name="LetterGrades[@i].Coefficient" type="number" step="0.01" min="0" max="10" value="@(string.IsNullOrEmpty(b.Letter) ? "" : Ui.N(b.Coefficient).Replace(',', '.'))" aria-label="Katsayı" /></td>
+                                    <td><input class="form-control form-control-sm mono" name="LetterGrades[@i].Letter" value="@b.Harf" maxlength="4" style="width:80px" aria-label="Harf" /></td>
+                                    <td><input class="form-control form-control-sm" name="LetterGrades[@i].Min" type="number" step="0.01" min="0" max="100" value="@(string.IsNullOrEmpty(b.Harf) ? "" : Ui.N(b.EnAz).Replace(',', '.'))" aria-label="Alt sınır" /></td>
+                                    <td><input class="form-control form-control-sm" name="LetterGrades[@i].Coefficient" type="number" step="0.01" min="0" max="10" value="@(string.IsNullOrEmpty(b.Harf) ? "" : Ui.N(b.Katsayi).Replace(',', '.'))" aria-label="Katsayı" /></td>
                                 </tr>
                             }
                             </tbody>
@@ -39,29 +39,29 @@
                     <div class="row g-3">
                         <div class="col-sm-4">
                             <label class="form-label" for="PassingLetter">En düşük geçer harf</label>
-                            <input class="form-control mono" id="PassingLetter" name="PassingLetter" value="@Model.PassingLetter" maxlength="4" required />
+                            <input class="form-control mono" id="PassingLetter" name="PassingLetter" value="@Model.GecenHarf" maxlength="4" required />
                             @Html.ValidationMessage("PassingLetter", null, new { @class = "invalid-feedback d-block small" })
                         </div>
                         <div class="col-sm-4">
                             <label class="form-label" for="PassingScore">Sınav geçme puanı</label>
-                            <input class="form-control" id="PassingScore" name="PassingScore" type="number" step="0.01" min="0" max="100" value="@Ui.N(Model.PassingScore).Replace(',', '.')" required />
+                            <input class="form-control" id="PassingScore" name="PassingScore" type="number" step="0.01" min="0" max="100" value="@Ui.N(Model.GecenPuan).Replace(',', '.')" required />
                         </div>
                         <div class="col-sm-4">
                             <label class="form-label" for="MinFinalScore">Final/bütünleme alt sınırı</label>
-                            <input class="form-control" id="MinFinalScore" name="MinFinalScore" type="number" step="0.01" min="0" max="100" value="@Ui.N(Model.MinFinalScore).Replace(',', '.')" required />
+                            <input class="form-control" id="MinFinalScore" name="MinFinalScore" type="number" step="0.01" min="0" max="100" value="@Ui.N(Model.EnAzFinalPuani).Replace(',', '.')" required />
                         </div>
                         <div class="col-12" id="default-plan">
                             <div class="form-label mb-1">Yeni derslerin varsayılan değerlendirme planı</div>
                             <div class="d-flex flex-wrap gap-2">
-                                @foreach (var t in Sds.Application.Grading.AssessmentPlan.Components)
+                                @foreach (var t in Sds.Application.Grading.DegerlendirmePlani.Bilesenler)
                                 {
                                     var name = t.ToString();
-                                    var cur = Model.DefaultPlan.GetValueOrDefault(name);
+                                    var cur = Model.VarsayilanPlan.GetValueOrDefault(name);
                                     <div class="border rounded p-2" style="min-width:140px">
-                                        <div class="small fw-semibold">@Ui.ExamType(name)</div>
+                                        <div class="small fw-semibold">@Ui.SinavTuru(name)</div>
                                         <div class="d-flex gap-1 mt-1">
-                                            <input class="form-control form-control-sm" style="width:60px" name="planCounts[@name]" type="number" min="1" max="10" value="@(cur?.Count ?? 1)" readonly="@(name == "Final")" title="Adet" aria-label="@Ui.ExamType(name) adedi" />
-                                            <input class="form-control form-control-sm" style="width:70px" name="planWeights[@name]" type="number" min="0" max="100" value="@(cur?.Weight ?? 0)" title="Ağırlık %" aria-label="@Ui.ExamType(name) ağırlığı" />
+                                            <input class="form-control form-control-sm" style="width:60px" name="planCounts[@name]" type="number" min="1" max="10" value="@(cur?.Sayi ?? 1)" readonly="@(name == "Final")" title="Adet" aria-label="@Ui.SinavTuru(name) adedi" />
+                                            <input class="form-control form-control-sm" style="width:70px" name="planWeights[@name]" type="number" min="0" max="100" value="@(cur?.Agirlik ?? 0)" title="Ağırlık %" aria-label="@Ui.SinavTuru(name) ağırlığı" />
                                         </div>
                                     </div>
                                 }
@@ -70,34 +70,34 @@
                         </div>
                         <div class="col-sm-4">
                             <label class="form-label" for="OutcomeWeakThreshold">Çıktı "Yetersiz" eşiği (%)</label>
-                            <input class="form-control" id="OutcomeWeakThreshold" name="OutcomeWeakThreshold" type="number" step="0.01" min="0" max="100" value="@Ui.N(Model.OutcomeWeakThreshold).Replace(',', '.')" required />
+                            <input class="form-control" id="OutcomeWeakThreshold" name="OutcomeWeakThreshold" type="number" step="0.01" min="0" max="100" value="@Ui.N(Model.CiktiZayifEsik).Replace(',', '.')" required />
                             @Html.ValidationMessage("OutcomeWeakThreshold", null, new { @class = "invalid-feedback d-block small" })
                         </div>
                         <div class="col-sm-4">
                             <label class="form-label" for="OutcomeGoodThreshold">Çıktı "Yeterli" eşiği (%)</label>
-                            <input class="form-control" id="OutcomeGoodThreshold" name="OutcomeGoodThreshold" type="number" step="0.01" min="0" max="100" value="@Ui.N(Model.OutcomeGoodThreshold).Replace(',', '.')" required />
+                            <input class="form-control" id="OutcomeGoodThreshold" name="OutcomeGoodThreshold" type="number" step="0.01" min="0" max="100" value="@Ui.N(Model.CiktiIyiEsik).Replace(',', '.')" required />
                         </div>
                         <div class="col-sm-3">
                             <label class="form-label" for="EffectiveDate">Yürürlük tarihi</label>
-                            <input class="form-control" id="EffectiveDate" name="EffectiveDate" type="date" value="@((Model.Posted?.EffectiveDate ?? DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy-MM-dd"))" required />
+                            <input class="form-control" id="GecerliTarih" name="GecerliTarih" type="date" value="@((Model.Gonderilen?.GecerliTarih ?? DateOnly.FromDateTime(DateTime.Today)).ToString("yyyy-MM-dd"))" required />
                         </div>
                         <div class="col-sm-3">
                             <label class="form-label" for="ApplyFromTermId">Yürürlük dönemi</label>
                             <select class="form-select" id="ApplyFromTermId" name="ApplyFromTermId" required>
-                                @foreach (var t in Model.OpenTerms.OrderBy(t => t.Year).ThenBy(t => t.Season))
+                                @foreach (var t in Model.AcikDonemler.OrderBy(t => t.Yil).ThenBy(t => t.Sezon))
                                 {
-                                    <option value="@t.Id" selected="@(t.Id == Model.Posted?.ApplyFromTermId)">@t.Year @Ui.Term(t.Season)</option>
+                                    <option value="@t.Id" selected="@(t.Id == Model.Gonderilen?.KaynakDonemId)">@t.Yil @Ui.Donem(t.Sezon)</option>
                                 }
                             </select>
                             @Html.ValidationMessage("ApplyFromTermId", null, new { @class = "invalid-feedback d-block small" })
                         </div>
                         <div class="col-sm-6">
                             <label class="form-label" for="Note">Gerekçe</label>
-                            <input class="form-control" id="Note" name="Note" value="@Model.Posted?.Note" maxlength="500" placeholder="Örn. Senato kararı 2026/14" required />
+                            <input class="form-control" id="Not" name="Not" value="@Model.Gonderilen?.Not" maxlength="500" placeholder="Örn. Senato kararı 2026/14" required />
                             @Html.ValidationMessage("Note", null, new { @class = "invalid-feedback d-block small" })
                         </div>
                     </div>
-                    <button class="btn btn-primary mt-3" type="submit" disabled="@(Model.OpenTerms.Count == 0)"
+                    <button class="btn btn-primary mt-3" type="submit" disabled="@(Model.AcikDonemler.Count == 0)"
                             data-confirm="Yeni sürüm seçilen dönem ve sonraki açık dönemlere uygulanacak. Yayımlansın mı?">
                         <i class="bi bi-upload me-1"></i>Yeni sürümü yayımla
                     </button>
@@ -109,26 +109,26 @@
         <div class="card">
             <div class="card-header">Sürümler</div>
             <ul class="list-group list-group-flush">
-                @foreach (var v in Model.Versions)
+                @foreach (var v in Model.Surumler)
                 {
-                    <li class="list-group-item" data-version="@v.Version">
+                    <li class="list-group-item" data-version="@v.Surum">
                         <div class="d-flex align-items-center gap-2">
-                            <span class="badge text-bg-warning">Sürüm @v.Version</span>
-                            <span class="small text-body-secondary">@Ui.DateTime(v.CreatedAt)@(v.CreatedBy is null ? "" : $" · {v.CreatedBy}")</span>
+                            <span class="badge text-bg-warning">Sürüm @v.Surum</span>
+                            <span class="small text-body-secondary">@Ui.TarihZamani(v.OlusturmaZamani)@(v.Olusturan is null ? "" : $" · {v.Olusturan}")</span>
                         </div>
-                        <div class="small mt-1">@v.Note@(v.EffectiveFrom is null ? "" : $" — yürürlük: {v.EffectiveFrom}" + (v.EffectiveDate is { } ed ? $", {ed:dd.MM.yyyy}" : ""))</div>
+                        <div class="small mt-1">@v.Not@(v.GecerlilikBaslangici is null ? "" : $" — yürürlük: {v.GecerlilikBaslangici}" + (v.GecerliTarih is { } ed ? $", {ed:dd.MM.yyyy}" : ""))</div>
                         <div class="small text-body-secondary mt-1">
-                            Harfler: @string.Join(", ", v.LetterGrades.Select(b => $"{b.Letter} ≥{Ui.N(b.Min)}")) ·
-                            geçer @v.PassingLetter · final ≥@Ui.N(v.MinFinalScore) · plan: @Ui.Plan(v.DefaultPlan, v.DefaultMidtermWeight) ·
-                            çıktı @Ui.N(v.OutcomeWeakThreshold)/@Ui.N(v.OutcomeGoodThreshold)
+                            Harfler: @string.Join(", ", v.HarfNotlari.Select(b => $"{b.Harf} ≥{Ui.N(b.EnAz)}")) ·
+                            geçer @v.GecenHarf · final ≥@Ui.N(v.EnAzFinalPuani) · plan: @Ui.Plan(v.VarsayilanPlan, v.VarsayilanVizeAgirligi) ·
+                            çıktı @Ui.N(v.CiktiZayifEsik)/@Ui.N(v.CiktiIyiEsik)
                         </div>
                         <div class="small mt-1">
                             <span class="text-body-secondary">Dönemler:</span>
-                            @(v.Terms.Count == 0 ? "—" : string.Join(", ", v.Terms))
+                            @(v.Donemler.Count == 0 ? "—" : string.Join(", ", v.Donemler))
                         </div>
                     </li>
                 }
-                @if (Model.Versions.Count == 0)
+                @if (Model.Surumler.Count == 0)
                 {
                     <li class="list-group-item text-muted-app small">İlk dönem açıldığında varsayılan kurallarla 1. sürüm oluşur.</li>
                 }

@@ -4,51 +4,51 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess.Configurations;
 
-public class CourseStudentFailureConfiguration : IEntityTypeConfiguration<CourseStudentFailure>
+public class DersOgrenciBasarisizlikYapilandirmasi : IEntityTypeConfiguration<DersOgrenciBasarisizligi>
 {
-    public void Configure(EntityTypeBuilder<CourseStudentFailure> builder)
+    public void Configure(EntityTypeBuilder<DersOgrenciBasarisizligi> olusturucu)
     {
-        builder.ToTable("course_student_failures");
-        builder.HasKey(f => f.Id);
-        builder.Property(f => f.Id).ValueGeneratedNever();
-        builder.Property(f => f.Kind).HasConversion<string>().HasMaxLength(30);
-        builder.Property(f => f.Note).HasMaxLength(500);
-        builder.Property(f => f.Source).IsRequired().HasMaxLength(50);
-        builder.HasIndex(f => new { f.CourseId, f.StudentId }).IsUnique();
-        builder.HasOne(f => f.Course).WithMany().HasForeignKey(f => f.CourseId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne(f => f.Student).WithMany().HasForeignKey(f => f.StudentId).OnDelete(DeleteBehavior.Cascade);
+        olusturucu.ToTable("course_student_failures");
+        olusturucu.HasKey(f => f.Id);
+        olusturucu.Property(f => f.Id).ValueGeneratedNever();
+        olusturucu.Property(f => f.Cesit).HasConversion<string>().HasMaxLength(30);
+        olusturucu.Property(f => f.Not).HasMaxLength(500);
+        olusturucu.Property(f => f.Kaynak).IsRequired().HasMaxLength(50);
+        olusturucu.HasIndex(f => new { f.DersId, f.OgrenciId }).IsUnique();
+        olusturucu.HasOne(f => f.Ders).WithMany().HasForeignKey(f => f.DersId).OnDelete(DeleteBehavior.Cascade);
+        olusturucu.HasOne(f => f.Ogrenci).WithMany().HasForeignKey(f => f.OgrenciId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-public class PasswordResetCodeConfiguration : IEntityTypeConfiguration<PasswordResetCode>
+public class SifreSifirlamaKodYapilandirmasi : IEntityTypeConfiguration<SifreSifirlamaKodu>
 {
-    public void Configure(EntityTypeBuilder<PasswordResetCode> builder)
+    public void Configure(EntityTypeBuilder<SifreSifirlamaKodu> olusturucu)
     {
-        builder.ToTable("password_reset_codes");
-        builder.HasKey(c => c.Id);
-        builder.Property(c => c.Id).ValueGeneratedNever();
-        builder.Property(c => c.CodeHash).IsRequired().HasMaxLength(200);
-        builder.HasIndex(c => c.UserId);
-        builder.HasOne(c => c.User).WithMany().HasForeignKey(c => c.UserId).OnDelete(DeleteBehavior.Cascade);
+        olusturucu.ToTable("password_reset_codes");
+        olusturucu.HasKey(c => c.Id);
+        olusturucu.Property(c => c.Id).ValueGeneratedNever();
+        olusturucu.Property(c => c.KodKarmasi).IsRequired().HasMaxLength(200);
+        olusturucu.HasIndex(c => c.KullaniciId);
+        olusturucu.HasOne(c => c.Kullanici).WithMany().HasForeignKey(c => c.KullaniciId).OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-public class ApprovalRequestConfiguration : IEntityTypeConfiguration<ApprovalRequest>
+public class OnayIstekYapilandirmasi : IEntityTypeConfiguration<OnayIstegi>
 {
-    public void Configure(EntityTypeBuilder<ApprovalRequest> builder)
+    public void Configure(EntityTypeBuilder<OnayIstegi> olusturucu)
     {
-        builder.ToTable("approval_requests");
-        builder.HasKey(r => r.Id);
-        builder.Property(r => r.Id).ValueGeneratedNever();
-        builder.Property(r => r.Kind).HasConversion<string>().HasMaxLength(40);
-        builder.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
-        builder.Property(r => r.Title).IsRequired().HasMaxLength(300);
-        builder.Property(r => r.Payload).IsRequired().HasColumnType("jsonb");
-        builder.Property(r => r.RequestNote).HasMaxLength(1000);
-        builder.Property(r => r.RejectionReason).HasMaxLength(1000);
-        builder.HasIndex(r => new { r.Status, r.DepartmentId });
-        builder.HasIndex(r => new { r.Status, r.FacultyId });
-        builder.HasIndex(r => r.RequestedByUserId);
-        builder.HasOne(r => r.RequestedByUser).WithMany().HasForeignKey(r => r.RequestedByUserId).OnDelete(DeleteBehavior.Restrict);
+        olusturucu.ToTable("approval_requests");
+        olusturucu.HasKey(r => r.Id);
+        olusturucu.Property(r => r.Id).ValueGeneratedNever();
+        olusturucu.Property(r => r.Cesit).HasConversion<string>().HasMaxLength(40);
+        olusturucu.Property(r => r.Durum).HasConversion<string>().HasMaxLength(20);
+        olusturucu.Property(r => r.Baslik).IsRequired().HasMaxLength(300);
+        olusturucu.Property(r => r.Yuk).IsRequired().HasColumnType("jsonb");
+        olusturucu.Property(r => r.IstekNotu).HasMaxLength(1000);
+        olusturucu.Property(r => r.RetGerekcesi).HasMaxLength(1000);
+        olusturucu.HasIndex(r => new { r.Durum, r.BolumId });
+        olusturucu.HasIndex(r => new { r.Durum, r.FakulteId });
+        olusturucu.HasIndex(r => r.IsteyenKullaniciId);
+        olusturucu.HasOne(r => r.IsteyenKullanici).WithMany().HasForeignKey(r => r.IsteyenKullaniciId).OnDelete(DeleteBehavior.Restrict);
     }
 }

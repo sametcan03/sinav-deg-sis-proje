@@ -1,6 +1,6 @@
-@model WizardViewModel
+@model SihirbazGorunumModeli
 @{
-    var file = Model.OpticalFile;
+    var file = Model.OptikDosya;
 }
 <h2 class="card-title-sm mb-3">Dosya Yükleme</h2>
 <div class="row g-3">
@@ -9,20 +9,20 @@
             <div class="drop-title"><i class="bi bi-upload"></i>Optik Okuyucu Dosyası (.txt)</div>
             @if (file is not null)
             {
-                @if (Model.Editable)
+                @if (Model.Duzenlenebilir)
                 {
-                    <form asp-action="RemoveOptical" asp-route-id="@Model.Exam.Id" method="post" data-confirm="Optik dosya ve eşleştirmeleri kaldırılsın mı?">
+                    <form asp-action="RemoveOptical" asp-route-id="@Model.Sinav.Id" method="post" data-confirm="Optik dosya ve eşleştirmeleri kaldırılsın mı?">
                         <button class="btn btn-remove mb-2" type="submit"><i class="bi bi-x-lg me-1"></i>Kaldır</button>
                     </form>
                 }
                 <div class="file-chip">
                     <i class="bi bi-file-earmark-text"></i>
-                    <div class="flex-grow-1 min-w-0"><div class="name text-truncate">@file.FileName</div><div class="size">@Ui.N(file.SizeBytes / 1024m) KB · @Model.Records.Count satır · @Model.Exam.QuestionCount soru · @Model.Exam.BookletCount kitapçık</div></div>
+                    <div class="flex-grow-1 min-w-0"><div class="name text-truncate">@file.DosyaAdi</div><div class="size">@Ui.N(file.BoyutBaytlari / 1024m) KB · @Model.Kayitlar.Count satır · @Model.Sinav.SoruSayisi soru · @Model.Sinav.KitapcikSayisi kitapçık</div></div>
                 </div>
             }
-            else if (Model.Editable)
+            else if (Model.Duzenlenebilir)
             {
-                <form asp-action="UploadOptical" asp-route-id="@Model.Exam.Id" method="post" enctype="multipart/form-data" data-autosubmit>
+                <form asp-action="UploadOptical" asp-route-id="@Model.Sinav.Id" method="post" enctype="multipart/form-data" data-autosubmit>
                     <label class="drop-zone mb-0">
                         <i class="bi bi-cloud-arrow-up"></i>
                         <strong>Dosya Seçmek İçin Tıklayın</strong>
@@ -34,7 +34,7 @@
         </div>
         <div class="note note-warning mt-3">
             <i class="bi bi-info-circle"></i>
-            <span>Sistem yöneticisi tarafından girilmiş güncel optik format kullanılmaktadır@(Model.Template is { } t ? $" ({t.Name})" : ""). Soru ve kitapçık sayısı dosyadan otomatik belirlenir.</span>
+            <span>Sistem yöneticisi tarafından girilmiş güncel optik format kullanılmaktadır@(Model.Sablon is { } t ? $" ({t.Ad})" : ""). Soru ve kitapçık sayısı dosyadan otomatik belirlenir.</span>
         </div>
     </div>
     <div class="col-lg-6">

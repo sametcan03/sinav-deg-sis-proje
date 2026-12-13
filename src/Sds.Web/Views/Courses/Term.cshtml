@@ -1,35 +1,35 @@
-@model TermPageViewModel
+@model DonemSayfaGorunumModeli
 @using System.Text.Json
 @{
-    var r = Model.Report;
-    var c = r.Course;
-    var s = r.Summary;
-    ViewData["Title"] = $"{c.Name} · Dönem Analiz Raporu";
-    var midterm = r.Exams.FirstOrDefault(e => e.Type == "Midterm");
-    var final = r.Exams.FirstOrDefault(e => e.Type == "Final");
-    var makeup = r.Exams.FirstOrDefault(e => e.Type == "Makeup");
-    var plan = c.Plan ?? [new("Midterm", c.MidtermWeight), new("Final", c.FinalWeight)];
-    var hasMid = plan.Any(p => p.Type == "Midterm");
-    var hasFinal = plan.Any(p => p.Type == "Final");
-    var others = plan.Where(p => p.Type is not ("Midterm" or "Final")).ToList();
-    var planWeights = plan.ToDictionary(p => p.Type, p => p.Weight);
-    var failRate = s.StudentCount == 0 ? 0 : 100 - s.SuccessRate;
+    var r = Model.Rapor;
+    var c = r.Ders;
+    var s = r.Ozet;
+    ViewData["Title"] = $"{c.Ad} · Dönem Analiz Raporu";
+    var midterm = r.Sinavlar.FirstOrDefault(e => e.Tur == "Vize");
+    var final = r.Sinavlar.FirstOrDefault(e => e.Tur == "Final");
+    var makeup = r.Sinavlar.FirstOrDefault(e => e.Tur == "Butunleme");
+    var plan = c.Plan ?? [new("Vize", c.VizeAgirligi), new("Final", c.FinalAgirligi)];
+    var hasMid = plan.Any(p => p.Tur == "Vize");
+    var hasFinal = plan.Any(p => p.Tur == "Final");
+    var others = plan.Where(p => p.Tur is not ("Vize" or "Final")).ToList();
+    var planWeights = plan.ToDictionary(p => p.Tur, p => p.Agirlik);
+    var failRate = s.OgrenciSayisi == 0 ? 0 : 100 - s.BasariOrani;
     var chart = JsonSerializer.Serialize(new
     {
-        letters = r.LetterDistribution.Select(l => l.Letter),
-        letterCounts = r.LetterDistribution.Select(l => l.Count),
-        bins = r.WeightedDistribution.Select(b => $"{b.From:0}-{b.To:0}"),
-        binCounts = r.WeightedDistribution.Select(b => b.Count)
+        letters = r.HarfDagilimi.Select(l => l.Harf),
+        letterCounts = r.HarfDagilimi.Select(l => l.Sayi),
+        bins = r.AgirlikliDagilim.Select(b => $"{b.Kimden:0}-{b.Kime:0}"),
+        binCounts = r.AgirlikliDagilim.Select(b => b.Sayi)
     });
 }
 <div class="d-flex flex-wrap align-items-start gap-2">
     <div class="flex-grow-1">
-        <partial name="_PageHeader" model="@(new PageHeader("Dönem Analiz Raporu", $"{c.Code} — {c.Name}") { Badge = c.AcademicYear, Breadcrumbs = [(c.Name, Url.Action("Details", new { id = c.Id })!)] })" />
+        <partial name="_PageHeader" model="@(new SayfaUstBilgisi("Dönem Analiz Raporu", $"{c.Kod} — {c.Ad}") { Rozet = c.AkademikYil, GezinmeYolu = [(c.Ad, Url.Action("Details", new { id = c.Id })!)] })" />
     </div>
     <div class="page-actions no-print">
-        @foreach (var e in r.Exams)
+        @foreach (var e in r.Sinavlar)
         {
-            <a class="btn btn-soft btn-sm" asp-controller="Exams" asp-action="Report" asp-route-id="@e.Id"><i class="bi bi-bar-chart me-1"></i>@Ui.ExamType(e.Type)</a>
+            <a class="btn btn-soft btn-sm" asp-controller="Exams" asp-action="Report" asp-route-id="@e.Id"><i class="bi bi-bar-chart me-1"></i>@Ui.SinavTuru(e.Tur)</a>
         }
         <a class="btn btn-soft btn-sm" asp-action="Bank" asp-route-id="@c.Id"><i class="bi bi-bank me-1"></i>Soru bankası</a>
         <a class="btn btn-soft btn-sm" asp-action="Compare" asp-route-id="@c.Id"><i class="bi bi-arrow-left-right me-1"></i>Önceki dönemler</a>
@@ -56,19 +56,19 @@
     </div>
 </div>
 
-@foreach (var w in r.Warnings)
+@foreach (var w in r.Uyarilar)
 {
     <div class="note note-warning mb-2"><i class="bi bi-exclamation-circle"></i><span>@w</span></div>
 }
 
 <div class="row g-3 mb-3">
-    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Toplam Öğrenci</div><div class="kpi-value">@s.StudentCount</div></div><span class="kpi-icon blue"><i class="bi bi-people"></i></span></div></div>
-    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Ağırlıklı Ort.</div><div class="kpi-value">@Ui.N(s.WeightedMean)</div></div><span class="kpi-icon purple"><i class="bi bi-graph-up-arrow"></i></span></div></div>
-    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Başarı Oranı</div><div class="kpi-value">%@Ui.N(s.SuccessRate)</div></div><span class="kpi-icon green"><i class="bi bi-check2-circle"></i></span></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Toplam Öğrenci</div><div class="kpi-value">@s.OgrenciSayisi</div></div><span class="kpi-icon blue"><i class="bi bi-people"></i></span></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Ağırlıklı Ort.</div><div class="kpi-value">@Ui.N(s.AgirlikliOrtalama)</div></div><span class="kpi-icon purple"><i class="bi bi-graph-up-arrow"></i></span></div></div>
+    <div class="col-6 col-lg-3"><div class="kpi"><div class="kpi-body"><div class="kpi-label">Başarı Oranı</div><div class="kpi-value">%@Ui.N(s.BasariOrani)</div></div><span class="kpi-icon green"><i class="bi bi-check2-circle"></i></span></div></div>
     <div class="col-6 col-lg-3">
         <div class="kpi">
             <div class="kpi-body"><div class="kpi-label">Değerlendirme Planı</div><div class="kpi-value" style="font-size:.95rem">@Ui.Plan(plan)</div></div>
-            @if (Model.CanEditWeights)
+            @if (Model.DuzenlemeAgirliklariYetkisi)
             {
                 <a class="kpi-icon yellow border-0 no-print" href="@Url.Action("Details", new { id = c.Id })#plan" title="Planı değiştir (ders sayfası)" id="plan-edit-link"><i class="bi bi-pencil"></i></a>
             }
@@ -85,13 +85,13 @@
         <div class="card h-100">
             <div class="card-body">
                 <div class="card-title-sm">Sınav Ortalamaları Karşılaştırması</div>
-                <div class="card-hint mb-3">Ham ortalama puanlar (@s.StudentCount öğrenci)</div>
+                <div class="card-hint mb-3">Ham ortalama puanlar (@s.OgrenciSayisi öğrenci)</div>
                 @foreach (var (label, value, count, color) in new[]
                 {
-                    ($"Vize ({midterm?.StudentCount ?? 0} öğrenci)", midterm?.Mean, midterm?.StudentCount, "#2f80ed"),
-                    ($"Final ({final?.StudentCount ?? 0} öğrenci)", final?.Mean, final?.StudentCount, "#7c3aed"),
-                    ($"Bütünleme ({makeup?.StudentCount ?? 0} öğrenci)", makeup?.Mean, makeup?.StudentCount, "#f59e0b"),
-                    ($"Ağırlıklı Ortalama ({s.StudentCount} öğrenci)", (decimal?)s.WeightedMean, (int?)s.StudentCount, "#16a34a")
+                    ($"Vize ({midterm?.OgrenciSayisi ?? 0} öğrenci)", midterm?.Ortalama, midterm?.OgrenciSayisi, "#2f80ed"),
+                    ($"Final ({final?.OgrenciSayisi ?? 0} öğrenci)", final?.Ortalama, final?.OgrenciSayisi, "#7c3aed"),
+                    ($"Bütünleme ({makeup?.OgrenciSayisi ?? 0} öğrenci)", makeup?.Ortalama, makeup?.OgrenciSayisi, "#f59e0b"),
+                    ($"Ağırlıklı Ortalama ({s.OgrenciSayisi} öğrenci)", (decimal?)s.AgirlikliOrtalama, (int?)s.OgrenciSayisi, "#16a34a")
                 })
                 {
                     if (count is null) { continue; }
@@ -102,10 +102,10 @@
                 }
                 <div class="kpi-label mt-4 mb-2">Ağırlıklı Ortalama Detayları</div>
                 <div class="mini-stats">
-                    <div><div class="label">Min</div><div class="value">@Ui.N(s.WeightedMin)</div></div>
-                    <div><div class="label">Maks</div><div class="value">@Ui.N(s.WeightedMax)</div></div>
-                    <div><div class="label">Medyan</div><div class="value">@Ui.N(s.WeightedMedian)</div></div>
-                    <div><div class="label">Std Sap.</div><div class="value">@Ui.N(s.WeightedStdDev)</div></div>
+                    <div><div class="label">Min</div><div class="value">@Ui.N(s.AgirlikliEnAz)</div></div>
+                    <div><div class="label">Maks</div><div class="value">@Ui.N(s.AgirlikliEnFazla)</div></div>
+                    <div><div class="label">Medyan</div><div class="value">@Ui.N(s.AgirlikliMedyan)</div></div>
+                    <div><div class="label">Std Sap.</div><div class="value">@Ui.N(s.AgirlikliStdSapmaDev)</div></div>
                 </div>
             </div>
         </div>
@@ -115,18 +115,18 @@
             <div class="card-body">
                 <div class="card-title-sm mb-3">Dönem Başarı Özeti</div>
                 <div class="d-flex justify-content-around flex-wrap gap-3 mb-3">
-                    <div class="ring-stat"><span class="ring" style="--p:@s.SuccessRate.ToString("0", System.Globalization.CultureInfo.InvariantCulture);--c:#16a34a"><span>%@Ui.N(decimal.Round(s.SuccessRate))</span></span>Başarı Oranı<span class="who text-success">@s.PassedCount öğrenci</span></div>
-                    <div class="ring-stat"><span class="ring" style="--p:@failRate.ToString("0", System.Globalization.CultureInfo.InvariantCulture);--c:#e5383b"><span>%@Ui.N(decimal.Round(failRate))</span></span>Başarısız<span class="who text-danger">@s.FailedCount öğrenci</span></div>
-                    <div class="ring-stat"><span class="ring" style="--p:100;--c:#2f80ed"><span>@s.StudentCount</span></span>Toplam<span class="who text-primary">öğrenci</span></div>
+                    <div class="ring-stat"><span class="ring" style="--p:@s.BasariOrani.ToString("0", System.Globalization.CultureInfo.InvariantCulture);--c:#16a34a"><span>%@Ui.N(decimal.Round(s.BasariOrani))</span></span>Başarı Oranı<span class="who text-success">@s.GecenSayi öğrenci</span></div>
+                    <div class="ring-stat"><span class="ring" style="--p:@failRate.ToString("0", System.Globalization.CultureInfo.InvariantCulture);--c:#e5383b"><span>%@Ui.N(decimal.Round(failRate))</span></span>Başarısız<span class="who text-danger">@s.BasarisizSayi öğrenci</span></div>
+                    <div class="ring-stat"><span class="ring" style="--p:100;--c:#2f80ed"><span>@s.OgrenciSayisi</span></span>Toplam<span class="who text-primary">öğrenci</span></div>
                 </div>
-                @foreach (var e in r.Exams)
+                @foreach (var e in r.Sinavlar)
                 {
                     <div class="border-top pt-2 mt-2 small">
-                        <div class="d-flex"><strong class="flex-grow-1">@Ui.ExamType(e.Type)</strong><span class="text-muted-app">@e.StudentCount giren · @e.AbsentCount girmeyen</span></div>
-                        <div class="text-muted-app">Ort. @Ui.N(e.Mean) · Min @Ui.N(e.Min) · Maks @Ui.N(e.Max) · Med. @Ui.N(e.Median) · Std. @Ui.N(e.StdDev) · Geçme %@Ui.N(e.PassRate)</div>
+                        <div class="d-flex"><strong class="flex-grow-1">@Ui.SinavTuru(e.Tur)</strong><span class="text-muted-app">@e.OgrenciSayisi giren · @e.DevamsizSayi girmeyen</span></div>
+                        <div class="text-muted-app">Ort. @Ui.N(e.Ortalama) · Min @Ui.N(e.EnAz) · Maks @Ui.N(e.EnFazla) · Med. @Ui.N(e.Medyan) · Std. @Ui.N(e.StdSapmaDev) · Geçme %@Ui.N(e.GecmeOrani)</div>
                     </div>
                 }
-                <div class="form-text mt-2">Final ya da bütünleme puanı @Ui.N(s.MinFinalScore)'nin altında olan öğrenci, ağırlıklı notundan bağımsız olarak FF alır.@if (Model.Report.RulesVersion > 0) { <span> Dönemin not kuralları: sürüm @Model.Report.RulesVersion.</span> }</div>
+                <div class="form-text mt-2">Final ya da bütünleme puanı @Ui.N(s.EnAzFinalPuani)'nin altında olan öğrenci, ağırlıklı notundan bağımsız olarak FF alır.@if (Model.Rapor.KurallarSurumu > 0) { <span> Dönemin not kuralları: sürüm @Model.Rapor.KurallarSurumu.</span> }</div>
             </div>
         </div>
     </div>
@@ -159,32 +159,32 @@
             <table class="table table-app mb-0" data-sortable>
                 <thead><tr>
                     <th data-sort="text">Öğrenci No</th><th data-sort="text">Ad Soyad</th>
-                    @if (hasMid) { var mp = plan.First(p => p.Type == "Midterm"); <th data-sort="num" class="text-center">Vize@(mp.Count > 1 ? $" (ort. {mp.Count})" : "") <span class="fs-xs text-muted-app">%@mp.Weight</span></th> }
-                    @foreach (var o in others) { <th data-sort="num" class="text-center" title="@(o.Count > 1 ? $"{o.Count} sınavın eşit ağırlıklı ortalaması" : "")">@Ui.ExamType(o.Type)@(o.Count > 1 ? $" (ort. {o.Count})" : "") <span class="fs-xs text-muted-app">%@o.Weight</span></th> }
+                    @if (hasMid) { var mp = plan.First(p => p.Tur == "Vize"); <th data-sort="num" class="text-center">Vize@(mp.Sayi > 1 ? $" (ort. {mp.Sayi})" : "") <span class="fs-xs text-muted-app">%@mp.Agirlik</span></th> }
+                    @foreach (var o in others) { <th data-sort="num" class="text-center" title="@(o.Sayi > 1 ? $"{o.Sayi} sınavın eşit ağırlıklı ortalaması" : "")">@Ui.SinavTuru(o.Tur)@(o.Sayi > 1 ? $" (ort. {o.Sayi})" : "") <span class="fs-xs text-muted-app">%@o.Agirlik</span></th> }
                     @if (hasFinal) { <th data-sort="num" class="text-center">Final <span class="fs-xs text-muted-app">%@planWeights["Final"]</span></th> }
                     @if (makeup is not null) { <th data-sort="num" class="text-center">Bütünleme</th> }
                     <th data-sort="num" class="text-center">Ağırlıklı</th><th data-sort="text" class="text-center">Harf</th><th>Durum</th>
                 </tr></thead>
                 <tbody>
-                @foreach (var st in r.Students)
+                @foreach (var st in r.Ogrenciler)
                 {
-                    <tr data-term-row data-letter="@st.Letter" data-filter-text="@st.StudentNo @st.FullName">
-                        <td class="mono">@st.StudentNo</td>
-                        <td class="fw-semibold">@st.FullName</td>
-                        @if (hasMid) { <td class="text-center" data-value="@(st.Midterm ?? -1)">@(st.Midterm is null ? "G" : Ui.N(st.Midterm))</td> }
+                    <tr data-term-row data-letter="@st.Harf" data-filter-text="@st.OgrenciNo @st.TamAd">
+                        <td class="mono">@st.OgrenciNo</td>
+                        <td class="fw-semibold">@st.TamAd</td>
+                        @if (hasMid) { <td class="text-center" data-value="@(st.Vize ?? -1)">@(st.Vize is null ? "G" : Ui.N(st.Vize))</td> }
                         @foreach (var o in others)
                         {
-                            var v = st.Components?.GetValueOrDefault(o.Type);
+                            var v = st.Bilesenler?.GetValueOrDefault(o.Tur);
                             <td class="text-center" data-value="@(v ?? -1)">@(v is null ? "G" : Ui.N(v))</td>
                         }
                         @if (hasFinal) { <td class="text-center" data-value="@(st.Final ?? -1)">@(st.Final is null ? "G" : Ui.N(st.Final))</td> }
-                        @if (makeup is not null) { <td class="text-center" data-value="@(st.Makeup ?? -1)">@(st.Makeup is null ? "—" : Ui.N(st.Makeup))</td> }
-                        <td class="text-center" data-value="@st.Weighted"><span class="pill pill-yellow">@Ui.N(st.Weighted)</span></td>
-                        <td class="text-center"><span class="letter @Ui.LetterCss(st.Letter)">@st.Letter</span></td>
-                        <td class="small">@(st.Passed ? "Başarılı" : "Başarısız")@if (st.FailKind is not null) { <span class="badge text-bg-danger ms-1" data-fail-kind="@st.FailKind">@(st.FailKind == "Attendance" ? "Devamsız" : "İmza eksik")</span> }@if (st.Note is not null) { <div class="fs-xs text-muted-app">@st.Note</div> }</td>
+                        @if (makeup is not null) { <td class="text-center" data-value="@(st.Butunleme ?? -1)">@(st.Butunleme is null ? "—" : Ui.N(st.Butunleme))</td> }
+                        <td class="text-center" data-value="@st.Agirlikli"><span class="pill pill-yellow">@Ui.N(st.Agirlikli)</span></td>
+                        <td class="text-center"><span class="letter @Ui.HarfCss(st.Harf)">@st.Harf</span></td>
+                        <td class="small">@(st.Gecen ? "Başarılı" : "Başarısız")@if (st.BasarisizmaCesiti is not null) { <span class="badge text-bg-danger ms-1" data-fail-kind="@st.BasarisizmaCesiti">@(st.BasarisizmaCesiti == "Katilim" ? "Devamsız" : "İmza eksik")</span> }@if (st.Not is not null) { <div class="fs-xs text-muted-app">@st.Not</div> }</td>
                     </tr>
                 }
-                @if (r.Students.Count == 0)
+                @if (r.Ogrenciler.Count == 0)
                 {
                     <tr><td colspan="@(6 + plan.Count)" class="text-muted-app">Henüz sonuç yok.</td></tr>
                 }
@@ -194,8 +194,8 @@
     </div>
 </div>
 
-@{ var failures = Model.Failures ?? []; }
-@if (Model.CanEditWeights || failures.Count > 0)
+@{ var failures = Model.Basarisizliklar ?? []; }
+@if (Model.DuzenlemeAgirliklariYetkisi || failures.Count > 0)
 {
     <div class="card mb-3" id="course-failures">
         <div class="card-body">
@@ -204,7 +204,7 @@
                 İşaretlenen öğrenci notundan bağımsız olarak dersten <strong>kaldı</strong> (en düşük harf) görünür.
                 Şimdilik elle işaretlenir; devamsızlık sistemi bağlandığında aynı liste oradan da doldurulur.
             </div>
-            @if (Model.CanEditWeights)
+            @if (Model.DuzenlemeAgirliklariYetkisi)
             {
                 <div class="row g-3 mb-3 no-print">
                     <div class="col-lg-6">
@@ -213,12 +213,12 @@
                             <div class="row g-2">
                                 <div class="col-sm-5">
                                     <input class="form-control form-control-sm mono" name="StudentNo" list="term-students" placeholder="Öğrenci no" maxlength="20" required aria-label="Öğrenci no" />
-                                    <datalist id="term-students">@foreach (var st in r.Students) { <option value="@st.StudentNo">@st.FullName</option> }</datalist>
+                                    <datalist id="term-students">@foreach (var st in r.Ogrenciler) { <option value="@st.OgrenciNo">@st.TamAd</option> }</datalist>
                                 </div>
                                 <div class="col-sm-7">
                                     <select class="form-select form-select-sm" name="Kind" aria-label="Kalma nedeni">
-                                        <option value="Attendance">Devamsızlıktan kaldı</option>
-                                        <option value="MissingSignature">İmza kağıdında eksik</option>
+                                        <option value="Katilim">Devamsızlıktan kaldı</option>
+                                        <option value="EksikImza">İmza kağıdında eksik</option>
                                     </select>
                                 </div>
                                 <div class="col-12"><input class="form-control form-control-sm" name="Note" maxlength="500" placeholder="Açıklama (isteğe bağlı)" aria-label="Açıklama" /></div>
@@ -232,8 +232,8 @@
                             <textarea class="form-control form-control-sm mono mb-2" name="numbers" rows="2" placeholder="Her satıra bir öğrenci numarası" aria-label="Öğrenci numaraları" required></textarea>
                             <div class="d-flex gap-2">
                                 <select class="form-select form-select-sm" name="kind" aria-label="Kalma nedeni">
-                                    <option value="Attendance">Devamsızlıktan kaldı</option>
-                                    <option value="MissingSignature">İmza kağıdında eksik</option>
+                                    <option value="Katilim">Devamsızlıktan kaldı</option>
+                                    <option value="EksikImza">İmza kağıdında eksik</option>
                                 </select>
                                 <button class="btn btn-sm btn-soft text-nowrap" type="submit">Toplu işaretle</button>
                             </div>
@@ -243,19 +243,19 @@
             }
             <div class="table-responsive">
                 <table class="table table-app mb-0" id="failure-list">
-                    <thead><tr><th>Öğrenci</th><th>Neden</th><th>Açıklama</th><th>Kaynak</th>@if (Model.CanEditWeights) { <th></th> }</tr></thead>
+                    <thead><tr><th>Öğrenci</th><th>Neden</th><th>Açıklama</th><th>Kaynak</th>@if (Model.DuzenlemeAgirliklariYetkisi) { <th></th> }</tr></thead>
                     <tbody>
                     @foreach (var f in failures)
                     {
                         <tr>
-                            <td><span class="mono">@f.StudentNo</span> @f.FullName</td>
-                            <td><span class="badge text-bg-danger">@f.KindText</span></td>
-                            <td class="small">@(f.Note ?? "—")</td>
-                            <td class="small text-muted-app">@f.Source</td>
-                            @if (Model.CanEditWeights)
+                            <td><span class="mono">@f.OgrenciNo</span> @f.TamAd</td>
+                            <td><span class="badge text-bg-danger">@f.CesitMetni</span></td>
+                            <td class="small">@(f.Not ?? "—")</td>
+                            <td class="small text-muted-app">@f.Kaynak</td>
+                            @if (Model.DuzenlemeAgirliklariYetkisi)
                             {
                                 <td class="text-end">
-                                    <form asp-action="RemoveFailure" asp-route-id="@c.Id" method="post" data-confirm="@f.StudentNo için kalma işareti kaldırılsın mı?">
+                                    <form asp-action="RemoveFailure" asp-route-id="@c.Id" method="post" data-confirm="@f.OgrenciNo için kalma işareti kaldırılsın mı?">
                                         <input type="hidden" name="failureId" value="@f.Id" />
                                         <button class="btn btn-sm btn-link text-danger p-0" type="submit">Kaldır</button>
                                     </form>
@@ -271,22 +271,22 @@
     </div>
 }
 
-@if (r.Outcomes.Count > 0)
+@if (r.Ciktilar.Count > 0)
 {
     <div class="card">
         <div class="card-body">
             <div class="d-flex flex-wrap align-items-center gap-2 mb-3"><div class="card-title-sm mb-0 flex-grow-1">Öğrenme Çıktıları</div>
-                <partial name="_Downloads" model="@(new DownloadLinks("outcomes", "Ders öğrenme çıktısı raporu", f => Url.Action("OutcomesFile", new { id = c.Id, format = f })!))" /></div>
+                <partial name="_Downloads" model="@(new IndirmeBaglantilari("outcomes", "Ders öğrenme çıktısı raporu", f => Url.Action("OutcomesFile", new { id = c.Id, format = f })!))" /></div>
             <div class="table-responsive">
                 <table class="table table-app mb-0">
                     <thead><tr><th>Sınav</th><th>Kod</th><th>Öğrenme Çıktısı</th><th class="text-center">Başarı</th><th>Düzey</th></tr></thead>
                     <tbody>
-                    @foreach (var o in r.Outcomes)
+                    @foreach (var o in r.Ciktilar)
                     {
                         <tr>
-                            <td>@Ui.ExamType(o.ExamType)</td><td class="fw-semibold">@o.Code</td><td>@o.Description</td>
-                            <td class="text-center text-@Ui.RateCss(o.SuccessRate) fw-semibold">@Ui.Pct(o.SuccessRate)</td>
-                            <td><span class="badge text-bg-@Ui.RateCss(o.SuccessRate)">@o.Level</span></td>
+                            <td>@Ui.SinavTuru(o.SinavTuru)</td><td class="fw-semibold">@o.Kod</td><td>@o.Aciklama</td>
+                            <td class="text-center text-@Ui.OranCss(o.BasariOrani) fw-semibold">@Ui.Yuzde(o.BasariOrani)</td>
+                            <td><span class="badge text-bg-@Ui.OranCss(o.BasariOrani)">@o.Duzey</span></td>
                         </tr>
                     }
                     </tbody>

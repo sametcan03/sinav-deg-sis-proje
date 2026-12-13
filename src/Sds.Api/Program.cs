@@ -14,21 +14,21 @@ using Sds.DataAccess.Seeding;
 using Sds.Infrastructure;
 using Sds.Infrastructure.Auth;
 
-var builder = WebApplication.CreateBuilder(args);
+var olusturucu = WebApplication.CreateBuilder(args);
 
-var connectionString = builder.Configuration.GetConnectionString("Default")
+var baglantiString = olusturucu.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil.");
 
-builder.Services.AddDataAccess(connectionString);
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
+olusturucu.Services.VeriErisimiEkle(baglantiString);
+olusturucu.Services.UygulamaEkle();
+olusturucu.Services.AltyapiEkle(olusturucu.Configuration);
 
-var jwt = builder.Configuration.GetSection("Jwt").Get<JwtOptions>()
+var jwt = olusturucu.Configuration.GetSection("Jwt").Get<JwtSecenekleri>()
     ?? throw new InvalidOperationException("Jwt ayarları tanımlı değil.");
-if (jwt.SigningKey.Length < 32)
+if (jwt.ImzalamaAnahtari.Length < 32)
     throw new InvalidOperationException("Jwt:SigningKey en az 32 karakter olmalı (user-secrets ile ayarlayın).");
 
-builder.Services
+olusturucu.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(o =>
     {
@@ -36,11 +36,11 @@ builder.Services
         o.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,
-            ValidIssuer = jwt.Issuer,
+            ValidIssuer = jwt.Yayinci,
             ValidateAudience = true,
-            ValidAudience = jwt.Audience,
+            ValidAudience = jwt.Hedef,
             ValidateIssuerSigningKey = true,
-            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SigningKey)),
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.ImzalamaAnahtari)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1),
             NameClaimType = "name",
@@ -48,78 +48,78 @@ builder.Services
         };
     });
 
-static bool PasswordIsCurrent(AuthorizationHandlerContext ctx) =>
-    ctx.User.FindFirst("pwd_change")?.Value != "true";
+static bool SifreMiGuncel(AuthorizationHandlerContext baglam) =>
+    baglam.User.FindFirst("pwd_change")?.Value != "true";
 
-builder.Services.AddAuthorization(o =>
+olusturucu.Services.AddAuthorization(o =>
 {
-    var activeUser = new AuthorizationPolicyBuilder()
+    var aktifKullanici = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
-        .RequireAssertion(PasswordIsCurrent)
+        .RequireAssertion(SifreMiGuncel)
         .Build();
 
-    o.DefaultPolicy = activeUser;   // [Authorize] yazılan yerler
-    o.FallbackPolicy = activeUser;  // hiçbir şey yazılmayan yerler (güvenli varsayılan)
+    o.DefaultPolicy = aktifKullanici;   // [Authorize] yazılan yerler
+    o.FallbackPolicy = aktifKullanici;  // hiçbir şey yazılmayan yerler (güvenli varsayılan)
 
-    o.AddPolicy(Policies.Authenticated, p => p.RequireAuthenticatedUser());
-    o.AddPolicy(Policies.Dean, p => p
-        .RequireRole(nameof(UserRoles.Dean))
-        .RequireAssertion(PasswordIsCurrent));
-    o.AddPolicy(Policies.DepartmentHead, p => p
-        .RequireRole(nameof(UserRoles.DepartmentHead))
-        .RequireAssertion(PasswordIsCurrent));
-    o.AddPolicy(Policies.AccountManager, p => p
-        .RequireRole(nameof(UserRoles.Dean), nameof(UserRoles.DepartmentHead))
-        .RequireAssertion(PasswordIsCurrent));
+    o.AddPolicy(Politikalar.KimligiDogrulanmis, p => p.RequireAuthenticatedUser());
+    o.AddPolicy(Politikalar.Dekan, p => p
+        .RequireRole(nameof(KullaniciRolleri.Dekan))
+        .RequireAssertion(SifreMiGuncel));
+    o.AddPolicy(Politikalar.BolumBaskani, p => p
+        .RequireRole(nameof(KullaniciRolleri.BolumBaskani))
+        .RequireAssertion(SifreMiGuncel));
+    o.AddPolicy(Politikalar.HesapYoneticisi, p => p
+        .RequireRole(nameof(KullaniciRolleri.Dekan), nameof(KullaniciRolleri.BolumBaskani))
+        .RequireAssertion(SifreMiGuncel));
 });
 
-builder.Services.AddRateLimiter(o =>
+olusturucu.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+    o.AddPolicy("login", baglam => RateLimitPartition.GetFixedWindowLimiter(
+        baglam.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions
         {
-            PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10),
+            PermitLimit = olusturucu.Configuration.GetValue("RateLimiting:LoginPerMinute", 10),
             Window = TimeSpan.FromMinutes(1)
         }));
 });
 
-builder.Services.AddControllers()
+olusturucu.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
         new System.Text.Json.Serialization.JsonStringEnumConverter()));
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ICurrentUser, CurrentUser>();
-builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<ApiExceptionHandler>();
-builder.Services.AddOpenApi(o => o.AddDocumentTransformer<BearerSecurityTransformer>());
+olusturucu.Services.AddHttpContextAccessor();
+olusturucu.Services.AddScoped<IGuncelKullanici, GuncelKullanici>();
+olusturucu.Services.AddProblemDetails();
+olusturucu.Services.AddExceptionHandler<ApiHataIsleyicisi>();
+olusturucu.Services.AddOpenApi(o => o.AddDocumentTransformer<TasiyiciGuvenlikDonusturucusu>());
 
-var app = builder.Build();
+var uygulama = olusturucu.Build();
 
-await DbSeeder.SeedOrganizationAsync(app.Services, app.Configuration["Seed:OrganizationFile"]);
-await DbSeeder.SeedAdminAsync(
-    app.Services,
-    app.Configuration["Seed:AdminEmail"],
-    app.Configuration["Seed:AdminPassword"],
-    app.Configuration["Seed:FacultyName"],
-    app.Configuration["Seed:DepartmentName"]);
-await DbSeeder.SeedDefaultTemplateAsync(app.Services);
+await DbTohumlayicisi.TohumOrganizasyonuAsync(uygulama.Services, uygulama.Configuration["Seed:OrganizationFile"]);
+await DbTohumlayicisi.TohumYoneticisiAsync(
+    uygulama.Services,
+    uygulama.Configuration["Seed:AdminEmail"],
+    uygulama.Configuration["Seed:AdminPassword"],
+    uygulama.Configuration["Seed:FacultyName"],
+    uygulama.Configuration["Seed:DepartmentName"]);
+await DbTohumlayicisi.TohumVarsayilanSablonAsync(uygulama.Services);
 
-app.UseExceptionHandler();
+uygulama.UseExceptionHandler();
 
-if (!app.Environment.IsDevelopment())
-    app.UseHttpsRedirection();
+if (!uygulama.Environment.IsDevelopment())
+    uygulama.UseHttpsRedirection();
 
-if (app.Environment.IsDevelopment())
-    app.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "SDS API v1"));
+if (uygulama.Environment.IsDevelopment())
+    uygulama.UseSwaggerUI(o => o.SwaggerEndpoint("/openapi/v1.json", "SDS API v1"));
 
-app.UseRateLimiter();
-app.UseAuthentication();
-app.UseAuthorization();
-app.MapControllers();
+uygulama.UseRateLimiter();
+uygulama.UseAuthentication();
+uygulama.UseAuthorization();
+uygulama.MapControllers();
 
-if (app.Environment.IsDevelopment())
+if (uygulama.Environment.IsDevelopment())
 {
-    app.MapOpenApi().AllowAnonymous();
+    uygulama.MapOpenApi().AllowAnonymous();
 }
-app.Run();
+uygulama.Run();

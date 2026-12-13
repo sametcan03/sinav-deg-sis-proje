@@ -1,9 +1,9 @@
-@model OpticalPreviewViewModel
+@model OptikOnizlemeGorunumModeli
 @{
     ViewData["Title"] = "Şablon önizleme";
-    var t = Model.Template;
+    var t = Model.Sablon;
 }
-<partial name="_PageHeader" model="@(new PageHeader("Şablon önizleme", t.Name) { Breadcrumbs = [("Optik şablonlar", Url.Action("Index")!)] })" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Şablon önizleme", t.Ad) { GezinmeYolu = [("Optik şablonlar", Url.Action("Index")!)] })" />
 <div class="card mb-3">
     <div class="card-body">
         <p class="small text-body-secondary">
@@ -14,15 +14,15 @@
             <div class="row g-2 mb-2">
                 <div class="col-sm-3">
                     <label class="form-label small" for="questionCount">Soru sayısı</label>
-                    <input class="form-control" id="questionCount" name="questionCount" type="number" min="1" max="200" value="@Model.QuestionCount" />
+                    <input class="form-control" id="questionCount" name="questionCount" type="number" min="1" max="200" value="@Model.SoruSayisi" />
                 </div>
             </div>
-            <textarea class="form-control mono small mb-2" name="lines" rows="6" placeholder="Satırları buraya yapıştırın (en fazla 20)">@Model.Lines</textarea>
+            <textarea class="form-control mono small mb-2" name="lines" rows="6" placeholder="Satırları buraya yapıştırın (en fazla 20)">@Model.Dizeler</textarea>
             <button class="btn btn-primary" type="submit"><i class="bi bi-eye me-1"></i>Önizle</button>
         </form>
     </div>
 </div>
-@if (Model.Rows is { } rows)
+@if (Model.Satirlar is { } rows)
 {
     <div class="card">
         <div class="table-responsive">
@@ -31,14 +31,14 @@
                 <tbody>
                 @foreach (var r in rows)
                 {
-                    <tr class="@(r.Warnings.Count > 0 ? "table-warning" : "")">
-                        <td>@r.LineNumber</td>
-                        <td class="mono">@r.StudentNo</td>
-                        <td>@r.FullName</td>
-                        <td>@(r.Booklet ?? "—")</td>
-                        <td class="mono small">@r.Answers</td>
-                        <td class="small">@r.BlankCount / @r.MultipleCount / @r.InvalidCount</td>
-                        <td class="small">@string.Join(" ", r.Warnings)</td>
+                    <tr class="@(r.Uyarilar.Count > 0 ? "table-warning" : "")">
+                        <td>@r.DizeNumarasi</td>
+                        <td class="mono">@r.OgrenciNo</td>
+                        <td>@r.TamAd</td>
+                        <td>@(r.Kitapcik ?? "—")</td>
+                        <td class="mono small">@r.Cevaplar</td>
+                        <td class="small">@r.BosSayi / @r.CokluSayi / @r.GecersizSayi</td>
+                        <td class="small">@string.Join(" ", r.Uyarilar)</td>
                     </tr>
                 }
                 </tbody>

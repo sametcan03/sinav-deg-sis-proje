@@ -61,13 +61,13 @@ login "$ADMIN" "$ADMINPW"; check "Dekanlık girişi" 200; ADM=$TOKEN
 my_faculty; F=$MY_FACULTY
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Onay Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 open_term; make_head "$D"
-new_user "yhoca.$SUF@test.local" "Yeni Özellik Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]'); HEMAIL="yhoca.$SUF@test.local"
+new_user "yhoca.$SUF@test.local" "Yeni Özellik Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]'); HEMAIL="yhoca.$SUF@test.local"
 activate "$HEMAIL" "$PWH"; H=$TOKEN
 
 echo; echo "== Onay akışı: ders açma (öğretim elemanı → Bölüm Başkanlığı)"
 CR=$(printf '{"code":"Y%s","name":"Talep Edilen Ders","academicTermId":"%s","departmentId":"00000000-0000-0000-0000-000000000000","requestNote":"Seçmeli"}' "$SUF" "$TERM_ID")
 req POST /api/approvals/course "$H" "$CR"; check "Hoca ders açma talebi gönderir" 201; R1=$(jget '["id"]')
-[ "$(jget '["status"]')" = "Pending" ] && pass "Talep onay bekliyor" || fail "status Pending olmalı"
+[ "$(jget '["status"]')" = "Bekleyen" ] && pass "Talep onay bekliyor" || fail "status Pending olmalı"
 req POST /api/approvals/course "$H" "$CR"; check "Aynı ders için ikinci bekleyen talep reddedilir" 409
 req POST /api/courses "$H" "$(printf '{"code":"Z%s","name":"X","academicTermId":"%s","departmentId":"%s"}' "$SUF" "$TERM_ID" "$D")"
 check "Hoca doğrudan ders açamaz (mevcut kural sürer)" 403
@@ -77,7 +77,7 @@ req POST "/api/approvals/$R1/approve" "$H"; check "Hoca kendi talebini onaylayam
 req POST "/api/approvals/$R1/approve" "$ADM"; check "Dekanlık (başka bölüm) ders talebini onaylayamaz" 403
 req POST "/api/approvals/$R1/reject" "$BB" '{"reason":"kısa"}'; check "Gerekçesiz/kısa red reddedilir" 400
 req POST "/api/approvals/$R1/approve" "$BB"; check "Bölüm Başkanlığı onaylar" 200
-[ "$(jget '["status"]')" = "Approved" ] && pass "Talep onaylandı" || fail "status Approved olmalı"
+[ "$(jget '["status"]')" = "Onayli" ] && pass "Talep onaylandı" || fail "status Approved olmalı"
 COURSE=$(jget '["resultId"]')
 req GET "/api/courses/$COURSE" "$H"; check "Hoca açılan dersi görür" 200
 contains "Talep eden sorumlu öğretim elemanı" "Yeni Özellik Hoca"
@@ -103,7 +103,7 @@ req POST "/api/approvals/$R5/approve" "$ADM"; check "Değişiklik onaylanır" 20
 req GET "/api/optical-templates/$T" "$H"; contains "Şablon güncellendi" "Yeni Ad"
 
 echo; echo "== Elle cevap girişi (optikte okunmayan öğrenci)"
-EXAM=$(printf '{"courseId":"%s","name":"Elle Vize","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":5,"maxScore":100,"opticalTemplateId":"%s"}' "$COURSE" "$T")
+EXAM=$(printf '{"courseId":"%s","name":"Elle Vize","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":5,"maxScore":100,"opticalTemplateId":"%s"}' "$COURSE" "$T")
 req POST /api/exams "$H" "$EXAM"; check "Sınav" 201; E=$(jget '["id"]')
 req PUT "/api/exams/$E/answer-keys/A" "$H" '{"answers":["A","B","C","D","E"]}'; check "Cevap anahtarı" 200
 req POST "/api/exams/$E/optical-records/manual" "$H" "$(J studentNo "Y${SUF:4}" fullName "Elle Öğrenci" answers "abcd")"
@@ -124,21 +124,21 @@ req POST "/api/courses/$COURSE/attendance-failures" "$H" "$(J studentNo "NOPE${S
 req POST "/api/courses/$COURSE/attendance-failures" "$BB" "$(J studentNo "Y${SUF:4}")"; check "Sorumlu olmayan işaretleyemez" 403
 fk() { echo "$BODY" | python3 -c 'import sys,json;s=json.load(sys.stdin)["students"][0];print(s.get("failKind"))'; }
 req GET "/api/courses/$COURSE/term-report" "$H"
-[ "$(fk)" = "None" ] && pass "İşaretten önce kalma işareti yok" || fail "önce failKind None olmalı: $(fk)"
-req POST "/api/courses/$COURSE/attendance-failures" "$H" '{"studentNo":"Y'"${SUF:4}"'","kind":"Attendance","note":"Sınır aşıldı"}'; check "Devamsızlıktan kaldı işaretlenir" 200; FID=$(jget '["id"]')
+[ "$(fk)" = "Yok" ] && pass "İşaretten önce kalma işareti yok" || fail "önce failKind None olmalı: $(fk)"
+req POST "/api/courses/$COURSE/attendance-failures" "$H" '{"studentNo":"Y'"${SUF:4}"'","kind":"Katilim","note":"Sınır aşıldı"}'; check "Devamsızlıktan kaldı işaretlenir" 200; FID=$(jget '["id"]')
 req GET "/api/courses/$COURSE/term-report" "$H"
 read P L K <<<"$(echo "$BODY" | python3 -c 'import sys,json;s=json.load(sys.stdin)["students"][0];print(s["passed"],s["letter"],s["failKind"])')"
 [ "$P $L $K" = "False FF Attendance" ] && pass "Dönem raporunda kaldı (FF, devamsız)" || fail "beklenen False FF Attendance, gelen $P $L $K"
 contains "Raporda açıklama: Devamsızlıktan kaldı" "Devamsızlıktan kaldı"
 
-req POST "/api/courses/$COURSE/attendance-failures/import" "$H" '{"source":"Devamsızlık API","items":[{"studentNo":"Y'"${SUF:4}"'","kind":"MissingSignature"},{"studentNo":"YOK1"}]}'
+req POST "/api/courses/$COURSE/attendance-failures/import" "$H" '{"source":"Devamsızlık API","items":[{"studentNo":"Y'"${SUF:4}"'","kind":"EksikImza"},{"studentNo":"YOK1"}]}'
 check "Toplu aktarım (devamsızlık sistemi)" 200
 [ "$(jget '["marked"]')" = "1" ] && pass "1 işaretlendi" || fail "marked 1 olmalı"
 contains "Bulunamayan numara bildirilir" "YOK1"
-req GET "/api/courses/$COURSE/attendance-failures" "$H"; contains "Tür güncellendi (imza eksik)" "MissingSignature"; contains "Kaynak yazılı" "Devamsızlık API"
+req GET "/api/courses/$COURSE/attendance-failures" "$H"; contains "Tür güncellendi (imza eksik)" "EksikImza"; contains "Kaynak yazılı" "Devamsızlık API"
 req DELETE "/api/courses/$COURSE/attendance-failures/$FID" "$H"; check "İşaret kaldırılır" 204
 req GET "/api/courses/$COURSE/term-report" "$H"
-[ "$(fk)" = "None" ] && pass "İşaret kalkınca not yeniden sınavlara göre" || fail "failKind None olmalı: $(fk)"
+[ "$(fk)" = "Yok" ] && pass "İşaret kalkınca not yeniden sınavlara göre" || fail "failKind None olmalı: $(fk)"
 
 echo; echo "== E-postayla şifre sıfırlama kodu"
 rm -f "$MAILDIR"/*.eml 2>/dev/null

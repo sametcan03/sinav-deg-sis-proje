@@ -1,26 +1,26 @@
-@model MappingPageViewModel
+@model EslestirmeSayfaGorunumModeli
 @{
-    var e = Model.Exam;
-    var m = Model.Mapping;
-    ViewData["Title"] = $"{e.Name} · Kazanım eşleştirme";
-    var editable = e.CanManage && e.Status != nameof(ExamStatus.Archived);
+    var e = Model.Sinav;
+    var m = Model.Eslestirme;
+    ViewData["Title"] = $"{e.Ad} · Kazanım eşleştirme";
+    var editable = e.YonetmeYetkisi && e.Durum != nameof(SinavDurumu.Arsivlenen);
 }
-<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "mapping"))" />
+<partial name="_ExamHeader" model="@(new SinavUstBilgiGorunumModeli(e, "mapping"))" />
 
 <div class="row g-3 mb-3">
     <div class="col-lg-6">
         <div class="card h-100">
             <div class="card-header d-flex align-items-center">
                 <span class="flex-grow-1">1. Sınav kağıdı</span>
-                @if (Model.Paper is not null) { <span class="badge text-bg-success">Yüklendi</span> }
+                @if (Model.Kagit is not null) { <span class="badge text-bg-success">Yüklendi</span> }
             </div>
             <div class="card-body">
-                @if (Model.Paper is { } p)
+                @if (Model.Kagit is { } p)
                 {
-                    <div class="small mb-2"><i class="bi bi-file-earmark-text me-1"></i><strong>@p.FileName</strong> · @Ui.DateTime(p.UploadedAt) · @p.TextLength karakter</div>
+                    <div class="small mb-2"><i class="bi bi-file-earmark-text me-1"></i><strong>@p.DosyaAdi</strong> · @Ui.TarihZamani(p.YuklenmeZamani) · @p.MetinUzunlugu karakter</div>
                     <details class="mb-2">
                         <summary class="small">Okunan metin</summary>
-                        <pre class="small bg-body-tertiary p-2 rounded mt-1 mb-0" style="max-height: 220px; white-space: pre-wrap">@p.TextPreview</pre>
+                        <pre class="small bg-body-tertiary p-2 rounded mt-1 mb-0" style="max-height: 220px; white-space: pre-wrap">@p.MetinOnizlemesi</pre>
                     </details>
                 }
                 @if (editable)
@@ -30,10 +30,10 @@
                         <div class="text-center small text-body-secondary mb-2">ya da</div>
                         <textarea class="form-control form-control-sm mb-2" name="text" rows="3" placeholder="Soruların metnini yapıştırın"></textarea>
                         <div class="d-flex gap-2">
-                            <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-upload me-1"></i>@(Model.Paper is null ? "Kaydet" : "Değiştir")</button>
+                            <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-upload me-1"></i>@(Model.Kagit is null ? "Kaydet" : "Değiştir")</button>
                         </div>
                     </form>
-                    @if (Model.Paper is not null)
+                    @if (Model.Kagit is not null)
                     {
                         <form asp-action="DeletePaper" asp-route-id="@e.Id" method="post" class="mt-2" data-confirm="Sınav kağıdı silinsin mi?">
                             <button class="btn btn-sm btn-link text-danger p-0">Kağıdı sil</button>
@@ -47,11 +47,11 @@
         <div class="card h-100">
             <div class="card-header">2. Yapay zeka önerisi</div>
             <div class="card-body">
-                @if (Model.Outcomes.Count == 0)
+                @if (Model.Ciktilar.Count == 0)
                 {
-                    <div class="alert alert-warning small mb-0">Dersin öğrenme çıktıları girilmemiş. <a asp-controller="Courses" asp-action="Details" asp-route-id="@e.CourseId">Kazanımları ekleyin</a>.</div>
+                    <div class="alert alert-warning small mb-0">Dersin öğrenme çıktıları girilmemiş. <a asp-controller="Courses" asp-action="Details" asp-route-id="@e.DersId">Kazanımları ekleyin</a>.</div>
                 }
-                else if (!m.AiConfigured)
+                else if (!m.AiYapilandirilmis)
                 {
                     <p class="small text-body-secondary mb-0">Yapay zeka yapılandırılmamış. Eşleştirmeyi aşağıdan elle yapabilirsiniz; kurulum için README'deki "Yapay zeka" bölümüne bakın.</p>
                 }
@@ -72,18 +72,18 @@
                                     <label class="form-check-label" for="confirmScanned">Taranmış dosyada öğrenci adı, numarası ya da imza olmadığını onaylıyorum (kişisel veri yapay zekâya gönderilmez).</label>
                                 </div>
                             }
-                            <button class="btn btn-primary btn-sm" type="submit" disabled="@(Model.Paper is null)"><i class="bi bi-stars me-1"></i>Öneri al</button>
-                            @if (Model.Paper is null) { <span class="small text-body-secondary ms-2">Önce sınav kağıdını yükleyin.</span> }
+                            <button class="btn btn-primary btn-sm" type="submit" disabled="@(Model.Kagit is null)"><i class="bi bi-stars me-1"></i>Öneri al</button>
+                            @if (Model.Kagit is null) { <span class="small text-body-secondary ms-2">Önce sınav kağıdını yükleyin.</span> }
                         </form>
                     }
                 }
                 <hr />
                 <div class="d-flex flex-wrap gap-3 small">
-                    <span><span class="badge text-bg-info">@m.SuggestedCount</span> onay bekleyen</span>
-                    <span><span class="badge text-bg-success">@m.ApprovedCount</span> onaylı</span>
-                    <span><span class="badge text-bg-warning">@m.UnmappedQuestionCount</span> eşleşmemiş soru</span>
+                    <span><span class="badge text-bg-info">@m.OnerilenSayi</span> onay bekleyen</span>
+                    <span><span class="badge text-bg-success">@m.OnayliSayi</span> onaylı</span>
+                    <span><span class="badge text-bg-warning">@m.EslesmemisSoruSayisi</span> eşleşmemiş soru</span>
                 </div>
-                @if (editable && m.SuggestedCount > 0)
+                @if (editable && m.OnerilenSayi > 0)
                 {
                     <form asp-action="ApproveAll" asp-route-id="@e.Id" method="post" class="mt-2">
                         <button class="btn btn-success btn-sm"><i class="bi bi-check2-all me-1"></i>Tüm önerileri onayla</button>
@@ -97,65 +97,65 @@
 <div class="card">
     <div class="card-header">3. Soru – kazanım eşleştirmesi</div>
     <div class="list-group list-group-flush">
-        @foreach (var q in m.Questions)
+        @foreach (var q in m.Sorular)
         {
-            var linked = q.Outcomes.ToDictionary(o => o.OutcomeId);
-            <div class="list-group-item" id="q@(q.Number)">
-                <form asp-action="QuestionOutcomes" asp-route-id="@e.Id" asp-route-number="@q.Number" method="post">
+            var linked = q.Ciktilar.ToDictionary(o => o.CiktiId);
+            <div class="list-group-item" id="q@(q.Numara)">
+                <form asp-action="QuestionOutcomes" asp-route-id="@e.Id" asp-route-number="@q.Numara" method="post">
                     <div class="row g-2 align-items-start">
                         <div class="col-lg-4">
-                            <div class="fw-semibold">@q.Number. soru <span class="small text-body-secondary fw-normal">· @Ui.N(q.MaxPoints) puan</span></div>
-                            <div class="small text-body-secondary">@(q.Text ?? "Metin yok")</div>
-                            <input class="form-control form-control-sm mt-1" name="topic" value="@q.Topic" placeholder="Konu" maxlength="200" disabled="@(!editable)" />
+                            <div class="fw-semibold">@q.Numara. soru <span class="small text-body-secondary fw-normal">· @Ui.N(q.EnFazlaSkorlar) puan</span></div>
+                            <div class="small text-body-secondary">@(q.Metin ?? "Metin yok")</div>
+                            <input class="form-control form-control-sm mt-1" name="topic" value="@q.Konu" placeholder="Konu" maxlength="200" disabled="@(!editable)" />
                         </div>
                         <div class="col-lg-6">
                             <div class="d-flex flex-wrap gap-1">
-                                @foreach (var o in Model.Outcomes)
+                                @foreach (var o in Model.Ciktilar)
                                 {
                                     linked.TryGetValue(o.Id, out var link);
-                                    var isChecked = link is not null && link.Status != nameof(LinkStatus.Rejected);
-                                    var id = $"q{q.Number}-o{o.Number}";
-                                    var css = link is null ? "outline-secondary" : link.Status switch { "Approved" => "success", "Suggested" => "info", _ => "outline-secondary" };
-                                    var tip = link?.Rationale is { } why ? $"{o.Description}\n\nGerekçe: {why}" : o.Description;
+                                    var isChecked = link is not null && link.Durum != nameof(BaglantiDurumu.Reddedilen);
+                                    var id = $"q{q.Numara}-o{o.Numara}";
+                                    var css = link is null ? "outline-secondary" : link.Durum switch { "Onayli" => "success", "Onerilen" => "info", _ => "outline-secondary" };
+                                    var tip = link?.Dayanak is { } why ? $"{o.Aciklama}\n\nGerekçe: {why}" : o.Aciklama;
                                     <input type="checkbox" class="btn-check" name="outcomeIds" value="@o.Id" id="@id" checked="@isChecked" autocomplete="off" disabled="@(!editable)" />
                                     <label class="btn btn-sm btn-@css" for="@id" title="@tip">
-                                        @o.Code
-                                        @if (link?.Status == nameof(LinkStatus.Suggested) && link.Confidence is { } c) { <span class="small opacity-75">%@((int)(c * 100))</span> }
-                                        @if (link?.Status == nameof(LinkStatus.Rejected)) { <i class="bi bi-x-lg small"></i> }
+                                        @o.Kod
+                                        @if (link?.Durum == nameof(BaglantiDurumu.Onerilen) && link.Guven is { } c) { <span class="small opacity-75">%@((int)(c * 100))</span> }
+                                        @if (link?.Durum == nameof(BaglantiDurumu.Reddedilen)) { <i class="bi bi-x-lg small"></i> }
                                     </label>
                                 }
                             </div>
-                            @{ var active = q.Outcomes.Where(l => l.Status != nameof(LinkStatus.Rejected)).ToList(); }
+                            @{ var active = q.Ciktilar.Where(l => l.Durum != nameof(BaglantiDurumu.Reddedilen)).ToList(); }
                             @if (active.Count > 1)
                             {
-                                <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small" data-shares="@q.Number">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mt-2 small" data-shares="@q.Numara">
                                     <span class="text-body-secondary">Birincil ve puan payı (%):</span>
                                     @foreach (var l in active)
                                     {
                                         <label class="d-flex align-items-center gap-1">
-                                            <input class="form-check-input mt-0" type="radio" name="primary" value="@l.OutcomeId" checked="@l.IsPrimary" disabled="@(!editable)" title="Birincil" />
-                                            @l.Code
-                                            <input class="form-control form-control-sm" style="width:70px" type="number" min="1" max="100" step="0.01" name="weights[@l.OutcomeId]" value="@l.Share.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@(!editable)" aria-label="@l.Code puan payı" />
+                                            <input class="form-check-input mt-0" type="radio" name="primary" value="@l.CiktiId" checked="@l.BirincilMi" disabled="@(!editable)" title="Birincil" />
+                                            @l.Kod
+                                            <input class="form-control form-control-sm" style="width:70px" type="number" min="1" max="100" step="0.01" name="weights[@l.CiktiId]" value="@l.Pay.ToString(System.Globalization.CultureInfo.InvariantCulture)" disabled="@(!editable)" aria-label="@l.Kod puan payı" />
                                         </label>
                                     }
                                 </div>
                             }
                             else if (active.Count == 1)
                             {
-                                <div class="small text-body-secondary mt-1">Sorunun puanının tamamı @active[0].Code çıktısına sayılır.</div>
+                                <div class="small text-body-secondary mt-1">Sorunun puanının tamamı @active[0].Kod çıktısına sayılır.</div>
                             }
-                            @foreach (var l in q.Outcomes.Where(l => (l.Rationale is not null || l.Status == nameof(LinkStatus.Suggested)) && l.Status != nameof(LinkStatus.Rejected)))
+                            @foreach (var l in q.Ciktilar.Where(l => (l.Dayanak is not null || l.Durum == nameof(BaglantiDurumu.Onerilen)) && l.Durum != nameof(BaglantiDurumu.Reddedilen)))
                             {
-                                <div class="small text-body-secondary mt-1 d-flex flex-wrap align-items-center gap-1" data-suggestion="@q.Number-@l.Code" data-role="@(l.IsPrimary ? "primary" : "secondary")" data-status="@l.Status">
-                                    <strong>@l.Code</strong>
-                                    <span class="badge @(l.IsPrimary ? "text-bg-primary" : "text-bg-light border")">@(l.IsPrimary ? "birincil" : "ikincil")</span>
-                                    @if (l.Rationale is not null) { <span>@l.Rationale</span> }
-                                    @if (editable && l.Status == nameof(LinkStatus.Suggested))
+                                <div class="small text-body-secondary mt-1 d-flex flex-wrap align-items-center gap-1" data-suggestion="@q.Numara-@l.Kod" data-role="@(l.BirincilMi ? "primary" : "secondary")" data-status="@l.Durum">
+                                    <strong>@l.Kod</strong>
+                                    <span class="badge @(l.BirincilMi ? "text-bg-primary" : "text-bg-light border")">@(l.BirincilMi ? "birincil" : "ikincil")</span>
+                                    @if (l.Dayanak is not null) { <span>@l.Dayanak</span> }
+                                    @if (editable && l.Durum == nameof(BaglantiDurumu.Onerilen))
                                     {
-                                        <button class="btn btn-link btn-sm p-0 ms-1 text-success" type="submit" data-accept="@q.Number-@l.Code"
-                                                formaction="@Url.Action("DecideSuggestion", new { id = e.Id, number = q.Number, outcomeId = l.OutcomeId, accept = true })">Kabul et</button>
-                                        <button class="btn btn-link btn-sm p-0 ms-1 text-danger" type="submit" data-reject="@q.Number-@l.Code"
-                                                formaction="@Url.Action("DecideSuggestion", new { id = e.Id, number = q.Number, outcomeId = l.OutcomeId, accept = false })">Sil</button>
+                                        <button class="btn btn-link btn-sm p-0 ms-1 text-success" type="submit" data-accept="@q.Numara-@l.Kod"
+                                                formaction="@Url.Action("DecideSuggestion", new { id = e.Id, number = q.Numara, outcomeId = l.CiktiId, accept = true })">Kabul et</button>
+                                        <button class="btn btn-link btn-sm p-0 ms-1 text-danger" type="submit" data-reject="@q.Numara-@l.Kod"
+                                                formaction="@Url.Action("DecideSuggestion", new { id = e.Id, number = q.Numara, outcomeId = l.CiktiId, accept = false })">Sil</button>
                                     }
                                 </div>
                             }

@@ -55,7 +55,7 @@ SUF=$(date +%s)
 exam_json() { # dersId ad soruSayisi puan dinamik(true/false) bicim kitapcik [ekAlanlar]
   local course=""
   [ -n "$1" ] && course="\"courseId\":\"$1\","
-  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Midterm","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
+  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Vize","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
     "$course" "$2" "$6" "$3" "$4" "$7" "$5" "$8"
 }
 
@@ -72,16 +72,16 @@ req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Sınav Bölüm $
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"code":"S%s","name":"Sınav Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "shoca1.$SUF@test.local" "Sinav Hoca 1" '["Instructor"]' "$D"; PW1=$LASTPW; H1ID=$(jget '["user"]["id"]')
-new_user "shoca2.$SUF@test.local" "Sinav Hoca 2" '["Instructor"]' "$D"; PW2=$LASTPW
-new_user "sdekan.$SUF@test.local" "Sinav Dekan"  '["Dean"]'       "$D"; PWD=$LASTPW
+new_user "shoca1.$SUF@test.local" "Sinav Hoca 1" '["OgretimElemani"]' "$D"; PW1=$LASTPW; H1ID=$(jget '["user"]["id"]')
+new_user "shoca2.$SUF@test.local" "Sinav Hoca 2" '["OgretimElemani"]' "$D"; PW2=$LASTPW
+new_user "sdekan.$SUF@test.local" "Sinav Dekan"  '["Dekan"]'       "$D"; PWD=$LASTPW
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$H1ID")"; check "Hoca 1 derse atanır" 200
 
 echo; echo "== Hoca 1: dinamik puanlı sınav"
 activate "shoca1.$SUF@test.local" "$PW1"; H1=$TOKEN
 req POST /api/exams "$H1" "$(exam_json "$C" "Vize" 3 100 true MultipleChoice 2)"
 check "Sınav oluştur" 201; E1=$(jget '["id"]')
-[ "$(jget '["status"]')" = "Draft" ] && pass "Durum Taslak" || fail "Durum Taslak olmalı"
+[ "$(jget '["status"]')" = "Taslak" ] && pass "Durum Taslak" || fail "Durum Taslak olmalı"
 [ "$(jget '["questionsReady"]')" = "True" ] && pass "Dinamik sorular otomatik hazır" || fail "questionsReady true olmalı"
 P=$(echo "$BODY" | python3 -c 'import sys,json;print(",".join(str(q["maxPoints"]) for q in json.load(sys.stdin)["questions"]))' 2>/dev/null)
 [ "$P" = "33.3333,33.3333,33.3334" ] && pass "Puanlar eşit dağıtıldı, toplam 100 ($P)" || fail "Puan dağılımı yanlış: $P"
@@ -99,7 +99,7 @@ check "Eksik soru listesi reddedilir" 400
 
 req POST /api/exams "$H1" "$(exam_json "$C" "Klasik" 2 100 true OpenEnded 2)"
 check "Klasik sınavda kitapçık > 1 reddedilir" 400
-req POST /api/exams "$H1" '{"courseId":"'"$C"'","name":"X","examDate":"2026-11-15","type":"Midterm","format":"MultipleChoice","questionCount":0,"maxScore":100}'
+req POST /api/exams "$H1" '{"courseId":"'"$C"'","name":"X","examDate":"2026-11-15","type":"Vize","format":"CokluSecim","questionCount":0,"maxScore":100}'
 check "Soru sayısı 0 reddedilir" 400
 
 echo; echo "== Hoca 1: manuel puanlı sınav"
@@ -118,7 +118,7 @@ req POST "/api/exams/$E1/lock" "$H1";     check "Taslak kilitlenemez" 409
 req POST "/api/exams/$E1/complete" "$H1"; check "Tamamla" 200
 req PUT "/api/exams/$E1" "$H1" "$(exam_json "" "Tamamlanmış düzenleme" 3 100 true MultipleChoice 2)"
 check "Tamamlanmış sınav düzenlenebilir (soru sayısı aynı)" 200
-contains "Durum tamamlandı olarak kalır" '"status":"Completed"'
+contains "Durum tamamlandı olarak kalır" '"status":"Tamamlanan"'
 req POST "/api/exams/$E1/reopen" "$H1";   check "Taslağa döndür" 200
 req POST "/api/exams/$E1/complete" "$H1"; check "Tekrar tamamla" 200
 req POST "/api/exams/$E1/lock" "$H1";     check "Kilitle" 200
@@ -146,12 +146,12 @@ req POST "/api/exams/$E2/complete" "$DEAN"; check "Dekan durumu değiştiremez" 
 echo; echo "== Dekanlık: kilit açma ve arşiv; hoca: silme"
 req POST "/api/exams/$E1/unlock" "$BB";   check "Bölüm başkanı kilidi açamaz" 403
 req POST "/api/exams/$E1/unlock" "$ADM";  check "Dekanlık kilidi açar" 200
-[ "$(jget '["status"]')" = "Completed" ] && pass "Durum Tamamlandı" || fail "Durum Completed olmalı"
+[ "$(jget '["status"]')" = "Tamamlanan" ] && pass "Durum Tamamlandı" || fail "Durum Completed olmalı"
 req POST "/api/exams/$E1/lock" "$ADM";    check "Dekanlık sınav içeriğine dokunmaz (kilitleyemez)" 403
 req POST "/api/exams/$E1/lock" "$H1";     check "Hoca tekrar kilitler" 200
 req POST "/api/exams/$E1/archive" "$ADM" '{"reference":""}'; check "Referanssız arşiv reddedilir" 400
 req POST "/api/exams/$E1/archive" "$ADM" "$(J reference "ARŞ-$SUF")"; check "Arşivle" 200
-[ "$(jget '["status"]')" = "Archived" ] && pass "Durum Arşiv" || fail "Durum Archived olmalı"
+[ "$(jget '["status"]')" = "Arsivlenen" ] && pass "Durum Arşiv" || fail "Durum Archived olmalı"
 req POST "/api/exams/$E1/unlock" "$ADM";  check "Arşivlenmiş sınavın kilidi açılamaz" 409
 
 req DELETE "/api/exams/$E2" "$ADM";       check "Dekanlık sınav silemez" 403

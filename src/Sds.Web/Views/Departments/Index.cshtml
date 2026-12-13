@@ -1,8 +1,8 @@
-@model DepartmentsViewModel
+@model BolumlerGorunumModeli
 @{
     ViewData["Title"] = "Bölümler";
 }
-<partial name="_PageHeader" model="@(new PageHeader("Bölümler", $"{Model.Departments.Count} bölüm"))" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Bölümler", $"{Model.Bolumler.Count} bölüm"))" />
 <div class="row g-3">
     <div class="col-lg-8">
         <div class="card">
@@ -10,20 +10,20 @@
                 <table class="table table-hover mb-0">
                     <thead><tr><th>Bölüm</th><th>Fakülte</th><th class="text-end">İşlemler</th></tr></thead>
                     <tbody>
-                    @foreach (var d in Model.Departments)
+                    @foreach (var d in Model.Bolumler)
                     {
                         <tr>
-                            <td>@d.Name</td>
-                            <td class="text-body-secondary">@d.FacultyName</td>
+                            <td>@d.Ad</td>
+                            <td class="text-body-secondary">@d.FakulteAdi</td>
                             <td class="text-end nowrap">
                                 <a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@d.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
-                                <form asp-action="Delete" asp-route-id="@d.Id" method="post" class="d-inline" data-confirm="&quot;@d.Name&quot; silinsin mi?">
+                                <form asp-action="Delete" asp-route-id="@d.Id" method="post" class="d-inline" data-confirm="&quot;@d.Ad&quot; silinsin mi?">
                                     <button class="btn btn-sm btn-outline-danger" title="Sil"><i class="bi bi-trash"></i></button>
                                 </form>
                             </td>
                         </tr>
                     }
-                    @if (Model.Departments.Count == 0)
+                    @if (Model.Bolumler.Count == 0)
                     {
                         <tr><td colspan="3" class="text-body-secondary">Bölüm yok.</td></tr>
                     }
@@ -36,7 +36,7 @@
         <div class="card">
             <div class="card-header">Yeni bölüm</div>
             <div class="card-body">
-                @if (Model.Faculties.Count == 0)
+                @if (Model.Fakulteler.Count == 0)
                 {
                     <p class="small text-body-secondary mb-0">Önce <a asp-controller="Faculties" asp-action="Index">fakülte</a> ekleyin.</p>
                 }
@@ -45,9 +45,9 @@
                     <form asp-action="Create" method="post">
                         <label class="form-label" for="FacultyId">Fakülte</label>
                         <select class="form-select mb-2" id="FacultyId" name="FacultyId" required>
-                            @foreach (var f in Model.Faculties)
+                            @foreach (var f in Model.Fakulteler)
                             {
-                                <option value="@f.Id" selected="@(f.Id == Model.FacultyId)">@f.Name</option>
+                                <option value="@f.Id" selected="@(f.Id == Model.FakulteId)">@f.Ad</option>
                             }
                         </select>
                         <label class="form-label" for="Name">Ad</label>

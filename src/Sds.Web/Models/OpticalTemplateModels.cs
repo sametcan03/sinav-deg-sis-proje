@@ -2,28 +2,28 @@ using Sds.Application.OpticalTemplates;
 
 namespace Sds.Web.Models;
 
-public record OpticalTemplateFormViewModel(OpticalTemplateDto? Template, OpticalTemplateRequest? Posted = null,
-    List<Sds.Application.Common.VersionDto>? Versions = null)
+public record OptikSablonFormGorunumModeli(OptikSablonDto? Sablon, OptikSablonIstegi? Gonderilen = null,
+    List<Sds.Application.Common.SurumDto>? Surumler = null)
 {
-    public string Name => Posted?.Name ?? Template?.Name ?? "";
-    public int StudentNoStart => Posted?.StudentNoStart ?? Template?.StudentNoStart ?? 1;
-    public int StudentNoEnd => Posted?.StudentNoEnd ?? Template?.StudentNoEnd ?? 10;
-    public int FullNameStart => Posted?.FullNameStart ?? Template?.FullNameStart ?? 11;
-    public int FullNameEnd => Posted?.FullNameEnd ?? Template?.FullNameEnd ?? 40;
-    public int BookletStart => Posted?.BookletStart ?? Template?.BookletStart ?? 41;
-    public int BookletEnd => Posted?.BookletEnd ?? Template?.BookletEnd ?? 41;
-    public int? ExamTypeStart => Posted is not null ? Posted.ExamTypeStart : Template?.ExamTypeStart;
-    public int? ExamTypeEnd => Posted is not null ? Posted.ExamTypeEnd : Template?.ExamTypeEnd;
-    public int AnswersStart => Posted?.AnswersStart ?? Template?.AnswersStart ?? 42;
-    public int OptionCount => Posted?.OptionCount ?? Template?.OptionCount ?? 5;
-    public string BlankMarker => Posted?.BlankMarker ?? Template?.BlankMarker ?? " ";
-    public string MultipleMarker => Posted?.MultipleMarker ?? Template?.MultipleMarker ?? "*";
-    public string Encoding => Posted?.Encoding ?? Template?.Encoding ?? "UTF-8";
-    public bool IsActive => Posted?.IsActive ?? Template?.IsActive ?? true;
+    public string Ad => Gonderilen?.Ad ?? Sablon?.Ad ?? "";
+    public int OgrenciNoBaslatma => Gonderilen?.OgrenciNoBaslatma ?? Sablon?.OgrenciNoBaslatma ?? 1;
+    public int OgrenciNoBitis => Gonderilen?.OgrenciNoBitis ?? Sablon?.OgrenciNoBitis ?? 10;
+    public int TamAdBaslatmasi => Gonderilen?.TamAdBaslatmasi ?? Sablon?.TamAdBaslatmasi ?? 11;
+    public int TamAdBitisi => Gonderilen?.TamAdBitisi ?? Sablon?.TamAdBitisi ?? 40;
+    public int KitapcikBaslatmasi => Gonderilen?.KitapcikBaslatmasi ?? Sablon?.KitapcikBaslatmasi ?? 41;
+    public int KitapcikBitisi => Gonderilen?.KitapcikBitisi ?? Sablon?.KitapcikBitisi ?? 41;
+    public int? SinavTurBaslatmasi => Gonderilen is not null ? Gonderilen.SinavTurBaslatmasi : Sablon?.SinavTurBaslatmasi;
+    public int? SinavTurBitisi => Gonderilen is not null ? Gonderilen.SinavTurBitisi : Sablon?.SinavTurBitisi;
+    public int CevaplarBaslatmasi => Gonderilen?.CevaplarBaslatmasi ?? Sablon?.CevaplarBaslatmasi ?? 42;
+    public int SecenekSayisi => Gonderilen?.SecenekSayisi ?? Sablon?.SecenekSayisi ?? 5;
+    public string BosIsaret => Gonderilen?.BosIsaret ?? Sablon?.BosIsaret ?? " ";
+    public string CokluIsaret => Gonderilen?.CokluIsaret ?? Sablon?.CokluIsaret ?? "*";
+    public string Kodlama => Gonderilen?.Kodlama ?? Sablon?.Kodlama ?? "UTF-8";
+    public bool AktifMi => Gonderilen?.AktifMi ?? Sablon?.AktifMi ?? true;
 
-    public static readonly (string Value, string Text)[] BlankMarkers = [(" ", "Boşluk"), ("-", "Tire (-)"), ("_", "Alt çizgi (_)"), (".", "Nokta (.)"), ("0", "Sıfır (0)")];
-    public static readonly (string Value, string Text)[] MultipleMarkers = [("*", "Yıldız (*)"), ("#", "Diyez (#)"), ("+", "Artı (+)"), ("?", "Soru işareti (?)")];
-    public static readonly string[] Encodings = ["UTF-8", "windows-1254", "ISO-8859-9"];
+    public static readonly (string Deger, string Metin)[] BosIsaretler = [(" ", "Boşluk"), ("-", "Tire (-)"), ("_", "Alt çizgi (_)"), (".", "Nokta (.)"), ("0", "Sıfır (0)")];
+    public static readonly (string Deger, string Metin)[] CokluIsaretler = [("*", "Yıldız (*)"), ("#", "Diyez (#)"), ("+", "Artı (+)"), ("?", "Soru işareti (?)")];
+    public static readonly string[] Kodlamalar = ["UTF-8", "windows-1254", "ISO-8859-9"];
 }
 
-public record OpticalPreviewViewModel(OpticalTemplateDto Template, int QuestionCount, string Lines, List<OpticalPreviewRowDto>? Rows);
+public record OptikOnizlemeGorunumModeli(OptikSablonDto Sablon, int SoruSayisi, string Dizeler, List<OptikOnizlemeSatirDto>? Satirlar);

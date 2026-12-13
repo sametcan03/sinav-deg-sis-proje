@@ -1,8 +1,8 @@
-@model List<Sds.Application.Users.UserDto>
+@model List<Sds.Application.Users.KullaniciDto>
 @{
     ViewData["Title"] = "Kullanıcılar";
 }
-<partial name="_PageHeader" model="@(new PageHeader("Kullanıcılar", $"{Model.Count} kullanıcı"))" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Kullanıcılar", $"{Model.Count} kullanıcı"))" />
 <div class="d-flex flex-wrap gap-2 mb-2">
     <form method="get" class="d-flex gap-2 flex-grow-1" style="max-width: 420px">
         <input class="form-control form-control-sm" name="search" value="@ViewData["Search"]" placeholder="Ad ya da e-posta ara" />
@@ -19,16 +19,16 @@
             <tbody>
             @foreach (var u in Model)
             {
-                <tr class="@(u.IsActive ? "" : "text-body-secondary")">
-                    <td class="fw-semibold">@u.FullName</td>
-                    <td>@u.Email</td>
-                    <td>@foreach (var r in u.Roles) { <span class="badge text-bg-light border me-1">@Ui.Role(r)</span> }</td>
-                    <td class="small">@(u.DepartmentName ?? "—")</td>
-                    <td class="small nowrap">@Ui.DateTime(u.LastLoginAt)</td>
+                <tr class="@(u.AktifMi ? "" : "text-body-secondary")">
+                    <td class="fw-semibold">@u.TamAd</td>
+                    <td>@u.Eposta</td>
+                    <td>@foreach (var r in u.Roller) { <span class="badge text-bg-light border me-1">@Ui.Rol(r)</span> }</td>
+                    <td class="small">@(u.BolumAdi ?? "—")</td>
+                    <td class="small nowrap">@Ui.TarihZamani(u.SonGirisZamani)</td>
                     <td class="nowrap">
-                        @if (!u.IsActive) { <span class="badge text-bg-secondary">Pasif</span> }
-                        else if (u.LockedUntil is { } l && l > DateTime.UtcNow) { <span class="badge text-bg-danger" title="@Ui.DateTime(l) tarihine kadar">Kilitli</span> }
-                        else if (u.MustChangePassword) { <span class="badge text-bg-warning">Şifre bekliyor</span> }
+                        @if (!u.AktifMi) { <span class="badge text-bg-secondary">Pasif</span> }
+                        else if (u.KilitliKadar is { } l && l > DateTime.UtcNow) { <span class="badge text-bg-danger" title="@Ui.TarihZamani(l) tarihine kadar">Kilitli</span> }
+                        else if (u.SifreDegistirmesiGerekir) { <span class="badge text-bg-warning">Şifre bekliyor</span> }
                         else { <span class="badge text-bg-success">Aktif</span> }
                     </td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-primary" asp-action="Edit" asp-route-id="@u.Id" title="Düzenle"><i class="bi bi-pencil"></i></a></td>

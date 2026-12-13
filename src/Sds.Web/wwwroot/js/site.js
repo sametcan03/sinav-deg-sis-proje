@@ -59,7 +59,7 @@
     }, 5000));
 
     const flash = document.querySelector('[data-flash]');
-    const failed = flash && flash.getAttribute('data-flash') === 'Error';
+    const failed = flash && flash.getAttribute('data-flash') === 'Hata';
     const badFields = (flash?.getAttribute('data-flash-fields') || '').split(',').filter(Boolean);
     document.querySelectorAll('form[method="post"], form[method="POST"]').forEach(form => {
         let saved = null;

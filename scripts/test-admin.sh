@@ -56,14 +56,14 @@ check "İkinci bölüm" 201; DEPT2=$(jget '["id"]')
 make_head "$DEPT"; pass "Dekanlık bölüm başkanı atar"
 
 E1="hoca1.$SUF@test.local"; E2="hoca2.$SUF@test.local"
-req POST /api/users "$BB" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s"}' "$E1" "$DEPT")"
+req POST /api/users "$BB" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["OgretimElemani"],"departmentId":"%s"}' "$E1" "$DEPT")"
 check "Bölüm başkanı hoca hesabı açar" 201; U1=$(jget '["user"]["id"]'); P1=$(jget '["temporaryPassword"]')
 
-req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 2","roles":["Instructor"],"departmentId":"%s"}' "$E2" "$DEPT")"
+req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 2","roles":["OgretimElemani"],"departmentId":"%s"}' "$E2" "$DEPT")"
 check "Dekanlık hoca hesabı açar" 201; U2=$(jget '["user"]["id"]')
-req POST /api/users "$BB" "$(printf '{"email":"bb2.%s@test.local","fullName":"x","roles":["Instructor","DepartmentHead"],"departmentId":"%s"}' "$SUF" "$DEPT")"
+req POST /api/users "$BB" "$(printf '{"email":"bb2.%s@test.local","fullName":"x","roles":["OgretimElemani","BolumBaskani"],"departmentId":"%s"}' "$SUF" "$DEPT")"
 check "Bölüm başkanı bölüm başkanı atayamaz" 403
-req POST /api/users "$BB" "$(printf '{"email":"z.%s@test.local","fullName":"x","roles":["Instructor"],"departmentId":"%s"}' "$SUF" "$DEPT2")"
+req POST /api/users "$BB" "$(printf '{"email":"z.%s@test.local","fullName":"x","roles":["OgretimElemani"],"departmentId":"%s"}' "$SUF" "$DEPT2")"
 check "Bölüm başkanı başka bölüme hesap açamaz" 403
 
 C1CODE="T${SUF}A"; C2CODE="T${SUF}B"
@@ -85,9 +85,9 @@ req POST "/api/courses/$C2/instructors" "$BB" "$(J userId "$U2")"
 check "Hoca 2'yi Ders B'ye ata" 200
 
 echo; echo "== Doğrulama kuralları"
-req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"Kopya","roles":["Instructor"],"departmentId":"%s"}' "$E1" "$DEPT")"
+req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"Kopya","roles":["OgretimElemani"],"departmentId":"%s"}' "$E1" "$DEPT")"
 check "Aynı e-posta reddedilir" 409
-req POST /api/users "$ADM" "$(printf '{"email":"x.%s@test.local","fullName":"Bölümsüz","roles":["Instructor"]}' "$SUF")"
+req POST /api/users "$ADM" "$(printf '{"email":"x.%s@test.local","fullName":"Bölümsüz","roles":["OgretimElemani"]}' "$SUF")"
 check "Bölümsüz hesap reddedilir" 400
 req POST /api/users "$ADM" "$(printf '{"email":"y.%s@test.local","fullName":"Hatalı Rol","roles":["Foo"],"departmentId":"%s"}' "$SUF" "$DEPT")"
 check "Geçersiz rol reddedilir" 400
@@ -98,7 +98,7 @@ check "Aynı kod/yıl/dönem reddedilir" 409
 req POST "/api/courses/$C1/instructors" "$BB" "$(J userId "$U1")"
 check "Aynı atama tekrar reddedilir" 409
 req GET /api/auth/me "$ADM"; MYDEPT=$(jget '["departmentId"]')
-req PUT "/api/users/$ME" "$ADM" "$(printf '{"fullName":"Kendim","roles":["Dean"],"departmentId":"%s","isActive":false}' "$MYDEPT")"
+req PUT "/api/users/$ME" "$ADM" "$(printf '{"fullName":"Kendim","roles":["Dekan"],"departmentId":"%s","isActive":false}' "$MYDEPT")"
 check "Dekanlık kendini pasife alamaz" 400
 req GET /api/courses "$ADM"
 contains "Dekanlık Ders A'yı görür" "$C1"; contains "Dekanlık Ders B'yi görür" "$C2"
@@ -152,10 +152,10 @@ req GET "/api/courses/$C2" "$ADM"
 check "Silinen ders görünmez" 404
 req POST /api/courses "$BB" "$(printf '{"code":"%s","name":"Tekrar","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$C2CODE" "$DEPT")"
 check "Silinmiş dersin kodu tekrar kullanılamaz" 409
-req PUT "/api/users/$U1" "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s"}' "$E2" "$DEPT")"
+req PUT "/api/users/$U1" "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["OgretimElemani"],"departmentId":"%s"}' "$E2" "$DEPT")"
 check "Başka kullanıcının e-postası verilemez" 409
 E1NEW="yeni.hoca1.$SUF@test.local"
-req PUT "/api/users/$U1" "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s"}' "$E1NEW" "$DEPT")"
+req PUT "/api/users/$U1" "$ADM" "$(printf '{"email":"%s","fullName":"Test Hoca 1","roles":["OgretimElemani"],"departmentId":"%s"}' "$E1NEW" "$DEPT")"
 check "E-posta güncellenir" 200
 contains "Yeni e-posta yanıtta" "$E1NEW"
 login "$E1NEW" "$P1B"
@@ -163,11 +163,11 @@ check "Yeni e-postayla giriş" 200
 login "$E1" "$P1B"
 check "Eski e-postayla giriş olmaz" 401
 E1=$E1NEW
-req PUT "/api/users/$U1" "$ADM" "$(printf '{"fullName":"Test Hoca 1","roles":["Instructor"],"departmentId":"%s","isActive":false}' "$DEPT")"
+req PUT "/api/users/$U1" "$ADM" "$(printf '{"fullName":"Test Hoca 1","roles":["OgretimElemani"],"departmentId":"%s","isActive":false}' "$DEPT")"
 check "Hoca 1 pasife alınır" 200
 login "$E1" "$P1B"
 check "Pasif kullanıcı giremez" 401
-req PUT "/api/users/$U2" "$ADM" "$(printf '{"fullName":"Test Hoca 2","roles":["Instructor"],"departmentId":"%s","isActive":false}' "$DEPT")"
+req PUT "/api/users/$U2" "$ADM" "$(printf '{"fullName":"Test Hoca 2","roles":["OgretimElemani"],"departmentId":"%s","isActive":false}' "$DEPT")"
 check "Hoca 2 pasife alınır" 200
 
 echo
