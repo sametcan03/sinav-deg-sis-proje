@@ -34,7 +34,6 @@ public interface IUygulamaDbBaglami
     DbSet<SoruCiktisi> SoruCiktilari { get; }
     DbSet<SinavAnalizi> SinavAnalizleri { get; }
     DbSet<DenetimGunlugu> DenetimKayitlari { get; }
-    DbSet<DersOgrenciBasarisizligi> DersOgrenciBasarisizliklari { get; }
     DbSet<SifreSifirlamaKodu> SifreSifirlamaKodlari { get; }
     DbSet<OnayIstegi> OnayIstekleri { get; }
 

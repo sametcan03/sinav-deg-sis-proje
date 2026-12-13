@@ -85,10 +85,6 @@ public class DonemRaporServisi(IUygulamaDbBaglami db, DersKapsami kapsam, NotKur
         var vizeAgirligi = DegerlendirmePlani.VizeAgirligi(plan);
         var digerTurler = plan.Select(p => p.Tur).Where(t => t is not (SinavTuru.Vize or SinavTuru.Final)).ToList();
 
-        // Devamsızlık / imza eksikliği işaretli öğrenci notundan bağımsız olarak en düşük harfi alır.
-        var basarisizliklar = await db.DersOgrenciBasarisizliklari.AsNoTracking().Where(f => f.DersId == dersId)
-            .ToDictionaryAsync(f => f.OgrenciId, f => new { f.Cesit, f.Not }, ct);
-
         var ogrenciler = sonuclar.GroupBy(r => r.OgrenciId)
             .Select(g => g.First())
             .OrderBy(s => s.OgrenciNo)
@@ -100,20 +96,11 @@ public class DonemRaporServisi(IUygulamaDbBaglami db, DersKapsami kapsam, NotKur
                 var (kullanilan, _, agirlikli, harf, not) = DonemNotu.Hesapla(plan,
                     tureGorePuanlar.ToDictionary(kv => kv.Key, kv => kv.Value.GetValueOrDefault(s.OgrenciId)), politika);
                 var digerleri = digerTurler.ToDictionary(t => t.ToString(), t => tureGorePuanlar[t].GetValueOrDefault(s.OgrenciId));
-                string? basarisizmaCesiti = null;
-                if (basarisizliklar.TryGetValue(s.OgrenciId, out var basarisizma))
-                {
-                    basarisizmaCesiti = basarisizma.Cesit.ToString();
-                    harf = politika.Araliklar[^1].Harf;
-                    not = Courses.DersBasarisizlikServisi.CesitMetni(basarisizma.Cesit) + (basarisizma.Cesit == DersKalmaTuru.EksikImza ? "; dersten kaldı." : ".")
-                           + (basarisizma.Not is { } fn ? $" ({fn})" : "");
-                }
-
                 return new DonemOgrenciDto(s.OgrenciId, s.OgrenciNo, s.TamAd,
                     vize, vize is { } m ? politika.Harf(m) : null,
                     fin, fin is { } f ? politika.Harf(f) : null,
                     mak, mak is { } k ? politika.Harf(k) : null,
-                    kullanilan, agirlikli, harf, basarisizmaCesiti is null && politika.GecenHarfMi(harf), not, digerleri, basarisizmaCesiti);
+                    kullanilan, agirlikli, harf, politika.GecenHarfMi(harf), not, digerleri);
             })
             .ToList();
 
@@ -162,8 +149,6 @@ public class DonemRaporServisi(IUygulamaDbBaglami db, DersKapsami kapsam, NotKur
             uyarilar.Add($"{Ui(t)} bileşeni değerlendirme planında yok; dönem notuna katılmadı.");
         if (ogrenciler.Count == 0)
             uyarilar.Add("Henüz sonuç yok.");
-        if (basarisizliklar.Count > 0)
-            uyarilar.Add($"{basarisizliklar.Count} öğrenci devamsızlık/imza eksikliği nedeniyle kaldı olarak işaretli.");
 
         return new DonemRaporDto(
             new DonemDersDto(ders.Id, ders.Kod, ders.Ad, ders.AkademikYil, ders.Donem.ToString(),

@@ -14,7 +14,8 @@ Kaynak: el yazısı notlar (2026-12-13) ve tasarım örneği [Elifranakemal/sds]
 ## 2. Eksikler
 
 - [ ] **MÜDEK**: her sınavın en iyi / ortalama / kötü kâğıdı örnek olarak gösterilip indirilebilsin.
-- [ ] **Devamsızlık vb. kaldırılsın**: devamsızlık ve imza eksikliği işaretleme özellikleri gerekmiyor.
+- [x] **Devamsızlık vb. kaldırılsın**: devamsızlık ve imza eksikliği işaretleme özellikleri gerekmiyor.
+      Ekran, API ucu, rapor alanı ve tablo kaldırıldı (göç: DevamsizlikKaldirildi). Sınava girmeme ("girmedi") kaydı duruyor.
 - [ ] **Hızlı tanıtım / kılavuz**: her rol için adım adım tur.
 - [x] **Dekan dersleri görmeyecek**: dekanlık yalnız bölüm ve bölüm başkanı tanımlar.
       Dekanlık ders, sınav ve öğrenci notu görmez; fakülteyi "Genel Bakış"taki özet raporlardan izler. Hesap olarak

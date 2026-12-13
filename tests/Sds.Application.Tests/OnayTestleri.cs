@@ -9,8 +9,8 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Tests;
 
-/// <summary>Onay akışları, devamsızlık/imza işaretleri ve ekrandan cevap girişi.</summary>
-public class OnayVeBasarisizlikTestleri
+/// <summary>Onay akışları ve ekrandan cevap girişi.</summary>
+public class OnayTestleri
 {
     private readonly TestKurumu _kurum = new();
 
@@ -73,42 +73,6 @@ public class OnayVeBasarisizlikTestleri
         _kurum.Olarak(_kurum.TeknikDekani);
         var onayli = await Onaylar.OnaylaAsync(istek.Id, default);
         Assert.Contains(_kurum.Db.OptikSablonlar, t => t.Id == onayli.SonucId && t.Ad == "Talep şablonu");
-    }
-
-    [Fact]
-    public async Task Basarisizlik_isaretle_zorlar_enDusuk_harf_ve_kaldirma_geriYukler_it()
-    {
-        var ders = _kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni);
-        var ogrenci = new Ogrenci { OgrenciNo = "800000001", TamAd = "Devamsız Öğrenci" };
-        _kurum.Db.Ogrenciler.Add(ogrenci);
-        foreach (var tur in new[] { SinavTuru.Vize, SinavTuru.Final })
-        {
-            var sinav = new Sinav { DersId = ders.Id, Ad = tur.ToString(), Tur = tur, Bicim = SinavBicimi.AcikBiten, SoruSayisi = 1, EnFazlaPuan = 100 };
-            _kurum.Db.Sinavlar.Add(sinav);
-            _kurum.Db.SinavSonuclari.Add(new SinavSonucu { SinavId = sinav.Id, OgrenciId = ogrenci.Id, Katilim = KatilimDurumu.Katildi, HamPuan = 90, FinalPuani = 90 });
-        }
-        _kurum.Db.SaveChanges();
-        _kurum.Olarak(_kurum.CsOgretmeni);
-        var donemler = new DonemRaporServisi(_kurum.Db, _kurum.Kapsam, _kurum.Kurallar,
-            new RaporServisi(_kurum.Db, _kurum.Guncel, _kurum.Erisim, new NotlandirmaServisi(_kurum.Db), new KaydedenAi("{}"), _kurum.Kurallar));
-        var basarisizliklar = new DersBasarisizlikServisi(_kurum.Db, _kurum.Kapsam, _kurum.Guncel);
-
-        Assert.True((await donemler.KurAsync(ders.Id, default)).Ogrenciler.Single().Gecen);
-        var isaretleme = await basarisizliklar.IsaretleAsync(ders.Id, new DersBasarisizlikIstegi { OgrenciNo = "800000001", Cesit = DersKalmaTuru.EksikImza }, default);
-        var basarisiz = (await donemler.KurAsync(ders.Id, default)).Ogrenciler.Single();
-        Assert.False(basarisiz.Gecen);
-        Assert.Equal("FF", basarisiz.Harf);
-        Assert.Equal("EksikImza", basarisiz.BasarisizmaCesiti);
-        Assert.Contains("İmza kağıdında eksik", basarisiz.Not);
-
-        await Assert.ThrowsAsync<HataliIstekHatasi>(() =>
-            basarisizliklar.IsaretleAsync(ders.Id, new DersBasarisizlikIstegi { OgrenciNo = "999" }, default));
-        _kurum.Olarak(_kurum.CsBaskani);
-        await Assert.ThrowsAsync<YasakHatasi>(() => basarisizliklar.KaldirAsync(ders.Id, isaretleme.Id, default));
-
-        _kurum.Olarak(_kurum.CsOgretmeni);
-        await basarisizliklar.KaldirAsync(ders.Id, isaretleme.Id, default);
-        Assert.True((await donemler.KurAsync(ders.Id, default)).Ogrenciler.Single().Gecen);
     }
 
     [Theory]

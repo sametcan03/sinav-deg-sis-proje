@@ -4,22 +4,6 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess.Configurations;
 
-public class DersOgrenciBasarisizlikYapilandirmasi : IEntityTypeConfiguration<DersOgrenciBasarisizligi>
-{
-    public void Configure(EntityTypeBuilder<DersOgrenciBasarisizligi> olusturucu)
-    {
-        olusturucu.ToTable("course_student_failures");
-        olusturucu.HasKey(f => f.Id);
-        olusturucu.Property(f => f.Id).ValueGeneratedNever();
-        olusturucu.Property(f => f.Cesit).HasConversion<string>().HasMaxLength(30);
-        olusturucu.Property(f => f.Not).HasMaxLength(500);
-        olusturucu.Property(f => f.Kaynak).IsRequired().HasMaxLength(50);
-        olusturucu.HasIndex(f => new { f.DersId, f.OgrenciId }).IsUnique();
-        olusturucu.HasOne(f => f.Ders).WithMany().HasForeignKey(f => f.DersId).OnDelete(DeleteBehavior.Cascade);
-        olusturucu.HasOne(f => f.Ogrenci).WithMany().HasForeignKey(f => f.OgrenciId).OnDelete(DeleteBehavior.Cascade);
-    }
-}
-
 public class SifreSifirlamaKodYapilandirmasi : IEntityTypeConfiguration<SifreSifirlamaKodu>
 {
     public void Configure(EntityTypeBuilder<SifreSifirlamaKodu> olusturucu)

@@ -120,26 +120,9 @@ req POST "/api/exams/$E/optical-records/$MR/reset" "$H"; check "Elle girilen kay
 req GET "/api/exams/$E/optical-records" "$H"; lacks "Kayıt listeden kalktı" "$MR"
 req POST "/api/exams/$E/optical-records/manual" "$H" "$(J ogrenciNo "Y${SUF:4}" tamAd "Elle Öğrenci" cevaplar "ABCDE")"; check "Yeniden girilir" 200
 
-echo; echo "== Devamsızlık / imza eksikliği"
-req POST "/api/courses/$COURSE/attendance-failures" "$H" "$(J ogrenciNo "NOPE${SUF:4}")"; check "Derste olmayan öğrenci işaretlenemez" 400
-req POST "/api/courses/$COURSE/attendance-failures" "$BB" "$(J ogrenciNo "Y${SUF:4}")"; check "Sorumlu olmayan işaretleyemez" 403
-fk() { echo "$BODY" | python3 -c 'import sys,json;s=json.load(sys.stdin)["ogrenciler"][0];print(s.get("basarisizmaCesiti"))'; }
-req GET "/api/courses/$COURSE/term-report" "$H"
-[ "$(fk)" = "None" ] && pass "İşaretten önce kalma işareti yok" || fail "önce failKind None olmalı: $(fk)"
-req POST "/api/courses/$COURSE/attendance-failures" "$H" '{"ogrenciNo":"Y'"${SUF:4}"'","cesit":"Katilim","not":"Sınır aşıldı"}'; check "Devamsızlıktan kaldı işaretlenir" 200; FID=$(jget '["id"]')
-req GET "/api/courses/$COURSE/term-report" "$H"
-read P L K <<<"$(echo "$BODY" | python3 -c 'import sys,json;s=json.load(sys.stdin)["ogrenciler"][0];print(s["gecen"],s["harf"],s["basarisizmaCesiti"])')"
-[ "$P $L $K" = "False FF Katilim" ] && pass "Dönem raporunda kaldı (FF, devamsız)" || fail "beklenen False FF Katilim, gelen $P $L $K"
-contains "Raporda açıklama: Devamsızlıktan kaldı" "Devamsızlıktan kaldı"
-
-req POST "/api/courses/$COURSE/attendance-failures/import" "$H" '{"kaynak":"Devamsızlık API","ogeler":[{"ogrenciNo":"Y'"${SUF:4}"'","cesit":"EksikImza"},{"ogrenciNo":"YOK1"}]}'
-check "Toplu aktarım (devamsızlık sistemi)" 200
-[ "$(jget '["isaretli"]')" = "1" ] && pass "1 işaretlendi" || fail "marked 1 olmalı"
-contains "Bulunamayan numara bildirilir" "YOK1"
-req GET "/api/courses/$COURSE/attendance-failures" "$H"; contains "Tür güncellendi (imza eksik)" "EksikImza"; contains "Kaynak yazılı" "Devamsızlık API"
-req DELETE "/api/courses/$COURSE/attendance-failures/$FID" "$H"; check "İşaret kaldırılır" 204
-req GET "/api/courses/$COURSE/term-report" "$H"
-[ "$(fk)" = "None" ] && pass "İşaret kalkınca not yeniden sınavlara göre" || fail "failKind None olmalı: $(fk)"
+echo; echo "== Devamsızlık / imza eksikliği kaldırıldı"
+req POST "/api/courses/$COURSE/attendance-failures" "$H" "$(J ogrenciNo "Y${SUF:4}")"; check "Devamsızlık işaretleme ucu yok" 404
+req GET "/api/courses/$COURSE/term-report" "$H"; lacks "Dönem raporunda kalma nedeni alanı yok" "basarisizmaCesiti"
 
 echo; echo "== E-postayla şifre sıfırlama kodu"
 rm -f "$MAILDIR"/*.eml 2>/dev/null
