@@ -46,11 +46,9 @@ public class RolTestleri
         Assert.Equal(new[] { csBenim.Id, csDiger.Id }.Order(), (await GorunurAsync()).Order());
         Assert.DoesNotContain(ee.Id, await GorunurAsync());
 
+        // Dekanlık ders görmez (yalnız özet raporlar).
         _kurum.Olarak(_kurum.TeknikDekani);
-        Assert.Equal(new[] { csBenim.Id, csDiger.Id, ee.Id }.Order(), (await GorunurAsync()).Order());
-
-        _kurum.Olarak(_kurum.EngDekani);
-        Assert.Equal([me.Id], await GorunurAsync());
+        Assert.Empty(await GorunurAsync());
     }
 
     [Fact]
@@ -74,16 +72,16 @@ public class RolTestleri
     }
 
     [Fact]
-    public async Task Baskan_ve_dekan_gor_sinavlar_but_yalniz_atanan_ogretimElemani_degisiklikler_them()
+    public async Task Baskan_gorur_sinavlar_dekan_gormez_yalniz_atanan_ogretimElemani_degistirir()
     {
         var sinav = _kurum.Sinav(_kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni));
 
-        foreach (var kullanici in new[] { _kurum.CsBaskani, _kurum.TeknikDekani })
-        {
-            _kurum.Olarak(kullanici);
-            Assert.Equal(sinav.Id, (await _kurum.Erisim.GorunurGetirAsync(sinav.Id, default)).Id);
-            await Assert.ThrowsAsync<YasakHatasi>(() => _kurum.Erisim.YonetilebilirGetirAsync(sinav.Id, default));
-        }
+        _kurum.Olarak(_kurum.CsBaskani);
+        Assert.Equal(sinav.Id, (await _kurum.Erisim.GorunurGetirAsync(sinav.Id, default)).Id);
+        await Assert.ThrowsAsync<YasakHatasi>(() => _kurum.Erisim.YonetilebilirGetirAsync(sinav.Id, default));
+
+        _kurum.Olarak(_kurum.TeknikDekani);
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Erisim.GorunurGetirAsync(sinav.Id, default));
 
         _kurum.Olarak(_kurum.CsOgretmeni);
         Assert.Equal(sinav.Id, (await _kurum.Erisim.YonetilebilirGetirAsync(sinav.Id, default)).Id);
@@ -223,12 +221,13 @@ public class RolTestleri
     }
 
     [Fact]
-    public async Task Dekan_listeler_tum_fakulte_but_degil_digerleri()
+    public async Task Dekan_listeler_fakultesindeki_yonetici_hesaplarini()
     {
         var listelenen = (await Kullanicilar.ListeleAsync(null, default)).Select(u => u.Id).ToHashSet();
 
         Assert.Contains(_kurum.EeBaskani.Id, listelenen);
-        Assert.Contains(_kurum.CsOgretmeni.Id, listelenen);
+        // Dekanlık yalnız yönetici hesaplarını yönetir; öğretim elemanlarını Bölüm Başkanlığı.
+        Assert.DoesNotContain(_kurum.CsOgretmeni.Id, listelenen);
         Assert.DoesNotContain(_kurum.BenOgretmeni.Id, listelenen);
         Assert.DoesNotContain(_kurum.EngDekani.Id, listelenen);
     }
@@ -237,7 +236,7 @@ public class RolTestleri
     public async Task Son_dekan_ait_fakulte_yapamaz_kaybet_the_rol()
     {
         _kurum.Olarak(_kurum.EngDekani);
-        var kendi = new KullaniciGuncellemeIstegi { TamAd = "x", BolumId = _kurum.Ben.Id, AktifMi = true, Roller = ["OgretimElemani"] };
+        var kendi = new KullaniciGuncellemeIstegi { TamAd = "x", BolumId = _kurum.Ben.Id, AktifMi = true, Roller = ["BolumBaskani"] };
 
         await Assert.ThrowsAsync<HataliIstekHatasi>(() => Kullanicilar.GuncelleAsync(_kurum.EngDekani.Id, kendi, default));
     }
@@ -321,6 +320,7 @@ public class SifreSifirlamaKapsamTestleri
     public async Task Onayla_isaretler_istek_onayli_ve_sorunlar_sifre()
     {
         var r = Istek(_kurum.CsOgretmeni);
+        _kurum.Olarak(_kurum.CsBaskani); // öğretim elemanı hesabını Bölüm Başkanlığı yönetir
 
         var sonuc = await Sifirlarma.OnaylaAsync(r.Id, default);
 
@@ -332,6 +332,7 @@ public class SifreSifirlamaKapsamTestleri
     public async Task Reddet_mi_kaydedilen()
     {
         var r = Istek(_kurum.CsOgretmeni);
+        _kurum.Olarak(_kurum.CsBaskani);
 
         Assert.Equal("Reddedilen", (await Sifirlarma.ReddetAsync(r.Id, default)).Durum);
         _kurum.Db.ChangeTracker.Clear();

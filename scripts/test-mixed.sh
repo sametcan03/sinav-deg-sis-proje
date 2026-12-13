@@ -29,7 +29,8 @@ login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jge
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
   [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
+  creator_for "$3" "$4"
+  req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
   LASTPW=$(jget '["geciciSifre"]')
 }

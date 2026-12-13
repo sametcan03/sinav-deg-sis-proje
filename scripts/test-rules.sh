@@ -31,7 +31,8 @@ login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jge
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
   [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
+  creator_for "$3" "$4"
+  req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
   LASTPW=$(jget '["geciciSifre"]')
 }
@@ -76,7 +77,7 @@ print(json.dumps({"harfNotlari":[{"harf":l,"enAz":m,"katsayi":c} for l,m,c in ba
 PY
 }
 version_of() { # ders_id -> RV (dönem raporundaki kural sürümü)
-  req GET "/api/courses/$1/term-report" "$ADM"; RV=$(jget '["kurallarSurumu"]')
+  req GET "/api/courses/$1/term-report" "$BB"; RV=$(jget '["kurallarSurumu"]')
 }
 
 echo; echo "== Hazırlık: iki dönem (biri arşivlenecek), bölüm, iki ders"

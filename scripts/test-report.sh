@@ -33,7 +33,8 @@ login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jge
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
   [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
+  creator_for "$3" "$4"
+  req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
   LASTPW=$(jget '["geciciSifre"]')
 }
@@ -139,7 +140,8 @@ req POST "/api/exams/$E/report/analysis" "$H"; check "Yorum üret" 200
 REQ=$(tail -1 "$FAKE_LOG")
 case "$REQ" in *"ölçme ve değerlendirme uzmanısın"*) pass "Analiz sistem talimatı gönderildi";; *) fail "sistem talimatı yok";; esac
 case "$REQ" in *'\"successRate\": 45.0'*|*'"successRate":45.0'*|*'\"successRate\":45.0'*) pass "İstatistikler (ÖÇ2 %45) modele gönderildi";; *) fail "istatistik bulunamadı";; esac
-req GET "/api/exams/$E/report" "$ADM"; check "Admin raporu görür" 200
+req GET "/api/exams/$E/report" "$ADM"; check "Dekanlık sınav raporunu görmez" 404
+req GET "/api/exams/$E/report" "$H"; check "Hoca raporu görür" 200
 [ -n "$(py "d['aiAnalizi']['model']")" ] && pass "Kaydedilen yorum raporda" || fail "yorum raporda yok"
 
 echo; echo "== PDF rapor"

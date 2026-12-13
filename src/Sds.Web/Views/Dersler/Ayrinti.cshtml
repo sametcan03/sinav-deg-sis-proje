@@ -119,6 +119,86 @@
     </div>
 }
 
+
+@{ var students = Model.Ogrenciler ?? []; }
+<div class="card mb-4" id="course-students">
+    <div class="card-header d-flex flex-wrap align-items-center gap-2">
+        <span class="flex-grow-1">Dersin Öğrencileri</span>
+        @if (students.Count > 0)
+        {
+            <input class="form-control form-control-sm" style="max-width:240px" type="search" placeholder="Öğrenci no ya da ad ara..." data-filter=".student-row" aria-label="Öğrenci ara" />
+        }
+        <span class="fs-xs text-muted-app">@students.Count öğrenci</span>
+    </div>
+    @if (students.Count == 0)
+    {
+        <div class="card-body text-center text-muted-app small py-4">Henüz tamamlanmış sınav yok; öğrenciler sınıf listesi yüklenip sınav tamamlanınca görünür.</div>
+    }
+    else
+    {
+        <div class="table-responsive" style="max-height:420px">
+            <table class="table table-app table-sm mb-0">
+                <thead><tr><th>Öğrenci no</th><th>Ad soyad</th><th class="text-center">Vize</th><th class="text-center">Final</th><th class="text-center">Bütünleme</th><th class="text-center">Dönem notu</th><th class="text-center">Harf</th></tr></thead>
+                <tbody>
+                @foreach (var s in students.OrderBy(s => s.OgrenciNo))
+                {
+                    <tr class="student-row" data-filter-text="@($"{s.OgrenciNo} {s.TamAd}")">
+                        <td>@s.OgrenciNo</td>
+                        <td>@s.TamAd</td>
+                        <td class="text-center">@(s.Vize is { } v ? Ui.N(v) : "—")</td>
+                        <td class="text-center">@(s.Final is { } f ? Ui.N(f) : "—")</td>
+                        <td class="text-center">@(s.Butunleme is { } bt ? Ui.N(bt) : "—")</td>
+                        <td class="text-center fw-semibold">@Ui.N(s.Agirlikli)</td>
+                        <td class="text-center"><span class="badge @(s.Gecen ? "text-bg-success" : "text-bg-danger")">@s.Harf</span></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+</div>
+
+<div class="card mb-4" id="question-bank">
+    <div class="card-header d-flex align-items-center border-0">
+        <span class="flex-grow-1">Soru Bankası</span>
+        <a class="btn btn-primary btn-sm" asp-action="Banka" asp-route-id="@c.Id">Soru Bankasını Göster</a>
+    </div>
+</div>
+
+<div class="card mb-4" id="course-history">
+    <div class="card-header d-flex align-items-center">
+        <span class="flex-grow-1">Geçmiş Yıllar</span>
+        <span class="fs-xs text-muted-app me-3">@c.Kod kodlu dersin yıllara göre sonuçları</span>
+        @if (Model.Gecmis is { Count: > 1 })
+        {
+            <a class="small" asp-action="Karsilastir" asp-route-id="@c.Id">Karşılaştır <i class="bi bi-arrow-right"></i></a>
+        }
+    </div>
+    @if (Model.Gecmis is { Count: > 0 } history)
+    {
+        <div class="table-responsive">
+            <table class="table table-sm mb-0 report-table">
+                <thead><tr><th style="width:34%">Dönem</th><th class="text-center">Öğrenci</th><th class="text-center">Ort.</th><th class="text-center">Başarı</th></tr></thead>
+                <tbody>
+                @foreach (var t in history)
+                {
+                    <tr class="@(t.GuncelMi ? "table-warning" : "")">
+                        <td>@t.Etiket@if (t.GuncelMi) { <span class="badge text-bg-warning ms-1">Bu dönem</span> }</td>
+                        <td class="text-center">@t.OgrenciSayisi</td>
+                        <td class="text-center">@(t.OgrenciSayisi > 0 ? Ui.N(t.AgirlikliOrtalama) : "—")</td>
+                        <td class="text-center">@(t.OgrenciSayisi > 0 ? $"%{t.BasariOrani:0.#}" : "—")</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    }
+    @if (Model.Gecmis is not { Count: > 1 })
+    {
+        <div class="card-body text-center text-muted-app small py-4">Bu dersin görüntüleyebildiğiniz başka bir yıla ait kaydı yok.</div>
+    }
+</div>
+
 <div class="row g-3">
     <div class="col-xl-8">
         <div class="card">
@@ -234,35 +314,6 @@
                 <div class="card-body small text-muted-app pt-2">Planı dersin sorumlu öğretim elemanı@(c.DonemDurumu == "Acik" ? "" : ", açık dönemde,") düzenler.</div>
             }
         </div>
-        @if (Model.Gecmis is { Count: > 0 } history)
-        {
-            <div class="card mb-3" id="course-history">
-                <div class="card-header d-flex align-items-center">
-                    <span class="flex-grow-1">Geçmiş Dönemler</span>
-                    <a class="small" asp-action="Karsilastir" asp-route-id="@c.Id">Karşılaştır <i class="bi bi-arrow-right"></i></a>
-                </div>
-                <div class="table-responsive">
-                    <table class="table table-sm mb-0 report-table">
-                        <thead><tr><th style="width:34%">Dönem</th><th class="text-center">Öğrenci</th><th class="text-center">Ort.</th><th class="text-center">Başarı</th></tr></thead>
-                        <tbody>
-                        @foreach (var t in history)
-                        {
-                            <tr class="@(t.GuncelMi ? "table-warning" : "")">
-                                <td>@t.Etiket@if (t.GuncelMi) { <span class="badge text-bg-warning ms-1">Bu dönem</span> }</td>
-                                <td class="text-center">@t.OgrenciSayisi</td>
-                                <td class="text-center">@(t.OgrenciSayisi > 0 ? Ui.N(t.AgirlikliOrtalama) : "—")</td>
-                                <td class="text-center">@(t.OgrenciSayisi > 0 ? $"%{t.BasariOrani:0.#}" : "—")</td>
-                            </tr>
-                        }
-                        </tbody>
-                    </table>
-                </div>
-                @if (history.Count == 1)
-                {
-                    <div class="card-body small text-muted-app py-2">Bu dersin önceki dönem kaydı yok.</div>
-                }
-            </div>
-        }
         <div class="card mb-3">
             <div class="card-header">Tüm sınavlar</div>
             <div class="list-group list-group-flush">
