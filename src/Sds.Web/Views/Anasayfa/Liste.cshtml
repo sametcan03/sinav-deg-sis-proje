@@ -2,13 +2,14 @@
 @{
     ViewData["Title"] = "Derslerim";
     var examsByCourse = Model.Sinavlar.ToLookup(e => e.DersId);
-    var teaching = ViewData["TeachingView"] is true;
+    var headPanel = ViewData["Panel"] is PanelTuru.BolumBaskanligi;
+    var title = headPanel ? "Bölüm Dersleri" : "Derslerim";
     var courses = Model.Dersler.OrderByDescending(c => c.AkademikYil).ThenBy(c => c.Kod).ToList();
     var currentYear = courses.Select(c => c.AkademikYil).FirstOrDefault();
 }
 <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
     <div class="flex-grow-1">
-        <partial name="_PageHeader" model="@(new SayfaUstBilgisi(teaching ? "Verdiğim Dersler" : "Derslerim", currentYear is null ? $"Hoş geldiniz, {User.AdGoster()}" : $"Güncel Akademik Yıl: {currentYear}") { YolParcasi = "Derslerim" })" />
+        <partial name="_PageHeader" model="@(new SayfaUstBilgisi(title, currentYear is null ? $"Hoş geldiniz, {User.AdGoster()}" : $"Güncel Akademik Yıl: {currentYear}") { YolParcasi = title })" />
     </div>
     @if (courses.Count > 6)
     {
@@ -22,9 +23,8 @@
 {
     <div class="empty-panel">
         <i class="bi bi-journal-x fs-3 d-block mb-2"></i>
-        Size atanmış ders yok. Derslere atamayı bölümün Bölüm Başkanlığı yapar.
-        @if (teaching) { <div class="small mt-1">Tüm dersleri görmek için sağ üstteki <b>Öğretim üyesi görünümü</b> düğmesine basın.</div> }
-        @if (User.BolumBaskaniMi())
+        @(headPanel ? "Bölümde bu dönem tanımlı ders yok." : "Size atanmış ders yok. Derslere atamayı bölümün Bölüm Başkanlığı yapar.")
+        @if (headPanel)
         {
             <div class="mt-3"><a class="btn btn-primary" asp-controller="Dersler" asp-action="Olustur"><i class="bi bi-plus-lg me-1"></i>Yeni ders</a></div>
         }
@@ -96,7 +96,7 @@ else
     </div>
 }
 
-@if (!User.BolumBaskaniMi() && !User.DekanMi())
+@if (!headPanel)
 {
     <a class="btn btn-primary fab-request" asp-controller="Onaylar" asp-action="DersTalebi"><i class="bi bi-plus-lg me-1"></i>Ders Açma Talebi</a>
 }

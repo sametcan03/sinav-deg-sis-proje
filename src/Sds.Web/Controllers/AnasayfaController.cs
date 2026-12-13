@@ -9,36 +9,45 @@ namespace Sds.Web.Controllers;
 
 public class AnasayfaController(DersServisi dersler, SinavServisi sinavlar) : Controller
 {
-    /// <summary>Yönetici rolündekiler (Dekan, Bölüm Başkanı) için "verdiğim dersler" görünümünü tutan çerez.</summary>
-    public const string OgretimGorunumCerezi = "sds_gorunum";
-
     public async Task<IActionResult> Liste(CancellationToken ct)
     {
+        var panel = Paneller.Secili(HttpContext);
+        if (panel is null)
+            return Paneller.Kullanilabilir(User).Count > 1 ? RedirectToAction(nameof(PanelSec)) : RedirectToAction("Durum", new { id = 403 });
         // Dekanlık ders görmez: açılış sayfası fakültenin genel bakışıdır.
-        if (!User.DersKullanicisiMi() && User.DekanMi())
+        if (panel == PanelTuru.Dekanlik)
             return RedirectToAction("Fakulte", "KurumRaporlari");
+
         var dersListelemesi = await dersler.ListeleAsync(ct);
         var sinavListelemesi = await sinavlar.ListeleAsync(null, ct);
-        if (User.HesapYoneticisiMi() && User.IsInRole(nameof(Sds.Core.Enums.KullaniciRolleri.OgretimElemani)) && Request.Cookies[OgretimGorunumCerezi] == "ogretim"
-            && Guid.TryParse(User.FindFirst(Security.Talepler.Konu)?.Value, out var me))
+        // Öğretim elemanı panelinde yalnız atandığı dersler; bölüm başkanlığı panelinde bölümün bütün dersleri.
+        if (panel == PanelTuru.OgretimElemani && Guid.TryParse(User.FindFirst(Security.Talepler.Konu)?.Value, out var me))
         {
             dersListelemesi = dersListelemesi.Where(c => c.OgretimElemanlari.Any(i => i.KullaniciId == me)).ToList();
             var idler = dersListelemesi.Select(c => c.Id).ToHashSet();
             sinavListelemesi = sinavListelemesi.Where(e => idler.Contains(e.DersId)).ToList();
-            ViewData["TeachingView"] = true;
         }
+        ViewData["Panel"] = panel;
         return View(new PanoGorunumModeli(dersListelemesi, sinavListelemesi));
     }
 
-    /// <summary>Dekan/Bölüm Başkanı: tüm dersler ile kendi verdiği dersler arasında geçiş.</summary>
-    [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult GorunumDegistir(bool ogretim)
+    /// <summary>Birden çok rolü olan kullanıcı çalışacağı paneli seçer.</summary>
+    public IActionResult PanelSec(string? donusUrl)
     {
-        if (ogretim)
-            Response.Cookies.Append(OgretimGorunumCerezi, "ogretim", new CookieOptions { HttpOnly = true, SameSite = SameSiteMode.Lax, Secure = Request.IsHttps, MaxAge = TimeSpan.FromDays(180) });
-        else
-            Response.Cookies.Delete(OgretimGorunumCerezi);
-        return RedirectToAction(nameof(Liste));
+        var liste = Paneller.Kullanilabilir(User);
+        if (liste.Count <= 1)
+            return RedirectToAction(nameof(Liste));
+        ViewData["DonusUrl"] = donusUrl;
+        return View(liste);
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public IActionResult PanelSec(PanelTuru panel, string? donusUrl)
+    {
+        if (!Paneller.Kullanilabilir(User).Contains(panel))
+            return RedirectToAction(nameof(PanelSec));
+        Paneller.Sec(Response, panel, Request.IsHttps);
+        return Url.IsLocalUrl(donusUrl) ? Redirect(donusUrl) : RedirectToAction(nameof(Liste));
     }
 
     [AllowAnonymous]

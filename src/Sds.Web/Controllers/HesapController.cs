@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Sds.Application.Auth;
 using Sds.Application.Users;
+using Sds.Core.Enums;
 using Sds.Web.Infrastructure;
 using Sds.Web.Models;
 using Sds.Web.Security;
@@ -35,9 +36,13 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
 
         var u = yanit.Kullanici;
         await OturumAcAsync(u.Id, u.Eposta, u.TamAd, u.Roller, yanit.SifreDegistirmesiGerekir);
+        Paneller.Sifirla(Response); // panel her girişte yeniden seçilir
 
         if (yanit.SifreDegistirmesiGerekir)
             return RedirectToAction(nameof(SifreDegistir));
+        // Birden çok rolü olan kullanıcı girişte çalışacağı paneli seçer.
+        if (u.Roller.Count(r => r is nameof(KullaniciRolleri.Dekan) or nameof(KullaniciRolleri.BolumBaskani) or nameof(KullaniciRolleri.OgretimElemani)) > 1)
+            return RedirectToAction("PanelSec", "Anasayfa", new { donusUrl = Url.IsLocalUrl(model.DonusUrl) ? model.DonusUrl : null });
         return Url.IsLocalUrl(model.DonusUrl) ? Redirect(model.DonusUrl) : RedirectToAction("Liste", "Anasayfa");
     }
 

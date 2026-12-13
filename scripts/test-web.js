@@ -535,6 +535,15 @@ const ok = (cond, label, detail = '') => {
     await Promise.all([page.waitForLoadState('networkidle'), page.click('#send-request')]);
     ok((await page.textContent('body')).includes('Talebiniz alındı'), 'Şifre sıfırlama talebi gönderildi');
     await login(headEmail, headPassword);
+    // Rol seçimi: iki rolü olan kullanıcı girişte panelini seçer; menü panele göre değişir.
+    ok(page.url().includes('/Anasayfa/PanelSec') && (await page.locator('#panel-select [data-panel]').count()) === 2, 'Çok rollü kullanıcı girişte panel seçer', page.url());
+    await submit(page.locator('#panel-select form', { has: page.locator('[data-panel=OgretimElemani]') }));
+    let navText = await page.locator('nav').first().innerText();
+    ok(navText.includes('Derslerim') && !navText.includes('Yönetim') && navText.includes('Öğretim Elemanı Paneli'), 'Öğretim elemanı panelinde yalnız ders menüsü', navText);
+    await go('/Anasayfa/PanelSec');
+    await submit(page.locator('#panel-select form', { has: page.locator('[data-panel=BolumBaskanligi]') }));
+    navText = await page.locator('nav').first().innerText();
+    ok(navText.includes('Bölüm Dersleri') && navText.includes('Yönetim') && navText.includes('Bölüm Başkanlığı Paneli'), 'Bölüm başkanlığı panelinde yönetim menüsü', navText);
     await go(courseUrl);
     ok((await page.locator('#type-cards').count()) === 1 && (await page.locator('#content-hidden').count()) === 0, 'İzin verilince bölüm başkanı dersin içeriğini görür');
     ok((await page.locator('nav .badge').count()) >= 1, 'Bölüm başkanının menüsünde bekleyen talep görünür');
