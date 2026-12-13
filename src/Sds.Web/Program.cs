@@ -107,6 +107,8 @@ if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
     await DbSeeder.MigrateAsync(app.Services, app.Configuration.GetConnectionString("Migrations"));
 
 await DbSeeder.SeedOrganizationAsync(app.Services, app.Configuration["Seed:OrganizationFile"]);
+// Ders kataloğu kurum verisinden sonra yüklenir (bölümler ve koordinatörler hazır olmalı). Yalnız Web yükler; API ile yarışmasın.
+await BolognaDersAktarici.YukleAsync(app.Services, app.Configuration["Seed:CourseCatalogFile"]);
 await DbSeeder.SeedAdminAsync(
     app.Services,
     app.Configuration["Seed:AdminEmail"],
