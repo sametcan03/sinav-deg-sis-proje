@@ -15,7 +15,8 @@ namespace Sds.Web.Models;
 public record DersAyrintiGorunumModeli(
     DersDto Ders, bool YonetmeYetkisi, bool IdareYetkisi, bool SorumluMi, List<OgrenmeCiktiDto> Ciktilar, List<SinavDto> Sinavlar,
     List<OgretimElemaniAdayDto> AtanabilirOgretimElemanlari, Dictionary<string, string>? Engeller = null,
-    List<Sds.Application.Reports.DonemSutunDto>? Gecmis = null, List<Sds.Application.Reports.DonemOgrenciDto>? Ogrenciler = null);
+    List<Sds.Application.Reports.DonemSutunDto>? Gecmis = null, List<Sds.Application.Reports.DonemOgrenciDto>? Ogrenciler = null,
+    bool IcerikGorunur = true);
 
 /// <param name="Donemler">Seçilebilecek dönemler: açık dönemler (düzenlemede dersin kendi dönemi de).</param>
 public record DersFormGorunumModeli(

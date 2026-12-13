@@ -29,6 +29,12 @@ public class Ders : TemelVarlik, IYumusakSilinebilir
     /// </summary>
     public string? DegerlendirmePlani { get; set; }
 
+    /// <summary>
+    /// Sorumlu öğretim elemanı izin verdiyse bölümün Bölüm Başkanlığı dersin içeriğini (sınav, not, rapor) görür.
+    /// İzin yokken Bölüm Başkanlığı yalnız dersin tanımını ve atamalarını görür.
+    /// </summary>
+    public bool BaskanGorebilir { get; set; }
+
     public Guid BolumId { get; set; }
     public Bolum Bolum { get; set; } = null!;
 

@@ -70,7 +70,7 @@
             @foreach (var c in Model.Dersler)
             {
                 <tr>
-                    <td>@if (User.DersKullanicisiMi()) { <a asp-controller="Dersler" asp-action="Donem" asp-route-id="@c.DersId">@c.Kod</a> } else { <span class="fw-semibold">@c.Kod</span> }<div class="small text-body-secondary">@c.Ad</div></td>
+                    <td>@if (User.DersKullanicisiMi()) { <a asp-controller="Dersler" asp-action="Ayrinti" asp-route-id="@c.DersId">@c.Kod</a> } else { <span class="fw-semibold">@c.Kod</span> }<div class="small text-body-secondary">@c.Ad</div></td>
                     @if (Model.Kapsam == "Faculty") { <td class="small">@c.Bolum</td> }
                     <td class="small">@c.OgretimElemanlari</td>
                     <td class="text-center">@c.SinavSayisi@if (c.TaslakSayisi > 0) { <div class="fs-xs text-body-secondary">@c.TaslakSayisi taslak</div> }</td>

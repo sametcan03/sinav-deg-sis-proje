@@ -18,7 +18,12 @@ public record DersDto(
     List<DersOgretimElemaniDto> OgretimElemanlari, int VizeAgirligi = 40,
     Guid AkademikDonemId = default, string DonemDurumu = "Acik",
     int? Yariyil = null, decimal? Kredi = null, decimal? Akts = null,
-    List<Sds.Application.Reports.PlanOgeDto>? Plan = null);
+    List<Sds.Application.Reports.PlanOgeDto>? Plan = null, bool BaskanGorebilir = false);
+
+public class BaskanGorunurlukIstegi
+{
+    public bool Gorebilir { get; init; }
+}
 
 public class DersIstegi
 {

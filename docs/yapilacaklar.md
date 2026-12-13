@@ -20,6 +20,6 @@ Kaynak: el yazısı notlar (2026-12-13) ve tasarım örneği [Elifranakemal/sds]
 - [x] **Dekan dersleri görmeyecek**: dekanlık yalnız bölüm ve bölüm başkanı tanımlar.
       Dekanlık ders, sınav ve öğrenci notu görmez; fakülteyi "Genel Bakış"taki özet raporlardan izler. Hesap olarak
       yalnız bölüm başkanı/dekanlık hesaplarını yönetir; öğretim elemanı hesabını ve şifre taleplerini Bölüm Başkanlığı yürütür.
-- [ ] **Bölüm başkanı dersleri görmez**: dersin öğretim elemanı izin verirse ("bölüm başkanı görsün") görür.
+- [x] **Bölüm başkanı dersleri görmez**: dersin öğretim elemanı izin verirse ("bölüm başkanı görsün") görür.
 - [ ] **Rol seçimi**: birden çok rolü olan kullanıcı girişte panel seçer, üst menüden paneller arasında geçer.
 - [ ] **Başka fakültede ders**: öğretim elemanı B fakültesindeki dersini de aynı hesapla, aynı sistemde yürütür.

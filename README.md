@@ -62,9 +62,9 @@ Roller yönergeye göredir (`docs/gereksinim-yonergesi.docx` §2); teknik bir y�
 
 | Rol | Kapsam | Yapabilecekleri |
 | --- | --- | --- |
-| Dekanlık Yönetimi | Kendi fakültesi | Dönem açar/kapatır/arşivler, not kurallarını (harf aralıkları, geçme notu, final alt sınırı, varsayılan ağırlık, çıktı eşikleri) sürüm olarak yayımlar, bölüm tanımlar, bölüm başkanı atar, hesap ve şifre işleri, optik şablonlar, denetim kayıtları, kilitli sınavın kilidini açar/arşivler. Ders içeriğini değiştirmez. |
-| Bölüm Başkanlığı | Kendi bölümü | Ders tanımlar, derse öğretim elemanı atar, bölümündeki öğretim elemanı hesaplarını ve şifrelerini yönetir. |
-| Öğretim Elemanı (sorumlu) | Atandığı dersler | Sınav, cevap anahtarı, optik, not, eşleştirme, rapor; ders ayarları (ağırlık, öğrenme çıktıları); dersine yardımcı atar ve kaldırır. |
+| Dekanlık Yönetimi | Kendi fakültesi | Dönem açar/kapatır/arşivler, not kurallarını (harf aralıkları, geçme notu, final alt sınırı, varsayılan ağırlık, çıktı eşikleri) sürüm olarak yayımlar, bölüm tanımlar, yalnız bölüm başkanı (ve dekanlık) hesaplarını açar, optik şablonlar, denetim kayıtları, kilitli sınavın kilidini açar/arşivler. Dersleri görmez; fakülteyi "Genel Bakış"taki özet raporlardan izler. |
+| Bölüm Başkanlığı | Kendi bölümü | Ders tanımlar, derse öğretim elemanı atar, bölümündeki öğretim elemanı hesaplarını ve şifrelerini yönetir. Dersin içeriğini (sınav, not, rapor) ancak sorumlu öğretim elemanı "Bölüm başkanı görsün" dediyse görür (`PUT /api/courses/{id}/head-visibility`). |
+| Öğretim Elemanı (sorumlu) | Atandığı dersler | Sınav, cevap anahtarı, optik, not, eşleştirme, rapor; ders ayarları (ağırlık, öğrenme çıktıları); dersine yardımcı atar ve kaldırır; bölüm başkanına dersin içeriğini görme izni verir. |
 | Yardımcı öğretim elemanı | Atandığı dersler | Sorumluyla aynı sınav, puanlama, eşleştirme ve rapor işleri; yardımcı atayamaz, ders ayarını değiştiremez. |
 
 Fakülteler kurulumda (kurum verisi dosyası ya da ilk Dekanlık hesabı ayarı) oluşur.

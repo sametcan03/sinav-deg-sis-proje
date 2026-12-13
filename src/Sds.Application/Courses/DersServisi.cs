@@ -14,14 +14,14 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
 
     public async Task<List<DersDto>> ListeleAsync(CancellationToken ct)
     {
-        var gorunur = await kapsam.GorunurDerslerAsync(ct);
+        var gorunur = await kapsam.TanimliDerslerAsync(ct);
         return await DtolaraDonusturAsync(gorunur
             .OrderByDescending(c => c.AkademikDonem.Yil).ThenByDescending(c => c.AkademikDonem.Sezon).ThenBy(c => c.Kod), ct);
     }
 
     public async Task<DersDto> GetirAsync(Guid id, CancellationToken ct)
     {
-        var gorunur = await kapsam.GorunurDerslerAsync(ct);
+        var gorunur = await kapsam.TanimliDerslerAsync(ct);
         var dtolar = await DtolaraDonusturAsync(gorunur.Where(c => c.Id == id), ct);
         // Görülemeyen ders ile olmayan ders aynı cevabı verir: varlığı sızdırılmaz.
         return dtolar.FirstOrDefault() ?? throw new BulunamadiHatasi("Ders bulunamadı.");
@@ -128,6 +128,16 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
     /// Derse öğretim elemanı atar: bölümün Bölüm Başkanlığı, fakültedeki aktif öğretim elemanlarından; görev
     /// sorumlu (varsayılan) ya da yardımcı olabilir.
     /// </summary>
+    /// <summary>Sorumlu öğretim elemanı, Bölüm Başkanlığının dersin içeriğini görmesine izin verir ya da izni kaldırır.</summary>
+    public async Task<DersDto> BaskanGorunurluguAyarlaAsync(Guid id, bool gorebilir, CancellationToken ct)
+    {
+        await kapsam.SorumluDogrulaAsync(id, ct, "Bölüm başkanının görme iznini yalnızca dersin sorumlu öğretim elemanı verir.");
+        var ders = await db.Dersler.FirstAsync(c => c.Id == id, ct);
+        ders.BaskanGorebilir = gorebilir;
+        await db.SaveChangesAsync(ct);
+        return await YukleAsync(id, ct);
+    }
+
     public async Task<DersDto> OgretimElemaniEkleAsync(Guid dersId, Guid kullaniciId, CancellationToken ct,
         DersRolu rol = DersRolu.Sorumlu)
     {
@@ -240,7 +250,7 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
     private async Task<Ders> YonetimeGorunenleriYukleAsync(Guid id, CancellationToken ct)
     {
         var ders = await db.Dersler.FirstOrDefaultAsync(c => c.Id == id, ct);
-        var gorunur = await kapsam.GorunurDerslerAsync(ct);
+        var gorunur = await kapsam.TanimliDerslerAsync(ct);
         if (ders is null || !await gorunur.AnyAsync(c => c.Id == id, ct))
             throw new BulunamadiHatasi("Ders bulunamadı.");
         await kapsam.DonemAcikDogrulaAsync(id, ct);
@@ -257,7 +267,7 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
             .Select(c => new
             {
                 c.Id, c.Kod, c.Ad, c.AkademikDonemId, c.AkademikDonem.Yil, c.AkademikDonem.Sezon, DonemDurumu = c.AkademikDonem.Durum,
-                c.BolumId, c.VizeAgirligi, c.Yariyil, c.Kredi, c.Akts, c.DegerlendirmePlani,
+                c.BolumId, c.VizeAgirligi, c.Yariyil, c.Kredi, c.Akts, c.DegerlendirmePlani, c.BaskanGorebilir,
                 BolumAdi = c.Bolum.Ad,
                 FakulteAdi = c.Bolum.Fakulte.Ad
             })
@@ -278,7 +288,8 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
                 .Select(i => new DersOgretimElemaniDto(i.KullaniciId, i.TamAd, i.Rol.ToString()))
                 .ToList(),
             c.VizeAgirligi, c.AkademikDonemId, c.DonemDurumu.ToString(), c.Yariyil, c.Kredi, c.Akts,
-            DegerlendirmePlani.Oku(c.DegerlendirmePlani, c.VizeAgirligi).Select(p => new PlanOgeDto(p.Tur.ToString(), p.Agirlik, p.Sayi)).ToList())).ToList();
+            DegerlendirmePlani.Oku(c.DegerlendirmePlani, c.VizeAgirligi).Select(p => new PlanOgeDto(p.Tur.ToString(), p.Agirlik, p.Sayi)).ToList(),
+            c.BaskanGorebilir)).ToList();
     }
 
     private async Task BenzersizDogrulaAsync(string kod, Guid donemId, Guid? harictutmaId, CancellationToken ct)

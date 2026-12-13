@@ -9,16 +9,26 @@ namespace Sds.Application.Courses;
 /// <summary>
 /// Rol bazlı ders kapsamı. Ders ve sınav servisleri "kim neyi görür / kim neyi yönetir"
 /// sorusunu buradan sorar; kural tek yerde durur.
-/// Görme: Bölüm Başkanlığı bölümünün, öğretim elemanı atandığı dersleri görür. Dekanlık ders görmez; fakülteyi
-/// yalnız özet raporlardan (<see cref="Reports.OrganizasyonRaporServisi"/>) izler.
+/// Görme: öğretim elemanı atandığı derslerin içeriğini görür. Bölüm Başkanlığı bölümünün derslerini tanım ve atama için
+/// listeler (<see cref="TanimliDerslerAsync"/>); içeriği (sınav, not, rapor) ancak sorumlu öğretim elemanı izin verdiyse
+/// (<see cref="Ders.BaskanGorebilir"/>) görür. Dekanlık ders görmez; fakülteyi yalnız özet raporlardan izler.
 /// Ders içeriğini (sınav, soru, not) derse atanmış öğretim elemanı (sorumlu ya da yardımcı) değiştirir;
 /// dersin ayarlarını (ağırlık, öğrenme çıktıları) ve yardımcı atamalarını yalnızca sorumlu öğretim elemanı;
 /// dersin tanımını ve sorumlu atamasını bölümün Bölüm Başkanlığı yönetir.
 /// </summary>
 public class DersKapsami(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici, KurumKapsami kurum)
 {
-    /// <summary>İsteği yapanın rolüne göre görebileceği dersler.</summary>
-    public async Task<IQueryable<Ders>> GorunurDerslerAsync(CancellationToken ct)
+    /// <summary>İçeriğini (sınav, sonuç, rapor, çıktı) görebileceği dersler.</summary>
+    public Task<IQueryable<Ders>> GorunurDerslerAsync(CancellationToken ct) => DerslerAsync(yalnizIzinli: true, ct);
+
+    /// <summary>Tanımını ve atamalarını görebileceği dersler: Bölüm Başkanlığı bölümün tüm derslerini görür.</summary>
+    public Task<IQueryable<Ders>> TanimliDerslerAsync(CancellationToken ct) => DerslerAsync(yalnizIzinli: false, ct);
+
+    /// <summary>Dersin içeriği görünür mü.</summary>
+    public async Task<bool> IcerikGorunurMuAsync(Guid dersId, CancellationToken ct) =>
+        await (await GorunurDerslerAsync(ct)).AnyAsync(c => c.Id == dersId, ct);
+
+    private async Task<IQueryable<Ders>> DerslerAsync(bool yalnizIzinli, CancellationToken ct)
     {
         var sorgu = db.Dersler.AsNoTracking();
         if (guncelKullanici.KullaniciId is not { } kullaniciId)
@@ -30,7 +40,7 @@ public class DersKapsami(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
         var bolumId = me.BolumId;
 
         return sorgu.Where(c =>
-            (baskanMi && bolumId != null && c.BolumId == bolumId)
+            (baskanMi && bolumId != null && c.BolumId == bolumId && (!yalnizIzinli || c.BaskanGorebilir))
             || (ogretimElemaniMi && c.OgretimElemanlari.Any(i => i.KullaniciId == kullaniciId)));
     }
 
