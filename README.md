@@ -75,6 +75,15 @@ akademik kadro sayfasından alınan 23 öğretim elemanı yüklenir: `src/Sds.Da
 dotnet user-secrets set "Seed:OrganizationFile" "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json"
 ```
 
+Tüm üniversitenin birimleri için `src/Sds.DataAccess/Seeding/Data/selcuk-bologna-2026.json` da vardır: Bologna Bilgi
+Sistemi'ndeki (bologna.selcuk.edu.tr) 534 programın ders listelerinden çıkarılan 58 birim (fakülte, enstitü, yüksekokul,
+meslek yüksekokulu, konservatuvar), 347 bölüm/anabilim dalı ve 1.719 ders koordinatörü. Her kişi en çok ders koordine ettiği
+bölüme yazılır (enstitü dersleri yalnızca başka birimde dersi olmayanlar için sayılır). Birden çok dosya `;` ile verilir:
+
+```bash
+dotnet user-secrets set "Seed:OrganizationFile" "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json;Seeding/Data/selcuk-bologna-2026.json"
+```
+
 - Her dosya bir kez uygulanır (denetim kaydına işlenir). Kişi aynı e-postayla ya da bölümde aynı ad soyadla
   zaten kayıtlıysa atlanır; sonradan arayüzde yapılan düzeltmeler yeniden başlatmada geri alınmaz.
 - Görev dağılımında e-posta yoktur; dosyadaki adresler `ad.soyad@selcuk.edu.tr` biçiminde **tahmindir**.

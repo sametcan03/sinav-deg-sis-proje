@@ -187,6 +187,14 @@ public static class DbSeeder
     public static async Task SeedOrganizationAsync(IServiceProvider services, string? file, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(file)) return;
+        // Birden çok dosya ";" ile verilebilir (ör. bölüm görev dağılımı ve Bologna'dan çıkarılan kurum verisi).
+        var files = file.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (files.Length > 1)
+        {
+            foreach (var f in files)
+                await SeedOrganizationAsync(services, f, ct);
+            return;
+        }
 
         var path = ResolvePath(file)
             ?? throw new FileNotFoundException($"Kurum verisi dosyası bulunamadı (Seed:OrganizationFile): {file}");
@@ -204,6 +212,9 @@ public static class DbSeeder
         if (await db.AuditLogs.AnyAsync(l => l.EntityType == OrganizationSeedEntity && l.EntityId == fileName, ct)) return;
 
         var emails = (await db.Users.Select(u => u.Email).ToListAsync(ct)).ToHashSet();
+        // Tüm yeni hesaplara, kimsenin bilmediği tek bir rastgele şifrenin özeti verilir (bin kişilik dosyada
+        // her hesap için ayrı bcrypt hesaplamak açılışı dakikalarca uzatırdı). Giriş için yönetici şifre sıfırlar.
+        string? unusableHash = null;
         int faculties = 0, departments = 0, users = 0;
 
         foreach (var f in data.Faculties)
@@ -245,7 +256,7 @@ public static class DbSeeder
                         StaffNumber = s.StaffNumber?.Trim() ?? string.Empty,
                         Roles = ParseRoles(s.Roles, email),
                         Department = department,
-                        PasswordHash = hasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                        PasswordHash = unusableHash ??= hasher.Hash(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
                         IsActive = true,
                         MustChangePassword = true
                     });
@@ -264,11 +275,36 @@ public static class DbSeeder
             EntityId = fileName,
             Summary = summary
         });
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception ex) when (ex is DbUpdateException or Sds.Application.Common.ConflictException)
+        {
+            // Web ve API aynı veritabanıyla birlikte açılınca dosyayı ikisi birden yüklemeye çalışabilir;
+            // önce bitiren yazar, diğeri işi tamamlanmış sayar.
+            if (!await AppliedByOtherAsync(services, fileName, ct))
+                throw;
+            logger.LogInformation("Kurum verisi başka bir süreç tarafından yüklendi ({File}).", fileName);
+            return;
+        }
         logger.LogInformation("{Summary} ({File})", summary, fileName);
     }
 
     private const string OrganizationSeedEntity = "OrganizationSeed";
+
+    private static async Task<bool> AppliedByOtherAsync(IServiceProvider services, string fileName, CancellationToken ct)
+    {
+        for (var attempt = 0; attempt < 30; attempt++)
+        {
+            using var scope = services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            if (await db.AuditLogs.AnyAsync(l => l.EntityType == OrganizationSeedEntity && l.EntityId == fileName, ct))
+                return true;
+            await Task.Delay(1000, ct);
+        }
+        return false;
+    }
 
     private static string? ResolvePath(string file)
     {
