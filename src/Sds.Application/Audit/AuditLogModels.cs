@@ -2,30 +2,30 @@ using System.Text.Json;
 
 namespace Sds.Application.Audit;
 
-public class AuditLogQuery
+public class DenetimGunlukSorgusu
 {
     /// <summary>E-postanın bir kısmı yeterli (büyük/küçük harf fark etmez).</summary>
-    public string? UserEmail { get; init; }
+    public string? KullaniciEpostasi { get; init; }
 
     /// <summary>Create, Update, Delete, HardDelete, Login, LoginFailed ...</summary>
-    public string? Action { get; init; }
+    public string? Islem { get; init; }
 
     /// <summary>Faculty, Department, User, Course, CourseInstructor ...</summary>
-    public string? EntityType { get; init; }
+    public string? VarlikTuru { get; init; }
 
-    public string? EntityId { get; init; }
+    public string? VarlikId { get; init; }
 
     /// <summary>UTC. Örn. 2026-10-24T00:00:00Z</summary>
-    public DateTime? From { get; init; }
-    public DateTime? To { get; init; }
+    public DateTime? Kimden { get; init; }
+    public DateTime? Kime { get; init; }
 
-    public int Page { get; init; } = 1;
+    public int Sayfa { get; init; } = 1;
 
     /// <summary>En fazla 100.</summary>
-    public int PageSize { get; init; } = 50;
+    public int SayfaBoyutu { get; init; } = 50;
 }
 
-public record AuditLogDto(
-    long Id, DateTime OccurredAt, Guid? UserId, string UserEmail, string Action,
-    string EntityType, string? EntityId, string? Summary, string? IpAddress,
-    JsonElement? OldValues, JsonElement? NewValues);
+public record DenetimGunlukDto(
+    long Id, DateTime GerceklesmeZamani, Guid? KullaniciId, string KullaniciEpostasi, string Islem,
+    string VarlikTuru, string? VarlikId, string? Ozet, string? IpAdresi,
+    JsonElement? EskiDegerler, JsonElement? YeniDegerler);

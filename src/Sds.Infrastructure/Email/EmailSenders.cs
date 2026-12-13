@@ -7,53 +7,53 @@ using Sds.Application.Abstractions;
 namespace Sds.Infrastructure.Email;
 
 /// <summary>Email bölümü: Smtp:Host doluysa SMTP ile gönderilir; değilse ileti PickupDirectory klasörüne/günlüğe yazılır.</summary>
-public class EmailOptions
+public class EpostaSecenekleri
 {
-    public string From { get; set; } = "sds@localhost";
-    public string FromName { get; set; } = "Sınav Değerlendirme Sistemi";
-    public SmtpOptions Smtp { get; set; } = new();
+    public string Kimden { get; set; } = "sds@localhost";
+    public string GonderenAdi { get; set; } = "Sınav Değerlendirme Sistemi";
+    public SmtpSecenekleri Smtp { get; set; } = new();
 
     /// <summary>SMTP yokken iletilerin .eml olarak yazılacağı klasör (geliştirme/test).</summary>
-    public string? PickupDirectory { get; set; }
+    public string? SecimKlasoru { get; set; }
 }
 
-public class SmtpOptions
+public class SmtpSecenekleri
 {
-    public string? Host { get; set; }
+    public string? Sunucu { get; set; }
     public int Port { get; set; } = 587;
-    public bool EnableSsl { get; set; } = true;
-    public string? UserName { get; set; }
-    public string? Password { get; set; }
+    public bool EtkinlestirmeSsl { get; set; } = true;
+    public string? KullaniciAdi { get; set; }
+    public string? Sifre { get; set; }
 }
 
-public class SmtpEmailSender(EmailOptions options) : IEmailSender
+public class SmtpEpostaGonderici(EpostaSecenekleri secenekler) : IEpostaGonderici
 {
-    public async Task SendAsync(string to, string subject, string body, CancellationToken ct)
+    public async Task GonderAsync(string kime, string konu, string govde, CancellationToken ct)
     {
-        using var message = new MailMessage(new MailAddress(options.From, options.FromName), new MailAddress(to))
+        using var mesaj = new MailMessage(new MailAddress(secenekler.Kimden, secenekler.GonderenAdi), new MailAddress(kime))
         {
-            Subject = subject, Body = body, BodyEncoding = Encoding.UTF8, SubjectEncoding = Encoding.UTF8
+            Subject = konu, Body = govde, BodyEncoding = Encoding.UTF8, SubjectEncoding = Encoding.UTF8
         };
-        using var client = new SmtpClient(options.Smtp.Host, options.Smtp.Port) { EnableSsl = options.Smtp.EnableSsl };
-        if (!string.IsNullOrEmpty(options.Smtp.UserName))
-            client.Credentials = new NetworkCredential(options.Smtp.UserName, options.Smtp.Password);
-        await client.SendMailAsync(message, ct);
+        using var istemci = new SmtpClient(secenekler.Smtp.Sunucu, secenekler.Smtp.Port) { EnableSsl = secenekler.Smtp.EtkinlestirmeSsl };
+        if (!string.IsNullOrEmpty(secenekler.Smtp.KullaniciAdi))
+            istemci.Credentials = new NetworkCredential(secenekler.Smtp.KullaniciAdi, secenekler.Smtp.Sifre);
+        await istemci.SendMailAsync(mesaj, ct);
     }
 }
 
 /// <summary>SMTP yapılandırılmamışsa: ileti klasöre yazılır (varsa) ve gönderilmediği günlüğe uyarı olarak düşer.</summary>
-public class PickupEmailSender(EmailOptions options, ILogger<PickupEmailSender> logger) : IEmailSender
+public class KlasorEpostaGonderici(EpostaSecenekleri secenekler, ILogger<KlasorEpostaGonderici> gunlukcu) : IEpostaGonderici
 {
-    public async Task SendAsync(string to, string subject, string body, CancellationToken ct)
+    public async Task GonderAsync(string kime, string konu, string govde, CancellationToken ct)
     {
-        if (!string.IsNullOrWhiteSpace(options.PickupDirectory))
+        if (!string.IsNullOrWhiteSpace(secenekler.SecimKlasoru))
         {
-            Directory.CreateDirectory(options.PickupDirectory);
-            var path = Path.Combine(options.PickupDirectory, $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}.eml");
-            await File.WriteAllTextAsync(path, $"To: {to}\nFrom: {options.From}\nSubject: {subject}\n\n{body}", Encoding.UTF8, ct);
-            logger.LogWarning("SMTP yapılandırılmamış; {To} adresine e-posta {Path} dosyasına yazıldı.", to, path);
+            Directory.CreateDirectory(secenekler.SecimKlasoru);
+            var yol = Path.Combine(secenekler.SecimKlasoru, $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{Guid.NewGuid():N}.eml");
+            await File.WriteAllTextAsync(yol, $"To: {kime}\nFrom: {secenekler.Kimden}\nSubject: {konu}\n\n{govde}", Encoding.UTF8, ct);
+            gunlukcu.LogWarning("SMTP yapılandırılmamış; {To} adresine e-posta {Path} dosyasına yazıldı.", kime, yol);
         }
         else
-            logger.LogWarning("SMTP yapılandırılmamış; {To} adresine \"{Subject}\" e-postası gönderilemedi (Email:Smtp:Host ya da Email:PickupDirectory ayarlayın).", to, subject);
+            gunlukcu.LogWarning("SMTP yapılandırılmamış; {To} adresine \"{Subject}\" e-postası gönderilemedi (Email:Smtp:Host ya da Email:PickupDirectory ayarlayın).", kime, konu);
     }
 }

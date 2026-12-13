@@ -4,55 +4,55 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess.Configurations;
 
-public class LearningOutcomeConfiguration : IEntityTypeConfiguration<LearningOutcome>
+public class OgrenmeCiktiYapilandirmasi : IEntityTypeConfiguration<OgrenmeCiktisi>
 {
-    public void Configure(EntityTypeBuilder<LearningOutcome> builder)
+    public void Configure(EntityTypeBuilder<OgrenmeCiktisi> olusturucu)
     {
-        builder.ToTable("learning_outcomes");
-        builder.HasKey(o => o.Id);
-        builder.Property(o => o.Id).ValueGeneratedNever();
+        olusturucu.ToTable("learning_outcomes");
+        olusturucu.HasKey(o => o.Id);
+        olusturucu.Property(o => o.Id).ValueGeneratedNever();
 
-        builder.Property(o => o.Description).IsRequired().HasMaxLength(1000);
-        builder.Property(o => o.Source).HasConversion<string>().HasMaxLength(20);
+        olusturucu.Property(o => o.Aciklama).IsRequired().HasMaxLength(1000);
+        olusturucu.Property(o => o.Kaynak).HasConversion<string>().HasMaxLength(20);
 
         // Bir derste her numaranın tek güncel sürümü olur; eski sürümler aynı numarayı taşır.
-        builder.HasIndex(o => new { o.CourseId, o.Number }).IsUnique().HasFilter("yeni_surum_id IS NULL");
-        builder.Ignore(o => o.IsCurrent);
+        olusturucu.HasIndex(o => new { o.DersId, o.Numara }).IsUnique().HasFilter("yeni_surum_id IS NULL");
+        olusturucu.Ignore(o => o.GuncelMi);
 
-        builder.HasOne(o => o.Course)
+        olusturucu.HasOne(o => o.Ders)
             .WithMany()
-            .HasForeignKey(o => o.CourseId)
+            .HasForeignKey(o => o.DersId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-public class QuestionOutcomeConfiguration : IEntityTypeConfiguration<QuestionOutcome>
+public class SoruCiktiYapilandirmasi : IEntityTypeConfiguration<SoruCiktisi>
 {
-    public void Configure(EntityTypeBuilder<QuestionOutcome> builder)
+    public void Configure(EntityTypeBuilder<SoruCiktisi> olusturucu)
     {
-        builder.ToTable("question_outcomes");
-        builder.HasKey(q => new { q.ExamQuestionId, q.LearningOutcomeId });
+        olusturucu.ToTable("question_outcomes");
+        olusturucu.HasKey(q => new { q.SinavSoruId, q.OgrenmeCiktiId });
 
-        builder.Property(q => q.Status).HasConversion<string>().HasMaxLength(20);
-        builder.Property(q => q.Source).HasConversion<string>().HasMaxLength(20);
-        builder.Property(q => q.Confidence).HasPrecision(4, 3);
-        builder.Property(q => q.Weight).HasPrecision(5, 2);
-        builder.Property(q => q.Rationale).HasMaxLength(1000);
-        builder.Property(q => q.AiModel).HasMaxLength(100);
+        olusturucu.Property(q => q.Durum).HasConversion<string>().HasMaxLength(20);
+        olusturucu.Property(q => q.Kaynak).HasConversion<string>().HasMaxLength(20);
+        olusturucu.Property(q => q.Guven).HasPrecision(4, 3);
+        olusturucu.Property(q => q.Agirlik).HasPrecision(5, 2);
+        olusturucu.Property(q => q.Dayanak).HasMaxLength(1000);
+        olusturucu.Property(q => q.AiModeli).HasMaxLength(100);
 
-        builder.HasOne(q => q.ExamQuestion)
+        olusturucu.HasOne(q => q.SinavSorusu)
             .WithMany()
-            .HasForeignKey(q => q.ExamQuestionId)
+            .HasForeignKey(q => q.SinavSoruId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne(q => q.LearningOutcome)
+        olusturucu.HasOne(q => q.OgrenmeCiktisi)
             .WithMany()
-            .HasForeignKey(q => q.LearningOutcomeId)
+            .HasForeignKey(q => q.OgrenmeCiktiId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<User>()
+        olusturucu.HasOne<Kullanici>()
             .WithMany()
-            .HasForeignKey(q => q.ReviewedByUserId)
+            .HasForeignKey(q => q.InceleyenKullaniciId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

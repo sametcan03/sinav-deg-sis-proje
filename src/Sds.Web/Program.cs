@@ -11,15 +11,15 @@ using Sds.Infrastructure;
 using Sds.Web.Infrastructure;
 using Sds.Web.Security;
 
-var builder = WebApplication.CreateBuilder(args);
+var olusturucu = WebApplication.CreateBuilder(args);
 
 // Barındırma platformları (Render vb.) veritabanını DATABASE_URL olarak "postgres://..." biçiminde verir.
-var connectionString = builder.Configuration.GetConnectionString("Default")
-    ?? ConnectionStrings.FromDatabaseUrl(builder.Configuration["DATABASE_URL"])
+var baglantiString = olusturucu.Configuration.GetConnectionString("Default")
+    ?? BaglantiDizeleri.VeritabaniUrldenOlustur(olusturucu.Configuration["DATABASE_URL"])
     ?? throw new InvalidOperationException("ConnectionStrings:Default tanımlı değil.");
 
 // TLS'i önündeki vekil sunucu sonlandırır; gerçek şema/IP başlıklardan okunur.
-builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
+olusturucu.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>(o =>
 {
     o.ForwardedHeaders = Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedFor
                          | Microsoft.AspNetCore.HttpOverrides.ForwardedHeaders.XForwardedProto;
@@ -27,11 +27,11 @@ builder.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptions>
     o.KnownProxies.Clear();
 });
 
-builder.Services.AddDataAccess(connectionString);
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(builder.Configuration);
+olusturucu.Services.VeriErisimiEkle(baglantiString);
+olusturucu.Services.UygulamaEkle();
+olusturucu.Services.AltyapiEkle(olusturucu.Configuration);
 
-builder.Services
+olusturucu.Services
     .AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
     .AddCookie(o =>
     {
@@ -45,54 +45,54 @@ builder.Services
         o.SlidingExpiration = true;
     });
 
-static bool PasswordIsCurrent(AuthorizationHandlerContext ctx) =>
-    ctx.User.FindFirst(Claims.PasswordChange)?.Value != "true";
+static bool SifreMiGuncel(AuthorizationHandlerContext baglam) =>
+    baglam.User.FindFirst(Talepler.SifreDegisikligi)?.Value != "true";
 
-builder.Services.AddAuthorization(o =>
+olusturucu.Services.AddAuthorization(o =>
 {
-    var activeUser = new AuthorizationPolicyBuilder()
+    var aktifKullanici = new AuthorizationPolicyBuilder()
         .RequireAuthenticatedUser()
-        .RequireAssertion(PasswordIsCurrent)
+        .RequireAssertion(SifreMiGuncel)
         .Build();
 
-    o.DefaultPolicy = activeUser;
-    o.FallbackPolicy = activeUser; // hiçbir şey yazılmayan yerler: giriş yapmış + şifresi güncel
+    o.DefaultPolicy = aktifKullanici;
+    o.FallbackPolicy = aktifKullanici; // hiçbir şey yazılmayan yerler: giriş yapmış + şifresi güncel
 
-    o.AddPolicy(Policies.Authenticated, p => p.RequireAuthenticatedUser());
-    o.AddPolicy(Policies.Dean, p => p
-        .RequireRole(nameof(UserRoles.Dean))
-        .RequireAssertion(PasswordIsCurrent));
-    o.AddPolicy(Policies.DepartmentHead, p => p
-        .RequireRole(nameof(UserRoles.DepartmentHead))
-        .RequireAssertion(PasswordIsCurrent));
-    o.AddPolicy(Policies.AccountManager, p => p
-        .RequireRole(nameof(UserRoles.Dean), nameof(UserRoles.DepartmentHead))
-        .RequireAssertion(PasswordIsCurrent));
+    o.AddPolicy(Politikalar.KimligiDogrulanmis, p => p.RequireAuthenticatedUser());
+    o.AddPolicy(Politikalar.Dekan, p => p
+        .RequireRole(nameof(KullaniciRolleri.Dekan))
+        .RequireAssertion(SifreMiGuncel));
+    o.AddPolicy(Politikalar.BolumBaskani, p => p
+        .RequireRole(nameof(KullaniciRolleri.BolumBaskani))
+        .RequireAssertion(SifreMiGuncel));
+    o.AddPolicy(Politikalar.HesapYoneticisi, p => p
+        .RequireRole(nameof(KullaniciRolleri.Dekan), nameof(KullaniciRolleri.BolumBaskani))
+        .RequireAssertion(SifreMiGuncel));
 });
 
-builder.Services.AddRateLimiter(o =>
+olusturucu.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("login", baglam => RateLimitPartition.GetFixedWindowLimiter(
+        baglam.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = olusturucu.Configuration.GetValue("RateLimiting:LoginPerMinute", 10), Window = TimeSpan.FromMinutes(1) }));
 });
 
-builder.Services.AddControllersWithViews(o =>
+olusturucu.Services.AddControllersWithViews(o =>
 {
-    o.Filters.Add<AppExceptionFilter>();
+    o.Filters.Add<UygulamaHataFiltresi>();
     o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
-    TurkishValidationMessages.Configure(o);
+    TurkceDogrulamaMesajlari.Yapilandir(o);
 });
-builder.Services.AddHttpContextAccessor();
-builder.Services.AddSingleton<Sds.Web.Infrastructure.ExcelForms>();
-builder.Services.AddScoped<ICurrentUser, CurrentUser>();
+olusturucu.Services.AddHttpContextAccessor();
+olusturucu.Services.AddSingleton<Sds.Web.Infrastructure.ExcelFormlari>();
+olusturucu.Services.AddScoped<IGuncelKullanici, GuncelKullanici>();
 
-var app = builder.Build();
+var uygulama = olusturucu.Build();
 
 // Formlar kültürden bağımsız okunur: tarayıcı sayı kutuları ondalığı her zaman "12.5" gönderir; Türkçe kültürde
 // nokta binlik ayırıcı sayılıp 125 okunurdu. Ekranda gösterim Ui yardımcılarıyla Türkçe biçimlenir.
-app.UseRequestLocalization(new Microsoft.AspNetCore.Builder.RequestLocalizationOptions
+uygulama.UseRequestLocalization(new Microsoft.AspNetCore.Builder.RequestLocalizationOptions
 {
     DefaultRequestCulture = new Microsoft.AspNetCore.Localization.RequestCulture(
         System.Globalization.CultureInfo.InvariantCulture, System.Globalization.CultureInfo.GetCultureInfo("tr-TR")),
@@ -101,53 +101,53 @@ app.UseRequestLocalization(new Microsoft.AspNetCore.Builder.RequestLocalizationO
     RequestCultureProviders = []
 });
 
-app.UseForwardedHeaders();
+uygulama.UseForwardedHeaders();
 
-if (app.Configuration.GetValue<bool>("Database:AutoMigrate"))
-    await DbSeeder.MigrateAsync(app.Services, app.Configuration.GetConnectionString("Migrations"));
+if (uygulama.Configuration.GetValue<bool>("Database:AutoMigrate"))
+    await DbTohumlayicisi.GocetAsync(uygulama.Services, uygulama.Configuration.GetConnectionString("Migrations"));
 
-await DbSeeder.SeedOrganizationAsync(app.Services, app.Configuration["Seed:OrganizationFile"]);
+await DbTohumlayicisi.TohumOrganizasyonuAsync(uygulama.Services, uygulama.Configuration["Seed:OrganizationFile"]);
 // Ders kataloğu kurum verisinden sonra yüklenir (bölümler ve koordinatörler hazır olmalı). Yalnız Web yükler; API ile yarışmasın.
-await BolognaDersAktarici.YukleAsync(app.Services, app.Configuration["Seed:CourseCatalogFile"]);
-await DbSeeder.SeedAdminAsync(
-    app.Services,
-    app.Configuration["Seed:AdminEmail"],
-    app.Configuration["Seed:AdminPassword"],
-    app.Configuration["Seed:FacultyName"],
-    app.Configuration["Seed:DepartmentName"]);
-await DbSeeder.SeedDemoAccountsAsync(app.Services, app.Configuration["Seed:AdminEmail"], app.Configuration["Seed:DemoPassword"]);
-await DemoDataSeeder.SeedAsync(app.Services, app.Configuration.GetValue<bool>("Seed:DemoData"));
-await DemoDataSeeder.SeedCourseCatalogAsync(app.Services, app.Configuration.GetValue<bool>("Seed:DemoData"));
-await DbSeeder.SeedDefaultTemplateAsync(app.Services);
+await BolognaDersAktarici.YukleAsync(uygulama.Services, uygulama.Configuration["Seed:CourseCatalogFile"]);
+await DbTohumlayicisi.TohumYoneticisiAsync(
+    uygulama.Services,
+    uygulama.Configuration["Seed:AdminEmail"],
+    uygulama.Configuration["Seed:AdminPassword"],
+    uygulama.Configuration["Seed:FacultyName"],
+    uygulama.Configuration["Seed:DepartmentName"]);
+await DbTohumlayicisi.TohumDemoHesaplariAsync(uygulama.Services, uygulama.Configuration["Seed:AdminEmail"], uygulama.Configuration["Seed:DemoPassword"]);
+await DemoVeriTohumlayicisi.TohumAsync(uygulama.Services, uygulama.Configuration.GetValue<bool>("Seed:DemoData"));
+await DemoVeriTohumlayicisi.TohumDersKataloguAsync(uygulama.Services, uygulama.Configuration.GetValue<bool>("Seed:DemoData"));
+await DbTohumlayicisi.TohumVarsayilanSablonAsync(uygulama.Services);
 
-if (!app.Environment.IsDevelopment())
+if (!uygulama.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
-    app.UseHttpsRedirection();
+    uygulama.UseExceptionHandler("/Home/Error");
+    uygulama.UseHsts();
+    uygulama.UseHttpsRedirection();
 }
-app.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
+uygulama.UseStatusCodePagesWithReExecute("/Home/Status/{0}");
 
-app.UseStaticFiles();
-app.UseRouting();
-app.UseRateLimiter();
-app.UseAuthentication();
+uygulama.UseStaticFiles();
+uygulama.UseRouting();
+uygulama.UseRateLimiter();
+uygulama.UseAuthentication();
 // Beklenmeyen hata Dekanlığın izlediği hata kaydına yazılır (denetim kaydı, işlem "Hata"); sonra hata sayfası gösterilir.
-app.Use(async (context, next) =>
+uygulama.Use(async (baglam, sonraki) =>
 {
     try
     {
-        await next();
+        await sonraki();
     }
-    catch (Exception ex) when (ex is not Sds.Application.Common.AppException and not OperationCanceledException)
+    catch (Exception ex) when (ex is not Sds.Application.Common.UygulamaHatasi and not OperationCanceledException)
     {
-        await Sds.Application.Audit.ErrorLog.RecordAsync(context.RequestServices, ex, context.Request.Method, context.Request.Path,
-            context.Connection.RemoteIpAddress?.ToString());
+        await Sds.Application.Audit.HataGunlugu.KayitAsync(baglam.RequestServices, ex, baglam.Request.Method, baglam.Request.Path,
+            baglam.Connection.RemoteIpAddress?.ToString());
         throw;
     }
 });
-app.UseAuthorization();
+uygulama.UseAuthorization();
 
-app.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
+uygulama.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}");
 
-app.Run();
+uygulama.Run();

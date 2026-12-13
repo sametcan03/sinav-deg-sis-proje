@@ -1,14 +1,14 @@
-@model List<Sds.Application.Courses.CourseDto>
+@model List<Sds.Application.Courses.DersDto>
 @{
     ViewData["Title"] = "Dersler";
 }
-<partial name="_PageHeader" model="@(new PageHeader("Dersler", $"{Model.Count} ders"))" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Dersler", $"{Model.Count} ders"))" />
 <div class="d-flex flex-wrap gap-2 mb-2">
     <form method="get" class="d-flex gap-2 flex-grow-1" style="max-width: 420px">
         <input class="form-control form-control-sm" name="search" value="@ViewData["Search"]" placeholder="Kod ya da ad ara" />
         <button class="btn btn-sm btn-outline-secondary" type="submit"><i class="bi bi-search"></i></button>
     </form>
-    @if (User.IsDepartmentHead())
+    @if (User.BolumBaskaniMi())
     {
         <a class="btn btn-sm btn-soft ms-auto" asp-controller="Bologna" asp-action="Index"><i class="bi bi-cloud-download me-1"></i>Bologna'dan Dersleri Getir</a>
         <a class="btn btn-sm btn-primary" asp-action="Create"><i class="bi bi-plus-lg me-1"></i>Yeni ders</a>
@@ -22,11 +22,11 @@
             @foreach (var c in Model)
             {
                 <tr>
-                    <td class="fw-semibold nowrap"><a asp-action="Details" asp-route-id="@c.Id">@c.Code</a></td>
-                    <td><a class="text-reset" asp-action="Details" asp-route-id="@c.Id">@c.Name</a></td>
-                    <td class="nowrap small">@c.AcademicYear @Ui.Term(c.Term)@if (c.TermStatus != "Open") { <span class="badge @Ui.TermStatusBadge(c.TermStatus) ms-1">@Ui.TermStatus(c.TermStatus)</span> }</td>
-                    <td class="small">@c.DepartmentName <span class="text-body-secondary">· @c.FacultyName</span></td>
-                    <td class="small">@(c.Instructors.Count == 0 ? "—" : string.Join(", ", c.Instructors.Select(i => i.FullName)))</td>
+                    <td class="fw-semibold nowrap"><a asp-action="Details" asp-route-id="@c.Id">@c.Kod</a></td>
+                    <td><a class="text-reset" asp-action="Details" asp-route-id="@c.Id">@c.Ad</a></td>
+                    <td class="nowrap small">@c.AkademikYil @Ui.Donem(c.Donem)@if (c.DonemDurumu != "Acik") { <span class="badge @Ui.DonemDurumRozeti(c.DonemDurumu) ms-1">@Ui.DonemDurumu(c.DonemDurumu)</span> }</td>
+                    <td class="small">@c.BolumAdi <span class="text-body-secondary">· @c.FakulteAdi</span></td>
+                    <td class="small">@(c.OgretimElemanlari.Count == 0 ? "—" : string.Join(", ", c.OgretimElemanlari.Select(i => i.TamAd)))</td>
                 </tr>
             }
             @if (Model.Count == 0)

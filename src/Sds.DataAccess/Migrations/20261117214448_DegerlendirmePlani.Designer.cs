@@ -11,7 +11,7 @@ using Sds.DataAccess;
 
 namespace Sds.DataAccess.Migrations
 {
-    [DbContext(typeof(AppDbContext))]
+    [DbContext(typeof(UygulamaDbBaglami))]
     [Migration("20261117214448_DegerlendirmePlani")]
     partial class DegerlendirmePlani
     {

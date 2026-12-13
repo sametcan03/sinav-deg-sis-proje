@@ -1,20 +1,20 @@
 @{
-    var flash = TempData.ReadFlash();
-    var fields = TempData.ReadFlashFields();
+    var flash = TempData.BildirimOku();
+    var fields = TempData.BildirimAlanlariOku();
 }
 @if (flash is { } f)
 {
-    var css = f.Kind switch { FlashKind.Success => "success", FlashKind.Error => "danger", _ => "info" };
-    var icon = f.Kind switch { FlashKind.Success => "check-circle", FlashKind.Error => "exclamation-triangle", _ => "info-circle" };
-    <div class="alert alert-@css alert-dismissible fade show d-flex align-items-start gap-2" role="alert" data-flash="@f.Kind" data-flash-fields="@fields">
+    var css = f.Cesit switch { BildirimCesiti.Basari => "success", BildirimCesiti.Hata => "danger", _ => "info" };
+    var icon = f.Cesit switch { BildirimCesiti.Basari => "check-circle", BildirimCesiti.Hata => "exclamation-triangle", _ => "info-circle" };
+    <div class="alert alert-@css alert-dismissible fade show d-flex align-items-start gap-2" role="alert" data-flash="@f.Cesit" data-flash-fields="@fields">
         <i class="bi bi-@icon mt-1"></i>
-        <div class="flex-grow-1" style="white-space: pre-line">@f.Message</div>
+        <div class="flex-grow-1" style="white-space: pre-line">@f.Mesaj</div>
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
     </div>
 }
 @if (!ViewData.ModelState.IsValid && ViewData["InlineErrors"] is not true)
 {
-    <div class="alert alert-danger" role="alert" data-flash="Error">
+    <div class="alert alert-danger" role="alert" data-flash="Hata">
         <i class="bi bi-exclamation-triangle me-2"></i>Lütfen formdaki hataları düzeltin.
         <div asp-validation-summary="All" class="small mt-1 mb-0"></div>
     </div>

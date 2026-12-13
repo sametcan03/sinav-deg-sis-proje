@@ -1,12 +1,12 @@
-@model ExamHeaderViewModel
+@model SinavUstBilgiGorunumModeli
 @{
-    var e = Model.Exam;
-    var (statusText, statusCss) = Ui.Status(e.Status);
-    var draft = e.Status == nameof(ExamStatus.Draft);
-    var completed = e.Status == nameof(ExamStatus.Completed);
-    var locked = e.Status == nameof(ExamStatus.Locked);
-    var mc = e.Format is nameof(ExamFormat.MultipleChoice) or nameof(ExamFormat.Mixed);
-    var open = e.Format is nameof(ExamFormat.OpenEnded) or nameof(ExamFormat.Mixed);
+    var e = Model.Sinav;
+    var (statusText, statusCss) = Ui.Durum(e.Durum);
+    var draft = e.Durum == nameof(SinavDurumu.Taslak);
+    var completed = e.Durum == nameof(SinavDurumu.Tamamlanan);
+    var locked = e.Durum == nameof(SinavDurumu.Kilitli);
+    var mc = e.Bicim is nameof(SinavBicimi.CokluSecim) or nameof(SinavBicimi.Karma);
+    var open = e.Bicim is nameof(SinavBicimi.AcikBiten) or nameof(SinavBicimi.Karma);
     var tabs = new List<(string Key, string Action, string Icon, string Text)> { ("details", "Details", "info-circle", "Genel ve sorular") };
     if (mc)
     {
@@ -22,28 +22,28 @@
     tabs.Add(("history", "History", "clock-history", "Sürümler"));
 }
 @{
-    var activeTab = tabs.FirstOrDefault(t => t.Key == Model.ActiveTab).Text;
-    Context.Items[PageHeader.BreadcrumbsKey] = new List<(string Text, string? Url)>
+    var activeTab = tabs.FirstOrDefault(t => t.Key == Model.AktifSekme).Text;
+    Context.Items[SayfaUstBilgisi.GezinmeYoluAnahtari] = new List<(string Text, string? Url)>
     {
-        ($"{e.CourseCode} · {e.CourseName}", Url.Action("Details", "Courses", new { id = e.CourseId })),
-        (e.Name, Model.ActiveTab == "details" ? null : Url.Action("Details", "Exams", new { id = e.Id })),
-    }.Concat(Model.ActiveTab == "details" || activeTab is null ? [] : new List<(string Text, string? Url)> { (activeTab, null) }).ToList();
+        ($"{e.DersKodu} · {e.DersAdi}", Url.Action("Details", "Courses", new { id = e.DersId })),
+        (e.Ad, Model.AktifSekme == "details" ? null : Url.Action("Details", "Exams", new { id = e.Id })),
+    }.Concat(Model.AktifSekme == "details" || activeTab is null ? [] : new List<(string Text, string? Url)> { (activeTab, null) }).ToList();
 }
 <div class="page-header mb-3">
-    <a class="small text-muted-app text-decoration-none d-inline-block mb-1" asp-controller="Courses" asp-action="Details" asp-route-id="@e.CourseId"><i class="bi bi-arrow-left me-1"></i>@e.CourseCode · @e.CourseName</a>
+    <a class="small text-muted-app text-decoration-none d-inline-block mb-1" asp-controller="Courses" asp-action="Details" asp-route-id="@e.DersId"><i class="bi bi-arrow-left me-1"></i>@e.DersKodu · @e.DersAdi</a>
     <div class="d-flex flex-wrap align-items-center gap-2">
-        <h1 class="h4 mb-0 me-2">@e.Name</h1>
+        <h1 class="h4 mb-0 me-2">@e.Ad</h1>
         <span class="badge text-bg-@statusCss">@statusText</span>
-        <span class="text-body-secondary small">@Ui.ExamType(e.Type) · @Ui.Format(e.Format) · @Ui.Date(e.ExamDate) · @e.QuestionCount soru · @Ui.N(e.MaxScore) puan</span>
+        <span class="text-body-secondary small">@Ui.SinavTuru(e.Tur) · @Ui.Bicim(e.Bicim) · @Ui.Tarih(e.SinavTarihi) · @e.SoruSayisi soru · @Ui.N(e.EnFazlaPuan) puan</span>
         <div class="ms-auto d-flex flex-wrap gap-2">
-            @if (e.CanManage && draft)
+            @if (e.YonetmeYetkisi && draft)
             {
                 <form asp-action="Status" asp-route-id="@e.Id" method="post">
                     <input type="hidden" name="operation" value="complete" />
-                    <button class="btn btn-sm btn-primary" disabled="@(!e.QuestionsReady)" title="@(e.QuestionsReady ? "" : "Önce tüm soru puanlarını girin")"><i class="bi bi-check2-circle me-1"></i>Tamamla</button>
+                    <button class="btn btn-sm btn-primary" disabled="@(!e.SorularHazir)" title="@(e.SorularHazir ? "" : "Önce tüm soru puanlarını girin")"><i class="bi bi-check2-circle me-1"></i>Tamamla</button>
                 </form>
             }
-            @if (e.CanManage && completed)
+            @if (e.YonetmeYetkisi && completed)
             {
                 <form asp-action="Status" asp-route-id="@e.Id" method="post" data-confirm="Sınav taslağa döndürülsün mü? Sorular yeniden düzenlenebilir hale gelir.">
                     <input type="hidden" name="operation" value="reopen" />
@@ -54,7 +54,7 @@
                     <button class="btn btn-sm btn-warning"><i class="bi bi-lock me-1"></i>Kilitle</button>
                 </form>
             }
-            @if (locked && User.IsDean())
+            @if (locked && User.DekanMi())
             {
                 <form asp-action="Status" asp-route-id="@e.Id" method="post" data-confirm="Kilit açılsın mı?">
                     <input type="hidden" name="operation" value="unlock" />
@@ -62,15 +62,15 @@
                 </form>
                 <button class="btn btn-sm btn-outline-dark" type="button" data-bs-toggle="collapse" data-bs-target="#archiveForm"><i class="bi bi-archive me-1"></i>Arşivle</button>
             }
-            @if (e.CanManage && draft)
+            @if (e.YonetmeYetkisi && draft)
             {
-                <form asp-action="Delete" asp-route-id="@e.Id" method="post" data-confirm="&quot;@e.Name&quot; silinsin mi?">
+                <form asp-action="Delete" asp-route-id="@e.Id" method="post" data-confirm="&quot;@e.Ad&quot; silinsin mi?">
                     <button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
                 </form>
             }
         </div>
     </div>
-    @if (locked && User.IsDean())
+    @if (locked && User.DekanMi())
     {
         <div class="collapse mt-2" id="archiveForm">
             <form asp-action="Status" asp-route-id="@e.Id" method="post" class="d-flex gap-2" style="max-width: 520px" data-confirm="Arşivleme geri alınamaz. Devam edilsin mi?">
@@ -80,16 +80,16 @@
             </form>
         </div>
     }
-    @if (e.ArchiveReference is not null)
+    @if (e.ArsivBasvurusu is not null)
     {
-        <div class="small text-body-secondary mt-1"><i class="bi bi-archive me-1"></i>Arşiv: @e.ArchiveReference (@Ui.DateTime(e.ArchivedAt))</div>
+        <div class="small text-body-secondary mt-1"><i class="bi bi-archive me-1"></i>Arşiv: @e.ArsivBasvurusu (@Ui.TarihZamani(e.ArsivlenmeZamani))</div>
     }
 </div>
 <ul class="nav nav-tabs mb-3">
     @foreach (var t in tabs)
     {
         <li class="nav-item">
-            <a class="nav-link @(t.Key == Model.ActiveTab ? "active" : "")" asp-action="@t.Action" asp-route-id="@e.Id"><i class="bi bi-@t.Icon me-1"></i>@t.Text</a>
+            <a class="nav-link @(t.Key == Model.AktifSekme ? "active" : "")" asp-action="@t.Action" asp-route-id="@e.Id"><i class="bi bi-@t.Icon me-1"></i>@t.Text</a>
         </li>
     }
 </ul>

@@ -2,64 +2,64 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Sds.Application.Users;
 
-public record UserDto(
-    Guid Id, string Email, string FullName, string? StaffNumber, string[] Roles,
-    bool IsActive, bool MustChangePassword, Guid? DepartmentId, string? DepartmentName,
-    DateTime? LastLoginAt, DateTime? LockedUntil);
+public record KullaniciDto(
+    Guid Id, string Eposta, string TamAd, string? KadroNumarasi, string[] Roller,
+    bool AktifMi, bool SifreDegistirmesiGerekir, Guid? BolumId, string? BolumAdi,
+    DateTime? SonGirisZamani, DateTime? KilitliKadar);
 
-public class CreateUserRequest
+public class KullaniciOlusturmaIstegi
 {
     [Required, EmailAddress, StringLength(254)]
-    public string Email { get; init; } = string.Empty;
+    public string Eposta { get; init; } = string.Empty;
 
     [Required, StringLength(200)]
-    public string FullName { get; init; } = string.Empty;
+    public string TamAd { get; init; } = string.Empty;
 
     [StringLength(50)]
-    public string? StaffNumber { get; init; }
+    public string? KadroNumarasi { get; init; }
 
     /// <summary>Instructor (Öğretim Elemanı), DepartmentHead (Bölüm Başkanlığı), Dean (Dekanlık Yönetimi)</summary>
     [Required, MinLength(1)]
-    public string[] Roles { get; init; } = [];
+    public string[] Roller { get; init; } = [];
 
-    public Guid? DepartmentId { get; init; }
+    public Guid? BolumId { get; init; }
 }
 
-public class UpdateUserRequest
+public class KullaniciGuncellemeIstegi
 {
     /// <summary>Boş bırakılırsa e-posta değişmez.</summary>
     [EmailAddress, StringLength(254)]
-    public string? Email { get; init; }
+    public string? Eposta { get; init; }
 
     [Required, StringLength(200)]
-    public string FullName { get; init; } = string.Empty;
+    public string TamAd { get; init; } = string.Empty;
 
     [StringLength(50)]
-    public string? StaffNumber { get; init; }
+    public string? KadroNumarasi { get; init; }
 
     [Required, MinLength(1)]
-    public string[] Roles { get; init; } = [];
+    public string[] Roller { get; init; } = [];
 
-    public Guid? DepartmentId { get; init; }
-    public bool IsActive { get; init; } = true;
+    public Guid? BolumId { get; init; }
+    public bool AktifMi { get; init; } = true;
 }
 
 /// <summary>Geçici şifre yalnızca bu yanıtta görünür, bir daha okunamaz.</summary>
-public record CreateUserResult(UserDto User, string TemporaryPassword);
+public record KullaniciOlusturmaSonucu(KullaniciDto Kullanici, string GeciciSifre);
 
-public record ResetPasswordResult(string TemporaryPassword);
+public record SifreSifirlamaSonucu(string GeciciSifre);
 
 // ---------- Şifre sıfırlama talepleri ----------
 
-public class PasswordResetSubmitRequest
+public class SifreSifirlamaTeslimIstegi
 {
     [Required, EmailAddress, StringLength(254)]
-    public string Email { get; init; } = string.Empty;
+    public string Eposta { get; init; } = string.Empty;
 }
 
-public record PasswordResetRequestDto(
-    Guid Id, Guid UserId, string UserEmail, string UserFullName, string? DepartmentName,
-    string Status, DateTime CreatedAt, DateTime? ResolvedAt, string? ResolvedByName);
+public record SifreSifirlamaIstekDto(
+    Guid Id, Guid KullaniciId, string KullaniciEpostasi, string KullaniciTamAd, string? BolumAdi,
+    string Durum, DateTime OlusturmaZamani, DateTime? CozumZamani, string? CozenAdi);
 
 /// <summary>Onaylanan talep: geçici şifre yalnızca bu yanıtta görünür.</summary>
-public record PasswordResetApprovalResult(PasswordResetRequestDto Request, UserDto User, string TemporaryPassword);
+public record SifreSifirlamaOnaySonucu(SifreSifirlamaIstekDto Istek, KullaniciDto Kullanici, string GeciciSifre);

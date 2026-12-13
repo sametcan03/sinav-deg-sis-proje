@@ -1,27 +1,27 @@
-@model Sds.Application.Reports.QuestionBankDto
-@{ ViewData["Title"] = $"{Model.CourseName} · Soru bankası"; }
-<partial name="_PageHeader" model="@(new PageHeader("Soru Bankası", $"{Model.CourseCode} — {Model.CourseName}"))" />
+@model Sds.Application.Reports.SoruBankaDto
+@{ ViewData["Title"] = $"{Model.DersAdi} · Soru bankası"; }
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Soru Bankası", $"{Model.DersKodu} — {Model.DersAdi}"))" />
 <div class="d-flex gap-2 mb-2">
     <input class="form-control form-control-sm" style="max-width:320px" type="search" placeholder="Soru ya da konu ara..." data-filter="[data-bank-row]" aria-label="Soru ara" />
-    <span class="small text-body-secondary align-self-center">@Model.Questions.Count soru · @Model.Questions.Count(q => q.Usages.Count > 1) tanesi birden çok sınavda kullanıldı</span>
+    <span class="small text-body-secondary align-self-center">@Model.Sorular.Count soru · @Model.Sorular.Count(q => q.Kullanimlar.Count > 1) tanesi birden çok sınavda kullanıldı</span>
 </div>
 <div class="card">
     <div class="table-responsive">
         <table class="table table-sm mb-0 align-middle" id="bank">
             <thead><tr><th>Soru</th><th>Konu</th><th>Çıktı</th><th class="text-center">Kullanım</th><th>Geçmiş başarı</th><th class="text-end">Ortalama</th></tr></thead>
             <tbody>
-            @foreach (var q in Model.Questions)
+            @foreach (var q in Model.Sorular)
             {
-                <tr data-bank-row data-filter-text="@q.Text @q.Topic">
-                    <td class="small" style="max-width:420px">@q.Text</td>
-                    <td class="small">@(q.Topic ?? "—")</td>
-                    <td class="small">@string.Join(", ", q.OutcomeCodes)</td>
-                    <td class="text-center">@q.Usages.Count</td>
-                    <td class="small">@string.Join(" · ", q.Usages.Select(u => $"{u.TermLabel} {u.ExamName} S{u.Number}: {Ui.Pct(u.CorrectRate)}"))</td>
-                    <td class="text-end fw-semibold text-@Ui.RateCss(q.AverageRate)">@Ui.Pct(q.AverageRate)</td>
+                <tr data-bank-row data-filter-text="@q.Metin @q.Konu">
+                    <td class="small" style="max-width:420px">@q.Metin</td>
+                    <td class="small">@(q.Konu ?? "—")</td>
+                    <td class="small">@string.Join(", ", q.CiktiKodlari)</td>
+                    <td class="text-center">@q.Kullanimlar.Count</td>
+                    <td class="small">@string.Join(" · ", q.Kullanimlar.Select(u => $"{u.DonemEtiketi} {u.SinavAdi} S{u.Numara}: {Ui.Yuzde(u.DogruOran)}"))</td>
+                    <td class="text-end fw-semibold text-@Ui.OranCss(q.OrtalamaOrani)">@Ui.Yuzde(q.OrtalamaOrani)</td>
                 </tr>
             }
-            @if (Model.Questions.Count == 0) { <tr><td colspan="6" class="text-body-secondary">Metni girilmiş soru yok (soru metinleri sınav kâğıdı yüklenince dolar).</td></tr> }
+            @if (Model.Sorular.Count == 0) { <tr><td colspan="6" class="text-body-secondary">Metni girilmiş soru yok (soru metinleri sınav kâğıdı yüklenince dolar).</td></tr> }
             </tbody>
         </table>
     </div>

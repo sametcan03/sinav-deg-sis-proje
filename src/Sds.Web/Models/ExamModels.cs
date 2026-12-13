@@ -10,61 +10,61 @@ using Sds.Core.Enums;
 namespace Sds.Web.Models;
 
 /// <summary>Sınav sayfalarının üst kısmı (başlık, durum, işlemler, sekmeler).</summary>
-public record ExamHeaderViewModel(ExamDto Exam, string ActiveTab);
+public record SinavUstBilgiGorunumModeli(SinavDto Sinav, string AktifSekme);
 
-public record ExamFormViewModel(
-    ExamDto? Exam, List<OpticalTemplateDto> Templates, List<CourseDto> Courses, ExamRequest? Posted = null, Guid? CourseId = null)
+public record SinavFormGorunumModeli(
+    SinavDto? Sinav, List<OptikSablonDto> Sablonlar, List<DersDto> Dersler, SinavIstegi? Gonderilen = null, Guid? DersId = null)
 {
-    public string Name => Posted?.Name ?? Exam?.Name ?? "";
-    public DateOnly ExamDate => Posted?.ExamDate ?? Exam?.ExamDate ?? DateOnly.FromDateTime(DateTime.Today);
-    public string Type => Posted?.Type.ToString() ?? Exam?.Type ?? nameof(ExamType.Midterm);
-    public string Format => Posted?.Format.ToString() ?? Exam?.Format ?? nameof(ExamFormat.MultipleChoice);
-    public int QuestionCount => Posted?.QuestionCount ?? Exam?.QuestionCount ?? 20;
-    public int? MultipleChoiceCount => Posted?.MultipleChoiceCount ?? Exam?.MultipleChoiceCount;
-    public decimal MaxScore => Posted?.MaxScore ?? Exam?.MaxScore ?? 100;
-    public int BookletCount => Posted?.BookletCount ?? Exam?.BookletCount ?? 1;
-    public bool Dynamic => Posted?.DistributePointsDynamically ?? Exam?.DistributePointsDynamically ?? true;
-    public bool MultipleCorrect => Posted?.AllowMultipleCorrectOptions ?? Exam?.AllowMultipleCorrectOptions ?? false;
-    public Guid? TemplateId => Posted is not null ? Posted.OpticalTemplateId : Exam?.OpticalTemplateId;
-    public Guid? SelectedCourseId => (Posted as CreateExamRequest)?.CourseId ?? CourseId;
+    public string Ad => Gonderilen?.Ad ?? Sinav?.Ad ?? "";
+    public DateOnly SinavTarihi => Gonderilen?.SinavTarihi ?? Sinav?.SinavTarihi ?? DateOnly.FromDateTime(DateTime.Today);
+    public string Tur => Gonderilen?.Tur.ToString() ?? Sinav?.Tur ?? nameof(SinavTuru.Vize);
+    public string Bicim => Gonderilen?.Bicim.ToString() ?? Sinav?.Bicim ?? nameof(SinavBicimi.CokluSecim);
+    public int SoruSayisi => Gonderilen?.SoruSayisi ?? Sinav?.SoruSayisi ?? 20;
+    public int? CokluSecimSayisi => Gonderilen?.CokluSecimSayisi ?? Sinav?.CokluSecimSayisi;
+    public decimal EnFazlaPuan => Gonderilen?.EnFazlaPuan ?? Sinav?.EnFazlaPuan ?? 100;
+    public int KitapcikSayisi => Gonderilen?.KitapcikSayisi ?? Sinav?.KitapcikSayisi ?? 1;
+    public bool Dinamik => Gonderilen?.SkorlarDagitmaDinamik ?? Sinav?.SkorlarDagitmaDinamik ?? true;
+    public bool CokluDogru => Gonderilen?.CokluDogruIzinVermeSecenekleri ?? Sinav?.CokluDogruIzinVermeSecenekleri ?? false;
+    public Guid? SablonId => Gonderilen is not null ? Gonderilen.OptikSablonId : Sinav?.OptikSablonId;
+    public Guid? SeciliDersId => (Gonderilen as SinavOlusturmaIstegi)?.DersId ?? DersId;
 }
 
-public record StudentAnalysisPageViewModel(ExamDto Exam, StudentAnalysisDto Analysis);
+public record OgrenciAnalizSayfaGorunumModeli(SinavDto Sinav, OgrenciAnalizDto Analiz);
 
-public record ScoreGridPageViewModel(ExamDto Exam, ScoreGridDto Grid);
+public record PuanTabloSayfaGorunumModeli(SinavDto Sinav, PuanTabloDto Tablo);
 
-public record ExamHistoryViewModel(ExamDto Exam, List<Sds.Application.Common.VersionDto> KeyVersions, List<ScoreChangeDto> Changes);
+public record SinavGecmisGorunumModeli(SinavDto Sinav, List<Sds.Application.Common.SurumDto> AnahtarSurumleri, List<PuanDegisiklikDto> Degisiklikler);
 
-public record ExamDetailsViewModel(ExamDto Exam, ExamFormViewModel Form);
+public record SinavAyrintiGorunumModeli(SinavDto Sinav, SinavFormGorunumModeli Form);
 
-public class AnswerKeyForm
+public class CevapAnahtarFormu
 {
-    public List<string?> Answers { get; set; } = [];
+    public List<string?> Cevaplar { get; set; } = [];
 
     /// <summary>Virgülle ayrılmış asıl soru numaraları (ör. "5,4,3,2,1").</summary>
-    public string? QuestionOrder { get; set; }
+    public string? SoruSirasi { get; set; }
 }
 
 /// <param name="Records">Optik dosyanın satırları: cevap anahtarı bunlardan birinden seçilebilir.</param>
-public record AnswerKeyPageViewModel(
-    ExamDto Exam, List<string> Booklets, Dictionary<string, AnswerKeyDto> Keys, int OptionCount, List<OpticalRecordDto> Records,
-    AnswerKeyDraftDto? Draft = null, bool AiConfigured = false);
+public record CevapAnahtarSayfaGorunumModeli(
+    SinavDto Sinav, List<string> Kitapciklar, Dictionary<string, CevapAnahtarDto> Anahtarlar, int SecenekSayisi, List<OptikKayitDto> Kayitlar,
+    CevapAnahtarTaslakDto? Taslak = null, bool AiYapilandirilmis = false);
 
-public record OpticalPageViewModel(
-    ExamDto Exam, List<OpticalRecordDto> Records, MatchStatus? Filter, OpticalImportResultDto? LastImport);
+public record OptikSayfaGorunumModeli(
+    SinavDto Sinav, List<OptikKayitDto> Kayitlar, EslestirmeDurumu? Filtre, OptikIceAktarmaSonucDto? SonIceAktarma);
 
-public record ResultsPageViewModel(ExamDto Exam, List<ExamResultDto> Results, ScoreSummaryDto Summary);
+public record SonuclarSayfaGorunumModeli(SinavDto Sinav, List<SinavSonucDto> Sonuclar, PuanOzetDto Ozet);
 
-public record ResultDetailViewModel(ExamDto Exam, ExamResultDetailDto Detail, List<Sds.Application.Reports.StudentOutcomeDto>? Outcomes = null);
+public record SonucAyrintiGorunumModeli(SinavDto Sinav, SinavSonucAyrintiDto Ayrinti, List<Sds.Application.Reports.OgrenciCiktiDto>? Ciktilar = null);
 
-public record MappingPageViewModel(ExamDto Exam, ExamMappingDto Mapping, ExamPaperDto? Paper, List<LearningOutcomeDto> Outcomes);
+public record EslestirmeSayfaGorunumModeli(SinavDto Sinav, SinavEslestirmeDto Eslestirme, SinavKagitDto? Kagit, List<OgrenmeCiktiDto> Ciktilar);
 
-public record ReportPageViewModel(ExamDto Exam, ExamReportDto Report, bool AiConfigured,
-    List<Sds.Application.Improvements.ImprovementDto>? Improvements = null,
-    Dictionary<int, List<QuestionUsageDto>>? History = null);
+public record RaporSayfaGorunumModeli(SinavDto Sinav, SinavRaporDto Rapor, bool AiYapilandirilmis,
+    List<Sds.Application.Improvements.IyilestirmeDto>? Iyilestirmeler = null,
+    Dictionary<int, List<SoruKullanimDto>>? Gecmis = null);
 
 /// <summary>Optikte okunmayan öğrenci için cevap girişi kutusu (sihirbaz 3. adım ve Optik sayfası).</summary>
 /// <param name="Controller">Formun gönderileceği denetleyici ("Wizard" ya da "Exams").</param>
 /// <param name="Students">Seçilebilecek öğrenciler (sınıf listesinde optik kaydı olmayanlar); boşsa numara yazılır.</param>
-public record ManualAnswersViewModel(ExamDto Exam, string Controller, List<(string No, string Name)> Students, int OptionCount,
-    List<OpticalRecordDto> Entered);
+public record ElleCevaplarGorunumModeli(SinavDto Sinav, string Controller, List<(string No, string Ad)> Ogrenciler, int SecenekSayisi,
+    List<OptikKayitDto> Girilen);

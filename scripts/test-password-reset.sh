@@ -68,9 +68,9 @@ echo; echo "== Hazırlık"
 my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Şifre Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 U1="sifre1.$SUF@test.local"; U2="sifre2.$SUF@test.local"
-new_user "$U1" "Şifre Hoca 1" '["Instructor"]' "$D"; U1ID=$(jget '["user"]["id"]')
-new_user "$U2" "Şifre Hoca 2" '["Instructor"]' "$D"; U2ID=$(jget '["user"]["id"]')
-req PUT "/api/users/$U2ID" "$ADM" "$(printf '{"fullName":"Şifre Hoca 2","roles":["Instructor"],"departmentId":"%s","isActive":false}' "$D")"
+new_user "$U1" "Şifre Hoca 1" '["OgretimElemani"]' "$D"; U1ID=$(jget '["user"]["id"]')
+new_user "$U2" "Şifre Hoca 2" '["OgretimElemani"]' "$D"; U2ID=$(jget '["user"]["id"]')
+req PUT "/api/users/$U2ID" "$ADM" "$(printf '{"fullName":"Şifre Hoca 2","roles":["OgretimElemani"],"departmentId":"%s","isActive":false}' "$D")"
 check "Hoca 2 pasife alınır" 200
 
 echo; echo "== Talep (giriş yapmadan)"
@@ -89,7 +89,7 @@ REQ1=$(pending_for "$U1")
 echo; echo "== Onay"
 req POST "/api/password-reset-requests/$REQ1/approve" "$ADM"; check "Talep onaylanır" 200
 TEMP=$(jget '["temporaryPassword"]')
-[ "$(jget '["request"]["status"]')" = "Approved" ] && pass "Durum Approved" || fail "status: $(jget '["request"]["status"]')"
+[ "$(jget '["request"]["status"]')" = "Onayli" ] && pass "Durum Approved" || fail "status: $(jget '["request"]["status"]')"
 [ ${#TEMP} -ge 12 ] && pass "Geçici şifre üretildi" || fail "geçici şifre yok"
 req POST "/api/password-reset-requests/$REQ1/approve" "$ADM"; check "Sonuçlanmış talep tekrar onaylanamaz" 409
 login "$U1" "$TEMP"; check "Geçici şifreyle giriş" 200
@@ -103,7 +103,7 @@ echo; echo "== Red ve elle sıfırlama"
 reset_request "$U1"; check "Yeni talep" 202
 REQ2=$(pending_for "$U1")
 req POST "/api/password-reset-requests/$REQ2/reject" "$ADM"; check "Talep reddedilir" 200
-[ "$(jget '["status"]')" = "Rejected" ] && pass "Durum Rejected" || fail "status: $(jget '["status"]')"
+[ "$(jget '["status"]')" = "Reddedilen" ] && pass "Durum Rejected" || fail "status: $(jget '["status"]')"
 login "$U1" "$TEMP"; check "Reddetme şifreyi değiştirmez" 200
 reset_request "$U1"; check "Bir talep daha" 202
 REQ3=$(pending_for "$U1")

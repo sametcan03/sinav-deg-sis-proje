@@ -4,52 +4,52 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess.Configurations;
 
-public class AnswerKeyConfiguration : IEntityTypeConfiguration<AnswerKey>
+public class CevapAnahtarYapilandirmasi : IEntityTypeConfiguration<CevapAnahtari>
 {
-    public void Configure(EntityTypeBuilder<AnswerKey> builder)
+    public void Configure(EntityTypeBuilder<CevapAnahtari> olusturucu)
     {
-        builder.ToTable("answer_keys");
-        builder.HasKey(k => k.Id);
-        builder.Property(k => k.Id).ValueGeneratedNever();
+        olusturucu.ToTable("answer_keys");
+        olusturucu.HasKey(k => k.Id);
+        olusturucu.Property(k => k.Id).ValueGeneratedNever();
 
-        builder.Property(k => k.Booklet).IsRequired().HasMaxLength(5);
-        builder.HasIndex(k => new { k.ExamId, k.Booklet }).IsUnique();
+        olusturucu.Property(k => k.Kitapcik).IsRequired().HasMaxLength(5);
+        olusturucu.HasIndex(k => new { k.SinavId, k.Kitapcik }).IsUnique();
 
-        builder.HasOne(k => k.Exam)
-            .WithMany(e => e.AnswerKeys)
-            .HasForeignKey(k => k.ExamId)
+        olusturucu.HasOne(k => k.Sinav)
+            .WithMany(e => e.CevapAnahtarlari)
+            .HasForeignKey(k => k.SinavId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-public class AnswerKeyItemConfiguration : IEntityTypeConfiguration<AnswerKeyItem>
+public class CevapAnahtarOgeYapilandirmasi : IEntityTypeConfiguration<CevapAnahtarOgesi>
 {
-    public void Configure(EntityTypeBuilder<AnswerKeyItem> builder)
+    public void Configure(EntityTypeBuilder<CevapAnahtarOgesi> olusturucu)
     {
-        builder.ToTable("answer_key_items");
-        builder.HasKey(i => new { i.AnswerKeyId, i.Position });
+        olusturucu.ToTable("answer_key_items");
+        olusturucu.HasKey(i => new { i.CevapAnahtarId, i.Konum });
 
-        builder.Property(i => i.CorrectOptions).IsRequired().HasMaxLength(10);
+        olusturucu.Property(i => i.DogruSecenekler).IsRequired().HasMaxLength(10);
 
-        builder.HasOne(i => i.AnswerKey)
-            .WithMany(k => k.Items)
-            .HasForeignKey(i => i.AnswerKeyId)
+        olusturucu.HasOne(i => i.CevapAnahtari)
+            .WithMany(k => k.Ogeler)
+            .HasForeignKey(i => i.CevapAnahtarId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }
 
-public class BookletQuestionMapConfiguration : IEntityTypeConfiguration<BookletQuestionMap>
+public class KitapcikSoruHaritaYapilandirmasi : IEntityTypeConfiguration<KitapcikSoruHaritasi>
 {
-    public void Configure(EntityTypeBuilder<BookletQuestionMap> builder)
+    public void Configure(EntityTypeBuilder<KitapcikSoruHaritasi> olusturucu)
     {
-        builder.ToTable("booklet_question_maps");
-        builder.HasKey(m => new { m.ExamId, m.Booklet, m.Position });
+        olusturucu.ToTable("booklet_question_maps");
+        olusturucu.HasKey(m => new { m.SinavId, m.Kitapcik, m.Konum });
 
-        builder.Property(m => m.Booklet).IsRequired().HasMaxLength(5);
+        olusturucu.Property(m => m.Kitapcik).IsRequired().HasMaxLength(5);
 
-        builder.HasOne<Exam>()
+        olusturucu.HasOne<Sinav>()
             .WithMany()
-            .HasForeignKey(m => m.ExamId)
+            .HasForeignKey(m => m.SinavId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

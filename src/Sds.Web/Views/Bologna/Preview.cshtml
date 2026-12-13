@@ -1,12 +1,12 @@
-@model BolognaPreviewViewModel
+@model BolognaOnizlemeGorunumModeli
 @{
     ViewData["Title"] = "Bologna karşılaştırması";
-    var p = Model.Preview;
+    var p = Model.Onizleme;
     string Kind(string k) => k switch { "Added" => "Eklenecek", "Changed" => "Güncellenecek", "Removed" => "Bologna'da yok (silinmez)", "Versioned" => "Soruya bağlı: yeni sürüm açılacak", _ => k };
     string KindBadge(string k) => k switch { "Added" => "text-bg-success", "Changed" => "text-bg-warning", "Versioned" => "text-bg-info", _ => "text-bg-secondary" };
 }
-<partial name="_PageHeader" model="@(new PageHeader("Bologna karşılaştırması", $"{Model.FileName}: {p.NewCount} yeni, {p.ChangedCount} değişen ders") { Breadcrumbs = [("Dersler", Url.Action("Index", "Courses")!), ("Bologna", Url.Action("Index")!)] })" />
-@foreach (var w in p.Warnings)
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Bologna karşılaştırması", $"{Model.DosyaAdi}: {p.YeniSayi} yeni, {p.DegisenSayi} değişen ders") { GezinmeYolu = [("Dersler", Url.Action("Index", "Courses")!), ("Bologna", Url.Action("Index")!)] })" />
+@foreach (var w in p.Uyarilar)
 {
     <div class="alert alert-warning py-2 small">@w</div>
 }
@@ -15,28 +15,28 @@
         <table class="table align-middle mb-0" id="bologna-diff">
             <thead><tr><th>Ders</th><th>Durum</th><th>Değişiklikler</th></tr></thead>
             <tbody>
-            @foreach (var c in p.Courses)
+            @foreach (var c in p.Dersler)
             {
-                <tr data-code="@c.Code">
-                    <td class="nowrap"><b>@c.Code</b><div class="small text-body-secondary">@c.Name</div></td>
-                    <td><span class="badge @(c.Status == "New" ? "text-bg-success" : c.Status == "Changed" ? "text-bg-warning" : "text-bg-light border")">@(c.Status == "New" ? "Yeni" : c.Status == "Changed" ? "Değişti" : "Aynı")</span></td>
+                <tr data-code="@c.Kod">
+                    <td class="nowrap"><b>@c.Kod</b><div class="small text-body-secondary">@c.Ad</div></td>
+                    <td><span class="badge @(c.Durum == "New" ? "text-bg-success" : c.Durum == "Changed" ? "text-bg-warning" : "text-bg-light border")">@(c.Durum == "New" ? "Yeni" : c.Durum == "Changed" ? "Değişti" : "Aynı")</span></td>
                     <td class="small">
-                        @foreach (var f in c.FieldChanges) { <div>@f</div> }
-                        @foreach (var o in c.Outcomes)
+                        @foreach (var f in c.AlanDegisiklikleri) { <div>@f</div> }
+                        @foreach (var o in c.Ciktilar)
                         {
                             <div class="mt-1">
-                                <span class="badge @KindBadge(o.Kind)">ÖÇ@(o.Number): @Kind(o.Kind)</span>
-                                @if (o.OldDescription is not null && o.NewDescription is not null)
+                                <span class="badge @KindBadge(o.Cesit)">ÖÇ@(o.Numara): @Kind(o.Cesit)</span>
+                                @if (o.EskiAciklama is not null && o.YeniAciklama is not null)
                                 {
-                                    <span class="text-decoration-line-through text-body-secondary">@o.OldDescription</span> <span>→ @o.NewDescription</span>
+                                    <span class="text-decoration-line-through text-body-secondary">@o.EskiAciklama</span> <span>→ @o.YeniAciklama</span>
                                 }
                                 else
                                 {
-                                    <span>@(o.NewDescription ?? o.OldDescription)</span>
+                                    <span>@(o.YeniAciklama ?? o.EskiAciklama)</span>
                                 }
                             </div>
                         }
-                        @if (c.Status == "Same") { <span class="text-body-secondary">Değişiklik yok.</span> }
+                        @if (c.Durum == "Same") { <span class="text-body-secondary">Değişiklik yok.</span> }
                     </td>
                 </tr>
             }
@@ -45,10 +45,10 @@
     </div>
 </div>
 <form asp-action="Apply" method="post" class="d-flex gap-2">
-    <input type="hidden" name="departmentId" value="@p.DepartmentId" />
-    <input type="hidden" name="academicTermId" value="@p.AcademicTermId" />
-    <input type="hidden" name="fileName" value="@Model.FileName" />
-    <input type="hidden" name="data" value="@Model.Data" />
-    <button class="btn btn-primary" type="submit" disabled="@(!p.HasChanges)"><i class="bi bi-check2-circle me-1"></i>Değişiklikleri onayla ve uygula</button>
+    <input type="hidden" name="departmentId" value="@p.BolumId" />
+    <input type="hidden" name="academicTermId" value="@p.AkademikDonemId" />
+    <input type="hidden" name="fileName" value="@Model.DosyaAdi" />
+    <input type="hidden" name="data" value="@Model.Veri" />
+    <button class="btn btn-primary" type="submit" disabled="@(!p.DegisikliklerVarMi)"><i class="bi bi-check2-circle me-1"></i>Değişiklikleri onayla ve uygula</button>
     <a class="btn btn-outline-secondary" asp-action="Index">Vazgeç</a>
 </form>

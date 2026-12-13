@@ -2,6 +2,6 @@ using Sds.Application.Organization;
 
 namespace Sds.Web.Models;
 
-public record DepartmentsViewModel(List<DepartmentDto> Departments, List<FacultyDto> Faculties, Guid? FacultyId);
+public record BolumlerGorunumModeli(List<BolumDto> Bolumler, List<FakulteDto> Fakulteler, Guid? FakulteId);
 
-public record DepartmentEditViewModel(DepartmentDto Department, List<FacultyDto> Faculties);
+public record BolumDuzenlemeGorunumModeli(BolumDto Bolum, List<FakulteDto> Fakulteler);

@@ -9,20 +9,20 @@ using Sds.DataAccess;
 
 namespace Sds.Application.Tests;
 
-public class FakeCurrentUser : ICurrentUser
+public class SahteGuncelKullanici : IGuncelKullanici
 {
-    public Guid? UserId { get; set; } = Guid.NewGuid();
-    public string? Email => "test@test.local";
-    public string? FullName => "Test";
-    public UserRoles Roles { get; set; } = UserRoles.Dean;
-    public bool MustChangePassword => false;
-    public string? IpAddress => null;
+    public Guid? KullaniciId { get; set; } = Guid.NewGuid();
+    public string? Eposta => "test@test.local";
+    public string? TamAd => "Test";
+    public KullaniciRolleri Roller { get; set; } = KullaniciRolleri.Dekan;
+    public bool SifreDegistirmesiGerekir => false;
+    public string? IpAdresi => null;
 }
 
 public static class TestDb
 {
     /// <summary>Her çağrıda boş, bellek içi bir veritabanı.</summary>
-    public static AppDbContext Create() => new(new DbContextOptionsBuilder<AppDbContext>()
+    public static UygulamaDbBaglami Olustur() => new(new DbContextOptionsBuilder<UygulamaDbBaglami>()
         .UseInMemoryDatabase(Guid.NewGuid().ToString())
         .Options);
 }
@@ -32,109 +32,109 @@ public static class TestDb
 /// bölüm başkanları ve öğretim elemanları vardır. <see cref="As"/> isteği yapan kullanıcıyı değiştirir;
 /// servisler her çağrıda yeni kapsamla oluşturulur.
 /// </summary>
-public class TestOrg
+public class TestKurumu
 {
-    public AppDbContext Db { get; } = TestDb.Create();
-    public FakeCurrentUser Current { get; } = new();
+    public UygulamaDbBaglami Db { get; } = TestDb.Olustur();
+    public SahteGuncelKullanici Guncel { get; } = new();
 
-    public Faculty Tech { get; } = new() { Name = "Teknoloji" };
-    public Faculty Eng { get; } = new() { Name = "Mühendislik" };
-    public Department Cs { get; }
-    public Department Ee { get; }
-    public Department Me { get; }
+    public Fakulte Teknik { get; } = new() { Ad = "Teknoloji" };
+    public Fakulte Eng { get; } = new() { Ad = "Mühendislik" };
+    public Bolum Cs { get; }
+    public Bolum Ee { get; }
+    public Bolum Ben { get; }
 
-    public User TechDean { get; }
-    public User CsHead { get; }
-    public User EeHead { get; }
-    public User CsTeacher { get; }
-    public User CsTeacher2 { get; }
-    public User EeTeacher { get; }
-    public User EngDean { get; }
-    public User MeTeacher { get; }
+    public Kullanici TeknikDekani { get; }
+    public Kullanici CsBaskani { get; }
+    public Kullanici EeBaskani { get; }
+    public Kullanici CsOgretmeni { get; }
+    public Kullanici CsOgretmen2 { get; }
+    public Kullanici EeOgretmeni { get; }
+    public Kullanici EngDekani { get; }
+    public Kullanici BenOgretmeni { get; }
 
-    public AcademicTerm TechTerm { get; }
-    public AcademicTerm EngTerm { get; }
-    public GradingRuleSet TechRules { get; }
-    public GradingRuleSet EngRules { get; }
+    public AkademikDonem TeknikDonemi { get; }
+    public AkademikDonem EngDonemi { get; }
+    public NotlandirmaKuralSeti TeknikKurallari { get; }
+    public NotlandirmaKuralSeti EngKurallari { get; }
 
-    public TestOrg()
+    public TestKurumu()
     {
-        Cs = new Department { Name = "Bilgisayar", FacultyId = Tech.Id, Faculty = Tech };
-        Ee = new Department { Name = "Elektrik", FacultyId = Tech.Id, Faculty = Tech };
-        Me = new Department { Name = "Makine", FacultyId = Eng.Id, Faculty = Eng };
-        TechDean = Person("dekan", UserRoles.Dean | UserRoles.Instructor, Cs);
-        CsHead = Person("bb.bil", UserRoles.DepartmentHead | UserRoles.Instructor, Cs);
-        EeHead = Person("bb.elk", UserRoles.DepartmentHead | UserRoles.Instructor, Ee);
-        CsTeacher = Person("hoca.bil", UserRoles.Instructor, Cs);
-        CsTeacher2 = Person("hoca2.bil", UserRoles.Instructor, Cs);
-        EeTeacher = Person("hoca.elk", UserRoles.Instructor, Ee);
-        EngDean = Person("dekan.muh", UserRoles.Dean, Me);
-        MeTeacher = Person("hoca.mak", UserRoles.Instructor, Me);
-        TechRules = Rules1(Tech);
-        EngRules = Rules1(Eng);
-        TechTerm = new AcademicTerm { FacultyId = Tech.Id, Year = "2026-2027", Season = Term.Fall, GradingRuleSetId = TechRules.Id };
-        EngTerm = new AcademicTerm { FacultyId = Eng.Id, Year = "2026-2027", Season = Term.Fall, GradingRuleSetId = EngRules.Id };
+        Cs = new Bolum { Ad = "Bilgisayar", FakulteId = Teknik.Id, Fakulte = Teknik };
+        Ee = new Bolum { Ad = "Elektrik", FakulteId = Teknik.Id, Fakulte = Teknik };
+        Ben = new Bolum { Ad = "Makine", FakulteId = Eng.Id, Fakulte = Eng };
+        TeknikDekani = Kisi("dekan", KullaniciRolleri.Dekan | KullaniciRolleri.OgretimElemani, Cs);
+        CsBaskani = Kisi("bb.bil", KullaniciRolleri.BolumBaskani | KullaniciRolleri.OgretimElemani, Cs);
+        EeBaskani = Kisi("bb.elk", KullaniciRolleri.BolumBaskani | KullaniciRolleri.OgretimElemani, Ee);
+        CsOgretmeni = Kisi("hoca.bil", KullaniciRolleri.OgretimElemani, Cs);
+        CsOgretmen2 = Kisi("hoca2.bil", KullaniciRolleri.OgretimElemani, Cs);
+        EeOgretmeni = Kisi("hoca.elk", KullaniciRolleri.OgretimElemani, Ee);
+        EngDekani = Kisi("dekan.muh", KullaniciRolleri.Dekan, Ben);
+        BenOgretmeni = Kisi("hoca.mak", KullaniciRolleri.OgretimElemani, Ben);
+        TeknikKurallari = Kurallar1(Teknik);
+        EngKurallari = Kurallar1(Eng);
+        TeknikDonemi = new AkademikDonem { FakulteId = Teknik.Id, Yil = "2026-2027", Sezon = Donem.Guz, NotlandirmaKuralSetId = TeknikKurallari.Id };
+        EngDonemi = new AkademikDonem { FakulteId = Eng.Id, Yil = "2026-2027", Sezon = Donem.Guz, NotlandirmaKuralSetId = EngKurallari.Id };
 
-        Db.AddRange(Tech, Eng, Cs, Ee, Me, TechDean, CsHead, EeHead, CsTeacher, CsTeacher2, EeTeacher, EngDean, MeTeacher,
-            TechRules, EngRules, TechTerm, EngTerm);
+        Db.AddRange(Teknik, Eng, Cs, Ee, Ben, TeknikDekani, CsBaskani, EeBaskani, CsOgretmeni, CsOgretmen2, EeOgretmeni, EngDekani, BenOgretmeni,
+            TeknikKurallari, EngKurallari, TeknikDonemi, EngDonemi);
         Db.SaveChanges();
-        As(TechDean);
+        Olarak(TeknikDekani);
     }
 
     /// <summary>Fakültenin varsayılan kurallarla 1. sürümü.</summary>
-    private static GradingRuleSet Rules1(Faculty faculty)
+    private static NotlandirmaKuralSeti Kurallar1(Fakulte fakulte)
     {
-        var set = new GradingRuleSet { FacultyId = faculty.Id, Version = 1, Note = "İlk sürüm" };
-        new Application.Grading.GradingPolicy().WriteTo(set);
+        var set = new NotlandirmaKuralSeti { FakulteId = fakulte.Id, Surum = 1, Not = "İlk sürüm" };
+        new Application.Grading.NotlandirmaPolitikasi().Yaz(set);
         return set;
     }
 
-    private static User Person(string name, UserRoles roles, Department department) => new()
+    private static Kullanici Kisi(string ad, KullaniciRolleri roller, Bolum bolum) => new()
     {
-        Email = $"{name}@test.local", FullName = name, Roles = roles,
-        DepartmentId = department.Id, Department = department, PasswordHash = "x"
+        Eposta = $"{ad}@test.local", TamAd = ad, Roller = roller,
+        BolumId = bolum.Id, Bolum = bolum, SifreKarmasi = "x"
     };
 
-    public TestOrg As(User user)
+    public TestKurumu Olarak(Kullanici kullanici)
     {
-        Current.UserId = user.Id;
-        Current.Roles = user.Roles;
+        Guncel.KullaniciId = kullanici.Id;
+        Guncel.Roller = kullanici.Roller;
         return this;
     }
 
-    public OrgScope Org => new(Db, Current);
-    public CourseScope Scope => new(Db, Current, Org);
-    public Application.Grading.GradingRulesService Rules => new(Db, Current, Org, new Application.Grading.GradingPolicy());
-    public CourseService Courses => new(Db, Current, Scope, Org, Rules);
-    public ExamAccess Access => new(Db, Scope, Org);
+    public KurumKapsami Kurum => new(Db, Guncel);
+    public DersKapsami Kapsam => new(Db, Guncel, Kurum);
+    public Application.Grading.NotKurallariServisi Kurallar => new(Db, Guncel, Kurum, new Application.Grading.NotlandirmaPolitikasi());
+    public DersServisi Dersler => new(Db, Guncel, Kapsam, Kurum, Kurallar);
+    public SinavErisimi Erisim => new(Db, Kapsam, Kurum);
 
     /// <summary>Doğrudan veritabanına ders (ve isteğe bağlı sınav) ekler.</summary>
-    public Course Course(Department department, AcademicTerm? term = null, params User[] instructors)
+    public Ders Ders(Bolum bolum, AkademikDonem? donem = null, params Kullanici[] ogretimElemanlari)
     {
-        var course = new Course
+        var ders = new Ders
         {
-            Code = "D" + Guid.NewGuid().ToString("N")[..6], Name = "Ders",
-            DepartmentId = department.Id, AcademicTermId = (term ?? (department.FacultyId == Tech.Id ? TechTerm : EngTerm)).Id
+            Kod = "D" + Guid.NewGuid().ToString("N")[..6], Ad = "Ders",
+            BolumId = bolum.Id, AkademikDonemId = (donem ?? (bolum.FakulteId == Teknik.Id ? TeknikDonemi : EngDonemi)).Id
         };
-        Db.Courses.Add(course);
-        foreach (var i in instructors)
-            Db.CourseInstructors.Add(new CourseInstructor { CourseId = course.Id, UserId = i.Id });
+        Db.Dersler.Add(ders);
+        foreach (var i in ogretimElemanlari)
+            Db.DersOgretimElemanlari.Add(new DersOgretimElemani { DersId = ders.Id, KullaniciId = i.Id });
         Db.SaveChanges();
-        return course;
+        return ders;
     }
 
     /// <summary>Derse yardımcı öğretim elemanı ekler (doğrudan veritabanına).</summary>
-    public void Assistant(Course course, User user)
+    public void Yardimci(Ders ders, Kullanici kullanici)
     {
-        Db.CourseInstructors.Add(new CourseInstructor { CourseId = course.Id, UserId = user.Id, Role = CourseRole.Assistant });
+        Db.DersOgretimElemanlari.Add(new DersOgretimElemani { DersId = ders.Id, KullaniciId = kullanici.Id, Rol = DersRolu.Yardimci });
         Db.SaveChanges();
     }
 
-    public Exam Exam(Course course)
+    public Sinav Sinav(Ders ders)
     {
-        var exam = new Exam { CourseId = course.Id, Name = "Vize" };
-        Db.Exams.Add(exam);
+        var sinav = new Sinav { DersId = ders.Id, Ad = "Vize" };
+        Db.Sinavlar.Add(sinav);
         Db.SaveChanges();
-        return exam;
+        return sinav;
     }
 }

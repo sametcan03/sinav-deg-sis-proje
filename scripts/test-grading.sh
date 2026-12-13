@@ -82,14 +82,14 @@ req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Puan Bölüm $SU
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"code":"P%s","name":"Puan Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "phoca.$SUF@test.local" "Puan Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
+new_user "phoca.$SUF@test.local" "Puan Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
 req POST /api/optical-templates "$ADM" "$(printf '{"name":"TEST Puan Şablon %s","studentNoStart":1,"studentNoEnd":12,"fullNameStart":13,"fullNameEnd":30,"bookletStart":31,"bookletEnd":31,"answersStart":32,"optionCount":5,"blankMarker":" ","multipleMarker":"*"}' "$SUF")"
 check "Optik şablon" 201; T=$(jget '["id"]')
 
 echo; echo "== Sınav ve cevap anahtarı"
 activate "phoca.$SUF@test.local" "$PWH"; H=$TOKEN
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Puan Vize","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":5,"maxScore":100,"bookletCount":2,"opticalTemplateId":"%s"}' "$C" "$T")"
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Puan Vize","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":5,"maxScore":100,"bookletCount":2,"opticalTemplateId":"%s"}' "$C" "$T")"
 check "Sınav (5 soru, 2 kitapçık, dinamik puan)" 201; E=$(jget '["id"]')
 
 req PUT "/api/exams/$E/answer-keys/A" "$H" "$(key '["A","B","C","D","E"]')"; check "A anahtarı (taslakta girilebilir)" 200
@@ -163,7 +163,7 @@ req PUT "/api/exams/$E/optical-records/$REC" "$H" "$(J studentNo "$N1")"
 check "Başka kayıtla eşleşmiş öğrenciye atanamaz" 409
 req PUT "/api/exams/$E/optical-records/$REC" "$H" "$(J studentNo "$N5" fullName "Elif Okunamadı")"
 check "Yeni numarayla elle eşleştir" 200
-[ "$(jget '["matchStatus"]')" = "ManuallyMatched" ] && pass "Durum ManuallyMatched" || fail "matchStatus: $(jget '["matchStatus"]')"
+[ "$(jget '["matchStatus"]')" = "ElleEslesen" ] && pass "Durum ManuallyMatched" || fail "matchStatus: $(jget '["matchStatus"]')"
 req GET "/api/exams/$E/results" "$H"
 [ "$(score_of "$N5")" = "100.00" ] && pass "Elle eşleşen öğrenci puanlandı" || fail "N5: $(score_of "$N5")"
 CANREC=$(curl -s "$BASE/api/exams/$E/optical-records" -H "Authorization: Bearer $H" | python3 -c 'import sys,json;print(next(r["id"] for r in json.load(sys.stdin) if r["rawStudentNo"]==sys.argv[1]))' "$N3")

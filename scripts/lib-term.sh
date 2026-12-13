@@ -4,7 +4,7 @@ open_term() {
   req GET /api/terms "$ADM"
   TERM_ID=$(echo "$BODY" | python3 -c 'import sys,json
 ts=json.load(sys.stdin)
-print(next((t["id"] for t in ts if t["status"]=="Open"), ""))' 2>/dev/null)
+print(next((t["id"] for t in ts if t["status"]=="Acik"), ""))' 2>/dev/null)
   if [ -z "$TERM_ID" ]; then
     local y=$(( $(date +%Y) + 100 ))
     req POST /api/terms "$ADM" "{\"year\":\"$y-$((y+1))\",\"season\":\"Fall\"}"

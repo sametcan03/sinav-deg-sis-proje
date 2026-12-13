@@ -2,36 +2,36 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Sds.Application.Auth;
 
-public class LoginRequest
+public class GirisIstegi
 {
     [Required, StringLength(254)]
-    public string Email { get; init; } = string.Empty;
+    public string Eposta { get; init; } = string.Empty;
 
     [Required, StringLength(128)]
-    public string Password { get; init; } = string.Empty;
+    public string Sifre { get; init; } = string.Empty;
 }
 
-public class ChangePasswordRequest
+public class SifreDegistirmeIstegi
 {
     [Required, StringLength(128)]
-    public string CurrentPassword { get; init; } = string.Empty;
+    public string GuncelSifre { get; init; } = string.Empty;
 
     [Required, StringLength(128)]
-    public string NewPassword { get; init; } = string.Empty;
+    public string YeniSifre { get; init; } = string.Empty;
 }
 
-public record UserInfo(Guid Id, string Email, string FullName, string[] Roles);
+public record KullaniciBilgisi(Guid Id, string Eposta, string TamAd, string[] Roller);
 
-public record LoginResponse(string AccessToken, DateTime ExpiresAt, bool MustChangePassword, UserInfo User);
+public record GirisYaniti(string ErisimBelirteci, DateTime BitisZamani, bool SifreDegistirmesiGerekir, KullaniciBilgisi Kullanici);
 
 /// <param name="DepartmentId">Kullanıcının bölümü; Dekanlık ve Bölüm Başkanlığı kapsamı buradan gelir.</param>
-public record MeResponse(Guid Id, string? Email, string? Name, string[] Roles, bool MustChangePassword,
-    Guid? DepartmentId = null, Guid? FacultyId = null);
+public record BenYaniti(Guid Id, string? Eposta, string? Ad, string[] Roller, bool SifreDegistirmesiGerekir,
+    Guid? BolumId = null, Guid? FakulteId = null);
 
-public enum LoginStatus { Success, InvalidCredentials, LockedOut }
+public enum GirisDurumu { Basari, GecersizKimlikBilgileri, HesapKilitli }
 
-public record LoginOutcome(LoginStatus Status, LoginResponse? Response = null);
+public record GirisCiktisi(GirisDurumu Durum, GirisYaniti? Yanit = null);
 
-public enum ChangePasswordStatus { Success, WrongCurrentPassword, PolicyViolation, UserNotFound }
+public enum SifreDegistirmeDurumu { Basari, YanlisGuncelSifre, PolitikaIhlali, KullaniciBulunamadi }
 
-public record ChangePasswordOutcome(ChangePasswordStatus Status, string? Message = null);
+public record SifreDegistirmeSonucu(SifreDegistirmeDurumu Durum, string? Mesaj = null);

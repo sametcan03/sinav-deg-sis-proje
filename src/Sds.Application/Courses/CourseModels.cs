@@ -4,70 +4,70 @@ using Sds.Core.Enums;
 namespace Sds.Application.Courses;
 
 /// <param name="Role">Responsible (sorumlu) ya da Assistant (yardımcı).</param>
-public record CourseInstructorDto(Guid UserId, string FullName, string Role = "Responsible");
+public record DersOgretimElemaniDto(Guid KullaniciId, string TamAd, string Rol = "Sorumlu");
 
 /// <summary>Derse atanabilecek öğretim elemanı (dersin fakültesinden, aktif).</summary>
-public record InstructorCandidateDto(Guid Id, string FullName, string? DepartmentName);
+public record OgretimElemaniAdayDto(Guid Id, string TamAd, string? BolumAdi);
 
 /// <param name="MidtermWeight">Dönem notunda vizenin yüzde ağırlığı (kalanı final/bütünleme).</param>
 /// <param name="Term">Fall, Spring, Summer</param>
 /// <param name="TermStatus">Dersin döneminin durumu: Open, Closed, Archived. Yalnızca açık dönemde değişiklik yapılır.</param>
-public record CourseDto(
-    Guid Id, string Code, string Name, string AcademicYear, string Term,
-    Guid DepartmentId, string DepartmentName, string FacultyName,
-    List<CourseInstructorDto> Instructors, int MidtermWeight = 40,
-    Guid AcademicTermId = default, string TermStatus = "Open",
-    int? Semester = null, decimal? Credit = null, decimal? Ects = null,
-    List<Sds.Application.Reports.PlanItemDto>? Plan = null);
+public record DersDto(
+    Guid Id, string Kod, string Ad, string AkademikYil, string Donem,
+    Guid BolumId, string BolumAdi, string FakulteAdi,
+    List<DersOgretimElemaniDto> OgretimElemanlari, int VizeAgirligi = 40,
+    Guid AkademikDonemId = default, string DonemDurumu = "Acik",
+    int? Yariyil = null, decimal? Kredi = null, decimal? Akts = null,
+    List<Sds.Application.Reports.PlanOgeDto>? Plan = null);
 
-public class CourseRequest
+public class DersIstegi
 {
     [Required, StringLength(30)]
-    public string Code { get; init; } = string.Empty;
+    public string Kod { get; init; } = string.Empty;
 
     [Required, StringLength(200)]
-    public string Name { get; init; } = string.Empty;
+    public string Ad { get; init; } = string.Empty;
 
     [Range(1, 12)]
-    public int? Semester { get; init; }
+    public int? Yariyil { get; init; }
 
     [Range(0, 50)]
-    public decimal? Credit { get; init; }
+    public decimal? Kredi { get; init; }
 
     [Range(0, 60)]
-    public decimal? Ects { get; init; }
+    public decimal? Akts { get; init; }
 
     /// <summary>Dersin açıldığı akademik dönem; açık olmalı.</summary>
     [Required]
-    public Guid AcademicTermId { get; init; }
+    public Guid AkademikDonemId { get; init; }
 
     [Required]
-    public Guid DepartmentId { get; init; }
+    public Guid BolumId { get; init; }
 
     /// <summary>Dönem notunda vizenin yüzde ağırlığı; kalanı final (ya da bütünleme). Boşsa dönemin not kurallarındaki varsayılan.</summary>
     [Range(0, 100)]
-    public int? MidtermWeight { get; init; }
+    public int? VizeAgirligi { get; init; }
 }
 
-public class AssignInstructorRequest
+public class OgretimElemaniAtamaIstegi
 {
     [Required]
-    public Guid UserId { get; init; }
+    public Guid KullaniciId { get; init; }
 
     /// <summary>Responsible (varsayılan) ya da Assistant.</summary>
-    public CourseRole Role { get; init; } = CourseRole.Responsible;
+    public DersRolu Rol { get; init; } = DersRolu.Sorumlu;
 }
 
 /// <summary>Değerlendirme planı: bileşen türü (Midterm, Quiz, Homework, Practice, Project, Final) ve yüzde ağırlık; toplam 100.</summary>
-public class AssessmentPlanRequest
+public class DegerlendirmePlanIstegi
 {
     [Required, MinLength(1)]
-    public List<Sds.Application.Reports.PlanItemDto> Components { get; init; } = [];
+    public List<Sds.Application.Reports.PlanOgeDto> Bilesenler { get; init; } = [];
 }
 
-public class CourseWeightRequest
+public class DersAgirlikIstegi
 {
     /// <summary>Vizenin yüzde ağırlığı (0-100); final/bütünleme kalan yüzdedir.</summary>
     [Range(0, 100)]
-    public int MidtermWeight { get; init; } = 40;
+    public int VizeAgirligi { get; init; } = 40;
 }

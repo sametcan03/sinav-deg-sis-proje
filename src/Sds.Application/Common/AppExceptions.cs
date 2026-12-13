@@ -1,18 +1,18 @@
 namespace Sds.Application.Common;
 
 /// <summary>Beklenen iş hataları. API katmanı bunları uygun HTTP koduna çevirir.</summary>
-public abstract class AppException(string message, int statusCode) : Exception(message)
+public abstract class UygulamaHatasi(string mesaj, int durumKodu) : Exception(mesaj)
 {
-    public int StatusCode { get; } = statusCode;
+    public int DurumKodu { get; } = durumKodu;
 }
 
 /// <param name="field">Hatalı form alanının adı (ör. "QuestionCount"); arayüz bu alanı temizleyip işaretler.</param>
-public class BadRequestException(string message, string? field = null) : AppException(message, 400)
+public class HataliIstekHatasi(string mesaj, string? alan = null) : UygulamaHatasi(mesaj, 400)
 {
-    public string? Field { get; } = field;
+    public string? Alan { get; } = alan;
 }
-public class UnauthorizedException(string message = "Oturum bulunamadı.") : AppException(message, 401);
-public class ForbiddenException(string message = "Bu işlem için yetkiniz yok.") : AppException(message, 403);
-public class NotFoundException(string message = "Kayıt bulunamadı.") : AppException(message, 404);
-public class ConflictException(string message) : AppException(message, 409);
-public class ServiceUnavailableException(string message) : AppException(message, 503);
+public class YetkisizHatasi(string mesaj = "Oturum bulunamadı.") : UygulamaHatasi(mesaj, 401);
+public class YasakHatasi(string mesaj = "Bu işlem için yetkiniz yok.") : UygulamaHatasi(mesaj, 403);
+public class BulunamadiHatasi(string mesaj = "Kayıt bulunamadı.") : UygulamaHatasi(mesaj, 404);
+public class CakismaHatasi(string mesaj) : UygulamaHatasi(mesaj, 409);
+public class ServisUlasilamazHatasi(string mesaj) : UygulamaHatasi(mesaj, 503);

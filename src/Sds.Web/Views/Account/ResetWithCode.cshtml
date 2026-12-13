@@ -1,4 +1,4 @@
-@model ResetWithCodeViewModel
+@model KodlaSifirlamaGorunumModeli
 @inject Microsoft.Extensions.Configuration.IConfiguration Config
 @{
     ViewData["Title"] = "Kodla Şifre Sıfırla";
@@ -12,7 +12,7 @@
 
 @if (errors.Count > 0)
 {
-    <div class="auth-error" role="alert" data-flash="Error">
+    <div class="auth-error" role="alert" data-flash="Hata">
         <i class="bi bi-exclamation-circle"></i>
         <div>@foreach (var e in errors) { <div>@e</div> }</div>
     </div>
@@ -21,13 +21,13 @@
 <form asp-action="ResetWithCode" method="post" novalidate data-password-form>
     <div class="auth-field">
         <label for="Email" class="auth-label">E-posta <span class="auth-required">*</span></label>
-        <input id="Email" name="Email" type="email" value="@Model.Email" class="form-control auth-control @Invalid("Email")" autocomplete="username"
+        <input id="Email" name="Email" type="email" value="@Model.Eposta" class="form-control auth-control @Invalid("Email")" autocomplete="username"
                placeholder="@(Config["Branding:EmailPlaceholder"] ?? "ornek@universite.edu.tr")" />
     </div>
     <div class="auth-field">
         <label for="Code" class="auth-label">Doğrulama kodu <span class="auth-required">*</span></label>
-        <input id="Code" name="Code" value="@(Invalid("Code") == "" ? Model.Code : "")" class="form-control auth-control mono @Invalid("Code")" inputmode="numeric" autocomplete="one-time-code"
-               maxlength="6" pattern="[0-9]{6}" placeholder="______" @(string.IsNullOrEmpty(Model.Email) ? "" : "autofocus") />
+        <input id="Code" name="Code" value="@(Invalid("Code") == "" ? Model.Kod : "")" class="form-control auth-control mono @Invalid("Code")" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" pattern="[0-9]{6}" placeholder="______" @(string.IsNullOrEmpty(Model.Eposta) ? "" : "autofocus") />
     </div>
     @foreach (var (name, label) in new[] { ("NewPassword", "Yeni şifre"), ("ConfirmPassword", "Yeni şifre (tekrar)") })
     {

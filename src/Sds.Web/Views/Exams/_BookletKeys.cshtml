@@ -1,23 +1,23 @@
-@model AnswerKeyPageViewModel
+@model CevapAnahtarSayfaGorunumModeli
 @{
     // Cevap anahtarı kitapçık kartları: Cevap anahtarı sekmesi ve sınav sihirbazı ortak kullanır.
-    var e = Model.Exam;
-    var editable = e.CanManage && (e.Status == nameof(ExamStatus.Draft) || e.Status == nameof(ExamStatus.Completed));
-    var options = Enumerable.Range(0, Model.OptionCount).Select(i => ((char)('A' + i)).ToString()).ToList();
-    var points = e.Questions?.FirstOrDefault()?.MaxPoints;
+    var e = Model.Sinav;
+    var editable = e.YonetmeYetkisi && (e.Durum == nameof(SinavDurumu.Taslak) || e.Durum == nameof(SinavDurumu.Tamamlanan));
+    var options = Enumerable.Range(0, Model.SecenekSayisi).Select(i => ((char)('A' + i)).ToString()).ToList();
+    var points = e.Sorular?.FirstOrDefault()?.EnFazlaSkorlar;
     var returnUrl = ViewData["ReturnUrl"] as string;
     // Öğrenci numarası olmayan satırlar (ör. "A KİTAPÇIĞI" diye doldurulmuş cevap anahtarı formu) listenin başına gelir.
-    var records = Model.Records
-        .OrderBy(r => r.StudentId is null ? 0 : 1).ThenBy(r => r.RowNumber)
+    var records = Model.Kayitlar
+        .OrderBy(r => r.OgrenciId is null ? 0 : 1).ThenBy(r => r.SatirNumarasi)
         .ToList();
 }
 <div class="row g-3">
-    @foreach (var booklet in Model.Booklets)
+    @foreach (var booklet in Model.Kitapciklar)
     {
-        Model.Keys.TryGetValue(booklet, out var key);
+        Model.Anahtarlar.TryGetValue(booklet, out var key);
         var isA = booklet == "A";
-        var answers = Enumerable.Range(0, e.QuestionCount).Select(i => key is not null && i < key.Answers.Count ? key.Answers[i] : "").ToList();
-        var bookletRecords = records.Where(r => r.StudentId is null || r.Booklet is null || r.Booklet == booklet).ToList();
+        var answers = Enumerable.Range(0, e.SoruSayisi).Select(i => key is not null && i < key.Cevaplar.Count ? key.Cevaplar[i] : "").ToList();
+        var bookletRecords = records.Where(r => r.OgrenciId is null || r.Kitapcik is null || r.Kitapcik == booklet).ToList();
         <div class="col-xl-6">
             <div class="booklet h-100" data-booklet="@booklet">
                 <div class="d-flex align-items-center mb-3">
@@ -34,19 +34,19 @@
                                 <option value="">Satır seçin...</option>
                                 @foreach (var r in bookletRecords)
                                 {
-                                    var label = r.StudentId is null
-                                        ? $"{(string.IsNullOrWhiteSpace(r.RawFullName) ? "(adsız satır)" : r.RawFullName)} ({(r.Booklet ?? "?")} kitapçık · satır {r.RowNumber})"
-                                        : $"{r.StudentNo} – {r.StudentName} ({r.Booklet ?? "?"} kitapçık)";
-                                    <option value="@r.Id" data-answers="@r.Answers">@label</option>
+                                    var label = r.OgrenciId is null
+                                        ? $"{(string.IsNullOrWhiteSpace(r.HamTamAd) ? "(adsız satır)" : r.HamTamAd)} ({(r.Kitapcik ?? "?")} kitapçık · satır {r.SatirNumarasi})"
+                                        : $"{r.OgrenciNo} – {r.OgrenciAdi} ({r.Kitapcik ?? "?"} kitapçık)";
+                                    <option value="@r.Id" data-answers="@r.Cevaplar">@label</option>
                                 }
                             </select>
                             <div class="form-text">Cevap anahtarı formunu ya da tam puan alan bir öğrencinin satırını seçin; şıklar otomatik işaretlenir, sonra düzeltebilirsiniz.</div>
                         </div>
                     }
-                    <div class="small fw-semibold mb-2">Sorular (@e.QuestionCount)</div>
-                    @for (var i = 0; i < e.QuestionCount; i++)
+                    <div class="small fw-semibold mb-2">Sorular (@e.SoruSayisi)</div>
+                    @for (var i = 0; i < e.SoruSayisi; i++)
                     {
-                        var questionNo = !isA && key is not null && i < key.QuestionOrder.Count ? key.QuestionOrder[i] : i + 1;
+                        var questionNo = !isA && key is not null && i < key.SoruSirasi.Count ? key.SoruSirasi[i] : i + 1;
                         <div class="q-card">
                             <div class="q-head">
                                 <span>Soru @(i + 1)@(!isA && questionNo != i + 1 ? $" (A'da {questionNo})" : "")</span>
@@ -63,7 +63,7 @@
                     }
                     @if (!isA)
                     {
-                        <input type="hidden" name="QuestionOrder" value="@(key is not null ? string.Join(",", key.QuestionOrder) : "")" />
+                        <input type="hidden" name="QuestionOrder" value="@(key is not null ? string.Join(",", key.SoruSirasi) : "")" />
                         <div class="form-text mb-2">Bu kitapçığın soru sırası A'dan farklıysa Kazanım eşleştirme adımında belirtilir.</div>
                     }
                     @if (editable)

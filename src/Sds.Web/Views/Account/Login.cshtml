@@ -1,4 +1,4 @@
-@model LoginViewModel
+@model GirisGorunumModeli
 @inject Microsoft.Extensions.Configuration.IConfiguration Config
 @{
     ViewData["Title"] = "Giriş";
@@ -11,23 +11,23 @@
 
 @if (errors.Count > 0)
 {
-    <div class="auth-error" role="alert" data-flash="Error">
+    <div class="auth-error" role="alert" data-flash="Hata">
         <i class="bi bi-exclamation-circle"></i>
         <div>@foreach (var e in errors) { <div>@e</div> }</div>
     </div>
 }
 
 <form asp-action="Login" method="post" novalidate>
-    <input type="hidden" asp-for="ReturnUrl" />
+    <input type="hidden" asp-for="DonusUrl" />
     <div class="auth-field">
-        <label asp-for="Email" class="auth-label">E-posta <span class="auth-required">*</span></label>
-        <input asp-for="Email" class="form-control auth-control @Invalid("Email")" autocomplete="username"
+        <label asp-for="Eposta" class="auth-label">E-posta <span class="auth-required">*</span></label>
+        <input asp-for="Eposta" class="form-control auth-control @Invalid("Email")" autocomplete="username"
                placeholder="@(Config["Branding:EmailPlaceholder"] ?? "ornek@universite.edu.tr")" autofocus />
     </div>
     <div class="auth-field">
-        <label asp-for="Password" class="auth-label">Şifre <span class="auth-required">*</span></label>
+        <label asp-for="Sifre" class="auth-label">Şifre <span class="auth-required">*</span></label>
         <div class="auth-password">
-            <input asp-for="Password" class="form-control auth-control @Invalid("Password")" autocomplete="current-password" />
+            <input asp-for="Sifre" class="form-control auth-control @Invalid("Password")" autocomplete="current-password" />
             <button type="button" class="auth-eye" data-toggle-password="Password" title="Şifreyi göster" aria-label="Şifreyi göster"><i class="bi bi-eye"></i></button>
         </div>
     </div>

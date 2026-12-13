@@ -1,45 +1,45 @@
-@model AuditLogListViewModel
+@model DenetimGunlukListelemeGorunumModeli
 @{
     ViewData["Title"] = "Denetim kayıtları";
-    var f = Model.Filter;
-    string PageUrl(int p) => Url.Action("Index", new { f.UserEmail, f.Action, f.EntityType, f.EntityId, From = f.From?.ToString("yyyy-MM-dd"), To = f.To?.ToString("yyyy-MM-dd"), Page = p })!;
+    var f = Model.Filtre;
+    string PageUrl(int p) => Url.Action("Index", new { f.KullaniciEpostasi, f.Islem, f.VarlikTuru, f.VarlikId, From = f.Kimden?.ToString("yyyy-MM-dd"), To = f.Kime?.ToString("yyyy-MM-dd"), Page = p })!;
 }
-<partial name="_PageHeader" model="@(new PageHeader("Denetim kayıtları", $"{Model.Result.TotalCount} kayıt · değiştirilemez"))" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Denetim kayıtları", $"{Model.Sonuc.ToplamSayisi} kayıt · değiştirilemez"))" />
 <form method="get" class="card mb-3">
     <div class="card-body row g-2 align-items-end">
         <div class="col-md-3">
             <label class="form-label small mb-0" for="UserEmail">Kullanıcı e-postası</label>
-            <input class="form-control form-control-sm" id="UserEmail" name="UserEmail" value="@f.UserEmail" />
+            <input class="form-control form-control-sm" id="UserEmail" name="UserEmail" value="@f.KullaniciEpostasi" />
         </div>
         <div class="col-md-2">
             <label class="form-label small mb-0" for="Action">İşlem</label>
             <select class="form-select form-select-sm" id="Action" name="Action">
                 <option value="">Tümü</option>
-                @foreach (var a in AuditLogFilter.Actions) { <option value="@a" selected="@(a == f.Action)">@Ui.Action(a)</option> }
+                @foreach (var a in DenetimGunlukFiltresi.Islemler) { <option value="@a" selected="@(a == f.Islem)">@Ui.Islem(a)</option> }
             </select>
         </div>
         <div class="col-md-2">
             <label class="form-label small mb-0" for="EntityType">Kayıt türü</label>
             <select class="form-select form-select-sm" id="EntityType" name="EntityType">
                 <option value="">Tümü</option>
-                @foreach (var t in AuditLogFilter.EntityTypes) { <option value="@t" selected="@(t == f.EntityType)">@t</option> }
+                @foreach (var t in DenetimGunlukFiltresi.VarlikTurleri) { <option value="@t" selected="@(t == f.VarlikTuru)">@t</option> }
             </select>
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label small mb-0" for="From">Başlangıç</label>
-            <input class="form-control form-control-sm" id="From" name="From" type="date" value="@f.From?.ToString("yyyy-MM-dd")" />
+            <input class="form-control form-control-sm" id="From" name="From" type="date" value="@f.Kimden?.ToString("yyyy-MM-dd")" />
         </div>
         <div class="col-6 col-md-2">
             <label class="form-label small mb-0" for="To">Bitiş</label>
-            <input class="form-control form-control-sm" id="To" name="To" type="date" value="@f.To?.ToString("yyyy-MM-dd")" />
+            <input class="form-control form-control-sm" id="To" name="To" type="date" value="@f.Kime?.ToString("yyyy-MM-dd")" />
         </div>
         <div class="col-md-1 d-grid">
             <button class="btn btn-sm btn-primary" type="submit">Filtrele</button>
         </div>
-        @if (!string.IsNullOrEmpty(f.EntityId))
+        @if (!string.IsNullOrEmpty(f.VarlikId))
         {
-            <input type="hidden" name="EntityId" value="@f.EntityId" />
-            <div class="col-12 small">Kayıt: <span class="mono">@f.EntityId</span> <a asp-action="Index">(temizle)</a></div>
+            <input type="hidden" name="EntityId" value="@f.VarlikId" />
+            <div class="col-12 small">Kayıt: <span class="mono">@f.VarlikId</span> <a asp-action="Index">(temizle)</a></div>
         }
     </div>
 </form>
@@ -48,20 +48,20 @@
         <table class="table table-hover table-sm mb-0">
             <thead><tr><th>Zaman</th><th>Kullanıcı</th><th>İşlem</th><th>Kayıt</th><th>Özet</th><th>IP</th><th></th></tr></thead>
             <tbody>
-            @foreach (var a in Model.Result.Items)
+            @foreach (var a in Model.Sonuc.Ogeler)
             {
-                var css = a.Action switch { "LoginFailed" or "Error" => "danger", "Delete" or "HardDelete" => "warning", "Create" => "success", _ => "secondary" };
+                var css = a.Islem switch { "LoginFailed" or "Error" => "danger", "Delete" or "HardDelete" => "warning", "Create" => "success", _ => "secondary" };
                 <tr>
-                    <td class="nowrap small">@Ui.DateTime(a.OccurredAt)</td>
-                    <td class="small">@a.UserEmail</td>
-                    <td><span class="badge text-bg-@css">@Ui.Action(a.Action)</span></td>
-                    <td class="small">@a.EntityType</td>
-                    <td class="small text-truncate" style="max-width: 320px">@a.Summary</td>
-                    <td class="small mono">@a.IpAddress</td>
+                    <td class="nowrap small">@Ui.TarihZamani(a.GerceklesmeZamani)</td>
+                    <td class="small">@a.KullaniciEpostasi</td>
+                    <td><span class="badge text-bg-@css">@Ui.Islem(a.Islem)</span></td>
+                    <td class="small">@a.VarlikTuru</td>
+                    <td class="small text-truncate" style="max-width: 320px">@a.Ozet</td>
+                    <td class="small mono">@a.IpAdresi</td>
                     <td class="text-end"><a class="btn btn-sm btn-outline-secondary" asp-action="Details" asp-route-id="@a.Id" title="Ayrıntı"><i class="bi bi-chevron-right"></i></a></td>
                 </tr>
             }
-            @if (Model.Result.Items.Count == 0)
+            @if (Model.Sonuc.Ogeler.Count == 0)
             {
                 <tr><td colspan="7" class="text-body-secondary">Kayıt bulunamadı.</td></tr>
             }
@@ -69,14 +69,14 @@
         </table>
     </div>
 </div>
-@if (Model.PageCount > 1)
+@if (Model.SayfaSayisi > 1)
 {
-    var current = Model.Result.Page;
+    var current = Model.Sonuc.Sayfa;
     <nav class="mt-3">
         <ul class="pagination pagination-sm">
             <li class="page-item @(current <= 1 ? "disabled" : "")"><a class="page-link" href="@PageUrl(current - 1)">Önceki</a></li>
-            <li class="page-item disabled"><span class="page-link">@current / @Model.PageCount</span></li>
-            <li class="page-item @(current >= Model.PageCount ? "disabled" : "")"><a class="page-link" href="@PageUrl(current + 1)">Sonraki</a></li>
+            <li class="page-item disabled"><span class="page-link">@current / @Model.SayfaSayisi</span></li>
+            <li class="page-item @(current >= Model.SayfaSayisi ? "disabled" : "")"><a class="page-link" href="@PageUrl(current + 1)">Sonraki</a></li>
         </ul>
     </nav>
 }

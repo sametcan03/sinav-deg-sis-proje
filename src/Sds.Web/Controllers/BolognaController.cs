@@ -12,35 +12,35 @@ using Sds.Web.Security;
 namespace Sds.Web.Controllers;
 
 /// <summary>"Bologna'dan Dersleri Getir": Bölüm Başkanlığı dosyayı yükler, değişiklikleri görür ve onaylar.</summary>
-[Authorize(Policy = Policies.DepartmentHead)]
-public class BolognaController(BolognaImportService bologna, CourseService courses, AcademicTermService terms) : Controller
+[Authorize(Policy = Politikalar.BolumBaskani)]
+public class BolognaController(BolognaIceAktarmaServisi bologna, DersServisi dersler, AkademikDonemServisi donemler) : Controller
 {
-    public async Task<IActionResult> Index(CancellationToken ct) => View(await FormAsync(ct));
+    public async Task<IActionResult> Dizin(CancellationToken ct) => View(await FormAsync(ct));
 
     [HttpPost]
-    public async Task<IActionResult> Preview(Guid departmentId, Guid academicTermId, IFormFile? file, CancellationToken ct)
+    public async Task<IActionResult> Onizleme(Guid bolumId, Guid akademikDonemId, IFormFile? dosya, CancellationToken ct)
     {
-        if (file is null || file.Length == 0)
-            throw new BadRequestException("Dosya seçilmedi.", "file");
-        using var buffer = new MemoryStream();
-        await file.CopyToAsync(buffer, ct);
-        var data = buffer.ToArray();
-        var preview = await bologna.PreviewAsync(departmentId, academicTermId, file.FileName, data, ct);
-        return View(new BolognaPreviewViewModel(preview, file.FileName, Convert.ToBase64String(data)));
+        if (dosya is null || dosya.Length == 0)
+            throw new HataliIstekHatasi("Dosya seçilmedi.", "file");
+        using var tampon = new MemoryStream();
+        await dosya.CopyToAsync(tampon, ct);
+        var veri = tampon.ToArray();
+        var onizleme = await bologna.OnizlemeAsync(bolumId, akademikDonemId, dosya.FileName, veri, ct);
+        return View(new BolognaOnizlemeGorunumModeli(onizleme, dosya.FileName, Convert.ToBase64String(veri)));
     }
 
     [HttpPost]
-    public async Task<IActionResult> Apply(Guid departmentId, Guid academicTermId, string fileName, string data, CancellationToken ct)
+    public async Task<IActionResult> Uygula(Guid bolumId, Guid akademikDonemId, string dosyaAdi, string veri, CancellationToken ct)
     {
-        var result = await bologna.ApplyAsync(departmentId, academicTermId, fileName, Convert.FromBase64String(data), ct);
-        TempData.Flash(FlashKind.Success,
-            $"Bologna aktarımı uygulandı: {result.CoursesCreated} yeni ders, {result.CoursesUpdated} güncellenen ders, " +
-            $"{result.OutcomesAdded} yeni ve {result.OutcomesUpdated} güncellenen öğrenme çıktısı" +
-            (result.OutcomesVersioned > 0 ? $"; soruya bağlı {result.OutcomesVersioned} çıktının yeni sürümü açıldı (eski sınavlar eski sürümde)." : "."));
+        var sonuc = await bologna.UygulaAsync(bolumId, akademikDonemId, dosyaAdi, Convert.FromBase64String(veri), ct);
+        TempData.Bildirim(BildirimCesiti.Basari,
+            $"Bologna aktarımı uygulandı: {sonuc.DerslerOlusturulan} yeni ders, {sonuc.DerslerGuncellenen} güncellenen ders, " +
+            $"{sonuc.CiktilarEklenen} yeni ve {sonuc.CiktilarGuncellenen} güncellenen öğrenme çıktısı" +
+            (sonuc.CiktilarSurumlu > 0 ? $"; soruya bağlı {sonuc.CiktilarSurumlu} çıktının yeni sürümü açıldı (eski sınavlar eski sürümde)." : "."));
         return RedirectToAction("Index", "Courses");
     }
 
-    private async Task<BolognaFormViewModel> FormAsync(CancellationToken ct) =>
-        new(await courses.DefinableDepartmentsAsync(ct),
-            (await terms.ListAsync(ct)).Where(t => t.Status == nameof(TermStatus.Open)).ToList());
+    private async Task<BolognaFormGorunumModeli> FormAsync(CancellationToken ct) =>
+        new(await dersler.TanimlanabilirBolumlerAsync(ct),
+            (await donemler.ListeleAsync(ct)).Where(t => t.Durum == nameof(DonemDurumu.Acik)).ToList());
 }

@@ -1,29 +1,29 @@
-@model WizardViewModel
+@model SihirbazGorunumModeli
 @{
-    var list = Model.ClassList!;
+    var list = Model.SinifListesi!;
 }
-<div class="drop @(list.Students.Count > 0 ? "ok" : "")">
-    <div class="drop-title"><i class="bi bi-upload"></i>Sınıf Listesi (.xlsx)<span class="count">@list.Files.Count dosya · @list.Students.Count öğrenci</span></div>
-    @foreach (var f in list.Files)
+<div class="drop @(list.Ogrenciler.Count > 0 ? "ok" : "")">
+    <div class="drop-title"><i class="bi bi-upload"></i>Sınıf Listesi (.xlsx)<span class="count">@list.Dosyalar.Count dosya · @list.Ogrenciler.Count öğrenci</span></div>
+    @foreach (var f in list.Dosyalar)
     {
         <div class="file-chip">
             <i class="bi bi-file-earmark-spreadsheet"></i>
-            <div class="flex-grow-1 min-w-0"><div class="name text-truncate">@f.FileName</div><div class="size">@Ui.N(f.SizeBytes / 1024m) KB</div></div>
+            <div class="flex-grow-1 min-w-0"><div class="name text-truncate">@f.DosyaAdi</div><div class="size">@Ui.N(f.BoyutBaytlari / 1024m) KB</div></div>
         </div>
     }
-    @if (Model.Editable)
+    @if (Model.Duzenlenebilir)
     {
-        <form asp-action="UploadClassList" asp-route-id="@Model.Exam.Id" method="post" enctype="multipart/form-data" data-autosubmit>
-            <input type="hidden" name="step" value="@Model.Step" />
+        <form asp-action="UploadClassList" asp-route-id="@Model.Sinav.Id" method="post" enctype="multipart/form-data" data-autosubmit>
+            <input type="hidden" name="step" value="@Model.Adim" />
             <label class="btn btn-orange w-100 mb-0">
-                <i class="bi bi-plus-lg me-1"></i>@(list.Files.Count == 0 ? "Dosya Seç" : "Dosya Ekle")
+                <i class="bi bi-plus-lg me-1"></i>@(list.Dosyalar.Count == 0 ? "Dosya Seç" : "Dosya Ekle")
                 <input type="file" name="file" accept=".xlsx,.csv" hidden />
             </label>
         </form>
-        @if (list.Files.Count > 0)
+        @if (list.Dosyalar.Count > 0)
         {
-            <form asp-action="ClearClassList" asp-route-id="@Model.Exam.Id" method="post" class="mt-2 text-end" data-confirm="Sınıf listesi kaldırılsın mı?">
-                <input type="hidden" name="step" value="@Model.Step" />
+            <form asp-action="ClearClassList" asp-route-id="@Model.Sinav.Id" method="post" class="mt-2 text-end" data-confirm="Sınıf listesi kaldırılsın mı?">
+                <input type="hidden" name="step" value="@Model.Adim" />
                 <button class="btn-link-muted" type="submit"><i class="bi bi-x-lg me-1"></i>Listeyi kaldır</button>
             </form>
         }

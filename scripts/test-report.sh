@@ -74,7 +74,7 @@ req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Rapor Bölüm $S
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"code":"R%s","name":"Olasılık ve İstatistik","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "rhoca.$SUF@test.local" "Rapor Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
+new_user "rhoca.$SUF@test.local" "Rapor Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
 req POST /api/optical-templates "$ADM" "$(printf '{"name":"TEST Rapor Şablon %s","studentNoStart":1,"studentNoEnd":12,"fullNameStart":13,"fullNameEnd":30,"bookletStart":31,"bookletEnd":31,"answersStart":32,"optionCount":5,"blankMarker":" ","multipleMarker":"*"}' "$SUF")"
 check "Optik şablon" 201; T=$(jget '["id"]')
@@ -83,7 +83,7 @@ req POST "/api/courses/$C/outcomes/import" "$H" '{"text":"1. Olasılık kavramı
 check "3 kazanım" 200
 
 echo; echo "== Sınav, anahtar, optik veri"
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Vize","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":6,"maxScore":100,"opticalTemplateId":"%s"}' "$C" "$T")"
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Vize","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":6,"maxScore":100,"opticalTemplateId":"%s"}' "$C" "$T")"
 check "Sınav (6 soru)" 201; E=$(jget '["id"]')
 req PUT "/api/exams/$E/answer-keys/A" "$H" '{"answers":["A","B","C","D","A","B"]}'; check "Cevap anahtarı" 200
 req GET "/api/exams/$E/report" "$H"; check "Sonuç yokken rapor" 200

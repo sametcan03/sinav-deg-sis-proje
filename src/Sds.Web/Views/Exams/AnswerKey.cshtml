@@ -1,12 +1,12 @@
-@model AnswerKeyPageViewModel
+@model CevapAnahtarSayfaGorunumModeli
 @{
-    var e = Model.Exam;
-    ViewData["Title"] = $"{e.Name} · Cevap anahtarı";
-    var editable = e.CanManage && (e.Status == nameof(ExamStatus.Draft) || e.Status == nameof(ExamStatus.Completed));
+    var e = Model.Sinav;
+    ViewData["Title"] = $"{e.Ad} · Cevap anahtarı";
+    var editable = e.YonetmeYetkisi && (e.Durum == nameof(SinavDurumu.Taslak) || e.Durum == nameof(SinavDurumu.Tamamlanan));
 }
-<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "key"))" />
+<partial name="_ExamHeader" model="@(new SinavUstBilgiGorunumModeli(e, "key"))" />
 
-@if (Model.Records.Count == 0)
+@if (Model.Kayitlar.Count == 0)
 {
     <div class="note note-info mb-3">
         <i class="bi bi-info-circle"></i>
@@ -18,15 +18,15 @@
     Optik veri yüklüyse anahtar kaydedilince sonuçlar otomatik hesaplanır.
 </p>
 
-@if (Model.Exam.Format != nameof(ExamFormat.OpenEnded))
+@if (Model.Sinav.Bicim != nameof(SinavBicimi.AcikBiten))
 {
-    var d = Model.Draft;
+    var d = Model.Taslak;
     <div class="card mb-3" id="key-draft">
         <div class="card-header d-flex flex-wrap align-items-center gap-2">
             <span class="flex-grow-1"><i class="bi bi-stars me-1"></i>Soru dosyasından anahtar (yapay zekâ)
                 @if (d is not null)
                 {
-                    <span class="badge text-bg-@(d.Status == "Approved" ? "success" : "warning") ms-1" id="draft-status">@(d.Status == "Approved" ? $"Onaylandı{(d.KeyVersion is { } kv ? $" → anahtar A v{kv}" : "")}" : "Onay bekliyor") · taslak v@(d.Version)</span>
+                    <span class="badge text-bg-@(d.Durum == "Onayli" ? "success" : "warning") ms-1" id="draft-status">@(d.Durum == "Onayli" ? $"Onaylandı{(d.AnahtarSurumu is { } kv ? $" → anahtar A v{kv}" : "")}" : "Onay bekliyor") · taslak v@(d.Surum)</span>
                     @if (d.Model is not null) { <span class="small text-body-secondary ms-1" id="draft-model">Model: @d.Model</span> }
                 }
             </span>
@@ -40,7 +40,7 @@
                                     <label class="form-check-label" for="confirmScanned">Taranmış dosyada öğrenci adı, numarası ya da imza olmadığını onaylıyorum (kişisel veri yapay zekâya gönderilmez).</label>
                                 </div>
                             }
-                    <button class="btn btn-sm btn-outline-primary" disabled="@(!Model.AiConfigured)" title="@(Model.AiConfigured ? "Kazanım eşleştirme sekmesinde yüklenen soru dosyası okunur" : "Yapay zekâ yapılandırılmamış")">
+                    <button class="btn btn-sm btn-outline-primary" disabled="@(!Model.AiYapilandirilmis)" title="@(Model.AiYapilandirilmis ? "Kazanım eşleştirme sekmesinde yüklenen soru dosyası okunur" : "Yapay zekâ yapılandırılmamış")">
                         <i class="bi bi-magic me-1"></i>@(d is null ? "Soru dosyasını ayrıştır" : "Yeniden ayrıştır")
                     </button>
                 </form>
@@ -55,42 +55,42 @@
         }
         else
         {
-            @foreach (var w in d.Warnings) { <div class="note note-warning m-2"><i class="bi bi-exclamation-circle"></i><span>@w</span></div> }
+            @foreach (var w in d.Uyarilar) { <div class="note note-warning m-2"><i class="bi bi-exclamation-circle"></i><span>@w</span></div> }
             <form asp-action="EditKeyDraft" asp-route-id="@e.Id" method="post">
                 <div class="table-responsive">
                     <table class="table table-sm mb-0 align-middle">
                         <thead><tr><th>No</th><th>Soru</th><th style="width:110px">Cevap</th><th style="width:110px">Puan</th><th>Okunamayan</th></tr></thead>
                         <tbody>
-                        @foreach (var q in d.Questions)
+                        @foreach (var q in d.Sorular)
                         {
-                            <tr class="@(q.Issues.Count > 0 ? "table-warning" : "")" data-draft-q="@q.Number">
-                                <td>@q.Number</td>
+                            <tr class="@(q.Sorunlar.Count > 0 ? "table-warning" : "")" data-draft-q="@q.Numara">
+                                <td>@q.Numara</td>
                                 <td class="small">
-                                    <div style="white-space:pre-wrap">@(q.Text ?? "—")</div>
-                                    @foreach (var m in q.Media ?? []) { <span class="badge text-bg-light border me-1" data-media="@m">@m</span> }
-                                    @if (editable && d.Status != "Approved")
+                                    <div style="white-space:pre-wrap">@(q.Metin ?? "—")</div>
+                                    @foreach (var m in q.Medya ?? []) { <span class="badge text-bg-light border me-1" data-media="@m">@m</span> }
+                                    @if (editable && d.Durum != "Onayli")
                                     {
-                                        <input class="form-control form-control-sm mt-1" name="options[@q.Number]" value="@string.Join(" | ", q.Options)" placeholder="Şıklar: A | B | C ..." aria-label="@q.Number. soru şıkları" />
+                                        <input class="form-control form-control-sm mt-1" name="options[@q.Numara]" value="@string.Join(" | ", q.Secenekler)" placeholder="Şıklar: A | B | C ..." aria-label="@q.Numara. soru şıkları" />
                                     }
-                                    else if (q.Options.Count > 0)
+                                    else if (q.Secenekler.Count > 0)
                                     {
-                                        <div class="text-body-secondary">@string.Join(" · ", q.Options.Select((o, i) => $"{(char)('A' + i)}) {o}"))</div>
+                                        <div class="text-body-secondary">@string.Join(" · ", q.Secenekler.Select((o, i) => $"{(char)('A' + i)}) {o}"))</div>
                                     }
                                 </td>
-                                <td><input class="form-control form-control-sm text-center" name="answers[@q.Number]" value="@q.Answer" maxlength="1" disabled="@(!editable || d.Status == "Approved")" aria-label="@q.Number. soru cevabı" /></td>
-                                <td><input class="form-control form-control-sm" name="points[@q.Number]" type="number" min="0" step="0.01" value="@q.Points?.ToString(System.Globalization.CultureInfo.InvariantCulture)" placeholder="@(e.DistributePointsDynamically ? "eşit" : "")" disabled="@(!editable || d.Status == "Approved")" aria-label="@q.Number. soru puanı" /></td>
-                                <td class="small text-danger">@string.Join(" ", q.Issues)</td>
+                                <td><input class="form-control form-control-sm text-center" name="answers[@q.Numara]" value="@q.Cevap" maxlength="1" disabled="@(!editable || d.Durum == "Onayli")" aria-label="@q.Numara. soru cevabı" /></td>
+                                <td><input class="form-control form-control-sm" name="points[@q.Numara]" type="number" min="0" step="0.01" value="@q.Skorlar?.ToString(System.Globalization.CultureInfo.InvariantCulture)" placeholder="@(e.SkorlarDagitmaDinamik ? "eşit" : "")" disabled="@(!editable || d.Durum == "Onayli")" aria-label="@q.Numara. soru puanı" /></td>
+                                <td class="small text-danger">@string.Join(" ", q.Sorunlar)</td>
                             </tr>
                         }
                         </tbody>
                     </table>
                 </div>
-                @if (editable && d.Status != "Approved")
+                @if (editable && d.Durum != "Onayli")
                 {
                     <div class="card-footer d-flex gap-2">
                         <button class="btn btn-sm btn-outline-secondary" type="submit">Düzeltmeyi kaydet</button>
                         <button class="btn btn-sm btn-primary" type="submit" name="approve" value="1"><i class="bi bi-check2-circle me-1"></i>Onayla ve anahtar olarak kaydet</button>
-                        <span class="small text-body-secondary align-self-center">Kaydeden: @d.CreatedBy · @Ui.DateTime(d.CreatedAt) · @(d.Source == "Ai" ? "yapay zekâ çıktısı" : "düzeltilmiş")</span>
+                        <span class="small text-body-secondary align-self-center">Kaydeden: @d.Olusturan · @Ui.TarihZamani(d.OlusturmaZamani) · @(d.Kaynak == "Ai" ? "yapay zekâ çıktısı" : "düzeltilmiş")</span>
                     </div>
                 }
             </form>

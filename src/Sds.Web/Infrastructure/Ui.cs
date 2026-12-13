@@ -10,93 +10,93 @@ public static class Ui
 {
     public static readonly CultureInfo Tr = CultureInfo.GetCultureInfo("tr-TR");
 
-    public static string Role(string role) => role switch
+    public static string Rol(string rol) => rol switch
     {
-        nameof(UserRoles.Dean) => "Dekanlık Yönetimi",
-        nameof(UserRoles.DepartmentHead) => "Bölüm Başkanlığı",
-        nameof(UserRoles.Instructor) => "Öğretim Elemanı",
-        _ => role
+        nameof(KullaniciRolleri.Dekan) => "Dekanlık Yönetimi",
+        nameof(KullaniciRolleri.BolumBaskani) => "Bölüm Başkanlığı",
+        nameof(KullaniciRolleri.OgretimElemani) => "Öğretim Elemanı",
+        _ => rol
     };
 
-    public static string Term(string term) => term switch
+    public static string Donem(string donem) => donem switch
     {
-        nameof(Core.Enums.Term.Fall) => "Güz",
-        nameof(Core.Enums.Term.Spring) => "Bahar",
-        nameof(Core.Enums.Term.Summer) => "Yaz",
-        _ => term
+        nameof(Core.Enums.Donem.Guz) => "Güz",
+        nameof(Core.Enums.Donem.Bahar) => "Bahar",
+        nameof(Core.Enums.Donem.Yaz) => "Yaz",
+        _ => donem
     };
 
-    public static string TermStatus(string status) => status switch
+    public static string DonemDurumu(string durum) => durum switch
     {
-        nameof(Core.Enums.TermStatus.Open) => "Açık",
-        nameof(Core.Enums.TermStatus.Closed) => "Kapalı",
-        nameof(Core.Enums.TermStatus.Archived) => "Arşiv",
-        _ => status
+        nameof(Core.Enums.DonemDurumu.Acik) => "Açık",
+        nameof(Core.Enums.DonemDurumu.Kapali) => "Kapalı",
+        nameof(Core.Enums.DonemDurumu.Arsivlenen) => "Arşiv",
+        _ => durum
     };
 
-    public static string TermStatusBadge(string status) => status switch
+    public static string DonemDurumRozeti(string durum) => durum switch
     {
-        nameof(Core.Enums.TermStatus.Open) => "text-bg-success",
-        nameof(Core.Enums.TermStatus.Closed) => "text-bg-warning",
+        nameof(Core.Enums.DonemDurumu.Acik) => "text-bg-success",
+        nameof(Core.Enums.DonemDurumu.Kapali) => "text-bg-warning",
         _ => "text-bg-secondary"
     };
 
-    public static string ExamType(string type) => type switch
+    public static string SinavTuru(string tur) => tur switch
     {
-        nameof(Core.Enums.ExamType.Midterm) => "Vize",
-        nameof(Core.Enums.ExamType.Final) => "Final",
-        nameof(Core.Enums.ExamType.Makeup) => "Bütünleme",
-        nameof(Core.Enums.ExamType.Project) => "Proje",
-        nameof(Core.Enums.ExamType.Homework) => "Ödev",
-        nameof(Core.Enums.ExamType.Practice) => "Uygulama",
-        nameof(Core.Enums.ExamType.Quiz) => "Kısa Sınav",
-        _ => type
+        nameof(Core.Enums.SinavTuru.Vize) => "Vize",
+        nameof(Core.Enums.SinavTuru.Final) => "Final",
+        nameof(Core.Enums.SinavTuru.Butunleme) => "Bütünleme",
+        nameof(Core.Enums.SinavTuru.Proje) => "Proje",
+        nameof(Core.Enums.SinavTuru.Odev) => "Ödev",
+        nameof(Core.Enums.SinavTuru.Uygulama) => "Uygulama",
+        nameof(Core.Enums.SinavTuru.KisaSinav) => "Kısa Sınav",
+        _ => tur
     };
 
     /// <summary>Değerlendirme planı kısa metni: "Vize %40 · Final %60".</summary>
-    public static string Plan(IEnumerable<Sds.Application.Reports.PlanItemDto>? plan, int midtermWeight = 40) =>
+    public static string Plan(IEnumerable<Sds.Application.Reports.PlanOgeDto>? plan, int vizeAgirligi = 40) =>
         plan is null || !plan.Any()
-            ? $"Vize %{midtermWeight} · Final %{100 - midtermWeight}"
-            : string.Join(" · ", plan.Select(p => $"{ExamType(p.Type)}{(p.Count > 1 ? $" ({p.Count})" : "")} %{p.Weight}"));
+            ? $"Vize %{vizeAgirligi} · Final %{100 - vizeAgirligi}"
+            : string.Join(" · ", plan.Select(p => $"{SinavTuru(p.Tur)}{(p.Sayi > 1 ? $" ({p.Sayi})" : "")} %{p.Agirlik}"));
 
-    public static string Format(string format) => format switch
+    public static string Bicim(string bicim) => bicim switch
     {
-        nameof(ExamFormat.MultipleChoice) => "Çoktan seçmeli",
-        nameof(ExamFormat.OpenEnded) => "Açık uçlu",
-        nameof(ExamFormat.Mixed) => "Karma",
-        _ => format
+        nameof(SinavBicimi.CokluSecim) => "Çoktan seçmeli",
+        nameof(SinavBicimi.AcikBiten) => "Açık uçlu",
+        nameof(SinavBicimi.Karma) => "Karma",
+        _ => bicim
     };
 
-    public static (string Text, string Css) Status(string status) => status switch
+    public static (string Metin, string Css) Durum(string durum) => durum switch
     {
-        nameof(ExamStatus.Draft) => ("Taslak", "secondary"),
-        nameof(ExamStatus.Completed) => ("Tamamlandı", "primary"),
-        nameof(ExamStatus.Locked) => ("Kilitli", "warning"),
-        nameof(ExamStatus.Archived) => ("Arşivlendi", "dark"),
-        _ => (status, "light")
+        nameof(SinavDurumu.Taslak) => ("Taslak", "secondary"),
+        nameof(SinavDurumu.Tamamlanan) => ("Tamamlandı", "primary"),
+        nameof(SinavDurumu.Kilitli) => ("Kilitli", "warning"),
+        nameof(SinavDurumu.Arsivlenen) => ("Arşivlendi", "dark"),
+        _ => (durum, "light")
     };
 
-    public static (string Text, string Css) MatchStatus(string status) => status switch
+    public static (string Metin, string Css) DurumEslestir(string durum) => durum switch
     {
-        nameof(Core.Enums.MatchStatus.AutoMatched) => ("Eşleşti", "success"),
-        nameof(Core.Enums.MatchStatus.ManuallyMatched) => ("Elle eşleşti", "success"),
-        nameof(Core.Enums.MatchStatus.Unmatched) => ("Eşleşmedi", "danger"),
-        nameof(Core.Enums.MatchStatus.Duplicate) => ("Tekrar", "warning"),
-        nameof(Core.Enums.MatchStatus.Ignored) => ("Çıkarıldı", "secondary"),
-        nameof(Core.Enums.MatchStatus.SuggestedMatch) => ("Önerildi", "info"),
-        _ => (status, "light")
+        nameof(Core.Enums.EslestirmeDurumu.OtomatikEslesen) => ("Eşleşti", "success"),
+        nameof(Core.Enums.EslestirmeDurumu.ElleEslesen) => ("Elle eşleşti", "success"),
+        nameof(Core.Enums.EslestirmeDurumu.Eslesmeyen) => ("Eşleşmedi", "danger"),
+        nameof(Core.Enums.EslestirmeDurumu.Yinelenen) => ("Tekrar", "warning"),
+        nameof(Core.Enums.EslestirmeDurumu.Yoksayilan) => ("Çıkarıldı", "secondary"),
+        nameof(Core.Enums.EslestirmeDurumu.OnerilenEslestirme) => ("Önerildi", "info"),
+        _ => (durum, "light")
     };
 
-    public static (string Text, string Css) LinkStatus(string status) => status switch
+    public static (string Metin, string Css) BaglantiDurumu(string durum) => durum switch
     {
-        nameof(Core.Enums.LinkStatus.Approved) => ("Onaylı", "success"),
-        nameof(Core.Enums.LinkStatus.Suggested) => ("Öneri", "info"),
-        nameof(Core.Enums.LinkStatus.Rejected) => ("Reddedildi", "secondary"),
-        _ => (status, "light")
+        nameof(Core.Enums.BaglantiDurumu.Onayli) => ("Onaylı", "success"),
+        nameof(Core.Enums.BaglantiDurumu.Onerilen) => ("Öneri", "info"),
+        nameof(Core.Enums.BaglantiDurumu.Reddedilen) => ("Reddedildi", "secondary"),
+        _ => (durum, "light")
     };
 
     /// <summary>Başarı yüzdesine göre renk: &lt;50 kırmızı, 50-70 turuncu, ≥70 yeşil.</summary>
-    public static string RateCss(decimal? rate) => rate switch
+    public static string OranCss(decimal? oran) => oran switch
     {
         null => "secondary",
         < 50 => "danger",
@@ -104,7 +104,7 @@ public static class Ui
         _ => "success"
     };
 
-    public static string Action(string action) => action switch
+    public static string Islem(string islem) => islem switch
     {
         "Create" => "Oluşturma",
         "Update" => "Güncelleme",
@@ -118,42 +118,42 @@ public static class Ui
         "Export" => "Dışa aktarma",
         "AiCall" => "Yapay zekâ çağrısı",
         "Error" => "Hata",
-        _ => action
+        _ => islem
     };
 
     public static string N(decimal value) => value.ToString("0.##", Tr);
     public static string N(decimal? value) => value is { } v ? N(v) : "—";
-    public static string Pct(decimal? value) => value is { } v ? $"%{N(v)}" : "—";
-    public static string Date(DateOnly value) => value.ToString("d MMMM yyyy", Tr);
-    public static string DateTime(DateTime value) => value.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Tr);
-    public static string DateTime(DateTime? value) => value is { } v ? DateTime(v) : "—";
+    public static string Yuzde(decimal? value) => value is { } v ? $"%{N(v)}" : "—";
+    public static string Tarih(DateOnly value) => value.ToString("d MMMM yyyy", Tr);
+    public static string TarihZamani(DateTime value) => value.ToLocalTime().ToString("dd.MM.yyyy HH:mm", Tr);
+    public static string TarihZamani(DateTime? value) => value is { } v ? TarihZamani(v) : "—";
 
     /// <summary>Dekanlık Yönetimi: dönem, bölüm, bölüm başkanı, optik şablon, kayıtlar.</summary>
-    public static bool IsDean(this ClaimsPrincipal user) => user.IsInRole(nameof(UserRoles.Dean));
+    public static bool DekanMi(this ClaimsPrincipal kullanici) => kullanici.IsInRole(nameof(KullaniciRolleri.Dekan));
 
     /// <summary>Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama.</summary>
-    public static bool IsDepartmentHead(this ClaimsPrincipal user) => user.IsInRole(nameof(UserRoles.DepartmentHead));
+    public static bool BolumBaskaniMi(this ClaimsPrincipal kullanici) => kullanici.IsInRole(nameof(KullaniciRolleri.BolumBaskani));
 
     /// <summary>Hesap ve şifre işleri.</summary>
-    public static bool IsAccountManager(this ClaimsPrincipal user) => user.IsDean() || user.IsDepartmentHead();
+    public static bool HesapYoneticisiMi(this ClaimsPrincipal kullanici) => kullanici.DekanMi() || kullanici.BolumBaskaniMi();
 
-    private static readonly HashSet<string> TitleWords =
+    private static readonly HashSet<string> BaslikKelimeleri =
         ["PROF", "PROF.", "DOÇ", "DOÇ.", "DR", "DR.", "ÖĞR", "ÖĞR.", "ÜYESİ", "GÖR", "GÖR.", "ARŞ", "ARŞ.", "ÖĞRETİM", "UZM", "UZM.", "OKT", "OKT."];
 
     /// <summary>Ad soyadın baş harfleri (unvanlar atlanır): "Dr. Öğr. Üyesi Sude Deniz" → "SD".</summary>
-    public static string Initials(string name)
+    public static string BasHarfler(string ad)
     {
-        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries)
-            .Where(w => !TitleWords.Contains(w.ToUpper(Tr)) && char.IsLetter(w[0]))
+        var kelimeler = ad.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => !BaslikKelimeleri.Contains(w.ToUpper(Tr)) && char.IsLetter(w[0]))
             .ToList();
-        if (words.Count == 0)
+        if (kelimeler.Count == 0)
             return "?";
-        var first = words[0][0].ToString();
-        return (words.Count > 1 ? first + words[^1][0] : first).ToUpper(Tr);
+        var ilk = kelimeler[0][0].ToString();
+        return (kelimeler.Count > 1 ? ilk + kelimeler[^1][0] : ilk).ToUpper(Tr);
     }
 
     /// <summary>Harf notunun rengi: geçer harfler yeşil/mavi, koşullu turuncu, kalan kırmızı.</summary>
-    public static string LetterCss(string? letter) => letter switch
+    public static string HarfCss(string? harf) => harf switch
     {
         "AA" or "BA" => "letter-a",
         "BB" or "CB" or "CC" => "letter-b",
@@ -162,5 +162,5 @@ public static class Ui
         _ => "letter-f"
     };
 
-    public static string DisplayName(this ClaimsPrincipal user) => user.FindFirst(Claims.Name)?.Value ?? user.FindFirst(Claims.Email)?.Value ?? "";
+    public static string AdGoster(this ClaimsPrincipal kullanici) => kullanici.FindFirst(Talepler.Ad)?.Value ?? kullanici.FindFirst(Talepler.Eposta)?.Value ?? "";
 }

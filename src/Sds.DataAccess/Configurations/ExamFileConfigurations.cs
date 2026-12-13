@@ -4,45 +4,45 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess.Configurations;
 
-public class ExamFileConfiguration : IEntityTypeConfiguration<ExamFile>
+public class SinavDosyaYapilandirmasi : IEntityTypeConfiguration<SinavDosyasi>
 {
-    public void Configure(EntityTypeBuilder<ExamFile> builder)
+    public void Configure(EntityTypeBuilder<SinavDosyasi> olusturucu)
     {
-        builder.ToTable("exam_files");
-        builder.HasKey(f => f.Id);
-        builder.Property(f => f.Id).ValueGeneratedNever();
+        olusturucu.ToTable("exam_files");
+        olusturucu.HasKey(f => f.Id);
+        olusturucu.Property(f => f.Id).ValueGeneratedNever();
 
-        builder.Property(f => f.Kind).HasConversion<string>().HasMaxLength(30);
-        builder.Property(f => f.OriginalFileName).IsRequired().HasMaxLength(255);
-        builder.Property(f => f.ContentType).IsRequired().HasMaxLength(100);
-        builder.Property(f => f.Sha256).IsRequired().HasMaxLength(64);
-        builder.Property(f => f.Encoding).HasMaxLength(50);
+        olusturucu.Property(f => f.Cesit).HasConversion<string>().HasMaxLength(30);
+        olusturucu.Property(f => f.AsilDosyaAdi).IsRequired().HasMaxLength(255);
+        olusturucu.Property(f => f.IcerikTuru).IsRequired().HasMaxLength(100);
+        olusturucu.Property(f => f.Sha256).IsRequired().HasMaxLength(64);
+        olusturucu.Property(f => f.Kodlama).HasMaxLength(50);
 
-        builder.HasIndex(f => new { f.ExamId, f.Kind, f.Sha256 }).IsUnique();
+        olusturucu.HasIndex(f => new { f.SinavId, f.Cesit, f.Sha256 }).IsUnique();
 
-        builder.HasOne(f => f.Exam)
-            .WithMany(e => e.Files)
-            .HasForeignKey(f => f.ExamId)
+        olusturucu.HasOne(f => f.Sinav)
+            .WithMany(e => e.Dosyalar)
+            .HasForeignKey(f => f.SinavId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasOne<User>()
+        olusturucu.HasOne<Kullanici>()
             .WithMany()
-            .HasForeignKey(f => f.UploadedByUserId)
+            .HasForeignKey(f => f.YukleyenKullaniciId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }
 
-public class ExamFileContentConfiguration : IEntityTypeConfiguration<ExamFileContent>
+public class SinavDosyaIcerikYapilandirmasi : IEntityTypeConfiguration<SinavDosyaIcerigi>
 {
-    public void Configure(EntityTypeBuilder<ExamFileContent> builder)
+    public void Configure(EntityTypeBuilder<SinavDosyaIcerigi> olusturucu)
     {
-        builder.ToTable("exam_file_contents");
-        builder.HasKey(c => c.ExamFileId);
-        builder.Property(c => c.Data).IsRequired();
+        olusturucu.ToTable("exam_file_contents");
+        olusturucu.HasKey(c => c.SinavDosyaId);
+        olusturucu.Property(c => c.Veri).IsRequired();
 
-        builder.HasOne(c => c.ExamFile)
-            .WithOne(f => f.Content)
-            .HasForeignKey<ExamFileContent>(c => c.ExamFileId)
+        olusturucu.HasOne(c => c.SinavDosyasi)
+            .WithOne(f => f.Icerik)
+            .HasForeignKey<SinavDosyaIcerigi>(c => c.SinavDosyaId)
             .OnDelete(DeleteBehavior.Cascade);
     }
 }

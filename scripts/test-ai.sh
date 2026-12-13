@@ -63,12 +63,12 @@ req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST YZ Bölüm $SUF"
 open_term; make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"code":"Y%s","name":"YZ Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "yzhoca.$SUF@test.local" "YZ Hoca" '["Instructor"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
+new_user "yzhoca.$SUF@test.local" "YZ Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
 req POST /api/optical-templates "$ADM" "$(printf '{"name":"TEST YZ Şablon %s","studentNoStart":1,"studentNoEnd":12,"fullNameStart":13,"fullNameEnd":30,"bookletStart":31,"bookletEnd":31,"answersStart":32,"optionCount":5,"blankMarker":" ","multipleMarker":"*"}' "$SUF")"
 check "Optik şablon" 201; T=$(jget '["id"]')
 activate "yzhoca.$SUF@test.local" "$PWH"; H=$TOKEN
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"YZ Vize","examDate":"2026-11-20","type":"Midterm","format":"MultipleChoice","questionCount":4,"maxScore":100,"bookletCount":1,"opticalTemplateId":"%s"}' "$C" "$T")"
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"YZ Vize","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":4,"maxScore":100,"bookletCount":1,"opticalTemplateId":"%s"}' "$C" "$T")"
 check "Sınav (4 soru)" 201; E=$(jget '["id"]')
 N1="${SUF: -9}"; N1="2${N1:1}"
 python3 - "$OPTFILE" "$N1" <<'PY'
@@ -86,7 +86,7 @@ PAPER=$(python3 -c 'import json,sys;print(json.dumps({"text":"Ad Soyad: Selin Ö
 req PUT "/api/exams/$E/paper/text" "$H" "$PAPER"; check "Soru dosyası (metin)" 200
 : > "$FAKE_LOG"
 req POST "/api/exams/$E/answer-key-draft/parse" "$H"; check "Yapay zekâyla ayrıştır" 200
-contains "Taslak (onay bekliyor)" '"status":"Draft"'
+contains "Taslak (onay bekliyor)" '"status":"Taslak"'
 [ "$(echo "$BODY" | python3 -c 'import sys,json;print([q["answer"] for q in json.load(sys.stdin)["questions"]])')" = "['A', None, None, 'D']" ] \
   && pass "Geçersiz (Z) ve boş cevap boş bırakıldı" || fail "cevaplar: ${BODY:0:300}"
 contains "Okunamayan kısım bildirildi" 'Doğru cevap okunamadı'
@@ -101,7 +101,7 @@ contains "Eksik sorular adıyla" 'doldurulmadan onaylanamaz: 2, 3'
 req PUT "/api/exams/$E/answer-key-draft" "$H" '{"questions":[{"number":2,"answer":"b"},{"number":3,"answer":"C"}]}'; check "Yanlış ayrıştırmayı düzelt" 200
 contains "Düzeltilmiş kaynak" '"source":"Edited"'
 req POST "/api/exams/$E/answer-key-draft/approve" "$H"; check "Onayla" 200
-contains "Onaylandı" '"status":"Approved"'
+contains "Onaylandı" '"status":"Onayli"'
 contains "Onayla yazılan anahtar sürümü" '"keyVersion":1'
 req GET "/api/exams/$E/answer-keys" "$H"; contains "Anahtar kaydedildi (A B C D)" '"answers":\["A","B","C","D"\]'
 req POST "/api/exams/$E/grade" "$H"; check "Puanla" 200
@@ -165,7 +165,7 @@ snap() { req GET "/api/exams/$E/results" "$H"; local r=$BODY; req GET "/api/exam
 BEFORE=$(snap)
 req POST "/api/exams/$E/report/analysis" "$H"; check "Yapay zekâ yorumu" 200
 req POST "/api/exams/$E/answer-key-draft/parse" "$H"; check "Yeniden ayrıştırma (yeni taslak)" 200
-contains "Yeni taslak onay bekliyor" '"status":"Draft"'
+contains "Yeni taslak onay bekliyor" '"status":"Taslak"'
 [ "$(snap)" = "$BEFORE" ] && pass "Yorum ve ayrıştırma sonuçları/anahtarı değiştirmedi (4.3)" || fail "sonuç ya da anahtar değişti"
 req GET "/api/audit-logs?action=AiCall&entityId=$E" "$ADM"
 contains "Rapor yorumu çağrısı kayıtlı (model ile)" 'Rapor yorumu ve iyileştirme önerisi · Claude claude-opus-5-5'
@@ -190,7 +190,7 @@ req POST "/api/exams/$E/report/improvements/$A2/decision" "$H" '{"decision":"Edi
 contains "Özgün metin saklandı" '"originalText":'
 req POST "/api/exams/$E/report/improvements/$A1/decision" "$H" '{"decision":"Accept","note":"Gelecek hafta"}'; check "Kabul" 200
 req POST "/api/exams/$E/report/improvements" "$H" '{"text":"Önermelerde başarı yeterli","outcomeNumber":2,"questionNumbers":[2]}'; check "Kendi değerlendirmesi" 200
-contains "Kaynak öğretim elemanı" '"source":"Instructor"'
+contains "Kaynak öğretim elemanı" '"source":"OgretimElemani"'
 req POST "/api/exams/$E/report/improvements" "$BB" '{"text":"Başka dersin hocası değil"}'; check "Derse atanmamış kişi ekleyemez" 403
 
 echo; echo "== 6.2 İndirilen rapor = ekran"
@@ -325,7 +325,7 @@ contains "Önlemin sonraki dönemlerdeki etkileri listesi (7.3)" '"effects":\['
 req GET "/api/courses/$C/question-bank" "$H"; check "Soru bankası (7.4)" 200
 contains "Bankada soru metni" 'Birinci soru'
 req GET "/api/exams/$E/report/question-history" "$H"; check "Soru geçmişi" 200
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Silinecek","examDate":"2026-11-21","type":"Quiz","format":"OpenEnded","questionCount":1,"maxScore":10,"bookletCount":1}' "$C")"; X=$(jget '["id"]')
+req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Silinecek","examDate":"2026-11-21","type":"KisaSinav","format":"AcikBiten","questionCount":1,"maxScore":10,"bookletCount":1}' "$C")"; X=$(jget '["id"]')
 req DELETE "/api/exams/$X" "$H"; check "Sınavı sil" 204
 req GET "/api/recovery/deleted" "$H"; contains "Geri dönüşümde (7.5)" "$X"
 req POST "/api/recovery/exams/$X/restore" "$H"; check "Geri yükle" 204

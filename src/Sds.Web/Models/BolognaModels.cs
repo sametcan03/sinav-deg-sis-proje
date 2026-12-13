@@ -4,7 +4,7 @@ using Sds.Application.Terms;
 
 namespace Sds.Web.Models;
 
-public record BolognaFormViewModel(List<DepartmentDto> Departments, List<AcademicTermDto> OpenTerms);
+public record BolognaFormGorunumModeli(List<BolumDto> Bolumler, List<AkademikDonemDto> AcikDonemler);
 
 /// <param name="Data">Onayda aynı dosyanın yeniden gönderilmesi için Base64 içerik.</param>
-public record BolognaPreviewViewModel(BolognaPreviewDto Preview, string FileName, string Data);
+public record BolognaOnizlemeGorunumModeli(BolognaOnizlemeDto Onizleme, string DosyaAdi, string Veri);

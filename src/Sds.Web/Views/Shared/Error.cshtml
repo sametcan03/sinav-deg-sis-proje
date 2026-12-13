@@ -1,7 +1,7 @@
-@model ErrorViewModel
+@model HataGorunumModeli
 @{
     ViewData["Title"] = "Hata";
-    var (icon, title) = Model.StatusCode switch
+    var (icon, title) = Model.DurumKodu switch
     {
         404 => ("search", "Bulunamadı"),
         403 => ("lock", "Yetkiniz yok"),
@@ -12,6 +12,6 @@
 <div class="text-center py-5">
     <i class="bi bi-@icon display-4 text-body-secondary"></i>
     <h1 class="h4 mt-3">@title</h1>
-    <p class="text-body-secondary">@Model.Message</p>
+    <p class="text-body-secondary">@Model.Mesaj</p>
     <a class="btn btn-primary" asp-controller="Home" asp-action="Index">Ana sayfaya dön</a>
 </div>

@@ -4,34 +4,34 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess.Configurations;
 
-public class ScoreChangeConfiguration : IEntityTypeConfiguration<ScoreChange>
+public class PuanDegisiklikYapilandirmasi : IEntityTypeConfiguration<PuanDegisikligi>
 {
-    public void Configure(EntityTypeBuilder<ScoreChange> builder)
+    public void Configure(EntityTypeBuilder<PuanDegisikligi> olusturucu)
     {
-        builder.ToTable("score_changes");
-        builder.HasKey(c => c.Id);
-        builder.Property(c => c.Id).ValueGeneratedNever();
-        builder.Property(c => c.OldScore).HasPrecision(8, 2);
-        builder.Property(c => c.NewScore).HasPrecision(8, 2);
-        builder.Property(c => c.Reason).HasMaxLength(500);
-        builder.HasIndex(c => new { c.ExamId, c.StudentId });
-        builder.HasOne(c => c.Exam).WithMany().HasForeignKey(c => c.ExamId).OnDelete(DeleteBehavior.Cascade);
-        builder.HasOne(c => c.Student).WithMany().HasForeignKey(c => c.StudentId).OnDelete(DeleteBehavior.Restrict);
-        builder.HasOne<User>().WithMany().HasForeignKey(c => c.ChangedByUserId).OnDelete(DeleteBehavior.Restrict);
+        olusturucu.ToTable("score_changes");
+        olusturucu.HasKey(c => c.Id);
+        olusturucu.Property(c => c.Id).ValueGeneratedNever();
+        olusturucu.Property(c => c.EskiPuan).HasPrecision(8, 2);
+        olusturucu.Property(c => c.YeniPuan).HasPrecision(8, 2);
+        olusturucu.Property(c => c.Gerekce).HasMaxLength(500);
+        olusturucu.HasIndex(c => new { c.SinavId, c.OgrenciId });
+        olusturucu.HasOne(c => c.Sinav).WithMany().HasForeignKey(c => c.SinavId).OnDelete(DeleteBehavior.Cascade);
+        olusturucu.HasOne(c => c.Ogrenci).WithMany().HasForeignKey(c => c.OgrenciId).OnDelete(DeleteBehavior.Restrict);
+        olusturucu.HasOne<Kullanici>().WithMany().HasForeignKey(c => c.DegistirenKullaniciId).OnDelete(DeleteBehavior.Restrict);
     }
 }
 
-public class VersionSnapshotConfiguration : IEntityTypeConfiguration<VersionSnapshot>
+public class SurumAnlikYapilandirmasi : IEntityTypeConfiguration<SurumAnligi>
 {
-    public void Configure(EntityTypeBuilder<VersionSnapshot> builder)
+    public void Configure(EntityTypeBuilder<SurumAnligi> olusturucu)
     {
-        builder.ToTable("version_snapshots");
-        builder.HasKey(v => v.Id);
-        builder.Property(v => v.Id).ValueGeneratedNever();
-        builder.Property(v => v.Kind).IsRequired().HasMaxLength(30);
-        builder.Property(v => v.Label).IsRequired().HasMaxLength(10);
-        builder.Property(v => v.Content).IsRequired().HasColumnType("jsonb");
-        builder.HasIndex(v => new { v.Kind, v.OwnerId, v.Label, v.Version }).IsUnique();
-        builder.HasOne<User>().WithMany().HasForeignKey(v => v.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        olusturucu.ToTable("version_snapshots");
+        olusturucu.HasKey(v => v.Id);
+        olusturucu.Property(v => v.Id).ValueGeneratedNever();
+        olusturucu.Property(v => v.Cesit).IsRequired().HasMaxLength(30);
+        olusturucu.Property(v => v.Etiket).IsRequired().HasMaxLength(10);
+        olusturucu.Property(v => v.Icerik).IsRequired().HasColumnType("jsonb");
+        olusturucu.HasIndex(v => new { v.Cesit, v.SahipId, v.Etiket, v.Surum }).IsUnique();
+        olusturucu.HasOne<Kullanici>().WithMany().HasForeignKey(v => v.OlusturanKullaniciId).OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -1,8 +1,8 @@
-@model BolognaFormViewModel
+@model BolognaFormGorunumModeli
 @{
     ViewData["Title"] = "Bologna'dan Dersleri Getir";
 }
-<partial name="_PageHeader" model="@(new PageHeader("Bologna'dan Dersleri Getir") { Breadcrumbs = [("Dersler", Url.Action("Index", "Courses")!)] })" />
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi("Bologna'dan Dersleri Getir") { GezinmeYolu = [("Dersler", Url.Action("Index", "Courses")!)] })" />
 <div class="row g-3">
     <div class="col-lg-6">
         <div class="card">
@@ -10,16 +10,16 @@
                 <form asp-action="Preview" method="post" enctype="multipart/form-data">
                     <label class="form-label" for="departmentId">Bölüm</label>
                     <select class="form-select mb-3" id="departmentId" name="departmentId" required>
-                        @foreach (var d in Model.Departments) { <option value="@d.Id">@d.Name</option> }
+                        @foreach (var d in Model.Bolumler) { <option value="@d.Id">@d.Ad</option> }
                     </select>
                     <label class="form-label" for="academicTermId">Dönem</label>
                     <select class="form-select mb-3" id="academicTermId" name="academicTermId" required>
-                        @foreach (var t in Model.OpenTerms) { <option value="@t.Id">@t.Year @Ui.Term(t.Season)</option> }
+                        @foreach (var t in Model.AcikDonemler) { <option value="@t.Id">@t.Yil @Ui.Donem(t.Sezon)</option> }
                     </select>
                     <label class="form-label" for="file">Bologna ders listesi (Excel ya da CSV)</label>
                     <input class="form-control mb-1" id="file" name="file" type="file" accept=".xlsx,.csv" required />
                     @Html.ValidationMessage("file", null, new { @class = "invalid-feedback d-block small" })
-                    <button class="btn btn-primary mt-3" type="submit" disabled="@(Model.OpenTerms.Count == 0 || Model.Departments.Count == 0)">
+                    <button class="btn btn-primary mt-3" type="submit" disabled="@(Model.AcikDonemler.Count == 0 || Model.Bolumler.Count == 0)">
                         <i class="bi bi-arrow-left-right me-1"></i>Karşılaştır
                     </button>
                 </form>

@@ -35,7 +35,7 @@ for e in exams:
         c = json.loads(latest["content"])
         order = k["questionOrder"] if k["questionOrder"] != list(range(1, len(k["questionOrder"]) + 1)) else None
         check(c["answers"] == k["answers"] and c.get("order") == order, f"{e['name']} {k['booklet']}: içerik farklı {c} / {k}")
-    if e.get("answerKeyVersions") is None and any(True for _ in keys) and e["status"] != "Draft":
+    if e.get("answerKeyVersions") is None and any(True for _ in keys) and e["status"] != "Taslak":
         pass
 print(f"Cevap anahtarı: {keyed} kitapçık karşılaştırıldı")
 

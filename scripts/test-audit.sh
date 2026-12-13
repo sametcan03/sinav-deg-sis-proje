@@ -74,9 +74,9 @@ mk_course() { # kod bolum basbaskan_token
 mk_course "A${SUF}" "$D1" "$BB1";   C1=$(jget '["id"]')
 mk_course "B${SUF}" "$D1B" "$BB1B"; C1B=$(jget '["id"]')
 
-new_user "dekan.$SUF@test.local"  "Test Dekan"  '["Dean"]'           "$D1";  PW_DEAN=$LASTPW
-new_user "baskan.$SUF@test.local" "Test Baskan" '["DepartmentHead"]' "$D1";  PW_HEAD=$LASTPW
-new_user "hoca.$SUF@test.local"   "Test Hoca"   '["Instructor"]'     "$D1";  PW_INST=$LASTPW
+new_user "dekan.$SUF@test.local"  "Test Dekan"  '["Dekan"]'           "$D1";  PW_DEAN=$LASTPW
+new_user "baskan.$SUF@test.local" "Test Baskan" '["BolumBaskani"]' "$D1";  PW_HEAD=$LASTPW
+new_user "hoca.$SUF@test.local"   "Test Hoca"   '["OgretimElemani"]'     "$D1";  PW_INST=$LASTPW
 
 echo; echo "== Denetim kayıtlarını okuma (Dekanlık)"
 req GET /api/audit-logs "" ""

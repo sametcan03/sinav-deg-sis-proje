@@ -55,7 +55,7 @@ SUF=$(date +%s)
 exam_json() { # dersId ad soruSayisi puan dinamik(true/false) bicim kitapcik [ekAlanlar]
   local course=""
   [ -n "$1" ] && course="\"courseId\":\"$1\","
-  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Midterm","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
+  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Vize","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
     "$course" "$2" "$6" "$3" "$4" "$7" "$5" "$8"
 }
 

@@ -1,28 +1,28 @@
 namespace Sds.Application.Bologna;
 
 /// <summary>Bologna'dan alınan dosyadan (Excel/CSV) okunan bir ders ve öğrenme çıktıları.</summary>
-public record BolognaCourse(string Code, string Name, int? Semester, decimal? Credit, decimal? Ects, List<BolognaOutcome> Outcomes);
+public record BolognaDersi(string Kod, string Ad, int? Yariyil, decimal? Kredi, decimal? Akts, List<BolognaCiktisi> Ciktilar);
 
-public record BolognaOutcome(int Number, string Description);
+public record BolognaCiktisi(int Numara, string Aciklama);
 
 /// <param name="Kind">Added (yeni), Changed (açıklaması değişti), Removed (Bologna'da yok; silinmez), Versioned (soruya bağlı; yeni sürüm açılır, eski sınavlar eskisinde kalır).</param>
-public record OutcomeChangeDto(int Number, string Kind, string? OldDescription, string? NewDescription, int LinkedQuestionCount);
+public record CiktiDegisiklikDto(int Numara, string Cesit, string? EskiAciklama, string? YeniAciklama, int BagliSoruSayisi);
 
 /// <param name="Status">New (dönemde yok, eklenecek), Changed (bilgisi ya da çıktısı değişti), Same (değişiklik yok).</param>
 /// <param name="FieldChanges">"Ad: Eski → Yeni" biçiminde değişen alanlar.</param>
-public record CourseChangeDto(
-    string Code, string Name, string Status, Guid? CourseId, List<string> FieldChanges, List<OutcomeChangeDto> Outcomes);
+public record DersDegisiklikDto(
+    string Kod, string Ad, string Durum, Guid? DersId, List<string> AlanDegisiklikleri, List<CiktiDegisiklikDto> Ciktilar);
 
 /// <summary>Bologna verisi ile dönemdeki derslerin karşılaştırması; onaylanınca uygulanır.</summary>
-public record BolognaPreviewDto(
-    Guid DepartmentId, Guid AcademicTermId, List<CourseChangeDto> Courses, List<string> Warnings)
+public record BolognaOnizlemeDto(
+    Guid BolumId, Guid AkademikDonemId, List<DersDegisiklikDto> Dersler, List<string> Uyarilar)
 {
-    public int NewCount => Courses.Count(c => c.Status == "New");
-    public int ChangedCount => Courses.Count(c => c.Status == "Changed");
-    public bool HasChanges => NewCount + ChangedCount > 0;
+    public int YeniSayi => Dersler.Count(c => c.Durum == "New");
+    public int DegisenSayi => Dersler.Count(c => c.Durum == "Changed");
+    public bool DegisikliklerVarMi => YeniSayi + DegisenSayi > 0;
 }
 
 /// <summary>Uygulama özeti.</summary>
 /// <param name="OutcomesVersioned">Soruya bağlı olduğu için yeni sürümü açılan çıktı sayısı.</param>
-public record BolognaApplyResultDto(int CoursesCreated, int CoursesUpdated, int OutcomesAdded, int OutcomesUpdated,
-    int OutcomesVersioned, List<string> Warnings);
+public record BolognaUygulamaSonucDto(int DerslerOlusturulan, int DerslerGuncellenen, int CiktilarEklenen, int CiktilarGuncellenen,
+    int CiktilarSurumlu, List<string> Uyarilar);

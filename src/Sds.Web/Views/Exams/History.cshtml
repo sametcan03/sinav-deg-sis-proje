@@ -1,9 +1,9 @@
-@model ExamHistoryViewModel
+@model SinavGecmisGorunumModeli
 @using System.Text.Json
 @{
-    var e = Model.Exam;
-    ViewData["Title"] = $"{e.Name} · Sürümler";
-    var canRestore = e.CanManage && e.Status is "Draft" or "Completed";
+    var e = Model.Sinav;
+    ViewData["Title"] = $"{e.Ad} · Sürümler";
+    var canRestore = e.YonetmeYetkisi && e.Durum is "Taslak" or "Tamamlanan";
     static string Answers(string json)
     {
         try
@@ -17,36 +17,36 @@
         catch (Exception) { return json; }
     }
 }
-<partial name="_ExamHeader" model="@(new ExamHeaderViewModel(e, "history"))" />
+<partial name="_ExamHeader" model="@(new SinavUstBilgiGorunumModeli(e, "history"))" />
 <div class="row g-3">
-    @if (e.Format != nameof(ExamFormat.OpenEnded))
+    @if (e.Bicim != nameof(SinavBicimi.AcikBiten))
     {
         <div class="col-12">
             <div class="card">
                 <div class="card-header d-flex flex-wrap gap-2">
                     <span class="flex-grow-1">Cevap anahtarı sürümleri</span>
                     <span class="small text-body-secondary" id="graded-with">
-                        Puanlamada kullanılan: @(e.AnswerKeyVersions is { Count: > 0 } used ? string.Join(", ", used.Select(u => $"{u.Key} v{u.Value}")) : "—")
-                        @if (e.OpticalTemplateVersion is { } tv) { <text>· optik şablon v@(tv)</text> }
+                        Puanlamada kullanılan: @(e.CevapAnahtarSurumleri is { Count: > 0 } used ? string.Join(", ", used.Select(u => $"{u.Key} v{u.Value}")) : "—")
+                        @if (e.OptikSablonSurumu is { } tv) { <text>· optik şablon v@(tv)</text> }
                     </span>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-sm mb-0" id="key-versions">
                         <thead><tr><th>Kitapçık</th><th>Sürüm</th><th>Cevaplar</th><th>Kaydeden</th><th>Zaman</th><th></th></tr></thead>
                         <tbody>
-                        @foreach (var v in Model.KeyVersions)
+                        @foreach (var v in Model.AnahtarSurumleri)
                         {
-                            var latest = Model.KeyVersions.Where(x => x.Label == v.Label).Max(x => x.Version) == v.Version;
-                            <tr><td>@v.Label</td><td>v@(v.Version)@(latest ? " (güncel)" : "")</td><td class="mono small">@Answers(v.Content)</td><td>@v.CreatedBy</td><td class="small">@Ui.DateTime(v.CreatedAt)</td>
-                                <td class="text-end">@if (canRestore && !latest && !v.Content.Contains("deleted"))
+                            var latest = Model.AnahtarSurumleri.Where(x => x.Etiket == v.Etiket).Max(x => x.Surum) == v.Surum;
+                            <tr><td>@v.Etiket</td><td>v@(v.Surum)@(latest ? " (güncel)" : "")</td><td class="mono small">@Answers(v.Icerik)</td><td>@v.Olusturan</td><td class="small">@Ui.TarihZamani(v.OlusturmaZamani)</td>
+                                <td class="text-end">@if (canRestore && !latest && !v.Icerik.Contains("deleted"))
                                 {
-                                    <form asp-action="RestoreKey" asp-route-id="@e.Id" method="post" data-confirm="@v.Label kitapçığı v@(v.Version) cevaplarına dönülsün mü? Yeni sürüm olarak kaydedilir; tamamlanmış sınav yeniden puanlanır.">
-                                        <input type="hidden" name="booklet" value="@v.Label" /><input type="hidden" name="version" value="@v.Version" />
+                                    <form asp-action="RestoreKey" asp-route-id="@e.Id" method="post" data-confirm="@v.Etiket kitapçığı v@(v.Surum) cevaplarına dönülsün mü? Yeni sürüm olarak kaydedilir; tamamlanmış sınav yeniden puanlanır.">
+                                        <input type="hidden" name="booklet" value="@v.Etiket" /><input type="hidden" name="version" value="@v.Surum" />
                                         <button class="btn btn-sm btn-link p-0">Bu sürüme dön</button>
                                     </form>
                                 }</td></tr>
                         }
-                        @if (Model.KeyVersions.Count == 0) { <tr><td colspan="6" class="text-body-secondary">Henüz cevap anahtarı kaydedilmedi.</td></tr> }
+                        @if (Model.AnahtarSurumleri.Count == 0) { <tr><td colspan="6" class="text-body-secondary">Henüz cevap anahtarı kaydedilmedi.</td></tr> }
                         </tbody>
                     </table>
                 </div>
@@ -60,10 +60,10 @@
                 <table class="table table-sm mb-0" id="score-changes">
                     <thead><tr><th>Öğrenci</th><th>Soru</th><th class="text-end">Eski</th><th class="text-end">Yeni</th><th>Gerekçe</th><th>Değiştiren</th><th>Zaman</th><th></th></tr></thead>
                     <tbody>
-                    @foreach (var c in Model.Changes)
+                    @foreach (var c in Model.Degisiklikler)
                     {
-                        <tr><td>@c.StudentNo @c.FullName</td><td>@(c.QuestionNumber is { } n ? $"S{n}" : "Toplam")</td><td class="text-end">@Ui.N(c.OldScore)</td><td class="text-end">@(c.NewScore is null ? "G" : Ui.N(c.NewScore))</td><td>@(c.Reason ?? "—")</td><td>@c.ChangedBy</td><td class="small">@Ui.DateTime(c.ChangedAt)</td>
-                            <td class="text-end">@if (e.CanManage && e.Status is "Draft" or "Completed")
+                        <tr><td>@c.OgrenciNo @c.TamAd</td><td>@(c.SoruNumarasi is { } n ? $"S{n}" : "Toplam")</td><td class="text-end">@Ui.N(c.EskiPuan)</td><td class="text-end">@(c.YeniPuan is null ? "G" : Ui.N(c.YeniPuan))</td><td>@(c.Gerekce ?? "—")</td><td>@c.DegistirenKisi</td><td class="small">@Ui.TarihZamani(c.DegisiklikZamani)</td>
+                            <td class="text-end">@if (e.YonetmeYetkisi && e.Durum is "Taslak" or "Tamamlanan")
                             {
                                 <form asp-controller="OrgReports" asp-action="UndoScore" method="post" data-confirm="Bu değişiklik geri alınsın mı?">
                                     <input type="hidden" name="examId" value="@e.Id" /><input type="hidden" name="changeId" value="@c.Id" />
@@ -71,7 +71,7 @@
                                 </form>
                             }</td></tr>
                     }
-                    @if (Model.Changes.Count == 0) { <tr><td colspan="8" class="text-body-secondary">Girilmiş puanlarda değişiklik yok.</td></tr> }
+                    @if (Model.Degisiklikler.Count == 0) { <tr><td colspan="8" class="text-body-secondary">Girilmiş puanlarda değişiklik yok.</td></tr> }
                     </tbody>
                 </table>
             </div>

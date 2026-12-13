@@ -2,51 +2,51 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Sds.Application.Mapping;
 
-public record ExamPaperDto(
-    Guid FileId, string FileName, string ContentType, long SizeBytes, DateTime UploadedAt,
-    int TextLength, string TextPreview, int ParsedQuestionCount = 0);
+public record SinavKagitDto(
+    Guid DosyaId, string DosyaAdi, string IcerikTuru, long BoyutBaytlari, DateTime YuklenmeZamani,
+    int MetinUzunlugu, string MetinOnizlemesi, int AyristirilanSoruSayisi = 0);
 
-public class ExamPaperTextRequest
+public class SinavKagitMetinIstegi
 {
     /// <summary>Sınav kağıdının düz metni (sorular).</summary>
     [Required, StringLength(500_000, MinimumLength = 10)]
-    public string Text { get; init; } = string.Empty;
+    public string Metin { get; init; } = string.Empty;
 }
 
-public record OutcomeLinkDto(
-    Guid OutcomeId, int OutcomeNumber, string Code, string Description,
-    string Status, string Source, decimal? Confidence, string? Rationale, string? AiModel,
-    bool IsPrimary = false, decimal Share = 100);
+public record CiktiBaglantiDto(
+    Guid CiktiId, int CiktiNumarasi, string Kod, string Aciklama,
+    string Durum, string Kaynak, decimal? Guven, string? Dayanak, string? AiModeli,
+    bool BirincilMi = false, decimal Pay = 100);
 
-public record QuestionMappingDto(int Number, string? Text, string? Topic, decimal MaxPoints, List<OutcomeLinkDto> Outcomes);
+public record SoruEslestirmeDto(int Numara, string? Metin, string? Konu, decimal EnFazlaSkorlar, List<CiktiBaglantiDto> Ciktilar);
 
-public record ExamMappingDto(
-    Guid ExamId, bool HasPaper, string? PaperFileName, bool AiConfigured,
-    int SuggestedCount, int ApprovedCount, int UnmappedQuestionCount,
-    List<QuestionMappingDto> Questions);
+public record SinavEslestirmeDto(
+    Guid SinavId, bool KagitVarMi, string? KagitDosyaAdi, bool AiYapilandirilmis,
+    int OnerilenSayi, int OnayliSayi, int EslesmemisSoruSayisi,
+    List<SoruEslestirmeDto> Sorular);
 
-public class SuggestMappingRequest
+public class EslestirmeOnermeIstegi
 {
     /// <summary>true: soruların mevcut metin ve konuları da yapay zekanın önerisiyle değiştirilir.</summary>
-    public bool OverwriteTopics { get; init; }
+    public bool UzerineYazmaKonulari { get; init; }
 
     /// <summary>4.3 Taranmış (metni çıkarılamayan) PDF'in kişisel veri içermediğini öğretim elemanı onaylar.</summary>
-    public bool ConfirmScannedDocument { get; init; }
+    public bool TaranmisOnaylamaBelgesi { get; init; }
 }
 
-public class QuestionOutcomesRequest
+public class SoruCiktilariIstegi
 {
     /// <summary>Sorunun bağlı olduğu kazanımlar (onaylı). Listede olmayan yapay zeka önerileri reddedilir.</summary>
     [Required]
-    public List<Guid> OutcomeIds { get; init; } = [];
+    public List<Guid> CiktiIdler { get; init; } = [];
 
     /// <summary>Birincil çıktı (OutcomeIds içinden). Birden çok çıktıda verilmezse ilk sıradaki birincil olur.</summary>
-    public Guid? PrimaryOutcomeId { get; init; }
+    public Guid? BirincilCiktiId { get; init; }
 
     /// <summary>Puan payları (%, çıktı → pay); toplam 100. Verilmezse eşit bölünür.</summary>
-    public Dictionary<Guid, decimal>? Weights { get; init; }
+    public Dictionary<Guid, decimal>? Agirliklar { get; init; }
 
     /// <summary>Doluysa sorunun konusu güncellenir; "" konuyu siler.</summary>
     [StringLength(200)]
-    public string? Topic { get; init; }
+    public string? Konu { get; init; }
 }
