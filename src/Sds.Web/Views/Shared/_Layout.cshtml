@@ -149,6 +149,10 @@
                     </ul>
                 }
                 <div class="d-flex align-items-center gap-2 ms-lg-2 py-2 py-lg-0">
+                    @if (!mustChange && panel is not null)
+                    {
+                        <button class="btn btn-sm btn-tour" type="button" id="tour-start" title="Sayfaları adım adım tanıtır"><i class="bi bi-signpost-split me-1"></i>Hızlı Tur</button>
+                    }
                     <button class="btn btn-sm btn-link text-body-secondary" type="button" data-toggle-theme title="Açık/koyu tema" aria-label="Tema">
                         <i class="bi bi-circle-half"></i>
                     </button>
@@ -204,6 +208,11 @@
 <div class="toast-container position-fixed top-0 end-0 p-3" id="app-toasts"></div>
 <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js"></script>
 <script src="~/js/site.js" asp-append-version="true"></script>
+@if (signedIn && !mustChange && panel is { } tp)
+{
+    <script type="application/json" id="tour-steps" data-user="@User.FindFirst(Sds.Web.Security.Talepler.Konu)?.Value" data-panel="@tp">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(HizliTur.Adimlar(tp, panelCount > 1), System.Text.Json.JsonSerializerOptions.Web))</script>
+    <script src="~/js/tur.js" asp-append-version="true"></script>
+}
 @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>

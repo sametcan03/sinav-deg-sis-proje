@@ -5,7 +5,7 @@ Kaynak: el yazısı notlar (2026-12-13) ve tasarım örneği [Elifranakemal/sds]
 ## 1. Tasarım (önce)
 
 - [x] Üst menü: ikonlu, çerçeveli düğmeler; kırmızı sayaç rozetleri; kullanıcı adının altında rol · birim.
-      ("Hızlı Tur" düğmesi kılavuzla birlikte eklenecek.)
+      Üst menüde "Hızlı Tur" düğmesi.
 - [x] Ana sayfa (Derslerim): "Güncel Akademik Yıl" başlığı, sarı ikonlu ders kartları, "Ders Açma Talebi" düğmesi.
 - [x] Ders sayfası: üç sütunlu, renkli ikonlu sınav kutucukları; başlık altında kod · dönem · bölüm · öğretim elemanı.
 - [x] Ders sayfası: "Dersin Öğrencileri", "Soru Bankası", "Geçmiş Yıllar" kartları.
@@ -18,7 +18,9 @@ Kaynak: el yazısı notlar (2026-12-13) ve tasarım örneği [Elifranakemal/sds]
       cevap, puan ve öğrenme çıktısı. PDF/Word/Excel indirilir (kimlikli, denetim kaydına yazılır). API: `GET /api/courses/{id}/mudek-samples`.
 - [x] **Devamsızlık vb. kaldırılsın**: devamsızlık ve imza eksikliği işaretleme özellikleri gerekmiyor.
       Ekran, API ucu, rapor alanı ve tablo kaldırıldı (göç: DevamsizlikKaldirildi). Sınava girmeme ("girmedi") kaydı duruyor.
-- [ ] **Hızlı tanıtım / kılavuz**: her rol için adım adım tur.
+- [x] **Hızlı tanıtım / kılavuz**: her rol için adım adım tur.
+      Seçili panele (dekanlık, bölüm başkanlığı, öğretim elemanı) göre sayfaları gezdirir, ilgili öğeyi vurgular.
+      İlk girişte kendiliğinden açılır; kapatılınca o panel için bir daha açılmaz, "Hızlı Tur" düğmesiyle yeniden başlatılır.
 - [x] **Dekan dersleri görmeyecek**: dekanlık yalnız bölüm ve bölüm başkanı tanımlar.
       Dekanlık ders, sınav ve öğrenci notu görmez; fakülteyi "Genel Bakış"taki özet raporlardan izler. Hesap olarak
       yalnız bölüm başkanı/dekanlık hesaplarını yönetir; öğretim elemanı hesabını ve şifre taleplerini Bölüm Başkanlığı yürütür.
