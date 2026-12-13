@@ -285,7 +285,7 @@ public class SinavServisi(
             throw new CakismaHatasi(mesaj);
     }
 
-    /// <param name="currentTemplateId">Sınavın mevcut şablonu; değişmediyse pasife alınmış olsa da kabul edilir.</param>
+    /// <param name="guncelSablonId">Sınavın mevcut şablonu; değişmediyse pasife alınmış olsa da kabul edilir.</param>
     private async Task DogrulaAsync(SinavIstegi istek, Guid? guncelSablonId, CancellationToken ct)
     {
         if (!Enum.IsDefined(istek.Tur))

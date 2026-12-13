@@ -5,7 +5,7 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Reports;
 
-/// <param name="Missing">Tamamlanmamışsa eksik adımlar.</param>
+/// <param name="Eksik">Tamamlanmamışsa eksik adımlar.</param>
 public record DersTamamlanmaDto(Guid DersId, string Kod, string Ad, string Bolum, string OgretimElemanlari,
     int SinavSayisi, int TaslakSayisi, int OgrenciSayisi, decimal AgirlikliOrtalama, decimal BasariOrani, int ZayifCiktilar, int Olcerme,
     bool Tamamlanan, List<string> Eksik);
@@ -13,8 +13,8 @@ public record DersTamamlanmaDto(Guid DersId, string Kod, string Ad, string Bolum
 public record BolumOzetDto(Guid BolumId, string Ad, int DersSayisi, int TamamlananSayi, int OgrenciSayisi,
     decimal? OrtalamaBasariOrani, int ZayifCiktiliDersler);
 
-/// <param name="Scope">Department (bölüm raporu) ya da Faculty (fakülte raporu).</param>
-/// <param name="AcademicYear">6.2 Rapor üst bilgisi: akademik yıl, dönem, bölüm (fakülte raporunda boş) ve fakülte.</param>
+/// <param name="Kapsam">Department (bölüm raporu) ya da Faculty (fakülte raporu).</param>
+/// <param name="AkademikYil">6.2 Rapor üst bilgisi: akademik yıl, dönem, bölüm (fakülte raporunda boş) ve fakülte.</param>
 public record OrganizasyonRaporDto(string Kapsam, string Baslik, string DonemEtiketi, List<BolumOzetDto> Bolumler,
     List<DersTamamlanmaDto> Dersler, string AkademikYil = "", string Donem = "", string? Bolum = null, string Fakulte = "",
     Guid? DonemId = null, List<KurumSecenekDto>? DonemSecenekleri = null, Guid? BolumId = null, List<KurumSecenekDto>? BolumSecenekleri = null);

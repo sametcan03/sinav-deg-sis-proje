@@ -93,7 +93,7 @@ public class OnayServisi(
         return await EkleAsync(varlik, ct);
     }
 
-    /// <summary>Optik form talebi: yeni şablon (<paramref name="templateId"/> null) ya da var olan şablonda değişiklik.</summary>
+    /// <summary>Optik form talebi: yeni şablon (<paramref name="sablonId"/> null) ya da var olan şablonda değişiklik.</summary>
     public async Task<OnayIstekDto> IstekOptikSablonAsync(Guid? sablonId, OptikSablonIstegi istek, string? not, CancellationToken ct)
     {
         var kullaniciId = guncelKullanici.KullaniciId ?? throw new YetkisizHatasi();

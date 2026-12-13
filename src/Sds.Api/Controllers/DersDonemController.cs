@@ -29,7 +29,7 @@ public class DersDonemController(DonemRaporServisi donemler, DersServisi dersler
 
     /// <summary>Dönem raporu Word (7.1).</summary>
     [HttpGet("term-report/word")]
-    /// <param name="identified">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
+    /// <param name="kimlikli">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
     public async Task<IActionResult> WordGetir(Guid dersId, [FromServices] IWordRaporCizicisi kelime, [FromServices] DisaaktarmaDenetimi denetim,
         [FromQuery] bool kimlikli, CancellationToken ct)
     {
@@ -38,7 +38,7 @@ public class DersDonemController(DonemRaporServisi donemler, DersServisi dersler
     }
 
     /// <summary>6.2 Dönem raporu PDF.</summary>
-    /// <param name="identified">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
+    /// <param name="kimlikli">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
     [HttpGet("term-report/pdf")]
     public async Task<IActionResult> PdfGetir(Guid dersId, [FromServices] DisaaktarmaDenetimi denetim, [FromQuery] bool kimlikli, CancellationToken ct)
     {
@@ -70,7 +70,7 @@ public class DersDonemController(DonemRaporServisi donemler, DersServisi dersler
         await donemler.KurAsync(dersId, ct);
 
     [HttpGet("term-report/excel")]
-    /// <param name="identified">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
+    /// <param name="kimlikli">5.3 true: öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
     public async Task<IActionResult> ExcelGetir(Guid dersId, [FromServices] DisaaktarmaDenetimi denetim, [FromQuery] bool kimlikli, CancellationToken ct)
     {
         var rapor = await IndirmeIcinAsync(dersId, kimlikli, denetim, "dönem analizi (Excel)", ct);

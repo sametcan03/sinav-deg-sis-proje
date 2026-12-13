@@ -4,10 +4,10 @@ using Sds.Core.Enums;
 
 namespace Sds.Web.Models;
 
-/// <param name="User">Düzenlenen kullanıcı; yeni kullanıcıda null.</param>
-/// <param name="Create">Doğrulama hatasında formu yeniden doldurmak için gönderilen değerler.</param>
-/// <param name="Departments">Hesabın bağlanabileceği bölümler (isteği yapanın kapsamı).</param>
-/// <param name="AssignableRoles">Verebileceği roller: Dekanlık hepsini, Bölüm Başkanlığı yalnızca öğretim elemanını.</param>
+/// <param name="Kullanici">Düzenlenen kullanıcı; yeni kullanıcıda null.</param>
+/// <param name="Olusturma">Doğrulama hatasında formu yeniden doldurmak için gönderilen değerler.</param>
+/// <param name="Bolumler">Hesabın bağlanabileceği bölümler (isteği yapanın kapsamı).</param>
+/// <param name="AtanabilirRoller">Verebileceği roller: Dekanlık hepsini, Bölüm Başkanlığı yalnızca öğretim elemanını.</param>
 public record KullaniciFormGorunumModeli(
     KullaniciDto? Kullanici, List<BolumDto> Bolumler, KullaniciRolleri[] AtanabilirRoller,
     KullaniciOlusturmaIstegi? Olusturma = null, KullaniciGuncellemeIstegi? Guncelleme = null)
@@ -20,5 +20,5 @@ public record KullaniciFormGorunumModeli(
     public bool AktifMi => Guncelleme?.AktifMi ?? Kullanici?.AktifMi ?? true;
 }
 
-/// <param name="FromRequest">Şifre sıfırlama talebinin onayından gelindiyse true (dönüş bağlantısı taleplere gider).</param>
+/// <param name="IstektenOlustur">Şifre sıfırlama talebinin onayından gelindiyse true (dönüş bağlantısı taleplere gider).</param>
 public record GeciciSifreGorunumModeli(KullaniciDto Kullanici, string GeciciSifre, bool YeniMi, bool IstektenOlustur = false);

@@ -45,7 +45,7 @@ public class CevapAnahtarFormu
     public string? SoruSirasi { get; set; }
 }
 
-/// <param name="Records">Optik dosyanın satırları: cevap anahtarı bunlardan birinden seçilebilir.</param>
+/// <param name="Kayitlar">Optik dosyanın satırları: cevap anahtarı bunlardan birinden seçilebilir.</param>
 public record CevapAnahtarSayfaGorunumModeli(
     SinavDto Sinav, List<string> Kitapciklar, Dictionary<string, CevapAnahtarDto> Anahtarlar, int SecenekSayisi, List<OptikKayitDto> Kayitlar,
     CevapAnahtarTaslakDto? Taslak = null, bool AiYapilandirilmis = false);
@@ -65,6 +65,6 @@ public record RaporSayfaGorunumModeli(SinavDto Sinav, SinavRaporDto Rapor, bool 
 
 /// <summary>Optikte okunmayan öğrenci için cevap girişi kutusu (sihirbaz 3. adım ve Optik sayfası).</summary>
 /// <param name="Controller">Formun gönderileceği denetleyici ("Sihirbaz" ya da "Sinavlar").</param>
-/// <param name="Students">Seçilebilecek öğrenciler (sınıf listesinde optik kaydı olmayanlar); boşsa numara yazılır.</param>
+/// <param name="Ogrenciler">Seçilebilecek öğrenciler (sınıf listesinde optik kaydı olmayanlar); boşsa numara yazılır.</param>
 public record ElleCevaplarGorunumModeli(SinavDto Sinav, string Controller, List<(string No, string Ad)> Ogrenciler, int SecenekSayisi,
     List<OptikKayitDto> Girilen);

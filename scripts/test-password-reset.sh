@@ -26,19 +26,19 @@ check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: bekl
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
 . "$(dirname "$0")/lib-term.sh"
-login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
+login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jget '["erisimBelirteci"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
-  [ -n "$4" ] && dept=",\"departmentId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"%s","roles":%s%s}' "$1" "$2" "$3" "$dept")"
+  [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
+  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["temporaryPassword"]')
+  LASTPW=$(jget '["geciciSifre"]')
 }
 activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
   login "$1" "$2"
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J currentPassword "$2" newPassword "$NEW")"
+  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
   check "Şifre değiştirme: $1" 204
   login "$1" "$NEW"
 }
@@ -52,10 +52,10 @@ read -rp "Admin e-posta: " ADMIN
 read -rsp "Admin şifresi: " ADMINPW; echo
 SUF=$(date +%s)
 
-reset_request() { req POST /api/auth/password-reset-requests "" "$(J email "$1")"; }
+reset_request() { req POST /api/auth/password-reset-requests "" "$(J eposta "$1")"; }
 pending_for() { # e-posta -> bekleyen talep id (yoksa bos)
-  req GET "/api/password-reset-requests?status=Pending" "$ADM"
-  echo "$BODY" | python3 -c 'import sys,json;print(next((r["id"] for r in json.load(sys.stdin) if r["userEmail"]==sys.argv[1]),""))' "$1"
+  req GET "/api/password-reset-requests?durum=Bekleyen" "$ADM"
+  echo "$BODY" | python3 -c 'import sys,json;print(next((r["id"] for r in json.load(sys.stdin) if r["kullaniciEpostasi"]==sys.argv[1]),""))' "$1"
 }
 
 echo; echo "== Admin girişi"
@@ -66,11 +66,11 @@ if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit
 
 echo; echo "== Hazırlık"
 my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
-req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Şifre Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Şifre Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 U1="sifre1.$SUF@test.local"; U2="sifre2.$SUF@test.local"
-new_user "$U1" "Şifre Hoca 1" '["OgretimElemani"]' "$D"; U1ID=$(jget '["user"]["id"]')
-new_user "$U2" "Şifre Hoca 2" '["OgretimElemani"]' "$D"; U2ID=$(jget '["user"]["id"]')
-req PUT "/api/users/$U2ID" "$ADM" "$(printf '{"fullName":"Şifre Hoca 2","roles":["OgretimElemani"],"departmentId":"%s","isActive":false}' "$D")"
+new_user "$U1" "Şifre Hoca 1" '["OgretimElemani"]' "$D"; U1ID=$(jget '["kullanici"]["id"]')
+new_user "$U2" "Şifre Hoca 2" '["OgretimElemani"]' "$D"; U2ID=$(jget '["kullanici"]["id"]')
+req PUT "/api/users/$U2ID" "$ADM" "$(printf '{"tamAd":"Şifre Hoca 2","roller":["OgretimElemani"],"bolumId":"%s","aktifMi":false}' "$D")"
 check "Hoca 2 pasife alınır" 200
 
 echo; echo "== Talep (giriş yapmadan)"
@@ -80,20 +80,20 @@ reset_request "$U1"; check "Kayıtlı kullanıcı talep eder" 202
 [ "$BODY" = "$UNKNOWN_BODY" ] && pass "Yanıt kayıtlı/kayıtsız ayırt edilemez" || fail "yanıtlar farklı"
 reset_request "  ${U1^^}  "; check "Aynı kullanıcı tekrar (büyük harf, boşluklu)" 202
 reset_request "$U2"; check "Pasif kullanıcı talebi" 202
-req GET "/api/password-reset-requests?status=Pending" "$ADM"; check "Bekleyen talepler" 200
-COUNT=$(echo "$BODY" | python3 -c 'import sys,json;print(sum(1 for r in json.load(sys.stdin) if r["userEmail"]==sys.argv[1]))' "$U1")
+req GET "/api/password-reset-requests?durum=Bekleyen" "$ADM"; check "Bekleyen talepler" 200
+COUNT=$(echo "$BODY" | python3 -c 'import sys,json;print(sum(1 for r in json.load(sys.stdin) if r["kullaniciEpostasi"]==sys.argv[1]))' "$U1")
 [ "$COUNT" = "1" ] && pass "Tekrar eden talep çoğaltılmadı (1 bekleyen)" || fail "bekleyen talep sayısı: $COUNT"
 lacks "Pasif kullanıcı için talep açılmadı" "$U2"
 REQ1=$(pending_for "$U1")
 
 echo; echo "== Onay"
 req POST "/api/password-reset-requests/$REQ1/approve" "$ADM"; check "Talep onaylanır" 200
-TEMP=$(jget '["temporaryPassword"]')
-[ "$(jget '["request"]["status"]')" = "Onayli" ] && pass "Durum Approved" || fail "status: $(jget '["request"]["status"]')"
+TEMP=$(jget '["geciciSifre"]')
+[ "$(jget '["istek"]["durum"]')" = "Onayli" ] && pass "Durum Onayli" || fail "status: $(jget '["istek"]["durum"]')"
 [ ${#TEMP} -ge 12 ] && pass "Geçici şifre üretildi" || fail "geçici şifre yok"
 req POST "/api/password-reset-requests/$REQ1/approve" "$ADM"; check "Sonuçlanmış talep tekrar onaylanamaz" 409
 login "$U1" "$TEMP"; check "Geçici şifreyle giriş" 200
-[ "$(jget '["mustChangePassword"]')" = "True" ] && pass "İlk girişte şifre değiştirme zorunlu" || fail "mustChangePassword false"
+[ "$(jget '["sifreDegistirmesiGerekir"]')" = "True" ] && pass "İlk girişte şifre değiştirme zorunlu" || fail "mustChangePassword false"
 H1=$TOKEN
 req GET /api/password-reset-requests "$H1"; check "Admin olmayan talepleri göremez" 403
 
@@ -103,13 +103,13 @@ echo; echo "== Red ve elle sıfırlama"
 reset_request "$U1"; check "Yeni talep" 202
 REQ2=$(pending_for "$U1")
 req POST "/api/password-reset-requests/$REQ2/reject" "$ADM"; check "Talep reddedilir" 200
-[ "$(jget '["status"]')" = "Reddedilen" ] && pass "Durum Rejected" || fail "status: $(jget '["status"]')"
+[ "$(jget '["durum"]')" = "Reddedilen" ] && pass "Durum Reddedilen" || fail "status: $(jget '["durum"]')"
 login "$U1" "$TEMP"; check "Reddetme şifreyi değiştirmez" 200
 reset_request "$U1"; check "Bir talep daha" 202
 REQ3=$(pending_for "$U1")
 req POST "/api/users/$U1ID/reset-password" "$ADM"; check "Yönetici şifreyi elle sıfırlar" 200
 [ -z "$(pending_for "$U1")" ] && pass "Elle sıfırlama bekleyen talebi kapattı" || fail "talep hâlâ bekliyor"
-req GET "/api/password-reset-requests?status=Approved" "$ADM"
+req GET "/api/password-reset-requests?durum=Onayli" "$ADM"
 contains "Kapanan talep onaylı listede" "$REQ3"
 req POST "/api/password-reset-requests/00000000-0000-0000-0000-000000000001/reject" "$ADM"; check "Olmayan talep 404" 404
 

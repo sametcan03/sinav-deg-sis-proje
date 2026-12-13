@@ -12,7 +12,7 @@ namespace Sds.DataAccess.Seeding;
 public static class DbTohumlayicisi
 {
     /// <summary>
-    /// Bekleyen migration'ları uygular (canlı ortamda açılışta çalışır). 7.6: <paramref name="migrationConnection"/>
+    /// Bekleyen migration'ları uygular (canlı ortamda açılışta çalışır). 7.6: <paramref name="gocBaglantisi"/>
     /// verilirse şema değişikliği bu (tablo sahibi) hesapla yapılır; uygulama kısıtlı hesapla (yalnız veri okuma/yazma,
     /// DDL yok) çalışır. Bkz. scripts/kisitli-kullanici.sql.
     /// </summary>

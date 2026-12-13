@@ -24,7 +24,7 @@ public record KullaniciBilgisi(Guid Id, string Eposta, string TamAd, string[] Ro
 
 public record GirisYaniti(string ErisimBelirteci, DateTime BitisZamani, bool SifreDegistirmesiGerekir, KullaniciBilgisi Kullanici);
 
-/// <param name="DepartmentId">Kullanıcının bölümü; Dekanlık ve Bölüm Başkanlığı kapsamı buradan gelir.</param>
+/// <param name="BolumId">Kullanıcının bölümü; Dekanlık ve Bölüm Başkanlığı kapsamı buradan gelir.</param>
 public record BenYaniti(Guid Id, string? Eposta, string? Ad, string[] Roller, bool SifreDegistirmesiGerekir,
     Guid? BolumId = null, Guid? FakulteId = null);
 

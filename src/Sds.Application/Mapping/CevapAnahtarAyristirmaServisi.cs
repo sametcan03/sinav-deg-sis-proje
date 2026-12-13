@@ -11,17 +11,17 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Mapping;
 
-/// <param name="Answer">Doğru şık (A, B, ...); okunamadıysa null.</param>
-/// <param name="Points">Soru puanı; kağıtta yoksa null (dinamik dağıtımda gerekmez).</param>
-/// <param name="Issues">Bu sorudaki okunamayan kısımlar (öğretim elemanı düzeltmeli).</param>
-/// <param name="Media">Soruda korunan özel içerik: Görsel, Tablo, Denklem, Kod (metinde [Görsel: ...], LaTeX, kod bloğu, Markdown tablo).</param>
+/// <param name="Cevap">Doğru şık (A, B, ...); okunamadıysa null.</param>
+/// <param name="Puan">Soru puanı; kağıtta yoksa null (dinamik dağıtımda gerekmez).</param>
+/// <param name="Sorunlar">Bu sorudaki okunamayan kısımlar (öğretim elemanı düzeltmeli).</param>
+/// <param name="Medya">Soruda korunan özel içerik: Görsel, Tablo, Denklem, Kod (metinde [Görsel: ...], LaTeX, kod bloğu, Markdown tablo).</param>
 public record TaslakSoruDto(int Numara, string? Metin, List<string> Secenekler, string? Cevap, decimal? Puan, List<string> Sorunlar,
     List<string>? Medya = null);
 
-/// <param name="Status">Draft (onay bekliyor) ya da Approved (anahtar olarak kaydedildi).</param>
-/// <param name="Source">Ai (yapay zekâ ayrıştırdı) ya da Edited (öğretim elemanı düzeltti).</param>
+/// <param name="Durum">Draft (onay bekliyor) ya da Approved (anahtar olarak kaydedildi).</param>
+/// <param name="Kaynak">Ai (yapay zekâ ayrıştırdı) ya da Edited (öğretim elemanı düzeltti).</param>
 /// <param name="Model">Ayrıştıran yapay zekâ modeli ve sürümü (yönerge: kullanılan model kaydedilir).</param>
-/// <param name="KeyVersion">Onaylanınca yazılan cevap anahtarı sürümü (A kitapçığı).</param>
+/// <param name="AnahtarSurumu">Onaylanınca yazılan cevap anahtarı sürümü (A kitapçığı).</param>
 public record CevapAnahtarTaslakDto(Guid SinavId, int Surum, string Durum, string Kaynak, List<TaslakSoruDto> Sorular,
     List<string> Uyarilar, string Olusturan, DateTime OlusturmaZamani, string? Model = null, int? AnahtarSurumu = null);
 
@@ -56,7 +56,7 @@ public class CevapAnahtarAyristirmaServisi(
     public const string MedyaResimi = "Görsel", MedyaTablosu = "Tablo", MedyaDenklemi = "Denklem", MedyaKodu = "Kod";
     private static readonly string[] MedyaTurleri = [MedyaResimi, MedyaTablosu, MedyaDenklemi, MedyaKodu];
 
-    /// <param name="Notes">Ayrıştırmanın genel notları (ör. kağıtta beklenmeyen soru numarası; uydurulmuş olabilir, alınmadı).</param>
+    /// <param name="Notlar">Ayrıştırmanın genel notları (ör. kağıtta beklenmeyen soru numarası; uydurulmuş olabilir, alınmadı).</param>
     private record Taslak(string Durum, string Kaynak, List<TaslakSoruDto> Sorular, string? Model = null,
         List<string>? Notlar = null, int? AnahtarSurumu = null);
 
@@ -68,7 +68,7 @@ public class CevapAnahtarAyristirmaServisi(
 
     public Task<CevapAnahtarTaslakDto> AyristirAsync(Guid sinavId, CancellationToken ct) => AyristirAsync(sinavId, false, ct);
 
-    /// <param name="confirmScannedDocument">4.3 Taranmış PDF'in kişisel veri içermediği onayı.</param>
+    /// <param name="taranmisOnaylamaBelgesi">4.3 Taranmış PDF'in kişisel veri içermediği onayı.</param>
     public async Task<CevapAnahtarTaslakDto> AyristirAsync(Guid sinavId, bool taranmisOnaylamaBelgesi, CancellationToken ct)
     {
         var sinav = await YukleAsync(sinavId, ct);

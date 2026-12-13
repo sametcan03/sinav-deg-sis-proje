@@ -8,16 +8,16 @@ using Sds.Core.Enums;
 
 namespace Sds.Web.Models;
 
-/// <param name="CanManage">Ders içeriğini (sınav, not) değiştirebilir: derse atanmış öğretim elemanı, açık dönem.</param>
-/// <param name="CanAdminister">Dersin tanımını ve atamalarını değiştirebilir: bölümün Bölüm Başkanlığı, açık dönem.</param>
-/// <param name="IsResponsible">Ders ayarlarını (öğrenme çıktıları, ağırlık) ve yardımcıları yönetir: sorumlu öğretim elemanı, açık dönem.</param>
-/// <param name="Blockers">Sınav türü → henüz açılamama nedeni (ör. final için "önce vize tamamlanmalı").</param>
+/// <param name="YonetmeYetkisi">Ders içeriğini (sınav, not) değiştirebilir: derse atanmış öğretim elemanı, açık dönem.</param>
+/// <param name="IdareYetkisi">Dersin tanımını ve atamalarını değiştirebilir: bölümün Bölüm Başkanlığı, açık dönem.</param>
+/// <param name="SorumluMi">Ders ayarlarını (öğrenme çıktıları, ağırlık) ve yardımcıları yönetir: sorumlu öğretim elemanı, açık dönem.</param>
+/// <param name="Engeller">Sınav türü → henüz açılamama nedeni (ör. final için "önce vize tamamlanmalı").</param>
 public record DersAyrintiGorunumModeli(
     DersDto Ders, bool YonetmeYetkisi, bool IdareYetkisi, bool SorumluMi, List<OgrenmeCiktiDto> Ciktilar, List<SinavDto> Sinavlar,
     List<OgretimElemaniAdayDto> AtanabilirOgretimElemanlari, Dictionary<string, string>? Engeller = null,
     List<Sds.Application.Reports.DonemSutunDto>? Gecmis = null);
 
-/// <param name="Terms">Seçilebilecek dönemler: açık dönemler (düzenlemede dersin kendi dönemi de).</param>
+/// <param name="Donemler">Seçilebilecek dönemler: açık dönemler (düzenlemede dersin kendi dönemi de).</param>
 public record DersFormGorunumModeli(
     DersDto? Ders, List<BolumDto> Bolumler, List<AkademikDonemDto> Donemler, DersIstegi? Gonderilen = null)
 {
@@ -34,7 +34,7 @@ public record DersFormGorunumModeli(
 
 public record CiktiDuzenlemeGorunumModeli(Guid DersId, string DersBasligi, OgrenmeCiktiDto Cikti);
 
-/// <param name="Tab">"inbox" (onayıma düşenler) ya da "mine" (taleplerim).</param>
+/// <param name="Sekme">"inbox" (onayıma düşenler) ya da "mine" (taleplerim).</param>
 public record OnaylarSayfaGorunumModeli(
     List<Sds.Application.Approvals.OnayIstekDto> GelenKutusu, List<Sds.Application.Approvals.OnayIstekDto> Benim,
     bool KararVermeYetkisi, string Sekme);

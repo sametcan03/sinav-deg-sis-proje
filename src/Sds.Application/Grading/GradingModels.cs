@@ -4,8 +4,8 @@ namespace Sds.Application.Grading;
 
 // ---------- Cevap anahtarı ----------
 
-/// <param name="Answers">Kitapçıktaki sıraya göre doğru seçenekler; "" = iptal edilen soru.</param>
-/// <param name="QuestionOrder">Kitapçıktaki her sıranın asıl (A kitapçığı) soru numarası.</param>
+/// <param name="Cevaplar">Kitapçıktaki sıraya göre doğru seçenekler; "" = iptal edilen soru.</param>
+/// <param name="SoruSirasi">Kitapçıktaki her sıranın asıl (A kitapçığı) soru numarası.</param>
 public record CevapAnahtarDto(string Kitapcik, List<string> Cevaplar, List<int> SoruSirasi);
 
 public class CevapAnahtarIstegi
@@ -26,7 +26,7 @@ public class CevapAnahtarIstegi
 
 // ---------- Optik dosya ----------
 
-/// <param name="SuggestedCount">Sınıf listesinde bulunamayıp benzer öğrenci önerilen satırlar (elle onaylanmalı).</param>
+/// <param name="OnerilenSayi">Sınıf listesinde bulunamayıp benzer öğrenci önerilen satırlar (elle onaylanmalı).</param>
 public record OptikIceAktarmaSonucDto(
     Guid DosyaId, string DosyaAdi, int SatirSayisi, int EslesenSayi, int YeniOgrenciSayisi,
     int YinelenenSayi, int EslesmeyenSayi, int NotlananSayi, List<string> Uyarilar, int OnerilenSayi = 0);
@@ -74,8 +74,8 @@ public class OptikKayitEslestirmeIstegi
 public record NotlandirmaOzetDto(int NotlananSayi, int AtlananSayi, List<int> IptalSorular, List<string> Uyarilar);
 
 /// <param name="Katilim">Present ya da Absent (sınıf listesinde olup sınava girmeyen).</param>
-/// <param name="AdjustmentTotal">Ek puanların (bonus, proje) toplamı.</param>
-/// <param name="Letter">Düzeltilmiş puanın harf karşılığı (100'e ölçeklenir).</param>
+/// <param name="DuzeltmeToplami">Ek puanların (bonus, proje) toplamı.</param>
+/// <param name="Harf">Düzeltilmiş puanın harf karşılığı (100'e ölçeklenir).</param>
 public record SinavSonucDto(
     Guid Id, Guid OgrenciId, string OgrenciNo, string OgrenciAdi, string? Kitapcik,
     int DogruSayi, int YanlisSayi, int BosSayi, decimal? HamPuan, decimal? FinalPuani,
@@ -89,11 +89,11 @@ public record SinavSonucAyrintiDto(SinavSonucDto Sonuc, List<SinavCevapDto> Ceva
 
 public record SinifListesiDosyaDto(Guid Id, string DosyaAdi, long BoyutBaytlari, DateTime YuklenmeZamani);
 
-/// <param name="HasOpticalRecord">Bir optik satırla eşleşmiş (çoktan seçmeli).</param>
+/// <param name="OptikKayitVarMi">Bir optik satırla eşleşmiş (çoktan seçmeli).</param>
 /// <param name="Katilim">Present, Absent ya da henüz sonuç yoksa null.</param>
 public record SinifListesiGirdiDto(Guid OgrenciId, string OgrenciNo, string TamAd, bool OptikKayitVarMi, string? Katilim);
 
-/// <param name="AddedCount">Son yüklemede listeye eklenen öğrenci sayısı.</param>
+/// <param name="EklenenSayi">Son yüklemede listeye eklenen öğrenci sayısı.</param>
 public record SinifListesiDto(List<SinifListesiDosyaDto> Dosyalar, List<SinifListesiGirdiDto> Ogrenciler, int EklenenSayi, List<string> Uyarilar);
 
 // ---------- Ek puanlar ----------
@@ -119,7 +119,7 @@ public class BonusIstegi
 
 // ---------- Açık uçlu notlar ----------
 
-/// <param name="HasQuestionScores">Dosyada soru bazında puan (S1..Sn) vardı.</param>
+/// <param name="SoruPuanlariVarMi">Dosyada soru bazında puan (S1..Sn) vardı.</param>
 public record AcikBitenIceAktarmaSonucDto(
     string DosyaAdi, int SatirSayisi, int NotlananSayi, int DevamsizSayi, int YeniOgrenciSayisi,
     bool SoruPuanlariVarMi, List<string> Uyarilar);

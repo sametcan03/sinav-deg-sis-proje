@@ -26,19 +26,19 @@ check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: bekl
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
 . "$(dirname "$0")/lib-term.sh"
-login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
+login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jget '["erisimBelirteci"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
-  [ -n "$4" ] && dept=",\"departmentId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"%s","roles":%s%s}' "$1" "$2" "$3" "$dept")"
+  [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
+  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["temporaryPassword"]')
+  LASTPW=$(jget '["geciciSifre"]')
 }
 activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
   login "$1" "$2"
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J currentPassword "$2" newPassword "$NEW")"
+  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
   check "Şifre değiştirme: $1" 204
   login "$1" "$NEW"
 }
@@ -61,14 +61,14 @@ if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit
 
 echo; echo "== Hazırlık: fakülte, 2 bölüm, 2 bölüm başkanı, 2 ders, 3 kullanıcı"
 my_faculty; F1=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
-req POST /api/departments "$ADM" "$(J facultyId "$F1" name "TEST Bölüm-1 $SUF")"; check "Bölüm 1" 201; D1=$(jget '["id"]')
-req POST /api/departments "$ADM" "$(J facultyId "$F1" name "TEST Bölüm-1b $SUF")"; check "Bölüm 1b" 201; D1B=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J fakulteId "$F1" ad "TEST Bölüm-1 $SUF")"; check "Bölüm 1" 201; D1=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J fakulteId "$F1" ad "TEST Bölüm-1b $SUF")"; check "Bölüm 1b" 201; D1B=$(jget '["id"]')
 open_term
 make_head "$D1B"; BB1B=$BB
 make_head "$D1"; BB1=$BB; BB1EMAIL=$BBEMAIL
 
 mk_course() { # kod bolum basbaskan_token
-  req POST /api/courses "$3" "$(printf '{"code":"%s","name":"Test Ders","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$1" "$2")"
+  req POST /api/courses "$3" "$(printf '{"kod":"%s","ad":"Test Ders","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$1" "$2")"
   check "Ders $1" 201
 }
 mk_course "A${SUF}" "$D1" "$BB1";   C1=$(jget '["id"]')
@@ -83,26 +83,26 @@ req GET /api/audit-logs "" ""
 check "Girişsiz erişim reddedilir" 401
 req GET /api/audit-logs "$ADM"
 check "Dekanlık listeler" 200
-req GET "/api/audit-logs?entityType=Department&entityId=$D1" "$ADM"
+req GET "/api/audit-logs?varlikTuru=Department&varlikId=$D1" "$ADM"
 check "Varlığa göre filtre" 200
 contains "Bölüm 1 için Create kaydı var" '"Create"'
-[ "$(jget '["totalCount"]')" = "1" ] && pass "Filtre tam 1 kayıt döndürür" || fail "totalCount 1 olmalı"
-req GET "/api/audit-logs?action=Create&entityType=Course&entityId=$C1" "$ADM"
+[ "$(jget '["toplamSayisi"]')" = "1" ] && pass "Filtre tam 1 kayıt döndürür" || fail "totalCount 1 olmalı"
+req GET "/api/audit-logs?islem=Create&varlikTuru=Course&varlikId=$C1" "$ADM"
 check "İşlem + tür + varlık filtresi" 200
 contains "Ders kaydı kimin tarafından yapıldı: bölüm başkanının e-postası" "$BB1EMAIL"
-req GET "/api/audit-logs?pageSize=2" "$ADM"
+req GET "/api/audit-logs?sayfaBoyutu=2" "$ADM"
 check "Sayfalama" 200
-[ "$(jget '["pageSize"]')" = "2" ] && pass "pageSize = 2" || fail "pageSize 2 olmalı"
-LEN=$(echo "$BODY" | python3 -c 'import sys,json;print(len(json.load(sys.stdin)["items"]))' 2>/dev/null)
+[ "$(jget '["sayfaBoyutu"]')" = "2" ] && pass "pageSize = 2" || fail "pageSize 2 olmalı"
+LEN=$(echo "$BODY" | python3 -c 'import sys,json;print(len(json.load(sys.stdin)["ogeler"]))' 2>/dev/null)
 [ "$LEN" = "2" ] && pass "Sayfada 2 kayıt" || fail "Sayfada 2 kayıt olmalı (gelen: $LEN)"
-req GET "/api/audit-logs?pageSize=9999" "$ADM"
-[ "$(jget '["pageSize"]')" = "100" ] && pass "pageSize üst sınırı 100" || fail "pageSize 100'e kısılmalı"
-req GET "/api/audit-logs?from=2999-01-01T00:00:00Z" "$ADM"
-[ "$(jget '["totalCount"]')" = "0" ] && pass "Gelecek tarih filtresi 0 kayıt" || fail "Gelecek tarih 0 kayıt vermeli"
-req GET "/api/audit-logs?userEmail=$(printf '%s' "$ADMIN" | cut -c1-5)" "$ADM"
+req GET "/api/audit-logs?sayfaBoyutu=9999" "$ADM"
+[ "$(jget '["sayfaBoyutu"]')" = "100" ] && pass "pageSize üst sınırı 100" || fail "pageSize 100'e kısılmalı"
+req GET "/api/audit-logs?kimden=2999-01-01T00:00:00Z" "$ADM"
+[ "$(jget '["toplamSayisi"]')" = "0" ] && pass "Gelecek tarih filtresi 0 kayıt" || fail "Gelecek tarih 0 kayıt vermeli"
+req GET "/api/audit-logs?kullaniciEpostasi=$(printf '%s' "$ADMIN" | cut -c1-5)" "$ADM"
 check "E-posta parçasıyla arama" 200
-req GET "/api/audit-logs?pageSize=1" "$ADM"
-FIRST=$(jget '["items"][0]["id"]')
+req GET "/api/audit-logs?sayfaBoyutu=1" "$ADM"
+FIRST=$(jget '["ogeler"][0]["id"]')
 req GET "/api/audit-logs/$FIRST" "$ADM"
 check "Tek kayıt getir" 200
 req GET "/api/audit-logs/999999999" "$ADM"
@@ -114,7 +114,7 @@ req GET /api/audit-logs "$DEAN";            check "Dekan audit okur" 200
 req GET /api/courses "$DEAN";               check "Dekan dersleri listeler" 200
 contains "Dekan kendi fakültesindeki dersi görür (Bölüm 1)" "$C1"
 contains "Dekan kendi fakültesindeki dersi görür (Bölüm 1b)" "$C1B"
-req POST /api/courses "$DEAN" "$(printf '{"code":"X","name":"x","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$D1")"
+req POST /api/courses "$DEAN" "$(printf '{"kod":"X","ad":"x","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$D1")"
 check "Dekanlık ders tanımlamaz" 403
 
 activate "baskan.$SUF@test.local" "$PW_HEAD"; HEAD=$TOKEN
@@ -134,7 +134,7 @@ req POST /api/system/error-check "$ADM";    check "Beklenmeyen hata 500 döner" 
 ERRID=$(jget '["errorId"]')
 [ -n "$ERRID" ] && pass "Kullanıcıya hata kayıt numarası verilir" || fail "errorId yok: $BODY"
 lacks "Yanıtta hata ayrıntısı yok" "InvalidOperationException"
-req GET "/api/audit-logs?action=Error&entityId=$ERRID" "$ADM"; check "Hata kaydı okunur" 200
+req GET "/api/audit-logs?islem=Error&varlikId=$ERRID" "$ADM"; check "Hata kaydı okunur" 200
 contains "Hata kaydı yazıldı (yol ve tür)" "POST /api/system/error-check · InvalidOperationException"
 lacks "Kayıtta öğrenci numarası maskeli" "203302001"
 lacks "Kayıtta e-posta maskeli" "ogrenci@ornek"

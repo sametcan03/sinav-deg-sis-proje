@@ -28,7 +28,7 @@ public class SayfaTablosu
             _sutunlar.TryAdd(Normallestir(satirlar[ustBilgiSatiri][i]), i);
     }
 
-    /// <summary>Başlık satırı: <paramref name="requiredAliases"/> gruplarının her birinden bir başlık içeren ilk satır.</summary>
+    /// <summary>Başlık satırı: <paramref name="zorunluTakmaAdlar"/> gruplarının her birinden bir başlık içeren ilk satır.</summary>
     public static SayfaTablosu Oku(ITabloOkuyucusu okuyucu, string dosyaAdi, byte[] veri, params string[][] zorunluTakmaAdlar)
     {
         if (veri.Length == 0)

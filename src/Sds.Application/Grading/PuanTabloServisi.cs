@@ -14,7 +14,7 @@ public record PuanTabloDto(
 
 public record PuanTabloSoruDto(int Numara, decimal EnYuksekPuan);
 
-/// <param name="Scores">Açık uçlu soruların puanı (soru sırasıyla); girilmemişse null.</param>
+/// <param name="Puanlar">Açık uçlu soruların puanı (soru sırasıyla); girilmemişse null.</param>
 public record PuanTabloSatirDto(Guid OgrenciId, string OgrenciNo, string TamAd, string Katilim,
     List<decimal?> Puanlar, decimal? Toplam, int DegisiklikSayisi);
 

@@ -5,11 +5,11 @@ public record BolognaDersi(string Kod, string Ad, int? Yariyil, decimal? Kredi, 
 
 public record BolognaCiktisi(int Numara, string Aciklama);
 
-/// <param name="Kind">Added (yeni), Changed (açıklaması değişti), Removed (Bologna'da yok; silinmez), Versioned (soruya bağlı; yeni sürüm açılır, eski sınavlar eskisinde kalır).</param>
+/// <param name="Cesit">Added (yeni), Changed (açıklaması değişti), Removed (Bologna'da yok; silinmez), Versioned (soruya bağlı; yeni sürüm açılır, eski sınavlar eskisinde kalır).</param>
 public record CiktiDegisiklikDto(int Numara, string Cesit, string? EskiAciklama, string? YeniAciklama, int BagliSoruSayisi);
 
-/// <param name="Status">New (dönemde yok, eklenecek), Changed (bilgisi ya da çıktısı değişti), Same (değişiklik yok).</param>
-/// <param name="FieldChanges">"Ad: Eski → Yeni" biçiminde değişen alanlar.</param>
+/// <param name="Durum">New (dönemde yok, eklenecek), Changed (bilgisi ya da çıktısı değişti), Same (değişiklik yok).</param>
+/// <param name="AlanDegisiklikleri">"Ad: Eski → Yeni" biçiminde değişen alanlar.</param>
 public record DersDegisiklikDto(
     string Kod, string Ad, string Durum, Guid? DersId, List<string> AlanDegisiklikleri, List<CiktiDegisiklikDto> Ciktilar);
 
@@ -23,6 +23,6 @@ public record BolognaOnizlemeDto(
 }
 
 /// <summary>Uygulama özeti.</summary>
-/// <param name="OutcomesVersioned">Soruya bağlı olduğu için yeni sürümü açılan çıktı sayısı.</param>
+/// <param name="CiktilarSurumlu">Soruya bağlı olduğu için yeni sürümü açılan çıktı sayısı.</param>
 public record BolognaUygulamaSonucDto(int DerslerOlusturulan, int DerslerGuncellenen, int CiktilarEklenen, int CiktilarGuncellenen,
     int CiktilarSurumlu, List<string> Uyarilar);

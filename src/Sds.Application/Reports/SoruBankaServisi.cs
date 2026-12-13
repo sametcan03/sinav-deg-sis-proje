@@ -8,10 +8,10 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Reports;
 
-/// <param name="CorrectRate">O sınavdaki doğru oranı (açık uçluda başarı oranı).</param>
+/// <param name="DogruOran">O sınavdaki doğru oranı (açık uçluda başarı oranı).</param>
 public record SoruKullanimDto(Guid SinavId, string DonemEtiketi, string SinavAdi, int Numara, decimal DogruOran, int OgrenciSayisi);
 
-/// <param name="Key">Normalleştirilmiş metnin kısa özeti (aynı soruyu tanır).</param>
+/// <param name="Anahtar">Normalleştirilmiş metnin kısa özeti (aynı soruyu tanır).</param>
 public record BankaSoruDto(string Anahtar, string Metin, string? Konu, List<string> CiktiKodlari, List<SoruKullanimDto> Kullanimlar,
     decimal? OrtalamaOrani);
 
@@ -57,7 +57,7 @@ public partial class SoruBankaServisi(IUygulamaDbBaglami db, DersKapsami kapsam,
         return (c.Kod, c.Ad, c.BolumId);
     }
 
-    /// <param name="courseId">Bankayı açan ders. 7.4 Gizlilik: başka ders/şubenin taslak (sonuçları kesinleşmemiş, belki
+    /// <param name="dersId">Bankayı açan ders. 7.4 Gizlilik: başka ders/şubenin taslak (sonuçları kesinleşmemiş, belki
     /// henüz yapılmamış) sınavının soruları gösterilmez; kendi dersinin taslakları gösterilir.</param>
     private async Task<List<BankaSoruDto>> KullanimlarAsync(string kod, Guid bolumId, Guid dersId, CancellationToken ct)
     {

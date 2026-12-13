@@ -69,7 +69,7 @@ public class SinavRaporlariController(
 
     /// <summary>Sınav Başarısı Analiz ve Değerlendirme Formu (Excel).</summary>
     [HttpGet("excel")]
-    /// <param name="identified">5.3 true: "Liste" sayfası öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
+    /// <param name="kimlikli">5.3 true: "Liste" sayfası öğrenci kimlikli (denetim kaydına geçer); varsayılan kimliksiz.</param>
     public async Task<IActionResult> ExcelGetir(Guid sinavId, [FromServices] DisaaktarmaDenetimi denetim, [FromQuery] bool kimlikli, CancellationToken ct)
     {
         var rapor = await raporlar.KurAsync(sinavId, ct);

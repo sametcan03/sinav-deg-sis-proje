@@ -7,13 +7,13 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Reports;
 
-/// <param name="TermOptions">Seçilebilir dönemler (fakültenin veritabanındaki dönemleri, yeniden eskiye).</param>
-/// <param name="SelectedTermId">Seçilen önceki dönem; boşsa bütün dönemler.</param>
+/// <param name="DonemSecenekleri">Seçilebilir dönemler (fakültenin veritabanındaki dönemleri, yeniden eskiye).</param>
+/// <param name="SeciliDonemId">Seçilen önceki dönem; boşsa bütün dönemler.</param>
 public record DonemKarsilastirmaDto(string DersKodu, string DersAdi, List<DonemSutunDto> Donemler, List<CiktiKarsilastirmaSatirDto> Ciktilar,
     List<string> Notlar, List<OlcmeDto>? Olcerme = null, List<DonemSecenekDto>? DonemSecenekleri = null, Guid? SeciliDonemId = null);
 
-/// <param name="CourseId">Dersin o dönemdeki kaydı; o dönemde ders yoksa boş.</param>
-/// <param name="CanOpen">Kullanıcı o dönemin ders raporunu açabilir (derse erişimi var).</param>
+/// <param name="DersId">Dersin o dönemdeki kaydı; o dönemde ders yoksa boş.</param>
+/// <param name="AcikMi">Kullanıcı o dönemin ders raporunu açabilir (derse erişimi var).</param>
 public record DonemSecenekDto(Guid DonemId, string Etiket, Guid? DersId, bool GuncelMi, bool AcikMi = false);
 
 /// <summary>
@@ -28,14 +28,14 @@ public record OlcmeDto(Guid Id, string DonemEtiketi, string SinavAdi, string Met
 /// dönemine göre fark (puan). Çıktı o dönemde ölçülmediyse Rate/Effect boştur.</summary>
 public record EtkiOlcmeDto(string DonemEtiketi, decimal? Oran, decimal? Etki);
 
-/// <param name="Label">"2025-2026 Güz" gibi.</param>
+/// <param name="Etiket">"2025-2026 Güz" gibi.</param>
 /// <param name="Plan">5.4 O dönemin değerlendirme planı ("Vize %40 · Final %60"); dönem sonu başarısı bu planla hesaplandı.</param>
 public record DonemSutunDto(Guid DersId, string Etiket, bool GuncelMi, int OgrenciSayisi, decimal AgirlikliOrtalama, decimal BasariOrani,
     string? Plan = null);
 
 public record CiktiKarsilastirmaSatirDto(string Kod, string? GuncelAciklama, List<CiktiDonemHucreDto> Hucreler);
 
-/// <param name="Change">null: aynı tanım; Changed: tanım farklı; New: o dönemde yoktu; Removed: bu dönemde yok.</param>
+/// <param name="Degisiklik">null: aynı tanım; Changed: tanım farklı; New: o dönemde yoktu; Removed: bu dönemde yok.</param>
 public record CiktiDonemHucreDto(decimal? BasariOrani, string? Aciklama, string? Degisiklik);
 
 /// <summary>
@@ -45,7 +45,7 @@ public record CiktiDonemHucreDto(decimal? BasariOrani, string? Aciklama, string?
 /// </summary>
 public class DonemKarsilastirmaServisi(IUygulamaDbBaglami db, DersKapsami kapsam, DonemRaporServisi donemler)
 {
-    /// <param name="termId">Seçilen dönem: yalnız bu dönem ile dersin bu dönemi karşılaştırılır (boşsa hepsi).</param>
+    /// <param name="donemId">Seçilen dönem: yalnız bu dönem ile dersin bu dönemi karşılaştırılır (boşsa hepsi).</param>
     public async Task<DonemKarsilastirmaDto> KarsilastirAsync(Guid dersId, CancellationToken ct, Guid? donemId = null)
     {
         var gorunur = await kapsam.GorunurDerslerAsync(ct);
