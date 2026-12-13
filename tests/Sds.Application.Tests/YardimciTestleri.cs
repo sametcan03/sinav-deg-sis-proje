@@ -44,13 +44,13 @@ public class YardimciTestleri
     }
 
     [Fact]
-    public async Task Yardimci_den_baska_bolum_ait_the_fakulte_mi_izinli_but_degil_den_baska_fakulte()
+    public async Task Yardimci_baska_bolumden_ve_baska_fakulteden_atanabilir()
     {
         var (ders, _) = SorumluluDers();
         _kurum.Olarak(_kurum.CsOgretmeni);
 
         await _kurum.Dersler.YardimciEkleAsync(ders.Id, _kurum.EeOgretmeni.Id, default);
-        await Assert.ThrowsAsync<HataliIstekHatasi>(() => _kurum.Dersler.YardimciEkleAsync(ders.Id, _kurum.BenOgretmeni.Id, default));
+        await _kurum.Dersler.YardimciEkleAsync(ders.Id, _kurum.BenOgretmeni.Id, default);
     }
 
     [Fact]

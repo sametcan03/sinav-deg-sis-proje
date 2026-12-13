@@ -174,16 +174,13 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
         if (!Enum.IsDefined(rol))
             throw new HataliIstekHatasi("Görev sorumlu ya da yardımcı olmalı.", "Role");
         var dersId = ders.Id;
-        var dersFakultesi = await kurum.BolumunFakultesiAsync(ders.BolumId, ct);
-
+        // Öğretim elemanı başka fakültenin dersini de aynı hesapla yürütebilir: atamada fakülte sınırı yoktur.
         var kullanici = await db.Kullanicilar.Where(u => u.Id == kullaniciId)
-                       .Select(u => new { u.AktifMi, u.Roller, FakulteId = u.Bolum != null ? (Guid?)u.Bolum.FakulteId : null })
+                       .Select(u => new { u.AktifMi, u.Roller })
                        .FirstOrDefaultAsync(ct)
                    ?? throw new HataliIstekHatasi("Kullanıcı bulunamadı.");
         if (!kullanici.AktifMi || !kullanici.Roller.HasFlag(KullaniciRolleri.OgretimElemani))
             throw new HataliIstekHatasi("Kullanıcı aktif bir öğretim elemanı olmalı.");
-        if (kullanici.FakulteId != dersFakultesi)
-            throw new HataliIstekHatasi("Derse yalnızca aynı fakültedeki öğretim elemanları atanabilir.");
 
         if (await db.DersOgretimElemanlari.AnyAsync(ci => ci.DersId == dersId && ci.KullaniciId == kullaniciId, ct))
             throw new CakismaHatasi("Bu öğretim elemanı derse zaten atanmış.");
@@ -225,14 +222,16 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
     {
         if (!await kapsam.IdareYetkisiAsync(dersId, ct) && !await kapsam.SorumluMiAsync(dersId, ct))
             return [];
+        // Önce dersin fakültesindekiler; başka fakültedeki öğretim elemanları da (bölüm · fakülte adıyla) atanabilir.
         var fakulteId = await db.Dersler.Where(c => c.Id == dersId).Select(c => c.Bolum.FakulteId).FirstAsync(ct);
-        return await db.Kullanicilar.AsNoTracking()
-            .Where(u => u.AktifMi && (u.Roller & KullaniciRolleri.OgretimElemani) != 0
-                        && u.Bolum != null && u.Bolum.FakulteId == fakulteId
+        var adaylar = await db.Kullanicilar.AsNoTracking()
+            .Where(u => u.AktifMi && (u.Roller & KullaniciRolleri.OgretimElemani) != 0 && u.Bolum != null
                         && !db.DersOgretimElemanlari.Any(ci => ci.DersId == dersId && ci.KullaniciId == u.Id))
-            .OrderBy(u => u.TamAd)
-            .Select(u => new OgretimElemaniAdayDto(u.Id, u.TamAd, u.Bolum!.Ad))
+            .Select(u => new { u.Id, u.TamAd, Bolum = u.Bolum!.Ad, Fakulte = u.Bolum.Fakulte.Ad, u.Bolum.FakulteId })
             .ToListAsync(ct);
+        return adaylar.OrderBy(u => u.FakulteId != fakulteId).ThenBy(u => u.TamAd)
+            .Select(u => new OgretimElemaniAdayDto(u.Id, u.TamAd, u.FakulteId == fakulteId ? u.Bolum : $"{u.Bolum} · {u.Fakulte}"))
+            .ToList();
     }
 
     // ---------- Yardımcılar ----------
