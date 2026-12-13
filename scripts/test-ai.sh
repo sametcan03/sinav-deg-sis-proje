@@ -35,13 +35,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -64,11 +62,11 @@ req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST YZ Bölüm $SUF")"
 open_term; make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"kod":"Y%s","ad":"YZ Test Dersi","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "yzhoca.$SUF@test.local" "YZ Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["kullanici"]["id"]')
+new_user "yzhoca.$SUF@test.local" "YZ Hoca" '["OgretimElemani"]' "$D"; HID=$(jget '["kullanici"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$HID")"; check "Hoca derse atanır" 200
 req POST /api/optical-templates "$ADM" "$(printf '{"ad":"TEST YZ Şablon %s","ogrenciNoBaslangic":1,"ogrenciNoBitis":12,"tamAdBaslangic":13,"tamAdBitis":30,"kitapcikBaslangic":31,"kitapcikBitis":31,"cevaplarBaslangic":32,"secenekSayisi":5,"bosIsaret":" ","cokluIsaret":"*"}' "$SUF")"
 check "Optik şablon" 201; T=$(jget '["id"]')
-activate "yzhoca.$SUF@test.local" "$PWH"; H=$TOKEN
+activate "yzhoca.$SUF@test.local"; H=$TOKEN
 req POST /api/exams "$H" "$(printf '{"dersId":"%s","ad":"YZ Vize","sinavTarihi":"2026-11-20","tur":"Vize","bicim":"CokluSecim","soruSayisi":4,"enFazlaPuan":100,"kitapcikSayisi":1,"optikSablonId":"%s"}' "$C" "$T")"
 check "Sınav (4 soru)" 201; E=$(jget '["id"]')
 N1="${SUF: -9}"; N1="2${N1:1}"

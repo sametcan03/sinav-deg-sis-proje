@@ -14,8 +14,9 @@ public static class DenetimVarlikAdlari
         ["KitapcikSoruHaritasi"] = "BookletQuestionMap", ["Kullanici"] = "User", ["NotlandirmaKuralSeti"] = "GradingRuleSet",
         ["Ogrenci"] = "Student", ["OgrenmeCiktisi"] = "LearningOutcome", ["OnayIstegi"] = "ApprovalRequest",
         ["OptikKayit"] = "OpticalRecord", ["OptikSablon"] = "OpticalTemplate", ["PuanDegisikligi"] = "ScoreChange",
-        ["PuanDuzeltmesi"] = "ScoreAdjustment", ["SifreSifirlamaIstegi"] = "PasswordResetRequest",
-        ["SifreSifirlamaKodu"] = "PasswordResetCode", ["Sinav"] = "Exam", ["SinavAnalizi"] = "ExamAnalysis",
+        ["PuanDuzeltmesi"] = "ScoreAdjustment", ["DogrulamaKodu"] = "VerificationCode",
+        // Kaldırılan eski kayıt türleri (geçmiş denetim kayıtları için).
+        ["SifreSifirlamaIstegi"] = "PasswordResetRequest", ["SifreSifirlamaKodu"] = "PasswordResetCode", ["Sinav"] = "Exam", ["SinavAnalizi"] = "ExamAnalysis",
         ["SinavCevabi"] = "ExamAnswer", ["SinavDosyaIcerigi"] = "ExamFileContent", ["SinavDosyasi"] = "ExamFile",
         ["SinavOgrencisi"] = "ExamStudent", ["SinavSonucu"] = "ExamResult", ["SinavSorusu"] = "ExamQuestion",
         ["SoruCiktisi"] = "QuestionOutcome", ["SurumAnligi"] = "VersionSnapshot"

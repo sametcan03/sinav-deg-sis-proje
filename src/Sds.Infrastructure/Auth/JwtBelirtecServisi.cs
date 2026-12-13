@@ -21,7 +21,8 @@ public sealed class JwtBelirtecServisi(IOptions<JwtSecenekleri> secenekler) : IB
             new("sub", kullanici.Id.ToString()),
             new("email", kullanici.Eposta),
             new("name", kullanici.TamAd),
-            new("pwd_change", kullanici.SifreDegistirmesiGerekir ? "true" : "false")
+            new("pwd_change", kullanici.SifreDegistirmesiGerekir ? "true" : "false"),
+            new("stamp", kullanici.GuvenlikDamgasi)
         };
         talepler.AddRange(kullanici.Roller.AdlaraDonustur().Select(r => new Claim("role", r)));
 

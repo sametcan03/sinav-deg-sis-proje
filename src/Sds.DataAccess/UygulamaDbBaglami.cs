@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Sds.Application.Abstractions;
@@ -6,12 +7,11 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess;
 
-public class UygulamaDbBaglami(DbContextOptions<UygulamaDbBaglami> secenekler) : DbContext(secenekler), IUygulamaDbBaglami
+public class UygulamaDbBaglami(DbContextOptions<UygulamaDbBaglami> secenekler) : DbContext(secenekler), IUygulamaDbBaglami, IDataProtectionKeyContext
 {
     public DbSet<Fakulte> Fakulteler => Set<Fakulte>();
     public DbSet<Bolum> Bolumler => Set<Bolum>();
     public DbSet<Kullanici> Kullanicilar => Set<Kullanici>();
-    public DbSet<SifreSifirlamaIstegi> SifreSifirlamaIstekleri => Set<SifreSifirlamaIstegi>();
     public DbSet<AkademikDonem> AkademikDonemler => Set<AkademikDonem>();
     public DbSet<NotlandirmaKuralSeti> NotlandirmaKuralKumeleri => Set<NotlandirmaKuralSeti>();
     public DbSet<Ders> Dersler => Set<Ders>();
@@ -38,7 +38,10 @@ public class UygulamaDbBaglami(DbContextOptions<UygulamaDbBaglami> secenekler) :
     public DbSet<PuanDegisikligi> PuanDegisiklikleri => Set<PuanDegisikligi>();
     public DbSet<IyilestirmeIslemi> IyilestirmeIslemleri => Set<IyilestirmeIslemi>();
     public DbSet<SurumAnligi> SurumAnliklari => Set<SurumAnligi>();
-    public DbSet<SifreSifirlamaKodu> SifreSifirlamaKodlari => Set<SifreSifirlamaKodu>();
+    public DbSet<DogrulamaKodu> DogrulamaKodlari => Set<DogrulamaKodu>();
+
+    /// <summary>Çerez ve form anahtarları: sunucu yeniden başlasa ya da birden çok örnek çalışsa da oturumlar geçerli kalır.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<OnayIstegi> OnayIstekleri => Set<OnayIstegi>();
 
     public override int SaveChanges(bool basariliysaTumDegisiklikleriKabulEt)
@@ -82,6 +85,7 @@ public class UygulamaDbBaglami(DbContextOptions<UygulamaDbBaglami> secenekler) :
     protected override void OnModelCreating(ModelBuilder modelOlusturucusu)
     {
         modelOlusturucusu.ApplyConfigurationsFromAssembly(typeof(UygulamaDbBaglami).Assembly);
+        modelOlusturucusu.Entity<DataProtectionKey>().ToTable("data_protection_keys");
 
         modelOlusturucusu.Entity<Ders>().HasQueryFilter(c => !c.SilindiMi);
         modelOlusturucusu.Entity<Sinav>().HasQueryFilter(e => !e.SilindiMi && !e.Ders.SilindiMi);

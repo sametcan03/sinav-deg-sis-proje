@@ -21,4 +21,3 @@ public record KullaniciFormGorunumModeli(
 }
 
 /// <param name="IstektenOlustur">Şifre sıfırlama talebinin onayından gelindiyse true (dönüş bağlantısı taleplere gider).</param>
-public record GeciciSifreGorunumModeli(KullaniciDto Kullanici, string GeciciSifre, bool YeniMi, bool IstektenOlustur = false);

@@ -8,7 +8,6 @@ public interface IUygulamaDbBaglami
     DbSet<Fakulte> Fakulteler { get; }
     DbSet<Bolum> Bolumler { get; }
     DbSet<Kullanici> Kullanicilar { get; }
-    DbSet<SifreSifirlamaIstegi> SifreSifirlamaIstekleri { get; }
     DbSet<AkademikDonem> AkademikDonemler { get; }
     DbSet<NotlandirmaKuralSeti> NotlandirmaKuralKumeleri { get; }
     DbSet<Ders> Dersler { get; }
@@ -34,7 +33,7 @@ public interface IUygulamaDbBaglami
     DbSet<SoruCiktisi> SoruCiktilari { get; }
     DbSet<SinavAnalizi> SinavAnalizleri { get; }
     DbSet<DenetimGunlugu> DenetimKayitlari { get; }
-    DbSet<SifreSifirlamaKodu> SifreSifirlamaKodlari { get; }
+    DbSet<DogrulamaKodu> DogrulamaKodlari { get; }
     DbSet<OnayIstegi> OnayIstekleri { get; }
 
     Task<int> SaveChangesAsync(CancellationToken iptalBelirteci = default);

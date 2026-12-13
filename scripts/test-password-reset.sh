@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# Şifre sıfırlama talebi testi: talep (hesap varlığı sızdırılmaz), yönetici onayı/reddi, geçici şifreyle giriş.
+# E-posta koduyla ilk giriş ve şifre sıfırlama testi (§3.6): kod (hesap varlığı sızdırılmaz), sınırlar, doğrulama, şifre belirleme, iptal.
 # Kullanım: bash scripts/test-password-reset.sh   (API çalışıyor olmalı)
-# Not: "TEST" adlı örnek kayıtlar ekler. Giriş sınırı dakikada 10: talep ucu da giriş sınırını paylaşır; betik ortada 1 dakika bekler,
-#      başka bir test betiğinden sonra bir dakika bekleyin.
+# Not: "TEST" adlı örnek kayıtlar ekler. Kodlar geliştirme ortamında src/Sds.Api/mail-outbox klasörüne yazılan e-postalardan okunur.
 
 BASE=$(grep -o 'http://localhost:[0-9]*' src/Sds.Api/Properties/launchSettings.json | head -1)
 BODYFILE=$(mktemp)
@@ -34,13 +33,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -53,11 +50,6 @@ read -rp "Admin e-posta: " ADMIN
 read -rsp "Admin şifresi: " ADMINPW; echo
 SUF=$(date +%s)
 
-reset_request() { req POST /api/auth/password-reset-requests "" "$(J eposta "$1")"; }
-pending_for() { # e-posta -> bekleyen talep id (yoksa bos)
-  req GET "/api/password-reset-requests?durum=Bekleyen" "$BB"
-  echo "$BODY" | python3 -c 'import sys,json;print(next((r["id"] for r in json.load(sys.stdin) if r["kullaniciEpostasi"]==sys.argv[1]),""))' "$1"
-}
 
 echo; echo "== Admin girişi"
 login "$ADMIN" "$ADMINPW"
@@ -68,52 +60,80 @@ if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit
 echo; echo "== Hazırlık"
 my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
 req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Şifre Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
-make_head "$D" # öğretim elemanı hesaplarını ve şifre taleplerini Bölüm Başkanlığı yönetir
+make_head "$D" # öğretim elemanı hesaplarını hesaplarını Bölüm Başkanlığı yönetir
 U1="sifre1.$SUF@test.local"; U2="sifre2.$SUF@test.local"
 new_user "$U1" "Şifre Hoca 1" '["OgretimElemani"]' "$D"; U1ID=$(jget '["kullanici"]["id"]')
 new_user "$U2" "Şifre Hoca 2" '["OgretimElemani"]' "$D"; U2ID=$(jget '["kullanici"]["id"]')
 req PUT "/api/users/$U2ID" "$BB" "$(printf '{"tamAd":"Şifre Hoca 2","roller":["OgretimElemani"],"bolumId":"%s","aktifMi":false}' "$D")"
 check "Hoca 2 pasife alınır" 200
 
-echo; echo "== Talep (giriş yapmadan)"
-reset_request "yok.$SUF@test.local"; check "Kayıtsız e-posta da aynı yanıtı alır" 202
+
+code_req() { req POST /api/auth/code "" "$(J eposta "$1")"; }
+verify() { req POST /api/auth/code/verify "" "$(J eposta "$1" kod "$2")"; }
+setpw() { req POST /api/auth/code/set-password "" "$(J eposta "$1" belirtec "$2" yeniSifre "$3" onaylamaSifresi "${4:-$3}")"; }
+
+echo; echo "== Kod isteği (giriş yapmadan)"
+code_req "yok.$SUF@test.local"; check "Kayıtsız e-posta da aynı yanıtı alır" 202
 UNKNOWN_BODY=$BODY
-reset_request "$U1"; check "Kayıtlı kullanıcı talep eder" 202
+PREV=$(last_mail "$U1")
+code_req "$U1"; check "Kayıtlı kullanıcı kod ister" 202
 [ "$BODY" = "$UNKNOWN_BODY" ] && pass "Yanıt kayıtlı/kayıtsız ayırt edilemez" || fail "yanıtlar farklı"
-reset_request "  ${U1^^}  "; check "Aynı kullanıcı tekrar (büyük harf, boşluklu)" 202
-reset_request "$U2"; check "Pasif kullanıcı talebi" 202
-req GET "/api/password-reset-requests?durum=Bekleyen" "$BB"; check "Bekleyen talepler" 200
-COUNT=$(echo "$BODY" | python3 -c 'import sys,json;print(sum(1 for r in json.load(sys.stdin) if r["kullaniciEpostasi"]==sys.argv[1]))' "$U1")
-[ "$COUNT" = "1" ] && pass "Tekrar eden talep çoğaltılmadı (1 bekleyen)" || fail "bekleyen talep sayısı: $COUNT"
-lacks "Pasif kullanıcı için talep açılmadı" "$U2"
-REQ1=$(pending_for "$U1")
+wait_mail "$U1" "$PREV" && pass "Kod e-postası geldi" || fail "kod e-postası gelmedi"
+CODE1=$MAILCODE
+[ ${#CODE1} -eq 6 ] && pass "Kod 6 haneli" || fail "kod: $CODE1"
+grep -q "ilk giriş" "$MAILFILE" && pass "Şifresiz hesaba ilk giriş kodu gider" || fail "ilk giriş konusu yok"
+code_req "$U1"; check "Dakikada bir: hemen ikinci istek de aynı yanıtı alır" 202
+[ "$(last_mail "$U1")" = "$MAILFILE" ] && pass "Bir dakika dolmadan yeni kod gönderilmedi" || fail "ikinci kod gönderildi"
+code_req "$U2"; check "Pasif kullanıcı da aynı yanıtı alır" 202
+sleep 1; [ -z "$(last_mail "$U2")" ] && pass "Pasif kullanıcıya kod gönderilmedi" || fail "pasif kullanıcıya kod gitti"
+code_req "biri@gmail.com"; check "İzin verilmeyen alan reddedilir" 400
+code_req "gecersiz-adres"; check "Geçersiz adres reddedilir" 400
 
-echo; echo "== Onay"
-req POST "/api/password-reset-requests/$REQ1/approve" "$BB"; check "Talep onaylanır" 200
-TEMP=$(jget '["geciciSifre"]')
-[ "$(jget '["istek"]["durum"]')" = "Onayli" ] && pass "Durum Onayli" || fail "status: $(jget '["istek"]["durum"]')"
-[ ${#TEMP} -ge 12 ] && pass "Geçici şifre üretildi" || fail "geçici şifre yok"
-req POST "/api/password-reset-requests/$REQ1/approve" "$BB"; check "Sonuçlanmış talep tekrar onaylanamaz" 409
-login "$U1" "$TEMP"; check "Geçici şifreyle giriş" 200
-[ "$(jget '["sifreDegistirmesiGerekir"]')" = "True" ] && pass "İlk girişte şifre değiştirme zorunlu" || fail "mustChangePassword false"
+echo; echo "== Doğrulama"
+login "$U1" "herhangi"; check "Şifresi belirlenmemiş hesap şifreyle giremez" 401
+WRONG=$([ "$CODE1" = "000000" ] && echo 111111 || echo 000000)
+verify "$U1" "$WRONG"; check "Hatalı kod" 400
+contains "Kalan deneme bildirilir" "Kalan deneme"
+verify "$U1" "12ab"; check "Biçimsiz kod" 400
+verify "yok.$SUF@test.local" "$CODE1"; check "Kayıtsız adres + kod" 400
+verify "$U1" "$CODE1"; check "Doğru kod" 200
+T1=$(jget '["belirtec"]')
+[ "$(jget '["ilkGiris"]')" = "True" ] && pass "İlk giriş olarak işaretlendi" || fail "ilkGiris: $(jget '["ilkGiris"]')"
+[ ${#T1} -ge 32 ] && pass "Tek kullanımlık belirteç verildi" || fail "belirteç yok"
+verify "$U1" "$CODE1"; check "Kullanılmış kod tekrar doğrulanamaz" 400
+
+echo; echo "== Yeni şifre"
+NEWPW="Yeni${SUF}Sifre."
+setpw "$U1" "$T1" "kisa"; check "Zayıf şifre reddedilir" 400
+setpw "$U1" "$T1" "$NEWPW" "Baska${SUF}Sifre."; check "Onay uyuşmazlığı reddedilir" 400
+setpw "$U1" "sahte-belirtec" "$NEWPW"; check "Sahte belirteç reddedilir" 400
+setpw "$U2" "$T1" "$NEWPW"; check "Başka hesabın belirteci kullanılamaz" 400
+setpw "$U1" "$T1" "$NEWPW"; check "Şifre kaydedilir (belirteç başarısız denemelerde harcanmadı)" 204
+setpw "$U1" "$T1" "Diger${SUF}Sifre."; check "Belirteç tek kullanımlık" 400
+login "$U1" "$NEWPW"; check "Yeni şifreyle giriş" 200
+[ "$(jget '["sifreDegistirmesiGerekir"]')" = "False" ] && pass "Şifre değiştirme zorunluluğu yok" || fail "mustChangePassword true"
 H1=$TOKEN
-req GET /api/password-reset-requests "$H1"; check "Admin olmayan talepleri göremez" 403
+req GET /api/auth/me "$H1"; check "Oturum geçerli" 200
 
-echo; echo "  (giriş sınırı için 1 dakika bekleniyor)"; sleep 61
+echo; echo "  (yeni kod için 1 dakika bekleniyor)"; sleep 61
 
-echo; echo "== Red ve elle sıfırlama"
-reset_request "$U1"; check "Yeni talep" 202
-REQ2=$(pending_for "$U1")
-req POST "/api/password-reset-requests/$REQ2/reject" "$BB"; check "Talep reddedilir" 200
-[ "$(jget '["durum"]')" = "Reddedilen" ] && pass "Durum Reddedilen" || fail "status: $(jget '["durum"]')"
-login "$U1" "$TEMP"; check "Reddetme şifreyi değiştirmez" 200
-reset_request "$U1"; check "Bir talep daha" 202
-REQ3=$(pending_for "$U1")
-req POST "/api/users/$U1ID/reset-password" "$BB"; check "Yönetici şifreyi elle sıfırlar" 200
-[ -z "$(pending_for "$U1")" ] && pass "Elle sıfırlama bekleyen talebi kapattı" || fail "talep hâlâ bekliyor"
-req GET "/api/password-reset-requests?durum=Onayli" "$BB"
-contains "Kapanan talep onaylı listede" "$REQ3"
-req POST "/api/password-reset-requests/00000000-0000-0000-0000-000000000001/reject" "$BB"; check "Olmayan talep 404" 404
+echo; echo "== Şifremi unuttum ve deneme sınırı"
+PREV=$(last_mail "$U1")
+code_req "$U1"; check "Şifreli hesap kod ister" 202
+wait_mail "$U1" "$PREV" && pass "Kod e-postası geldi" || fail "kod e-postası gelmedi"
+grep -q "şifre sıfırlama" "$MAILFILE" && pass "Şifreli hesaba sıfırlama kodu gider" || fail "sıfırlama konusu yok"
+CODE2=$MAILCODE; WRONG=$([ "$CODE2" = "000000" ] && echo 111111 || echo 000000)
+for i in 1 2 3 4 5; do verify "$U1" "$WRONG"; done
+contains "5 hatalı denemeden sonra hak biter" "Deneme hakkınız doldu"
+verify "$U1" "$CODE2"; check "Hak bitince doğru kod da geçmez" 400
+login "$U1" "$NEWPW"; check "Kod istemek mevcut şifreyi bozmaz" 200
+
+echo; echo "== Yönetici şifreyi iptal eder"
+req POST "/api/users/$U1ID/revoke-password" "$BB"; check "Şifre iptal edilir" 204
+req GET /api/auth/me "$H1"; check "Açık oturum kapanır" 401
+login "$U1" "$NEWPW"; check "Eski şifre geçmez" 401
+req POST "/api/users/$U1ID/revoke-password" "$H1"; check "Yetkisiz iptal" 401
+req POST "/api/users/00000000-0000-0000-0000-000000000001/revoke-password" "$BB"; check "Olmayan kullanıcı 404" 404
 
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"

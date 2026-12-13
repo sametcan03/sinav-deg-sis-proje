@@ -30,11 +30,10 @@ public static class BagimlilikEnjeksiyonu
         servisler.AddScoped<FakulteServisi>();
         servisler.AddScoped<BolumServisi>();
         servisler.AddScoped<KullaniciServisi>();
-        servisler.AddScoped<SifreSifirlamaIstekServisi>();
         servisler.AddScoped<KurumKapsami>();
         servisler.AddScoped<DersKapsami>();
         servisler.AddScoped<DersServisi>();
-        servisler.AddScoped<Auth.SifreSifirlamaKodServisi>();
+        servisler.AddScoped<Auth.DogrulamaKoduServisi>();
         servisler.AddScoped<Approvals.OnayServisi>();
         servisler.AddScoped<Terms.AkademikDonemServisi>();
         servisler.AddScoped<SinavErisimi>();

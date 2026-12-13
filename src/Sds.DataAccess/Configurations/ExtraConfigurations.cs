@@ -4,15 +4,18 @@ using Sds.Core.Entities;
 
 namespace Sds.DataAccess.Configurations;
 
-public class SifreSifirlamaKodYapilandirmasi : IEntityTypeConfiguration<SifreSifirlamaKodu>
+public class DogrulamaKoduYapilandirmasi : IEntityTypeConfiguration<DogrulamaKodu>
 {
-    public void Configure(EntityTypeBuilder<SifreSifirlamaKodu> olusturucu)
+    public void Configure(EntityTypeBuilder<DogrulamaKodu> olusturucu)
     {
-        olusturucu.ToTable("password_reset_codes");
+        olusturucu.ToTable("verification_codes");
         olusturucu.HasKey(c => c.Id);
         olusturucu.Property(c => c.Id).ValueGeneratedNever();
+        olusturucu.Property(c => c.Amac).HasConversion<string>().HasMaxLength(20);
         olusturucu.Property(c => c.KodKarmasi).IsRequired().HasMaxLength(200);
-        olusturucu.HasIndex(c => c.KullaniciId);
+        olusturucu.Property(c => c.BelirtecKarmasi).HasMaxLength(64);
+        olusturucu.Property(c => c.IpAdresi).HasMaxLength(64);
+        olusturucu.HasIndex(c => new { c.KullaniciId, c.OlusturmaZamani });
         olusturucu.HasOne(c => c.Kullanici).WithMany().HasForeignKey(c => c.KullaniciId).OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -29,7 +29,11 @@ public class KullanicilarController(KullaniciServisi kullanicilar) : ControllerB
     public async Task<ActionResult<KullaniciDto>> Guncelle(Guid id, KullaniciGuncellemeIstegi istek, CancellationToken ct) =>
         await kullanicilar.GuncelleAsync(id, istek, ct);
 
-    [HttpPost("{id:guid}/reset-password")]
-    public async Task<ActionResult<SifreSifirlamaSonucu>> SifreSifirla(Guid id, CancellationToken ct) =>
-        await kullanicilar.SifreSifirlaAsync(id, ct);
+    /// <summary>Şifreyi iptal eder; kişi yeni şifresini e-posta koduyla belirler (yöneticiye şifre gösterilmez).</summary>
+    [HttpPost("{id:guid}/revoke-password")]
+    public async Task<IActionResult> SifreIptal(Guid id, CancellationToken ct)
+    {
+        await kullanicilar.SifreIptalEtAsync(id, ct);
+        return NoContent();
+    }
 }

@@ -31,14 +31,22 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
-          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
-          DEMO_PASSWORD: ${{ secrets.DEMO_PASSWORD }}
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          EMAIL_FROM: ${{ secrets.EMAIL_FROM }}
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           CLAUDE_API_KEY: ${{ secrets.CLAUDE_API_KEY }}
         run: |
           $settings = [ordered]@{
             DATABASE_URL = $env:DATABASE_URL
             Database     = @{ AutoMigrate = $true }
-            Seed         = @{ AdminEmail = $env:ADMIN_EMAIL; AdminPassword = $env:ADMIN_PASSWORD; DemoPassword = $env:DEMO_PASSWORD }
+            # Dekanlık hesabı şifresiz açılır; ilk girişte e-posta koduyla şifre belirlenir.
+            Seed         = @{ AdminEmail = $env:ADMIN_EMAIL; OrganizationFile = 'Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json;Seeding/Data/selcuk-bologna-2026.json'; CourseCatalogFile = 'Seeding/Data/selcuk-bologna-dersler-2026.json' }
+            Auth         = @{ AllowedEmailDomains = @('selcuk.edu.tr') }
+            # BREVO_API_KEY varsa Brevo HTTP API, yoksa SMTP_HOST (ör. üniversite SMTP sunucusu) kullanılır.
+            Email        = @{ From = $env:EMAIL_FROM; Brevo = @{ ApiKey = $env:BREVO_API_KEY };
+                              Smtp = @{ Host = $env:SMTP_HOST; Port = 587; UserName = $env:SMTP_USER; Password = $env:SMTP_PASSWORD } }
             Ai           = @{ Claude = @{ ApiKey = $env:CLAUDE_API_KEY } }
           }
           $settings | ConvertTo-Json -Depth 5 | Set-Content publish/appsettings.Production.json -Encoding utf8

@@ -33,4 +33,5 @@ public static class Talepler
     public const string Ad = "name";
     public const string Rol = "role";
     public const string SifreDegisikligi = "pwd_change";
+    public const string Damga = "stamp";
 }

@@ -26,8 +26,9 @@ public class KullanicilarController(KullaniciServisi kullanicilar) : Controller
         if (!ModelState.IsValid)
             return View("Form", await FormAsync(null, istek, null, ct));
         var sonuc = await kullanicilar.OlusturAsync(istek, ct);
-        // Geçici şifre yalnızca bu yanıtta görünür; yönlendirme yapılmaz ki adres çubuğunda/geçmişte kalmasın.
-        return View("Sifre", new GeciciSifreGorunumModeli(sonuc.Kullanici, sonuc.GeciciSifre, YeniMi: true));
+        TempData.Bildirim(BildirimCesiti.Basari,
+            $"{sonuc.Kullanici.Eposta} hesabı açıldı. Kişi giriş ekranındaki \"İlk giriş / Şifremi unuttum\" ile e-postasına gelen kodla şifresini belirler.");
+        return RedirectToAction(nameof(Liste));
     }
 
     public async Task<IActionResult> Duzenle(Guid id, CancellationToken ct) =>
@@ -44,10 +45,11 @@ public class KullanicilarController(KullaniciServisi kullanicilar) : Controller
     }
 
     [HttpPost]
-    public async Task<IActionResult> SifreSifirla(Guid id, CancellationToken ct)
+    public async Task<IActionResult> SifreIptal(Guid id, CancellationToken ct)
     {
-        var sonuc = await kullanicilar.SifreSifirlaAsync(id, ct);
-        return View("Sifre", new GeciciSifreGorunumModeli(await kullanicilar.GetirAsync(id, ct), sonuc.GeciciSifre, YeniMi: false));
+        await kullanicilar.SifreIptalEtAsync(id, ct);
+        TempData.Bildirim(BildirimCesiti.Basari, "Şifre iptal edildi. Kişi yeni şifresini e-posta koduyla belirleyecek.");
+        return RedirectToAction(nameof(Duzenle), new { id });
     }
 
     private async Task<KullaniciFormGorunumModeli> FormAsync(

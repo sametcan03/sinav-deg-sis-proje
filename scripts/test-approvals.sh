@@ -33,13 +33,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -54,7 +52,6 @@ SUF=$(date +%s)
 
 
 tpl() { python3 -c 'import json,sys;print(json.dumps({"ad":sys.argv[1],"ogrenciNoBaslangic":1,"ogrenciNoBitis":10,"tamAdBaslangic":11,"tamAdBitis":30,"kitapcikBaslangic":31,"kitapcikBitis":31,"cevaplarBaslangic":32,"secenekSayisi":5,"bosIsaret":" ","cokluIsaret":"*","aktifMi":True,**({"sablonId":sys.argv[2]} if len(sys.argv)>2 else {})}))' "$@"; }
-MAILDIR="src/Sds.Api/mail-outbox"
 
 echo; echo "== Hazırlık"
 login "$ADMIN" "$ADMINPW"; check "Dekanlık girişi" 200; ADM=$TOKEN
@@ -62,8 +59,8 @@ login "$ADMIN" "$ADMINPW"; check "Dekanlık girişi" 200; ADM=$TOKEN
 my_faculty; F=$MY_FACULTY
 req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Onay Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 open_term; make_head "$D"
-new_user "yhoca.$SUF@test.local" "Yeni Özellik Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["kullanici"]["id"]'); HEMAIL="yhoca.$SUF@test.local"
-activate "$HEMAIL" "$PWH"; H=$TOKEN
+new_user "yhoca.$SUF@test.local" "Yeni Özellik Hoca" '["OgretimElemani"]' "$D"; HID=$(jget '["kullanici"]["id"]'); HEMAIL="yhoca.$SUF@test.local"
+activate "$HEMAIL"; H=$TOKEN
 
 echo; echo "== Onay akışı: ders açma (öğretim elemanı → Bölüm Başkanlığı)"
 CR=$(printf '{"kod":"Y%s","ad":"Talep Edilen Ders","akademikDonemId":"%s","bolumId":"00000000-0000-0000-0000-000000000000","istekNotu":"Seçmeli"}' "$SUF" "$TERM_ID")
@@ -123,26 +120,6 @@ req POST "/api/exams/$E/optical-records/manual" "$H" "$(J ogrenciNo "Y${SUF:4}" 
 echo; echo "== Devamsızlık / imza eksikliği kaldırıldı"
 req POST "/api/courses/$COURSE/attendance-failures" "$H" "$(J ogrenciNo "Y${SUF:4}")"; check "Devamsızlık işaretleme ucu yok" 404
 req GET "/api/courses/$COURSE/term-report" "$H"; lacks "Dönem raporunda kalma nedeni alanı yok" "basarisizmaCesiti"
-
-echo; echo "== E-postayla şifre sıfırlama kodu"
-rm -f "$MAILDIR"/*.eml 2>/dev/null
-req POST /api/auth/password-reset-code "" "$(J eposta "yok.$SUF@test.local")"; check "Kayıtsız e-posta da 202 (hesap sızdırılmaz)" 202
-req POST /api/auth/password-reset-code "" "$(J eposta "$HEMAIL")"; check "Kod istenir" 202
-MAIL=$(ls -t "$MAILDIR"/*.eml 2>/dev/null | head -1)
-[ -n "$MAIL" ] && grep -q "$HEMAIL" "$MAIL" && pass "Kod e-postası yazıldı (yalnız kayıtlı adrese)" || fail "e-posta dosyası yok"
-[ "$(ls "$MAILDIR"/*.eml 2>/dev/null | wc -l)" = "1" ] && pass "Kayıtsız adrese ileti gitmedi" || fail "tek ileti olmalı"
-CODE=$(grep -o 'kodunuz: [0-9]\{6\}' "$MAIL" | grep -o '[0-9]\{6\}')
-req POST /api/auth/password-reset-code "" "$(J eposta "$HEMAIL")"; check "Hemen yeniden istek (sessizce yok sayılır)" 202
-[ "$(ls "$MAILDIR"/*.eml | wc -l)" = "1" ] && pass "60 sn içinde ikinci kod gönderilmez" || fail "ikinci ileti olmamalı"
-NEWPW="Kodla${SUF}Sifre!"
-WRONG=$(printf '%06d' $(( (10#$CODE + 1) % 1000000 )))
-req POST /api/auth/reset-with-code "" "$(J eposta "$HEMAIL" kod "$WRONG" yeniSifre "$NEWPW" onaylamaSifresi "$NEWPW")"; check "Yanlış kod reddedilir" 400
-contains "Kalan deneme bildirilir" "Kalan deneme"
-req POST /api/auth/reset-with-code "" "$(J eposta "$HEMAIL" kod "$CODE" yeniSifre "zayif" onaylamaSifresi "zayif")"; check "Zayıf şifre reddedilir" 400
-req POST /api/auth/reset-with-code "" "$(J eposta "$HEMAIL" kod "$CODE" yeniSifre "$NEWPW" onaylamaSifresi "$NEWPW")"; check "Kodla yeni şifre belirlenir" 204
-login "$HEMAIL" "$NEWPW"; check "Yeni şifreyle giriş" 200
-req POST /api/auth/reset-with-code "" "$(J eposta "$HEMAIL" kod "$CODE" yeniSifre "$NEWPW" onaylamaSifresi "$NEWPW")"; check "Kod ikinci kez kullanılamaz" 400
-
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"
 [ "$FAIL" -eq 0 ]

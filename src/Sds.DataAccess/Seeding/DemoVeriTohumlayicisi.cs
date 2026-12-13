@@ -10,7 +10,7 @@ using Sds.Core.Enums;
 namespace Sds.DataAccess.Seeding;
 
 /// <summary>
-/// Sunum/deneme için dolu demo verisi (Seed:DemoData=true; Seed:DemoPassword ile demo hesapları açılmış olmalı).
+/// Sunum/deneme için dolu demo verisi (Seed:DemoData=true; canlı ortamda yüklenmez).
 /// Demo öğretim elemanının bölümünde: açık dönemde iki ders (biri vize+final tamam, biri yalnız vize), geçen yılın
 /// kapalı döneminde aynı ders, öğrenme çıktıları ve soru eşleştirmeleri, 40 öğrencinin optik sonuçları, bir önlem,
 /// ve onay bekleyen iki talep. Bir kez yüklenir (DEMO101 varsa atlanır); veriler "DEMO" ile başlar.
@@ -36,7 +36,7 @@ public static class DemoVeriTohumlayicisi
         var yardimci = await db.Kullanicilar.FirstOrDefaultAsync(u => u.Eposta == "demo.yardimci@sds.local", ct);
         if (ogretimElemani?.Bolum is null)
         {
-            gunluk.LogWarning("Demo verisi yüklenmedi: önce Seed:DemoPassword ile demo hesapları açılmalı.");
+            gunluk.LogWarning("Demo verisi yüklenmedi: demo hesapları açılamadı (Dekanlık hesabının bölümü yok).");
             return;
         }
         var bolum = ogretimElemani.Bolum;

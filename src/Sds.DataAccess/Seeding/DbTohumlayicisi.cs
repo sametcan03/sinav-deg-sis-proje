@@ -40,7 +40,8 @@ public static class DbTohumlayicisi
     public static async Task TohumYoneticisiAsync(IServiceProvider servisler, string? eposta, string? sifre,
         string? fakulteAdi = null, string? bolumAdi = null, CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(eposta) || string.IsNullOrWhiteSpace(sifre)) return;
+        // Şifre verilmezse hesap şifresiz açılır; Dekanlık ilk girişte kurum e-postasına gelen kodla şifresini belirler (önerilen).
+        if (string.IsNullOrWhiteSpace(eposta)) return;
 
         using var kapsam = servisler.CreateScope();
         var db = kapsam.ServiceProvider.GetRequiredService<UygulamaDbBaglami>();
@@ -56,12 +57,12 @@ public static class DbTohumlayicisi
         var dekan = new Kullanici
         {
             Eposta = eposta,
-            SifreKarmasi = ozetleyici.Karma(sifre),
+            SifreKarmasi = string.IsNullOrWhiteSpace(sifre) ? string.Empty : ozetleyici.Karma(sifre),
             TamAd = "Dekanlık Yönetimi",
             Roller = KullaniciRolleri.Dekan,
             Bolum = bolum,
             AktifMi = true,
-            SifreDegistirmesiGerekir = true
+            SifreDegistirmesiGerekir = !string.IsNullOrWhiteSpace(sifre)
         };
         db.Kullanicilar.Add(dekan);
         db.DenetimKayitlari.Add(new DenetimGunlugu
@@ -85,19 +86,17 @@ public static class DbTohumlayicisi
     ];
 
     /// <summary>
-    /// Tanıtım için isteğe bağlı demo hesapları (Seed:DemoPassword verilirse): ilk Dekanlık hesabının bölümünde bir
-    /// Bölüm Başkanı ve iki öğretim elemanı; hepsi aynı şifreyle, şifre değiştirme zorunluluğu olmadan. Şifre depoda
-    /// değil ayarda/gizli anahtarda durur; 12 karakterden kısaysa hesap açılmaz. Var olan e-postaya dokunulmaz.
-    /// Yalnız sentetik veriyle çalışan tanıtım ortamında kullanılır.
+    /// Demo verisinin (Seed:DemoData) sahibi olan hesaplar: ilk Dekanlık hesabının bölümünde bir Bölüm Başkanı ve iki
+    /// öğretim elemanı. Hazır şifreleri yoktur ve @sds.local adresleri kod alamadığı için girişe kapalıdır; yalnız
+    /// sentetik verinin sahibidir. Var olan e-postaya dokunulmaz. Canlı ortamda (Production) hiç çağrılmaz.
     /// </summary>
-    public static async Task TohumDemoHesaplariAsync(IServiceProvider servisler, string? yoneticiEpostasi, string? sifre,
+    public static async Task TohumDemoHesaplariAsync(IServiceProvider servisler, string? yoneticiEpostasi, bool demoVeri,
         CancellationToken ct = default)
     {
-        if (string.IsNullOrWhiteSpace(sifre) || sifre.Length < 12)
+        if (!demoVeri)
             return;
         using var kapsam = servisler.CreateScope();
         var db = kapsam.ServiceProvider.GetRequiredService<UygulamaDbBaglami>();
-        var ozetleyici = kapsam.ServiceProvider.GetRequiredService<ISifreOzetleyicisi>();
         // Verilen Dekanlık hesabının bölümü; yoksa (ör. daha önce başka adresle kurulmuşsa) ilk Dekanlık hesabının bölümü.
         var yoneticiAdresi = yoneticiEpostasi?.Trim().ToLowerInvariant();
         var bolumId = await db.Kullanicilar.Where(u => u.Eposta == yoneticiAdresi).Select(u => u.BolumId).FirstOrDefaultAsync(ct)
@@ -111,7 +110,7 @@ public static class DbTohumlayicisi
                 continue;
             var kullanici = new Kullanici
             {
-                Eposta = eposta, SifreKarmasi = ozetleyici.Karma(sifre), TamAd = ad, Roller = roller,
+                Eposta = eposta, SifreKarmasi = string.Empty, TamAd = ad, Roller = roller,
                 BolumId = bolumId, AktifMi = true, SifreDegistirmesiGerekir = false
             };
             db.Kullanicilar.Add(kullanici);
@@ -205,16 +204,13 @@ public static class DbTohumlayicisi
 
         using var kapsam = servisler.CreateScope();
         var db = kapsam.ServiceProvider.GetRequiredService<UygulamaDbBaglami>();
-        var ozetleyici = kapsam.ServiceProvider.GetRequiredService<ISifreOzetleyicisi>();
         var gunlukcu = kapsam.ServiceProvider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DbTohumlayicisi));
 
         var dosyaAdi = Path.GetFileName(yol);
         if (await db.DenetimKayitlari.AnyAsync(l => l.VarlikTuru == OrganizasyonTohumVarligi && l.VarlikId == dosyaAdi, ct)) return;
 
         var epostalar = (await db.Kullanicilar.Select(u => u.Eposta).ToListAsync(ct)).ToHashSet();
-        // Tüm yeni hesaplara, kimsenin bilmediği tek bir rastgele şifrenin özeti verilir (bin kişilik dosyada
-        // her hesap için ayrı bcrypt hesaplamak açılışı dakikalarca uzatırdı). Giriş için yönetici şifre sıfırlar.
-        string? kullanilamazKarma = null;
+        // Hesaplar şifresiz açılır; herkes ilk girişte kurum e-postasına gelen kodla kendi şifresini belirler.
         int fakulteler = 0, bolumler = 0, kullanicilar = 0;
 
         foreach (var f in veri.Fakulteler)
@@ -256,9 +252,10 @@ public static class DbTohumlayicisi
                         KadroNumarasi = s.KadroNumarasi?.Trim() ?? string.Empty,
                         Roller = RollerAyristir(s.Roller, eposta),
                         Bolum = bolum,
-                        SifreKarmasi = kullanilamazKarma ??= ozetleyici.Karma(Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))),
+                        // Şifresiz: öğretim elemanı ilk girişte kurum e-postasına gelen kodla şifresini belirler.
+                        SifreKarmasi = string.Empty,
                         AktifMi = true,
-                        SifreDegistirmesiGerekir = true
+                        SifreDegistirmesiGerekir = false
                     });
                     kullanicilar++;
                 }

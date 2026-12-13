@@ -203,7 +203,10 @@ public class RolTestleri
     {
         var baskan = await Kullanicilar.OlusturAsync(YeniKullanici(_kurum.Ee, KullaniciRolleri.OgretimElemani, KullaniciRolleri.BolumBaskani), default);
         Assert.Contains("BolumBaskani", baskan.Kullanici.Roller);
-        Assert.False(string.IsNullOrEmpty(baskan.GeciciSifre));
+        // Hesap şifresiz açılır; kişi ilk girişte e-posta koduyla şifresini belirler.
+        var kayit = _kurum.Db.Kullanicilar.Single(u => u.Id == baskan.Kullanici.Id);
+        Assert.Equal("", kayit.SifreKarmasi);
+        Assert.False(kayit.SifreDegistirmesiGerekir);
 
         await Assert.ThrowsAsync<YasakHatasi>(() => Kullanicilar.OlusturAsync(YeniKullanici(_kurum.Ben, KullaniciRolleri.OgretimElemani), default));
     }
@@ -227,9 +230,12 @@ public class RolTestleri
         var listelenen = (await Kullanicilar.ListeleAsync(null, default)).Select(u => u.Id).ToList();
         Assert.Equal(new[] { _kurum.CsOgretmeni.Id, _kurum.CsOgretmen2.Id }.Order(), listelenen.Order());
 
-        Assert.NotEmpty((await Kullanicilar.SifreSifirlaAsync(_kurum.CsOgretmeni.Id, default)).GeciciSifre);
-        await Assert.ThrowsAsync<BulunamadiHatasi>(() => Kullanicilar.SifreSifirlaAsync(_kurum.TeknikDekani.Id, default));
-        await Assert.ThrowsAsync<BulunamadiHatasi>(() => Kullanicilar.SifreSifirlaAsync(_kurum.EeOgretmeni.Id, default));
+        var damga = _kurum.CsOgretmeni.GuvenlikDamgasi;
+        await Kullanicilar.SifreIptalEtAsync(_kurum.CsOgretmeni.Id, default);
+        Assert.Equal("", _kurum.CsOgretmeni.SifreKarmasi);
+        Assert.NotEqual(damga, _kurum.CsOgretmeni.GuvenlikDamgasi); // açık oturumlar kapanır
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => Kullanicilar.SifreIptalEtAsync(_kurum.TeknikDekani.Id, default));
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => Kullanicilar.SifreIptalEtAsync(_kurum.EeOgretmeni.Id, default));
     }
 
     [Fact]
@@ -307,72 +313,5 @@ public class RolTestleri
     {
         Assert.False(Enum.TryParse<KullaniciRolleri>("Admin", out _));
         Assert.False(Enum.TryParse<KullaniciRolleri>("Rector", out _));
-    }
-}
-
-public class SifreSifirlamaKapsamTestleri
-{
-    private readonly TestKurumu _kurum = new();
-
-    private class DuzOzetleyici : ISifreOzetleyicisi
-    {
-        public string Karma(string sifre) => "h:" + sifre;
-        public bool Denetle(string sifre, string karma) => karma == "h:" + sifre;
-        public string SahteKarma => "h:";
-    }
-
-    private SifreSifirlamaIstekServisi Sifirlarma
-    {
-        get
-        {
-            var kullanicilar = new KullaniciServisi(_kurum.Db, new DuzOzetleyici(), _kurum.Guncel, _kurum.Kurum);
-            return new SifreSifirlamaIstekServisi(_kurum.Db, _kurum.Guncel, kullanicilar);
-        }
-    }
-
-    private SifreSifirlamaIstegi Istek(Kullanici kullanici)
-    {
-        var r = new SifreSifirlamaIstegi { KullaniciId = kullanici.Id };
-        _kurum.Db.SifreSifirlamaIstekleri.Add(r);
-        _kurum.Db.SaveChanges();
-        _kurum.Db.ChangeTracker.Clear();
-        return r;
-    }
-
-    [Fact]
-    public async Task Onayla_isaretler_istek_onayli_ve_sorunlar_sifre()
-    {
-        var r = Istek(_kurum.CsOgretmeni);
-        _kurum.Olarak(_kurum.CsBaskani); // öğretim elemanı hesabını Bölüm Başkanlığı yönetir
-
-        var sonuc = await Sifirlarma.OnaylaAsync(r.Id, default);
-
-        Assert.Equal("Onayli", sonuc.Istek.Durum);
-        Assert.NotEmpty(sonuc.GeciciSifre);
-    }
-
-    [Fact]
-    public async Task Reddet_mi_kaydedilen()
-    {
-        var r = Istek(_kurum.CsOgretmeni);
-        _kurum.Olarak(_kurum.CsBaskani);
-
-        Assert.Equal("Reddedilen", (await Sifirlarma.ReddetAsync(r.Id, default)).Durum);
-        _kurum.Db.ChangeTracker.Clear();
-        Assert.Equal(SifirlamaIstekDurumu.Reddedilen, _kurum.Db.SifreSifirlamaIstekleri.Single(x => x.Id == r.Id).Durum);
-    }
-
-    [Fact]
-    public async Task Baskan_gorur_yalniz_istekler_ait_kendi_ogretimElemanlari()
-    {
-        Istek(_kurum.CsOgretmeni);
-        Istek(_kurum.EeOgretmeni);
-        Istek(_kurum.TeknikDekani);
-        _kurum.Olarak(_kurum.CsBaskani);
-
-        var listeleme = await Sifirlarma.ListeleAsync(null, default);
-
-        Assert.Equal([_kurum.CsOgretmeni.Id], listeleme.Select(x => x.KullaniciId));
-        Assert.Equal(1, await Sifirlarma.BekleyenSayiAsync(default));
     }
 }

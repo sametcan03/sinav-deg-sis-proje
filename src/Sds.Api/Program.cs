@@ -46,6 +46,17 @@ olusturucu.Services
             NameClaimType = "name",
             RoleClaimType = "role"
         };
+        // Şifre değişti, iptal edildi ya da hesap pasife alındıysa önceki belirteçler geçersizdir.
+        o.Events = new Microsoft.AspNetCore.Authentication.JwtBearer.JwtBearerEvents
+        {
+            OnTokenValidated = async baglam =>
+            {
+                var db = baglam.HttpContext.RequestServices.GetRequiredService<Sds.Application.Abstractions.IUygulamaDbBaglami>();
+                if (!Guid.TryParse(baglam.Principal?.FindFirst("sub")?.Value, out var id)
+                    || !await Sds.Application.Auth.OturumServisi.OturumGecerliMiAsync(db, id, baglam.Principal?.FindFirst("stamp")?.Value, baglam.HttpContext.RequestAborted))
+                    baglam.Fail("Oturum geçersiz.");
+            }
+        };
     });
 
 static bool SifreMiGuncel(AuthorizationHandlerContext baglam) =>

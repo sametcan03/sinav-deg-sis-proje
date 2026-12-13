@@ -65,7 +65,7 @@
                     </div>
                     @if (isNew)
                     {
-                        <div class="form-text mt-2">Kullanıcı için geçici bir şifre oluşturulur; ilk girişte değiştirmesi istenir.</div>
+                        <div class="form-text mt-2" id="no-password-note">Hesap şifresiz açılır; şifre kimseye gönderilmez. Kişi giriş ekranındaki <strong>İlk giriş / Şifremi unuttum</strong> bağlantısıyla kurum e-postasına gelen 6 haneli kodu girip şifresini kendisi belirler.</div>
                     }
                 </form>
             </div>
@@ -77,9 +77,11 @@
             <div class="card">
                 <div class="card-header">Şifre</div>
                 <div class="card-body">
-                    <p class="small text-body-secondary">Yeni bir geçici şifre oluşturur, hesap kilidini kaldırır. Kullanıcı ilk girişte şifresini değiştirmelidir.</p>
-                    <form asp-action="SifreSifirla" asp-route-id="@Model.Kullanici!.Id" method="post" data-confirm="Şifre sıfırlansın mı? Mevcut şifre geçersiz olacak.">
-                        <button class="btn btn-outline-warning" type="submit"><i class="bi bi-key me-1"></i>Şifreyi sıfırla</button>
+                    <p class="small text-body-secondary">Şifreler yalnız kişinin kendisi tarafından, kurum e-postasına gelen kodla belirlenir.
+                        Hesap ele geçirildiyse şifreyi iptal edin: açık oturumlar kapanır, hesap kilidi kalkar; kişi
+                        <strong>Şifremi unuttum</strong> ile yeni şifresini belirler. E-posta adresi değiştirilirse şifre de kendiliğinden iptal olur.</p>
+                    <form asp-action="SifreIptal" asp-route-id="@Model.Kullanici!.Id" method="post" data-confirm="Şifre iptal edilsin mi? Kişi yeni şifresini e-posta koduyla belirleyecek." id="revoke-password">
+                        <button class="btn btn-outline-warning" type="submit"><i class="bi bi-key me-1"></i>Şifreyi iptal et</button>
                     </form>
                 </div>
             </div>

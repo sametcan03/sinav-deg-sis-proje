@@ -36,6 +36,15 @@ public class OturumServisi(
             return new GirisCiktisi(GirisDurumu.HesapKilitli);
         }
 
+        if (string.IsNullOrEmpty(kullanici.SifreKarmasi))
+        {
+            // Şifresi henüz belirlenmemiş hesap: genel hata (hesabın varlığı belli edilmez); kişi e-posta koduyla şifre belirler.
+            ozetleyici.Denetle(istek.Sifre, ozetleyici.SahteKarma);
+            await denetim.YazAsync(new DenetimGirdisi(kullanici.Id, kullanici.Eposta, DenetimIslemleri.GirisBasarisiz, "User", kullanici.Id,
+                "Şifresi belirlenmemiş hesapla giriş denendi", ip), ct);
+            return new GirisCiktisi(GirisDurumu.GecersizKimlikBilgileri);
+        }
+
         if (!ozetleyici.Denetle(istek.Sifre, kullanici.SifreKarmasi))
         {
             kullanici.BasarisizGirisSayisi++;
@@ -72,7 +81,10 @@ public class OturumServisi(
             belirtec.ErisimBelirteci,
             belirtec.BitisZamani,
             kullanici.SifreDegistirmesiGerekir,
-            new KullaniciBilgisi(kullanici.Id, kullanici.Eposta, kullanici.TamAd, kullanici.Roller.AdlaraDonustur()));
+            new KullaniciBilgisi(kullanici.Id, kullanici.Eposta, kullanici.TamAd, kullanici.Roller.AdlaraDonustur()))
+        {
+            GuvenlikDamgasi = kullanici.GuvenlikDamgasi
+        };
 
         return new GirisCiktisi(GirisDurumu.Basari, yanit);
     }
@@ -98,6 +110,7 @@ public class OturumServisi(
 
         kullanici.SifreKarmasi = ozetleyici.Karma(istek.YeniSifre);
         kullanici.SifreDegistirmesiGerekir = false;
+        kullanici.GuvenlikDamgasi = Guid.NewGuid().ToString("N"); // diğer açık oturumlar kapanır
         await db.SaveChangesAsync(ct);
 
         await denetim.YazAsync(new DenetimGirdisi(kullanici.Id, kullanici.Eposta, DenetimIslemleri.Guncelleme, "User", kullanici.Id,
@@ -118,4 +131,12 @@ public class OturumServisi(
         return new BenYaniti(id, guncelKullanici.Eposta, guncelKullanici.TamAd,
             guncelKullanici.Roller.AdlaraDonustur(), guncelKullanici.SifreDegistirmesiGerekir, kurum?.BolumId, kurum?.FakulteId);
     }
+
+    /// <summary>Oturumun hâlâ geçerli olup olmadığı: hesap aktif ve güvenlik damgası değişmemiş (şifre değişmedi, iptal edilmedi).</summary>
+    public static async Task<bool> OturumGecerliMiAsync(IUygulamaDbBaglami db, Guid kullaniciId, string? damga, CancellationToken ct) =>
+        !string.IsNullOrEmpty(damga)
+        && await db.Kullanicilar.AsNoTracking().AnyAsync(u => u.Id == kullaniciId && u.AktifMi && u.GuvenlikDamgasi == damga, ct);
+
+    public Task<string?> GuvenlikDamgasiAsync(Guid kullaniciId, CancellationToken ct) =>
+        db.Kullanicilar.AsNoTracking().Where(u => u.Id == kullaniciId).Select(u => u.GuvenlikDamgasi).FirstOrDefaultAsync(ct);
 }

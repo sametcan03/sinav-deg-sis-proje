@@ -9,7 +9,7 @@ namespace Sds.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class OturumController(OturumServisi oturum, SifreSifirlamaIstekServisi sifirlarma, SifreSifirlamaKodServisi kodlar) : ControllerBase
+public class OturumController(OturumServisi oturum, DogrulamaKoduServisi kodlar) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -26,42 +26,41 @@ public class OturumController(OturumServisi oturum, SifreSifirlamaIstekServisi s
         };
     }
 
+    public record KodIstegi(string Eposta);
+    public record KodDogrulamaGovdesi(string Eposta, string Kod);
+    public record SifreBelirlemeGovdesi(string Eposta, string Belirtec, string YeniSifre, string OnaylamaSifresi);
+
     /// <summary>
-    /// "Şifremi unuttum": yöneticiye şifre sıfırlama talebi iletir. Hesabın var olup olmadığı sızdırılmaz;
-    /// yanıt her durumda 202'dir.
+    /// İlk giriş / şifremi unuttum, 1. adım: kurum e-postasına 6 haneli kod gönderir (10 dk geçerli).
+    /// Adres kayıtlı olsa da olmasa da yanıt aynıdır (202); yalnız izinli alan adları kabul edilir (400).
     /// </summary>
-    [HttpPost("password-reset-requests")]
+    [HttpPost("code")]
     [AllowAnonymous]
     [EnableRateLimiting("login")]
-    public async Task<IActionResult> IstekSifreSifirla(SifreSifirlamaTeslimIstegi istek, CancellationToken ct)
+    public async Task<IActionResult> KodGonder(KodIstegi istek, CancellationToken ct)
     {
-        await sifirlarma.TeslimEtAsync(istek, ct);
-        return Accepted(new { mesaj = "Bu e-posta kayıtlıysa talebiniz yöneticiye iletildi." });
+        var cikti = await kodlar.KodGonderAsync(istek.Eposta ?? "", ct);
+        return cikti.Durum == KodIstekDurumu.Gonderildi ? Accepted(new { mesaj = cikti.Mesaj }) : Problem(statusCode: 400, title: cikti.Mesaj);
     }
 
-    public record KodSifirlamaIstegi(string Eposta);
-    public record KodlaSifirlamaGovdesi(string Eposta, string Kod, string YeniSifre, string OnaylamaSifresi);
-
-    /// <summary>E-postaya 6 haneli şifre sıfırlama kodu gönderir (15 dk geçerli). Yanıt her durumda 202'dir.</summary>
-    [HttpPost("password-reset-code")]
+    /// <summary>2. adım: kodu doğrular; doğruysa şifre belirleme belirteci döner (10 dk, tek kullanımlık).</summary>
+    [HttpPost("code/verify")]
     [AllowAnonymous]
     [EnableRateLimiting("login")]
-    public async Task<IActionResult> SifirlaKodGonder(KodSifirlamaIstegi istek, CancellationToken ct)
+    public async Task<IActionResult> KodDogrula(KodDogrulamaGovdesi govde, CancellationToken ct)
     {
-        await kodlar.GonderAsync(istek.Eposta ?? "", ct);
-        return Accepted(new { mesaj = "Bu e-posta kayıtlıysa sıfırlama kodu gönderildi." });
+        var cikti = await kodlar.DogrulaAsync(govde.Eposta ?? "", govde.Kod ?? "", ct);
+        return cikti.Basarili ? Ok(new { belirtec = cikti.Belirtec, ilkGiris = cikti.IlkGiris }) : Problem(statusCode: 400, title: cikti.Hata);
     }
 
-    /// <summary>Koda göre yeni şifre belirler.</summary>
-    [HttpPost("reset-with-code")]
+    /// <summary>3. adım: belirteçle yeni şifreyi kaydeder (bcrypt).</summary>
+    [HttpPost("code/set-password")]
     [AllowAnonymous]
     [EnableRateLimiting("login")]
-    public async Task<IActionResult> KodlaSifirla(KodlaSifirlamaGovdesi govde, CancellationToken ct)
+    public async Task<IActionResult> SifreBelirle(SifreBelirlemeGovdesi govde, CancellationToken ct)
     {
-        var cikti = await kodlar.SifirlaAsync(govde.Eposta ?? "", govde.Kod ?? "", govde.YeniSifre ?? "", govde.OnaylamaSifresi ?? "", ct);
-        return cikti.Durum == KodSifirlamaDurumu.Basari
-            ? NoContent()
-            : Problem(statusCode: 400, title: cikti.Hata);
+        var cikti = await kodlar.SifreBelirleAsync(govde.Eposta ?? "", govde.Belirtec ?? "", govde.YeniSifre ?? "", govde.OnaylamaSifresi ?? "", ct);
+        return cikti.Durum == SifreBelirlemeDurumu.Basari ? NoContent() : Problem(statusCode: 400, title: cikti.Hata);
     }
 
     [HttpPost("change-password")]

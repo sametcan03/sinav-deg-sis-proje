@@ -1,4 +1,3 @@
-@inject Sds.Application.Users.SifreSifirlamaIstekServisi PasswordResets
 @inject Microsoft.Extensions.Configuration.IConfiguration Config
 @inject Sds.Application.Approvals.OnayServisi Approvals
 @inject Sds.Application.Abstractions.IUygulamaDbBaglami Db
@@ -10,7 +9,6 @@
     string Active(params string[] names) => names.Contains(controller) ? "active" : "";
     // Yönetim menüsündeki bekleyen şifre talebi sayısı (yönetebildiği hesaplar için).
     var pendingApprovals = signedIn && !mustChange && User.HesapYoneticisiMi() ? await Approvals.BekleyenSayiAsync(Context.RequestAborted) : 0;
-    var pendingResets = signedIn && !mustChange && User.HesapYoneticisiMi() ? await PasswordResets.BekleyenSayiAsync(Context.RequestAborted) : 0;
     var organization = Config["Branding:Organization"] ?? "";
     var logo = Config["Branding:Logo"];
     // Sayfanın içerik yolu (_PageHeader doldurur); sayfa gövdesi düzenden önce çizildiği için burada okunabilir.
@@ -96,9 +94,8 @@
                         {
                             var dean = panel == PanelTuru.Dekanlik;
                             <li class="nav-item dropdown">
-                                <a class="nav-link dropdown-toggle @Active("Fakulteler", "Bolumler", "Kullanicilar", "SifreSifirlamalar", "OptikSablonlar", "Donemler", "NotKurallari")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                <a class="nav-link dropdown-toggle @Active("Fakulteler", "Bolumler", "Kullanicilar", "OptikSablonlar", "Donemler", "NotKurallari")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i class="bi bi-building"></i>Yönetim
-                                    @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-danger ms-1" title="Bekleyen şifre talebi">@pendingResets</span> }
                                 </a>
                                 <ul class="dropdown-menu">
                                     @if (dean)
@@ -113,12 +110,6 @@
                                         <li><a class="dropdown-item" asp-controller="Dersler" asp-action="Liste"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
                                     }
                                     <li><a class="dropdown-item" asp-controller="Kullanicilar" asp-action="Liste"><i class="bi bi-people me-2"></i>Kullanıcılar</a></li>
-                                    <li>
-                                        <a class="dropdown-item d-flex align-items-center" asp-controller="SifreSifirlamalar" asp-action="Liste">
-                                            <i class="bi bi-key me-2"></i><span class="flex-grow-1">Şifre talepleri</span>
-                                            @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-danger ms-2">@pendingResets</span> }
-                                        </a>
-                                    </li>
                                     @if (dean)
                                     {
                                         <li><a class="dropdown-item" asp-controller="OptikSablonlar" asp-action="Liste"><i class="bi bi-upc-scan me-2"></i>Optik şablonlar</a></li>
