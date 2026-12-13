@@ -376,18 +376,7 @@ const ok = (cond, label, detail = '') => {
         const r = await page.request.get(BASE + await page.getAttribute(id, 'href'));
         ok(r.ok() && (await r.body()).subarray(0, magic.length).toString() === magic, `Kimlikli indirme çalışır (${id.slice(6, -11)})`);
     }
-    // Devamsızlık / imza eksikliği: işaretlenen öğrenci kaldı görünür; işaret kaldırılınca not eski haline döner.
-    ok((await page.locator('#course-failures').count()) === 1, 'Dönem raporunda devamsızlık/imza işaretleme kutusu');
-    const failNo = (await page.locator('[data-term-row] td.mono').first().textContent()).trim();
-    await page.locator('#mark-failure-form input[name=OgrenciNo]').fill(failNo);
-    await page.locator('#mark-failure-form select[name=Cesit]').selectOption('EksikImza');
-    await submit(page.locator('#mark-failure-form'));
-    ok((await flash()).includes('İmza kağıdında eksik olarak işaretlendi'), 'Öğrenci imza eksikliğinden kaldı işaretlendi', await flash());
-    const failRow = page.locator('[data-term-row]', { hasText: failNo });
-    ok((await failRow.locator('[data-fail-kind=EksikImza]').count()) === 1 && (await failRow.textContent()).includes('Başarısız'), 'Notlar tablosunda kaldı ve "İmza eksik" görünür');
-    await snap('donem-devamsizlik');
-    await submit(page.locator('#failure-list form').first());
-    ok((await flash()).includes('Kalma işareti kaldırıldı'), 'Kalma işareti kaldırıldı', await flash());
+    ok((await page.locator('#course-failures').count()) === 0, 'Devamsızlık / imza eksikliği işaretleme yok (kaldırıldı)');
     await go(courseUrl.replace('/Ayrinti/', '/Karsilastir/'));
     ok((await main()).includes('Önceki Dönemlerle Karşılaştırma'), 'Önceki dönemlerle karşılaştırma sayfası (5.4)');
     ok(/Vize|Final/.test(await page.locator('[data-term-plan]').first().textContent()), 'Karşılaştırmada dönemin değerlendirme planı (5.4)');

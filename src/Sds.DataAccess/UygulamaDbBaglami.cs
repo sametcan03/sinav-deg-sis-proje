@@ -38,7 +38,6 @@ public class UygulamaDbBaglami(DbContextOptions<UygulamaDbBaglami> secenekler) :
     public DbSet<PuanDegisikligi> PuanDegisiklikleri => Set<PuanDegisikligi>();
     public DbSet<IyilestirmeIslemi> IyilestirmeIslemleri => Set<IyilestirmeIslemi>();
     public DbSet<SurumAnligi> SurumAnliklari => Set<SurumAnligi>();
-    public DbSet<DersOgrenciBasarisizligi> DersOgrenciBasarisizliklari => Set<DersOgrenciBasarisizligi>();
     public DbSet<SifreSifirlamaKodu> SifreSifirlamaKodlari => Set<SifreSifirlamaKodu>();
     public DbSet<OnayIstegi> OnayIstekleri => Set<OnayIstegi>();
 

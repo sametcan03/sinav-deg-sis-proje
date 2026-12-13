@@ -181,7 +181,7 @@
                         @if (makeup is not null) { <td class="text-center" data-value="@(st.Butunleme ?? -1)">@(st.Butunleme is null ? "—" : Ui.N(st.Butunleme))</td> }
                         <td class="text-center" data-value="@st.Agirlikli"><span class="pill pill-yellow">@Ui.N(st.Agirlikli)</span></td>
                         <td class="text-center"><span class="letter @Ui.HarfCss(st.Harf)">@st.Harf</span></td>
-                        <td class="small">@(st.Gecen ? "Başarılı" : "Başarısız")@if (st.BasarisizmaCesiti is not null) { <span class="badge text-bg-danger ms-1" data-fail-kind="@st.BasarisizmaCesiti">@(st.BasarisizmaCesiti == "Katilim" ? "Devamsız" : "İmza eksik")</span> }@if (st.Not is not null) { <div class="fs-xs text-muted-app">@st.Not</div> }</td>
+                        <td class="small">@(st.Gecen ? "Başarılı" : "Başarısız")@if (st.Not is not null) { <div class="fs-xs text-muted-app">@st.Not</div> }</td>
                     </tr>
                 }
                 @if (r.Ogrenciler.Count == 0)
@@ -193,83 +193,6 @@
         </div>
     </div>
 </div>
-
-@{ var failures = Model.Basarisizliklar ?? []; }
-@if (Model.DuzenlemeAgirliklariYetkisi || failures.Count > 0)
-{
-    <div class="card mb-3" id="course-failures">
-        <div class="card-body">
-            <div class="card-title-sm mb-1">Devamsızlık ve İmza Eksikliği</div>
-            <div class="card-hint mb-3">
-                İşaretlenen öğrenci notundan bağımsız olarak dersten <strong>kaldı</strong> (en düşük harf) görünür.
-                Şimdilik elle işaretlenir; devamsızlık sistemi bağlandığında aynı liste oradan da doldurulur.
-            </div>
-            @if (Model.DuzenlemeAgirliklariYetkisi)
-            {
-                <div class="row g-3 mb-3 no-print">
-                    <div class="col-lg-6">
-                        <form asp-action="KalmaIsaretle" asp-route-id="@c.Id" method="post" class="inner-card h-100" id="mark-failure-form">
-                            <div class="fw-semibold small mb-2">Tek öğrenci</div>
-                            <div class="row g-2">
-                                <div class="col-sm-5">
-                                    <input class="form-control form-control-sm mono" name="OgrenciNo" list="term-students" placeholder="Öğrenci no" maxlength="20" required aria-label="Öğrenci no" />
-                                    <datalist id="term-students">@foreach (var st in r.Ogrenciler) { <option value="@st.OgrenciNo">@st.TamAd</option> }</datalist>
-                                </div>
-                                <div class="col-sm-7">
-                                    <select class="form-select form-select-sm" name="Cesit" aria-label="Kalma nedeni">
-                                        <option value="Katilim">Devamsızlıktan kaldı</option>
-                                        <option value="EksikImza">İmza kağıdında eksik</option>
-                                    </select>
-                                </div>
-                                <div class="col-12"><input class="form-control form-control-sm" name="Not" maxlength="500" placeholder="Açıklama (isteğe bağlı)" aria-label="Açıklama" /></div>
-                                <div class="col-12"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-person-x me-1"></i>Kaldı olarak işaretle</button></div>
-                            </div>
-                        </form>
-                    </div>
-                    <div class="col-lg-6">
-                        <form asp-action="KalmalariIceAktar" asp-route-id="@c.Id" method="post" class="inner-card h-100" id="import-failures-form">
-                            <div class="fw-semibold small mb-2">Toplu (numara listesi)</div>
-                            <textarea class="form-control form-control-sm mono mb-2" name="numaralar" rows="2" placeholder="Her satıra bir öğrenci numarası" aria-label="Öğrenci numaraları" required></textarea>
-                            <div class="d-flex gap-2">
-                                <select class="form-select form-select-sm" name="cesit" aria-label="Kalma nedeni">
-                                    <option value="Katilim">Devamsızlıktan kaldı</option>
-                                    <option value="EksikImza">İmza kağıdında eksik</option>
-                                </select>
-                                <button class="btn btn-sm btn-soft text-nowrap" type="submit">Toplu işaretle</button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
-            }
-            <div class="table-responsive">
-                <table class="table table-app mb-0" id="failure-list">
-                    <thead><tr><th>Öğrenci</th><th>Neden</th><th>Açıklama</th><th>Kaynak</th>@if (Model.DuzenlemeAgirliklariYetkisi) { <th></th> }</tr></thead>
-                    <tbody>
-                    @foreach (var f in failures)
-                    {
-                        <tr>
-                            <td><span class="mono">@f.OgrenciNo</span> @f.TamAd</td>
-                            <td><span class="badge text-bg-danger">@f.CesitMetni</span></td>
-                            <td class="small">@(f.Not ?? "—")</td>
-                            <td class="small text-muted-app">@f.Kaynak</td>
-                            @if (Model.DuzenlemeAgirliklariYetkisi)
-                            {
-                                <td class="text-end">
-                                    <form asp-action="KalmaKaldir" asp-route-id="@c.Id" method="post" data-confirm="@f.OgrenciNo için kalma işareti kaldırılsın mı?">
-                                        <input type="hidden" name="basarisizlikId" value="@f.Id" />
-                                        <button class="btn btn-sm btn-link text-danger p-0" type="submit">Kaldır</button>
-                                    </form>
-                                </td>
-                            }
-                        </tr>
-                    }
-                    @if (failures.Count == 0) { <tr><td colspan="5" class="small text-muted-app">İşaretli öğrenci yok.</td></tr> }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-}
 
 @if (r.Ciktilar.Count > 0)
 {

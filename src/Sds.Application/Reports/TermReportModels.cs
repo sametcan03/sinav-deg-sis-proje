@@ -39,6 +39,6 @@ public record DonemOgrenciDto(
     Guid OgrenciId, string OgrenciNo, string TamAd,
     decimal? Vize, string? VizeHarfi, decimal? Final, string? FinalHarfi, decimal? Butunleme, string? ButunlemeHarfi,
     string? FinalKullanilan, decimal Agirlikli, string Harf, bool Gecen, string? Not,
-    Dictionary<string, decimal?>? Bilesenler = null, string? BasarisizmaCesiti = null);
+    Dictionary<string, decimal?>? Bilesenler = null);
 
 public record DonemCiktiDto(string SinavTuru, string Kod, string Aciklama, decimal? BasariOrani, string Duzey);

@@ -68,40 +68,7 @@ public class DerslerController(
         var rapor = await servisler.GetRequiredService<DonemRaporServisi>().KurAsync(id, ct);
         // Kapalı dönemde de sorumlu kalır; düzenleme yalnızca yönetebildiği (açık dönem) derste gösterilir.
         var duzenlemeYetkisi = await kapsam.YonetYetkisiAsync(id, ct) && await kapsam.SorumluMiAsync(id, ct);
-        var basarisizliklar = await servisler.GetRequiredService<DersBasarisizlikServisi>().ListeleAsync(id, ct);
-        return View(new DonemSayfaGorunumModeli(rapor, duzenlemeYetkisi, basarisizliklar));
-    }
-
-    // ---------- Devamsızlık / imza eksikliği ----------
-
-    [HttpPost]
-    public async Task<IActionResult> KalmaIsaretle(Guid id, DersBasarisizlikIstegi istek, CancellationToken ct)
-    {
-        var oge = await servisler.GetRequiredService<DersBasarisizlikServisi>().IsaretleAsync(id, istek, ct);
-        TempData.Bildirim(BildirimCesiti.Basari, $"{oge.OgrenciNo} {oge.TamAd}: {oge.CesitMetni} olarak işaretlendi.");
-        return RedirectToAction(nameof(Donem), new { id });
-    }
-
-    /// <summary>Toplu işaretleme: her satırda bir öğrenci numarası (virgül/boşlukla da ayrılabilir).</summary>
-    [HttpPost]
-    public async Task<IActionResult> KalmalariIceAktar(Guid id, string? numaralar, DersKalmaTuru cesit, string? not, CancellationToken ct)
-    {
-        var listeleme = (numaralar ?? "").Split(['\n', '\r', ',', ';', ' ', '\t'], StringSplitOptions.RemoveEmptyEntries)
-            .Distinct().Select(n => new DersBasarisizlikIstegi { OgrenciNo = n, Cesit = cesit, Not = not }).ToList();
-        if (listeleme.Count == 0)
-            throw new HataliIstekHatasi("En az bir öğrenci numarası yazın.", "numbers");
-        var sonuc = await servisler.GetRequiredService<DersBasarisizlikServisi>().IceAktarAsync(id, new DersBasarisizlikIceAktarmaIstegi { Ogeler = listeleme }, ct);
-        TempData.Bildirim(sonuc.DegilBulunan.Count == 0 ? BildirimCesiti.Basari : BildirimCesiti.Bilgi,
-            $"{sonuc.Isaretli} öğrenci işaretlendi." + (sonuc.DegilBulunan.Count > 0 ? $" Derste bulunamayan: {string.Join(", ", sonuc.DegilBulunan)}." : ""));
-        return RedirectToAction(nameof(Donem), new { id });
-    }
-
-    [HttpPost]
-    public async Task<IActionResult> KalmaKaldir(Guid id, Guid basarisizlikId, CancellationToken ct)
-    {
-        await servisler.GetRequiredService<DersBasarisizlikServisi>().KaldirAsync(id, basarisizlikId, ct);
-        TempData.Bildirim(BildirimCesiti.Basari, "Kalma işareti kaldırıldı; öğrencinin harfi notuna göre hesaplanır.");
-        return RedirectToAction(nameof(Donem), new { id });
+        return View(new DonemSayfaGorunumModeli(rapor, duzenlemeYetkisi));
     }
 
     [HttpPost]

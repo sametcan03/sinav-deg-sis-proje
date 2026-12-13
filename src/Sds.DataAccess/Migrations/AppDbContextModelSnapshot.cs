@@ -336,62 +336,6 @@ namespace Sds.DataAccess.Migrations
                         });
                 });
 
-            modelBuilder.Entity("Sds.Core.Entities.DersOgrenciBasarisizligi", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<string>("Cesit")
-                        .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)")
-                        .HasColumnName("tur");
-
-                    b.Property<Guid>("DersId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("ders_id");
-
-                    b.Property<DateTime?>("GuncellemeZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("guncelleme_zamani");
-
-                    b.Property<Guid?>("IsaretleyenKullaniciId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("isaretleyen_kullanici_id");
-
-                    b.Property<string>("Kaynak")
-                        .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)")
-                        .HasColumnName("kaynak");
-
-                    b.Property<string>("Not")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)")
-                        .HasColumnName("aciklama");
-
-                    b.Property<Guid>("OgrenciId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("ogrenci_id");
-
-                    b.Property<DateTime>("OlusturmaZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("olusturma_zamani");
-
-                    b.HasKey("Id")
-                        .HasName("pk_drs_ogrenci_kalmalar");
-
-                    b.HasIndex("OgrenciId")
-                        .HasDatabaseName("ix_drs_ogrenci_kalmalar_ogrenci_id");
-
-                    b.HasIndex("DersId", "OgrenciId")
-                        .IsUnique()
-                        .HasDatabaseName("ix_drs_ogrenci_kalmalar_ders_id_ogrenci_id");
-
-                    b.ToTable("drs_ogrenci_kalmalar", (string)null);
-                });
-
             modelBuilder.Entity("Sds.Core.Entities.DersOgretimElemani", b =>
                 {
                     b.Property<Guid>("DersId")
@@ -1419,6 +1363,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("optik_sablon_surumu");
 
+                    b.Property<bool>("PuanlariDinamikDagit")
+                        .HasColumnType("boolean")
+                        .HasColumnName("puan_dinamik_dagitim");
+
                     b.Property<Guid?>("SilenKullaniciId")
                         .HasColumnType("uuid")
                         .HasColumnName("silen_kullanici_id");
@@ -1434,10 +1382,6 @@ namespace Sds.DataAccess.Migrations
                     b.Property<DateOnly>("SinavTarihi")
                         .HasColumnType("date")
                         .HasColumnName("sinav_tarihi");
-
-                    b.Property<bool>("SkorlarDagitmaDinamik")
-                        .HasColumnType("boolean")
-                        .HasColumnName("puan_dinamik_dagitim");
 
                     b.Property<int>("SoruSayisi")
                         .HasColumnType("integer")
@@ -1734,7 +1678,7 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<decimal>("EnFazlaSkorlar")
+                    b.Property<decimal>("EnYuksekPuan")
                         .HasPrecision(8, 4)
                         .HasColumnType("numeric(8,4)")
                         .HasColumnName("puan");
@@ -1978,27 +1922,6 @@ namespace Sds.DataAccess.Migrations
                     b.Navigation("AkademikDonem");
 
                     b.Navigation("Bolum");
-                });
-
-            modelBuilder.Entity("Sds.Core.Entities.DersOgrenciBasarisizligi", b =>
-                {
-                    b.HasOne("Sds.Core.Entities.Ders", "Ders")
-                        .WithMany()
-                        .HasForeignKey("DersId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_drs_ogrenci_kalmalar_dersler_ders_id");
-
-                    b.HasOne("Sds.Core.Entities.Ogrenci", "Ogrenci")
-                        .WithMany()
-                        .HasForeignKey("OgrenciId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_drs_ogrenci_kalmalar_ogrenciler_ogrenci_id");
-
-                    b.Navigation("Ders");
-
-                    b.Navigation("Ogrenci");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.DersOgretimElemani", b =>

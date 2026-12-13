@@ -13,7 +13,7 @@ namespace Sds.DataAccess.Seeding;
 /// Sunum/deneme için dolu demo verisi (Seed:DemoData=true; Seed:DemoPassword ile demo hesapları açılmış olmalı).
 /// Demo öğretim elemanının bölümünde: açık dönemde iki ders (biri vize+final tamam, biri yalnız vize), geçen yılın
 /// kapalı döneminde aynı ders, öğrenme çıktıları ve soru eşleştirmeleri, 40 öğrencinin optik sonuçları, bir önlem,
-/// bir devamsızlık işareti ve onay bekleyen iki talep. Bir kez yüklenir (DEMO101 varsa atlanır); veriler "DEMO" ile başlar.
+/// ve onay bekleyen iki talep. Bir kez yüklenir (DEMO101 varsa atlanır); veriler "DEMO" ile başlar.
 /// </summary>
 public static class DemoVeriTohumlayicisi
 {
@@ -101,11 +101,6 @@ public static class DemoVeriTohumlayicisi
                 Metin = "ÖÇ4 (özyineleme) için haftalık uygulama saati eklenecek ve ara değerlendirme yapılacak.",
                 TabanOrani = oran, OlusturanKullaniciId = ogretimElemani.Id
             });
-        db.DersOgrenciBasarisizliklari.Add(new DersOgrenciBasarisizligi
-        {
-            DersId = ders1.Id, OgrenciId = guncel[^1].Id, Cesit = DersKalmaTuru.Katilim,
-            Not = "Devamsızlık sınırı aşıldı (demo).", IsaretleyenKullaniciId = ogretimElemani.Id
-        });
         db.OnayIstekleri.Add(new OnayIstegi
         {
             Cesit = OnayCesiti.DersAcik, IsteyenKullaniciId = ogretimElemani.Id, BolumId = bolum.Id, FakulteId = bolum.FakulteId,

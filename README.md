@@ -125,7 +125,7 @@ docker compose --profile tam up -d --build   # Arayüz: http://localhost:8080
 Profilsiz `docker compose up -d` yalnızca PostgreSQL'i başlatır. `Seed:DemoPassword` verilirse her rol için
 demo hesapları (`demo.bolumbaskani@sds.local`, `demo.ogretim@sds.local`, `demo.yardimci@sds.local` …) açılır;
 `Seed:DemoData=true` ise bir kez dolu demo verisi yüklenir: açık ve kapanmış dönem, DEMO101/DEMO205 dersleri,
-öğrenciler, kazanımlar, puanlanmış sınavlar, iyileştirme eylemleri, devamsızlık işareti ve bekleyen onay talepleri. Ayrıca açık döneme örnek bir ders kataloğu (BM kodlu ~20 ders) açılır ve demo hesaplarıyla bölümdeki öğretim elemanlarına atanır; her açılışta yalnız eksik dersler eklenir.
+öğrenciler, kazanımlar, puanlanmış sınavlar, iyileştirme eylemleri ve bekleyen onay talepleri. Ayrıca açık döneme örnek bir ders kataloğu (BM kodlu ~20 ders) açılır ve demo hesaplarıyla bölümdeki öğretim elemanlarına atanır; her açılışta yalnız eksik dersler eklenir.
 
 ### E-posta
 
@@ -187,12 +187,6 @@ kod ve yeni şifre **Kodla sıfırla** ekranına girilir (`POST /api/auth/passwo
 Optik form ekleme/değiştirme talebi dekanın onay sayfasına düşer. Onaylayan talebi onaylar (ders açılır ve isteyen
 derse atanır / şablon kaydedilir) ya da gerekçe yazarak reddeder. API: `/api/approvals` (`inbox`, `mine`, `course`,
 `optical-template`, `{id}/approve`, `{id}/reject`, `{id}/cancel`).
-
-### Devamsızlık ve imza eksikliği
-
-Dersin dönem sayfasında sorumlu öğretim elemanı öğrenciyi **devamsızlıktan** ya da **imza kağıdında eksik** diye
-işaretler (tek tek ya da numara listesiyle); işaretli öğrenci FF ile "kaldı" görünür. Devamsızlık sistemi bağlandığında
-aynı uç kullanılır: `GET/POST /api/courses/{id}/attendance-failures`, `POST .../import`, `DELETE .../{kayıtId}`.
 
 ### Ekrandan cevap girme
 

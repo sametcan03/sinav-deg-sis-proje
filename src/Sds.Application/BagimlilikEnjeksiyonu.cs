@@ -34,7 +34,6 @@ public static class BagimlilikEnjeksiyonu
         servisler.AddScoped<KurumKapsami>();
         servisler.AddScoped<DersKapsami>();
         servisler.AddScoped<DersServisi>();
-        servisler.AddScoped<DersBasarisizlikServisi>();
         servisler.AddScoped<Auth.SifreSifirlamaKodServisi>();
         servisler.AddScoped<Approvals.OnayServisi>();
         servisler.AddScoped<Terms.AkademikDonemServisi>();
