@@ -134,6 +134,10 @@ public static class Ui
     /// <summary>Bölüm Başkanlığı: ders tanımlama, öğretim elemanı atama.</summary>
     public static bool BolumBaskaniMi(this ClaimsPrincipal kullanici) => kullanici.IsInRole(nameof(KullaniciRolleri.BolumBaskani));
 
+    /// <summary>Ders görebilen rol (öğretim elemanı ya da bölüm başkanı). Dekanlık ders görmez.</summary>
+    public static bool DersKullanicisiMi(this ClaimsPrincipal kullanici) =>
+        kullanici.IsInRole(nameof(KullaniciRolleri.OgretimElemani)) || kullanici.BolumBaskaniMi();
+
     /// <summary>Hesap ve şifre işleri.</summary>
     public static bool HesapYoneticisiMi(this ClaimsPrincipal kullanici) => kullanici.DekanMi() || kullanici.BolumBaskaniMi();
 

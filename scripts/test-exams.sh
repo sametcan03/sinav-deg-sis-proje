@@ -31,7 +31,8 @@ login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jge
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
   [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
+  creator_for "$3" "$4"
+  req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
   LASTPW=$(jget '["geciciSifre"]')
 }
@@ -136,25 +137,24 @@ req POST /api/exams "$H2" "$(exam_json "$C" "Yetkisiz" 1 100 true CokluSecim 1)"
 check "Hoca 2 görmediği derse sınav açamaz" 400
 
 activate "sdekan.$SUF@test.local" "$PWD"; DEAN=$TOKEN
-req GET "/api/exams?dersId=$C" "$DEAN"; check "Dekan fakültesindeki sınavları görür" 200
-contains "Dekan Vize'yi görür" "$E1"
-contains "Dekan için canManage false" '"yonetmeYetkisi":false'
+req GET "/api/exams?dersId=$C" "$DEAN"
+case "$BODY" in *"$E1"*) fail "Dekan fakültesindeki sınavları görmez";; *) pass "Dekan fakültesindeki sınavları görmez";; esac
 req POST /api/exams "$DEAN" "$(exam_json "$C" "Dekan" 1 100 true CokluSecim 1)"
-check "Dekan sınav açamaz (salt okunur)" 403
-req POST "/api/exams/$E2/complete" "$DEAN"; check "Dekan durumu değiştiremez" 403
+check "Dekan sınav açamaz (dersi görmez)" 400
+req POST "/api/exams/$E2/complete" "$DEAN"; check "Dekan durumu değiştiremez" 404
 
 echo; echo "== Dekanlık: kilit açma ve arşiv; hoca: silme"
 req POST "/api/exams/$E1/unlock" "$BB";   check "Bölüm başkanı kilidi açamaz" 403
 req POST "/api/exams/$E1/unlock" "$ADM";  check "Dekanlık kilidi açar" 200
 [ "$(jget '["durum"]')" = "Tamamlanan" ] && pass "Durum Tamamlandı" || fail "Durum Tamamlanan olmalı"
-req POST "/api/exams/$E1/lock" "$ADM";    check "Dekanlık sınav içeriğine dokunmaz (kilitleyemez)" 403
+req POST "/api/exams/$E1/lock" "$ADM";    check "Dekanlık sınav içeriğine dokunmaz (kilitleyemez)" 404
 req POST "/api/exams/$E1/lock" "$H1";     check "Hoca tekrar kilitler" 200
 req POST "/api/exams/$E1/archive" "$ADM" '{"basvuru":""}'; check "Referanssız arşiv reddedilir" 400
 req POST "/api/exams/$E1/archive" "$ADM" "$(J basvuru "ARŞ-$SUF")"; check "Arşivle" 200
 [ "$(jget '["durum"]')" = "Arsivlenen" ] && pass "Durum Arşiv" || fail "Durum Arsivlenen olmalı"
 req POST "/api/exams/$E1/unlock" "$ADM";  check "Arşivlenmiş sınavın kilidi açılamaz" 409
 
-req DELETE "/api/exams/$E2" "$ADM";       check "Dekanlık sınav silemez" 403
+req DELETE "/api/exams/$E2" "$ADM";       check "Dekanlık sınav silemez" 404
 req DELETE "/api/exams/$E2" "$H1";        check "Taslak sınav silinir" 204
 req GET "/api/exams/$E2" "$ADM";          check "Silinen sınav görünmez" 404
 

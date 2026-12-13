@@ -8,14 +8,18 @@ namespace Sds.Application.Users;
 
 /// <summary>
 /// Kullanıcı hesapları (kurumsal kimlik servisi yokken sistemin kendi arayüzünden; yönerge §2).
-/// Dekanlık Yönetimi kendi fakültesindeki hesapları her rolle yönetir ve bölüm başkanı atar.
-/// Bölüm Başkanlığı kendi bölümünde yalnızca öğretim elemanı hesaplarını açar, düzenler ve şifrelerini sıfırlar.
+/// Dekanlık Yönetimi kendi fakültesinde yalnız yönetici hesaplarını (bölüm başkanı, dekanlık) tanımlar; öğretim elemanı
+/// rolü bunlara ek olarak verilebilir. Bölüm Başkanlığı kendi bölümünde yalnızca öğretim elemanı hesaplarını açar,
+/// düzenler ve şifrelerini sıfırlar.
 /// Her kullanıcı bir bölüme bağlıdır.
 /// </summary>
 public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyici, IGuncelKullanici guncelKullanici, KurumKapsami kurum)
 {
     /// <summary>Bölüm Başkanlığının verebileceği ve yönetebileceği roller.</summary>
     private const KullaniciRolleri BaskanVerilebilir = KullaniciRolleri.OgretimElemani;
+
+    /// <summary>Dekanlığın tanımladığı hesapta bulunması gereken rollerden biri.</summary>
+    private const KullaniciRolleri YoneticiRolleri = KullaniciRolleri.BolumBaskani | KullaniciRolleri.Dekan;
 
     public async Task<List<KullaniciDto>> ListeleAsync(string? arama, CancellationToken ct)
     {
@@ -153,7 +157,7 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
             .ToListAsync(ct);
     }
 
-    /// <summary>Verilebilecek roller: Dekanlık hepsini, Bölüm Başkanlığı yalnızca öğretim elemanını.</summary>
+    /// <summary>Verilebilecek roller: Dekanlık hepsini (hesapta bölüm başkanı ya da dekanlık bulunmak şartıyla), Bölüm Başkanlığı yalnızca öğretim elemanını.</summary>
     public KullaniciRolleri[] AtanabilirRoller() => kurum.DekanMi
         ? [KullaniciRolleri.OgretimElemani, KullaniciRolleri.BolumBaskani, KullaniciRolleri.Dekan]
         : kurum.BolumBaskaniMi ? [KullaniciRolleri.OgretimElemani] : [];
@@ -171,7 +175,7 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
             throw new YasakHatasi("Hesapları Dekanlık Yönetimi ve Bölüm Başkanlığı yönetir.");
 
         return db.Kullanicilar.AsNoTracking().Where(u =>
-            (dekanFakultesi != null && u.Bolum != null && u.Bolum.FakulteId == dekanFakultesi)
+            (dekanFakultesi != null && u.Bolum != null && u.Bolum.FakulteId == dekanFakultesi && (u.Roller & YoneticiRolleri) != 0)
             || (baskanBolumu != null && u.BolumId == baskanBolumu && (u.Roller & ~BaskanVerilebilir) == 0));
     }
 
@@ -187,9 +191,14 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
     /// <summary>Hesabın bölümü ve rolleri isteği yapanın yetkisinde mi.</summary>
     private async Task AtamaYetkisiDogrulaAsync(Bolum bolum, KullaniciRolleri roller, CancellationToken ct)
     {
-        if (await kurum.DekaniMiAsync(bolum.FakulteId, ct))
+        var baskan = await kurum.BaskaniMiAsync(bolum.Id, ct);
+        if (await kurum.DekaniMiAsync(bolum.FakulteId, ct) && (!baskan || (roller & YoneticiRolleri) != 0))
+        {
+            if ((roller & YoneticiRolleri) == 0)
+                throw new YasakHatasi("Dekanlık yalnız bölüm başkanı tanımlar; öğretim elemanı hesabını bölümün Bölüm Başkanlığı açar.");
             return;
-        if (await kurum.BaskaniMiAsync(bolum.Id, ct))
+        }
+        if (baskan)
         {
             if ((roller & ~BaskanVerilebilir) != 0)
                 throw new YasakHatasi("Bölüm Başkanlığı yalnızca öğretim elemanı hesabı açabilir; bölüm başkanını Dekanlık atar.");

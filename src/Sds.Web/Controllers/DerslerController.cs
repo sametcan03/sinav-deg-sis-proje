@@ -49,7 +49,8 @@ public class DerslerController(
             .ToDictionary(x => x.t.ToString(), x => x.Item2!);
         return View(new DersAyrintiGorunumModeli(ders, yonetmeYetkisi, idareYetkisi, sorumluMi,
             await ciktilar.ListeleAsync(id, ct), await sinavlar.ListeleAsync(id, ct), ogretimElemanlari, engeller,
-            (await servisler.GetRequiredService<DonemKarsilastirmaServisi>().KarsilastirAsync(id, ct)).Donemler));
+            (await servisler.GetRequiredService<DonemKarsilastirmaServisi>().KarsilastirAsync(id, ct)).Donemler,
+            (await servisler.GetRequiredService<DonemRaporServisi>().KurAsync(id, ct)).Ogrenciler));
     }
 
     // ---------- Dönem değerlendirmesi ----------

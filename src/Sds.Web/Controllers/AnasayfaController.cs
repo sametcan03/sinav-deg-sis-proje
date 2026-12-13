@@ -14,6 +14,9 @@ public class AnasayfaController(DersServisi dersler, SinavServisi sinavlar) : Co
 
     public async Task<IActionResult> Liste(CancellationToken ct)
     {
+        // Dekanlık ders görmez: açılış sayfası fakültenin genel bakışıdır.
+        if (!User.DersKullanicisiMi() && User.DekanMi())
+            return RedirectToAction("Fakulte", "KurumRaporlari");
         var dersListelemesi = await dersler.ListeleAsync(ct);
         var sinavListelemesi = await sinavlar.ListeleAsync(null, ct);
         if (User.HesapYoneticisiMi() && User.IsInRole(nameof(Sds.Core.Enums.KullaniciRolleri.OgretimElemani)) && Request.Cookies[OgretimGorunumCerezi] == "ogretim"

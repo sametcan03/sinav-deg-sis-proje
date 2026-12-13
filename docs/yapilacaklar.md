@@ -8,15 +8,17 @@ Kaynak: el yazısı notlar (2026-12-13) ve tasarım örneği [Elifranakemal/sds]
       ("Hızlı Tur" düğmesi kılavuzla birlikte eklenecek.)
 - [x] Ana sayfa (Derslerim): "Güncel Akademik Yıl" başlığı, sarı ikonlu ders kartları, "Ders Açma Talebi" düğmesi.
 - [x] Ders sayfası: üç sütunlu, renkli ikonlu sınav kutucukları; başlık altında kod · dönem · bölüm · öğretim elemanı.
-- [ ] Ders sayfası: "Dersin Öğrencileri", "Soru Bankası", "Geçmiş Yıllar" kartları.
-- [ ] Dekanlık / bölüm başkanlığı: "Genel Bakış" sayfası (ders, öğretim elemanı, öğrenci, bölüm sayaçları; bölüm karşılaştırması).
+- [x] Ders sayfası: "Dersin Öğrencileri", "Soru Bankası", "Geçmiş Yıllar" kartları.
+- [x] Dekanlık / bölüm başkanlığı: "Genel Bakış" sayfası (ders, öğretim elemanı, öğrenci, bölüm sayaçları; bölüm karşılaştırması).
 
 ## 2. Eksikler
 
 - [ ] **MÜDEK**: her sınavın en iyi / ortalama / kötü kâğıdı örnek olarak gösterilip indirilebilsin.
 - [ ] **Devamsızlık vb. kaldırılsın**: devamsızlık ve imza eksikliği işaretleme özellikleri gerekmiyor.
 - [ ] **Hızlı tanıtım / kılavuz**: her rol için adım adım tur.
-- [ ] **Dekan dersleri görmeyecek**: dekanlık yalnız bölüm ve bölüm başkanı tanımlar.
+- [x] **Dekan dersleri görmeyecek**: dekanlık yalnız bölüm ve bölüm başkanı tanımlar.
+      Dekanlık ders, sınav ve öğrenci notu görmez; fakülteyi "Genel Bakış"taki özet raporlardan izler. Hesap olarak
+      yalnız bölüm başkanı/dekanlık hesaplarını yönetir; öğretim elemanı hesabını ve şifre taleplerini Bölüm Başkanlığı yürütür.
 - [ ] **Bölüm başkanı dersleri görmez**: dersin öğretim elemanı izin verirse ("bölüm başkanı görsün") görür.
 - [ ] **Rol seçimi**: birden çok rolü olan kullanıcı girişte panel seçer, üst menüden paneller arasında geçer.
 - [ ] **Başka fakültede ders**: öğretim elemanı B fakültesindeki dersini de aynı hesapla, aynı sistemde yürütür.

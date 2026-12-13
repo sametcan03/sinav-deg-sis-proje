@@ -111,6 +111,9 @@ const ok = (cond, label, detail = '') => {
     console.log('\n== Dekanlık Yönetimi: bölüm, dönem, bölüm başkanı, optik şablon');
     const nav = await page.locator('nav').first().innerText();
     ok(nav.includes('Yönetim') && nav.includes('Denetim kayıtları'), 'Dekanlık menüsü (Yönetim, Denetim kayıtları)');
+    ok(nav.includes('Genel Bakış') && !nav.includes('Derslerim') && !nav.includes('Sınavlar'), 'Dekanlık ders görmez: menüde Genel Bakış var, Derslerim/Sınavlar yok');
+    await go('/');
+    ok(page.url().includes('/KurumRaporlari/Fakulte'), 'Dekanlığın açılış sayfası fakültenin genel bakışı', page.url());
 
     const department = `TEST Web Bölüm ${suf}`;
     await go('/Bolumler');

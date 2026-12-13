@@ -31,7 +31,8 @@ login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jge
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
   [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
+  creator_for "$3" "$4"
+  req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
   LASTPW=$(jget '["geciciSifre"]')
 }
@@ -146,8 +147,8 @@ echo; echo "== Yetki"
 activate "khoca2.$SUF@test.local" "$PW2"; H2=$TOKEN
 req GET "$O" "$H2"; check "Atanmamış hoca dersin kazanımlarını göremez" 404
 req POST "$O" "$H2" "$(J aciklama "Yetkisiz kazanım")"; check "Atanmamış hoca kazanım ekleyemez" 404
-req GET "$O" "$ADM"; check "Admin listeler" 200
-req POST "$O" "$ADM" "$(J aciklama "Dekanlık kazanımı")"; check "Dekanlık ders içeriğini değiştirmez" 403
+req GET "$O" "$ADM"; check "Dekanlık ders kazanımlarını görmez" 404
+req POST "$O" "$ADM" "$(J aciklama "Dekanlık kazanımı")"; check "Dekanlık ders içeriğini değiştirmez" 404
 
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"

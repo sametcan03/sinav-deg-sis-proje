@@ -31,7 +31,8 @@ login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jge
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
   [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
+  creator_for "$3" "$4"
+  req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
   LASTPW=$(jget '["geciciSifre"]')
 }
@@ -112,8 +113,8 @@ echo; echo "== Rol kapsamları ve audit yetkisi"
 activate "dekan.$SUF@test.local" "$PW_DEAN"; DEAN=$TOKEN
 req GET /api/audit-logs "$DEAN";            check "Dekan audit okur" 200
 req GET /api/courses "$DEAN";               check "Dekan dersleri listeler" 200
-contains "Dekan kendi fakültesindeki dersi görür (Bölüm 1)" "$C1"
-contains "Dekan kendi fakültesindeki dersi görür (Bölüm 1b)" "$C1B"
+case "$BODY" in *"$C1"*) fail "Dekan fakültesindeki dersi görmez (Bölüm 1)";; *) pass "Dekan fakültesindeki dersi görmez (Bölüm 1)";; esac
+case "$BODY" in *"$C1B"*) fail "Dekan fakültesindeki dersi görmez (Bölüm 1b)";; *) pass "Dekan fakültesindeki dersi görmez (Bölüm 1b)";; esac
 req POST /api/courses "$DEAN" "$(printf '{"kod":"X","ad":"x","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$D1")"
 check "Dekanlık ders tanımlamaz" 403
 

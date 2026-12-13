@@ -653,3 +653,4 @@ main .report-table .col-num, main .report-table .col-date { width: auto; }
 }
 
 @media (min-width: 992px) { .app-nav .nav-link { white-space: nowrap; } }
+

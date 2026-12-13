@@ -75,8 +75,15 @@
                 @if (!mustChange)
                 {
                     <ul class="navbar-nav app-nav ms-auto">
-                        <li class="nav-item"><a class="nav-link @Active("Anasayfa", "Dersler", "Ciktilar", "Sihirbaz")" asp-controller="Anasayfa" asp-action="Liste"><i class="bi bi-book"></i>Derslerim</a></li>
-                        <li class="nav-item"><a class="nav-link @Active("Sinavlar")" asp-controller="Sinavlar" asp-action="Liste"><i class="bi bi-clipboard-check"></i>Sınavlar</a></li>
+                        @if (User.DersKullanicisiMi())
+                        {
+                            <li class="nav-item"><a class="nav-link @Active("Anasayfa", "Dersler", "Ciktilar", "Sihirbaz")" asp-controller="Anasayfa" asp-action="Liste"><i class="bi bi-book"></i>Derslerim</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Sinavlar")" asp-controller="Sinavlar" asp-action="Liste"><i class="bi bi-clipboard-check"></i>Sınavlar</a></li>
+                        }
+                        else if (User.DekanMi())
+                        {
+                            <li class="nav-item"><a class="nav-link @Active("KurumRaporlari")" asp-controller="KurumRaporlari" asp-action="Fakulte" id="nav-overview"><i class="bi bi-grid"></i>Genel Bakış</a></li>
+                        }
                         @if (User.HesapYoneticisiMi())
                         {
                             <li class="nav-item dropdown">
@@ -85,7 +92,10 @@
                                     @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-danger ms-1" title="Bekleyen şifre talebi">@pendingResets</span> }
                                 </a>
                                 <ul class="dropdown-menu">
-                                    <li><a class="dropdown-item" asp-controller="Dersler" asp-action="Liste"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
+                                    @if (User.BolumBaskaniMi())
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Dersler" asp-action="Liste"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
+                                    }
                                     @if (User.DekanMi())
                                     {
                                         <li><a class="dropdown-item" asp-controller="Donemler" asp-action="Liste"><i class="bi bi-calendar3 me-2"></i>Dönemler</a></li>

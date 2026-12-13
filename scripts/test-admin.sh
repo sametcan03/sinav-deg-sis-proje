@@ -60,7 +60,9 @@ req POST /api/users "$BB" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 1","rolle
 check "Bölüm başkanı hoca hesabı açar" 201; U1=$(jget '["kullanici"]["id"]'); P1=$(jget '["geciciSifre"]')
 
 req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 2","roller":["OgretimElemani"],"bolumId":"%s"}' "$E2" "$DEPT")"
-check "Dekanlık hoca hesabı açar" 201; U2=$(jget '["kullanici"]["id"]')
+check "Dekanlık öğretim elemanı hesabı açamaz (yalnız bölüm başkanı tanımlar)" 403
+req POST /api/users "$BB" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 2","roller":["OgretimElemani"],"bolumId":"%s"}' "$E2" "$DEPT")"
+check "Bölüm başkanı Hoca 2'yi açar" 201; U2=$(jget '["kullanici"]["id"]')
 req POST /api/users "$BB" "$(printf '{"eposta":"bb2.%s@test.local","tamAd":"x","roller":["OgretimElemani","BolumBaskani"],"bolumId":"%s"}' "$SUF" "$DEPT")"
 check "Bölüm başkanı bölüm başkanı atayamaz" 403
 req POST /api/users "$BB" "$(printf '{"eposta":"z.%s@test.local","tamAd":"x","roller":["OgretimElemani"],"bolumId":"%s"}' "$SUF" "$DEPT2")"
@@ -85,7 +87,7 @@ req POST "/api/courses/$C2/instructors" "$BB" "$(J kullaniciId "$U2")"
 check "Hoca 2'yi Ders B'ye ata" 200
 
 echo; echo "== Doğrulama kuralları"
-req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"Kopya","roller":["OgretimElemani"],"bolumId":"%s"}' "$E1" "$DEPT")"
+req POST /api/users "$BB" "$(printf '{"eposta":"%s","tamAd":"Kopya","roller":["OgretimElemani"],"bolumId":"%s"}' "$E1" "$DEPT")"
 check "Aynı e-posta reddedilir" 409
 req POST /api/users "$ADM" "$(printf '{"eposta":"x.%s@test.local","tamAd":"Bölümsüz","roller":["OgretimElemani"]}' "$SUF")"
 check "Bölümsüz hesap reddedilir" 400
@@ -101,7 +103,7 @@ req GET /api/auth/me "$ADM"; MYDEPT=$(jget '["bolumId"]')
 req PUT "/api/users/$ME" "$ADM" "$(printf '{"tamAd":"Kendim","roller":["Dekan"],"bolumId":"%s","aktifMi":false}' "$MYDEPT")"
 check "Dekanlık kendini pasife alamaz" 400
 req GET /api/courses "$ADM"
-contains "Dekanlık Ders A'yı görür" "$C1"; contains "Dekanlık Ders B'yi görür" "$C2"
+case "$BODY" in *"$C1"*) fail "Dekanlık dersleri görmez (yalnız özet raporlar)";; *) pass "Dekanlık dersleri görmez (yalnız özet raporlar)";; esac
 req GET /api/courses "$BB"
 contains "Bölüm başkanı bölümünün dersini görür" "$C1"
 
@@ -152,10 +154,10 @@ req GET "/api/courses/$C2" "$ADM"
 check "Silinen ders görünmez" 404
 req POST /api/courses "$BB" "$(printf '{"kod":"%s","ad":"Tekrar","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$C2CODE" "$DEPT")"
 check "Silinmiş dersin kodu tekrar kullanılamaz" 409
-req PUT "/api/users/$U1" "$ADM" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 1","roller":["OgretimElemani"],"bolumId":"%s"}' "$E2" "$DEPT")"
+req PUT "/api/users/$U1" "$BB" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 1","roller":["OgretimElemani"],"bolumId":"%s"}' "$E2" "$DEPT")"
 check "Başka kullanıcının e-postası verilemez" 409
 E1NEW="yeni.hoca1.$SUF@test.local"
-req PUT "/api/users/$U1" "$ADM" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 1","roller":["OgretimElemani"],"bolumId":"%s"}' "$E1NEW" "$DEPT")"
+req PUT "/api/users/$U1" "$BB" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 1","roller":["OgretimElemani"],"bolumId":"%s"}' "$E1NEW" "$DEPT")"
 check "E-posta güncellenir" 200
 contains "Yeni e-posta yanıtta" "$E1NEW"
 login "$E1NEW" "$P1B"
@@ -163,11 +165,11 @@ check "Yeni e-postayla giriş" 200
 login "$E1" "$P1B"
 check "Eski e-postayla giriş olmaz" 401
 E1=$E1NEW
-req PUT "/api/users/$U1" "$ADM" "$(printf '{"tamAd":"Test Hoca 1","roller":["OgretimElemani"],"bolumId":"%s","aktifMi":false}' "$DEPT")"
+req PUT "/api/users/$U1" "$BB" "$(printf '{"tamAd":"Test Hoca 1","roller":["OgretimElemani"],"bolumId":"%s","aktifMi":false}' "$DEPT")"
 check "Hoca 1 pasife alınır" 200
 login "$E1" "$P1B"
 check "Pasif kullanıcı giremez" 401
-req PUT "/api/users/$U2" "$ADM" "$(printf '{"tamAd":"Test Hoca 2","roller":["OgretimElemani"],"bolumId":"%s","aktifMi":false}' "$DEPT")"
+req PUT "/api/users/$U2" "$BB" "$(printf '{"tamAd":"Test Hoca 2","roller":["OgretimElemani"],"bolumId":"%s","aktifMi":false}' "$DEPT")"
 check "Hoca 2 pasife alınır" 200
 
 echo

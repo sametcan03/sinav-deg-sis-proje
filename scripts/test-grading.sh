@@ -31,7 +31,8 @@ login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jge
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
   [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
+  creator_for "$3" "$4"
+  req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
   LASTPW=$(jget '["geciciSifre"]')
 }
@@ -182,7 +183,7 @@ req POST "/api/exams/$E/lock" "$H";  check "Sınavı kilitle" 200
 req POST "/api/exams/$E/grade" "$H"; check "Kilitli sınav puanlanamaz" 409
 req PUT "/api/exams/$E/answer-keys/A" "$H" "$(key '["A","B","C","D","E"]')"; check "Kilitli sınavın anahtarı değişmez" 409
 upload "$E" "$H"; check "Kilitli sınava optik yüklenemez" 409
-req GET "/api/exams/$E/results" "$ADM"; check "Admin sonuçları görür" 200
+req GET "/api/exams/$E/results" "$ADM"; check "Dekanlık sınav sonuçlarını görmez" 404
 
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"

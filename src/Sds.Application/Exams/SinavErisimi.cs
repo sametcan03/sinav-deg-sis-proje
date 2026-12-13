@@ -45,13 +45,15 @@ public class SinavErisimi(IUygulamaDbBaglami db, DersKapsami kapsam, KurumKapsam
     /// <summary>Dekanlık işlemleri (kilit açma, arşiv) için: görünür değilse 404, dönem açık değilse 409, fakültenin Dekanlığı değilse 403.</summary>
     public async Task<Sinav> DekanIcinGetirAsync(Guid id, CancellationToken ct)
     {
-        var sinav = await db.Sinavlar.FirstOrDefaultAsync(e => e.Id == id, ct);
-        var gorunurDersler = await kapsam.GorunurDerslerAsync(ct);
-        if (sinav is null || !await gorunurDersler.AnyAsync(c => c.Id == sinav.DersId, ct))
+        // Dekanlık dersleri görmez; fakültesindeki sınava yalnız bu işlemler için ulaşır.
+        var sinav = await db.Sinavlar.FirstOrDefaultAsync(e => e.Id == id, ct)
+            ?? throw new BulunamadiHatasi("Sınav bulunamadı.");
+        var fakulteId = await db.Dersler.Where(c => c.Id == sinav.DersId).Select(c => c.Bolum.FakulteId).FirstAsync(ct);
+        if (!await kurum.DekaniMiAsync(fakulteId, ct)
+            && !await (await kapsam.GorunurDerslerAsync(ct)).AnyAsync(c => c.Id == sinav.DersId, ct))
             throw new BulunamadiHatasi("Sınav bulunamadı.");
 
         await kapsam.DonemAcikDogrulaAsync(sinav.DersId, ct);
-        var fakulteId = await db.Dersler.Where(c => c.Id == sinav.DersId).Select(c => c.Bolum.FakulteId).FirstAsync(ct);
         await kurum.DekaniOldugunuDogrulaAsync(fakulteId, ct, "Sınavın kilidini açma ve arşivleme fakültenin Dekanlık Yönetimindedir.");
         return sinav;
     }
