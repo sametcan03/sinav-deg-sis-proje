@@ -14,6 +14,9 @@
     var organization = Config["Branding:Organization"] ?? "";
     var logo = Config["Branding:Logo"];
     // Sayfanın içerik yolu (_PageHeader doldurur); sayfa gövdesi düzenden önce çizildiği için burada okunabilir.
+    // Menü seçili panele göre çizilir (panel seçimi yalnız arayüzü belirler).
+    var panel = signedIn ? Paneller.Aktif(Context) : null;
+    var panelCount = signedIn ? Paneller.Kullanilabilir(User).Count : 0;
     var crumbs = Context.Items[SayfaUstBilgisi.GezinmeYoluAnahtari] as List<(string Text, string? Url)> ?? [];
     // Kullanıcı adının altında rol · birim (dekan için fakülte, diğerleri için bölüm).
     string? unit = null;
@@ -22,9 +25,9 @@
         var b = await Db.Kullanicilar.AsNoTracking().Where(k => k.Id == userId)
             .Select(k => new { Bolum = k.Bolum == null ? null : k.Bolum.Ad, Fakulte = k.Bolum == null ? null : k.Bolum.Fakulte.Ad })
             .FirstOrDefaultAsync(Context.RequestAborted);
-        unit = User.DekanMi() ? b?.Fakulte : b?.Bolum;
+        unit = panel == PanelTuru.Dekanlik ? b?.Fakulte : b?.Bolum;
     }
-    var roleText = User.DekanMi() ? "Dekan" : User.IsInRole(nameof(KullaniciRolleri.BolumBaskani)) ? "Bölüm Başkanı" : "Öğretim Elemanı";
+    var roleText = panel is { } ap ? Paneller.RolAdi(ap) : "";
 }
 <!DOCTYPE html>
 <html lang="tr" data-bs-theme="light">
@@ -75,33 +78,39 @@
                 @if (!mustChange)
                 {
                     <ul class="navbar-nav app-nav ms-auto">
-                        @if (User.DersKullanicisiMi())
+                        @if (panel == PanelTuru.Dekanlik)
+                        {
+                            <li class="nav-item"><a class="nav-link @Active("KurumRaporlari")" asp-controller="KurumRaporlari" asp-action="Fakulte" id="nav-overview"><i class="bi bi-grid"></i>Genel Bakış</a></li>
+                        }
+                        else if (panel == PanelTuru.BolumBaskanligi)
+                        {
+                            <li class="nav-item"><a class="nav-link @Active("KurumRaporlari")" asp-controller="KurumRaporlari" asp-action="Bolum" id="nav-overview"><i class="bi bi-grid"></i>Genel Bakış</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("Anasayfa", "Dersler")" asp-controller="Anasayfa" asp-action="Liste"><i class="bi bi-book"></i>Bölüm Dersleri</a></li>
+                        }
+                        else if (panel == PanelTuru.OgretimElemani)
                         {
                             <li class="nav-item"><a class="nav-link @Active("Anasayfa", "Dersler", "Ciktilar", "Sihirbaz")" asp-controller="Anasayfa" asp-action="Liste"><i class="bi bi-book"></i>Derslerim</a></li>
                             <li class="nav-item"><a class="nav-link @Active("Sinavlar")" asp-controller="Sinavlar" asp-action="Liste"><i class="bi bi-clipboard-check"></i>Sınavlar</a></li>
                         }
-                        else if (User.DekanMi())
+                        @if (panel is PanelTuru.Dekanlik or PanelTuru.BolumBaskanligi)
                         {
-                            <li class="nav-item"><a class="nav-link @Active("KurumRaporlari")" asp-controller="KurumRaporlari" asp-action="Fakulte" id="nav-overview"><i class="bi bi-grid"></i>Genel Bakış</a></li>
-                        }
-                        @if (User.HesapYoneticisiMi())
-                        {
+                            var dean = panel == PanelTuru.Dekanlik;
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle @Active("Fakulteler", "Bolumler", "Kullanicilar", "SifreSifirlamalar", "OptikSablonlar", "Donemler", "NotKurallari")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
                                     <i class="bi bi-building"></i>Yönetim
                                     @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-danger ms-1" title="Bekleyen şifre talebi">@pendingResets</span> }
                                 </a>
                                 <ul class="dropdown-menu">
-                                    @if (User.BolumBaskaniMi())
-                                    {
-                                        <li><a class="dropdown-item" asp-controller="Dersler" asp-action="Liste"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
-                                    }
-                                    @if (User.DekanMi())
+                                    @if (dean)
                                     {
                                         <li><a class="dropdown-item" asp-controller="Donemler" asp-action="Liste"><i class="bi bi-calendar3 me-2"></i>Dönemler</a></li>
                                         <li><a class="dropdown-item" asp-controller="NotKurallari" asp-action="Liste"><i class="bi bi-sliders me-2"></i>Not kuralları</a></li>
                                         <li><a class="dropdown-item" asp-controller="Fakulteler" asp-action="Liste"><i class="bi bi-building me-2"></i>Fakülte</a></li>
                                         <li><a class="dropdown-item" asp-controller="Bolumler" asp-action="Liste"><i class="bi bi-diagram-3 me-2"></i>Bölümler</a></li>
+                                    }
+                                    else
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Dersler" asp-action="Liste"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
                                     }
                                     <li><a class="dropdown-item" asp-controller="Kullanicilar" asp-action="Liste"><i class="bi bi-people me-2"></i>Kullanıcılar</a></li>
                                     <li>
@@ -110,13 +119,13 @@
                                             @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-danger ms-2">@pendingResets</span> }
                                         </a>
                                     </li>
-                                    @if (User.DekanMi())
+                                    @if (dean)
                                     {
                                         <li><a class="dropdown-item" asp-controller="OptikSablonlar" asp-action="Liste"><i class="bi bi-upc-scan me-2"></i>Optik şablonlar</a></li>
                                     }
                                     <li><hr class="dropdown-divider" /></li>
                                     <li><a class="dropdown-item" asp-controller="KurumRaporlari" asp-action="Bolum"><i class="bi bi-clipboard-data me-2"></i>Bölüm raporu</a></li>
-                                    @if (User.DekanMi())
+                                    @if (dean)
                                     {
                                         <li><a class="dropdown-item" asp-controller="KurumRaporlari" asp-action="Fakulte"><i class="bi bi-buildings me-2"></i>Fakülte raporu</a></li>
                                     }
@@ -129,31 +138,17 @@
                                 <i class="bi bi-key"></i>Onaylar / Talepler @if (pendingApprovals > 0) { <span class="badge rounded-pill text-bg-danger ms-1" title="Onayınızı bekleyen talep">@pendingApprovals</span> }
                             </a>
                         </li>
-                        @if (User.DekanMi())
+                        @if (panel == PanelTuru.Dekanlik)
                         {
                             <li class="nav-item"><a class="nav-link @Active("DenetimKayitlari")" asp-controller="DenetimKayitlari" asp-action="Liste"><i class="bi bi-clock-history"></i>Denetim kayıtları</a></li>
+                        }
+                        @if (panelCount > 1)
+                        {
+                            <li class="nav-item"><a class="nav-link nav-panel" asp-controller="Anasayfa" asp-action="PanelSec" id="switch-panel" title="Çalıştığınız paneli değiştirin"><i class="bi bi-arrow-left-right"></i>@(panel is { } cp ? Paneller.Ad(cp) : "Panel seç")</a></li>
                         }
                     </ul>
                 }
                 <div class="d-flex align-items-center gap-2 ms-lg-2 py-2 py-lg-0">
-                    @if (!mustChange && User.HesapYoneticisiMi() && User.IsInRole(nameof(KullaniciRolleri.OgretimElemani)))
-                    {
-                        var teachingView = Context.Request.Cookies[Sds.Web.Controllers.AnasayfaController.OgretimGorunumCerezi] == "ogretim";
-                        <form asp-controller="Anasayfa" asp-action="GorunumDegistir" method="post" class="m-0">
-                            <input type="hidden" name="ogretim" value="@(teachingView ? "false" : "true")" />
-                            <button class="btn btn-sm text-nowrap @(teachingView ? "btn-primary" : "btn-soft")" type="submit" id="switch-view"
-                                    title="@(teachingView ? "Yönetici görünümüne dön: yetki alanınızdaki tüm dersler" : "Öğretim üyesi olarak yalnızca size atanmış dersler")">
-                                @if (teachingView)
-                                {
-                                    <i class="bi bi-person-video3"></i><span class="d-none d-xl-inline ms-1">Verdiğim dersler</span><i class="bi bi-x-lg ms-2 small"></i>
-                                }
-                                else
-                                {
-                                    <i class="bi bi-person-video3"></i><span class="d-none d-xl-inline ms-1">Verdiğim dersler</span>
-                                }
-                            </button>
-                        </form>
-                    }
                     <button class="btn btn-sm btn-link text-body-secondary" type="button" data-toggle-theme title="Açık/koyu tema" aria-label="Tema">
                         <i class="bi bi-circle-half"></i>
                     </button>

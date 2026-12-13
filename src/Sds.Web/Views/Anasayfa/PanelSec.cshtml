@@ -1,0 +1,24 @@
+@model List<PanelTuru>
+@{
+    ViewData["Title"] = "Panel seçimi";
+    var donusUrl = ViewData["DonusUrl"] as string;
+}
+<partial name="_PageHeader" model="@(new SayfaUstBilgisi($"Hoş geldiniz, {User.AdGoster()}", "Birden çok göreviniz var. Bu oturumda hangi panelde çalışacağınızı seçin; üst menüden istediğiniz zaman değiştirebilirsiniz.") { YolParcasi = "Panel seçimi" })" />
+<div class="row g-3" id="panel-select">
+    @foreach (var p in Model)
+    {
+        <div class="col-md-6 col-xl-4">
+            <form asp-action="PanelSec" method="post" class="h-100">
+                <input type="hidden" name="panel" value="@p" />
+                <input type="hidden" name="donusUrl" value="@donusUrl" />
+                <button type="submit" class="card course-card w-100 h-100 text-start border" data-panel="@p">
+                    <div class="card-body d-flex flex-column gap-3">
+                        <span class="course-icon"><i class="bi bi-@Paneller.Ikon(p)"></i></span>
+                        <div class="course-name">@Paneller.Ad(p)</div>
+                        <div class="small text-muted-app">@Paneller.Aciklama(p)</div>
+                    </div>
+                </button>
+            </form>
+        </div>
+    }
+</div>

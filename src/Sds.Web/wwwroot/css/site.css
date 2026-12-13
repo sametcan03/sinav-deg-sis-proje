@@ -66,6 +66,8 @@ body.app-body { background: var(--app-bg); min-height: 100vh; color: var(--app-t
 .app-nav .nav-link .badge { position: absolute; top: -.55rem; right: -.55rem; }
 .app-nav .nav-link i { font-size: 1rem; }
 .app-nav .dropdown-toggle::after { margin-left: .15rem; }
+.app-nav .nav-link.nav-panel { background: var(--app-yellow-soft); border-color: #f5c400; color: #7a5b00; }
+[data-bs-theme=dark] .app-nav .nav-link.nav-panel { color: #ffd84d; }
 [data-bs-theme=dark] .app-nav .nav-link { background: #23272c; border-color: var(--app-border); }
 [data-bs-theme=dark] .app-nav .nav-link:hover { background: #2a2f35; }
 [data-bs-theme=dark] .app-nav .nav-link.active { background: var(--app-yellow-soft); border-color: var(--app-yellow-line); }
