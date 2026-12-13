@@ -4,10 +4,11 @@
     var examsByCourse = Model.Sinavlar.ToLookup(e => e.DersId);
     var teaching = ViewData["TeachingView"] is true;
     var courses = Model.Dersler.OrderByDescending(c => c.AkademikYil).ThenBy(c => c.Kod).ToList();
+    var currentYear = courses.Select(c => c.AkademikYil).FirstOrDefault();
 }
 <div class="d-flex flex-wrap align-items-end gap-3 mb-3">
     <div class="flex-grow-1">
-        <partial name="_PageHeader" model="@(new SayfaUstBilgisi(teaching ? "Verdiğim Dersler" : "Derslerim", teaching ? "Öğretim üyesi olarak size atanmış dersler" : $"Hoş geldiniz, {User.AdGoster()}") { YolParcasi = "Derslerim" })" />
+        <partial name="_PageHeader" model="@(new SayfaUstBilgisi(teaching ? "Verdiğim Dersler" : "Derslerim", currentYear is null ? $"Hoş geldiniz, {User.AdGoster()}" : $"Güncel Akademik Yıl: {currentYear}") { YolParcasi = "Derslerim" })" />
     </div>
     @if (courses.Count > 6)
     {
@@ -26,6 +27,37 @@
         @if (User.BolumBaskaniMi())
         {
             <div class="mt-3"><a class="btn btn-primary" asp-controller="Dersler" asp-action="Olustur"><i class="bi bi-plus-lg me-1"></i>Yeni ders</a></div>
+        }
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var c in courses)
+        {
+            var exams = examsByCourse[c.Id].ToList();
+            <div class="col-md-6 col-xl-4 course-col" data-filter-text="@($"{c.Kod} {c.Ad}")">
+                <a class="card course-card" asp-controller="Dersler" asp-action="Ayrinti" asp-route-id="@c.Id">
+                    <div class="card-body d-flex flex-column gap-3">
+                        <div class="d-flex align-items-center gap-3">
+                            <span class="course-icon"><i class="bi bi-book"></i></span>
+                            <span class="code">@c.Kod</span>
+                            <span class="fs-xs text-muted-app ms-auto">@c.AkademikYil @Ui.Donem(c.Donem)</span>
+                        </div>
+                        <div class="course-name">@c.Ad</div>
+                        <div class="d-flex gap-2 flex-wrap align-items-center mt-auto">
+                            <span class="fs-xs text-muted-app me-auto text-truncate">@c.BolumAdi@(c.OgretimElemanlari.Count > 0 ? " · " + string.Join(", ", c.OgretimElemanlari.Select(i => i.TamAd)) : "")</span>
+                            @foreach (var type in Enum.GetNames<SinavTuru>())
+                            {
+                                var count = exams.Count(e => e.Tur == type);
+                                // Yalnızca girilmiş sınavlar gösterilir.
+                                if (count == 0) { continue; }
+                                <span class="pill pill-yellow fs-xs">@Ui.SinavTuru(type)@(count > 1 ? $" ({count})" : "")</span>
+                            }
+                        </div>
+                    </div>
+                </a>
+            </div>
         }
     </div>
 }
@@ -62,4 +94,9 @@ else
             </div>
         }
     </div>
+}
+
+@if (!User.BolumBaskaniMi() && !User.DekanMi())
+{
+    <a class="btn btn-primary fab-request" asp-controller="Onaylar" asp-action="DersTalebi"><i class="bi bi-plus-lg me-1"></i>Ders Açma Talebi</a>
 }

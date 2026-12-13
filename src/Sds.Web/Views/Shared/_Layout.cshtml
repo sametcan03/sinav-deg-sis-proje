@@ -1,6 +1,8 @@
 @inject Sds.Application.Users.SifreSifirlamaIstekServisi PasswordResets
 @inject Microsoft.Extensions.Configuration.IConfiguration Config
 @inject Sds.Application.Approvals.OnayServisi Approvals
+@inject Sds.Application.Abstractions.IUygulamaDbBaglami Db
+@using Microsoft.EntityFrameworkCore
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
     var mustChange = User.FindFirst(Sds.Web.Security.Talepler.SifreDegisikligi)?.Value == "true";
@@ -13,6 +15,16 @@
     var logo = Config["Branding:Logo"];
     // Sayfanın içerik yolu (_PageHeader doldurur); sayfa gövdesi düzenden önce çizildiği için burada okunabilir.
     var crumbs = Context.Items[SayfaUstBilgisi.GezinmeYoluAnahtari] as List<(string Text, string? Url)> ?? [];
+    // Kullanıcı adının altında rol · birim (dekan için fakülte, diğerleri için bölüm).
+    string? unit = null;
+    if (signedIn && Guid.TryParse(User.FindFirst(Sds.Web.Security.Talepler.Konu)?.Value, out var userId))
+    {
+        var b = await Db.Kullanicilar.AsNoTracking().Where(k => k.Id == userId)
+            .Select(k => new { Bolum = k.Bolum == null ? null : k.Bolum.Ad, Fakulte = k.Bolum == null ? null : k.Bolum.Fakulte.Ad })
+            .FirstOrDefaultAsync(Context.RequestAborted);
+        unit = User.DekanMi() ? b?.Fakulte : b?.Bolum;
+    }
+    var roleText = User.DekanMi() ? "Dekan" : User.IsInRole(nameof(KullaniciRolleri.BolumBaskani)) ? "Bölüm Başkanı" : "Öğretim Elemanı";
 }
 <!DOCTYPE html>
 <html lang="tr" data-bs-theme="light">
@@ -62,15 +74,15 @@
             <div class="collapse navbar-collapse" id="app-nav">
                 @if (!mustChange)
                 {
-                    <ul class="navbar-nav app-nav ms-lg-4 me-auto">
-                        <li class="nav-item"><a class="nav-link @Active("Anasayfa", "Dersler", "Ciktilar", "Sihirbaz")" asp-controller="Anasayfa" asp-action="Liste">Derslerim</a></li>
-                        <li class="nav-item"><a class="nav-link @Active("Sinavlar")" asp-controller="Sinavlar" asp-action="Liste">Sınavlar</a></li>
+                    <ul class="navbar-nav app-nav ms-auto">
+                        <li class="nav-item"><a class="nav-link @Active("Anasayfa", "Dersler", "Ciktilar", "Sihirbaz")" asp-controller="Anasayfa" asp-action="Liste"><i class="bi bi-book"></i>Derslerim</a></li>
+                        <li class="nav-item"><a class="nav-link @Active("Sinavlar")" asp-controller="Sinavlar" asp-action="Liste"><i class="bi bi-clipboard-check"></i>Sınavlar</a></li>
                         @if (User.HesapYoneticisiMi())
                         {
                             <li class="nav-item dropdown">
                                 <a class="nav-link dropdown-toggle @Active("Fakulteler", "Bolumler", "Kullanicilar", "SifreSifirlamalar", "OptikSablonlar", "Donemler", "NotKurallari")" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false">
-                                    Yönetim
-                                    @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning ms-1" title="Bekleyen şifre talebi">@pendingResets</span> }
+                                    <i class="bi bi-building"></i>Yönetim
+                                    @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-danger ms-1" title="Bekleyen şifre talebi">@pendingResets</span> }
                                 </a>
                                 <ul class="dropdown-menu">
                                     <li><a class="dropdown-item" asp-controller="Dersler" asp-action="Liste"><i class="bi bi-journal-bookmark me-2"></i>Dersler</a></li>
@@ -85,7 +97,7 @@
                                     <li>
                                         <a class="dropdown-item d-flex align-items-center" asp-controller="SifreSifirlamalar" asp-action="Liste">
                                             <i class="bi bi-key me-2"></i><span class="flex-grow-1">Şifre talepleri</span>
-                                            @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-warning ms-2">@pendingResets</span> }
+                                            @if (pendingResets > 0) { <span class="badge rounded-pill text-bg-danger ms-2">@pendingResets</span> }
                                         </a>
                                     </li>
                                     @if (User.DekanMi())
@@ -104,16 +116,16 @@
                         }
                         <li class="nav-item">
                             <a class="nav-link @Active("Onaylar")" asp-controller="Onaylar" asp-action="Liste" id="nav-approvals">
-                                Onaylar / Talepler @if (pendingApprovals > 0) { <span class="badge rounded-pill text-bg-warning ms-1" title="Onayınızı bekleyen talep">@pendingApprovals</span> }
+                                <i class="bi bi-key"></i>Onaylar / Talepler @if (pendingApprovals > 0) { <span class="badge rounded-pill text-bg-danger ms-1" title="Onayınızı bekleyen talep">@pendingApprovals</span> }
                             </a>
                         </li>
                         @if (User.DekanMi())
                         {
-                            <li class="nav-item"><a class="nav-link @Active("DenetimKayitlari")" asp-controller="DenetimKayitlari" asp-action="Liste">Denetim kayıtları</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("DenetimKayitlari")" asp-controller="DenetimKayitlari" asp-action="Liste"><i class="bi bi-clock-history"></i>Denetim kayıtları</a></li>
                         }
                     </ul>
                 }
-                <div class="d-flex align-items-center gap-2 ms-auto py-2 py-lg-0">
+                <div class="d-flex align-items-center gap-2 ms-lg-2 py-2 py-lg-0">
                     @if (!mustChange && User.HesapYoneticisiMi() && User.IsInRole(nameof(KullaniciRolleri.OgretimElemani)))
                     {
                         var teachingView = Context.Request.Cookies[Sds.Web.Controllers.AnasayfaController.OgretimGorunumCerezi] == "ogretim";
@@ -138,7 +150,10 @@
                     <div class="dropdown">
                         <button class="app-user dropdown-toggle" data-bs-toggle="dropdown" aria-expanded="false">
                             <span class="app-avatar">@Ui.BasHarfler(User.AdGoster())</span>
-                            <span class="app-user-name">@User.AdGoster()</span>
+                            <span class="d-flex flex-column text-start lh-sm">
+                                <span class="app-user-name">@User.AdGoster()</span>
+                                <span class="app-user-role">@roleText@(unit is null ? "" : $" · {unit}")</span>
+                            </span>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
                             <li><span class="dropdown-item-text small text-body-secondary">@string.Join(", ", User.FindAll(Sds.Web.Security.Talepler.Rol).Select(r => Ui.Rol(r.Value)))</span></li>

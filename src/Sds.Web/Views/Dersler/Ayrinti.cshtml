@@ -5,8 +5,8 @@
     var types = new[]
     {
         (Type: "Vize", Icon: "clipboard2-check"),
-        (Type: "Final", Icon: "journal-check"),
-        (Type: "Butunleme", Icon: "arrow-repeat"),
+        (Type: "Final", Icon: "mortarboard"),
+        (Type: "Butunleme", Icon: "arrow-counterclockwise"),
         (Type: "Proje", Icon: "kanban"),
         (Type: "Odev", Icon: "pencil-square"),
         (Type: "Uygulama", Icon: "pc-display"),
@@ -24,7 +24,7 @@
 }
 <div class="d-flex flex-wrap align-items-start gap-2">
     <div class="flex-grow-1">
-        <partial name="_PageHeader" model="@(new SayfaUstBilgisi(c.Ad, c.Kod + (c.Yariyil is { } sm ? $" · {sm}. yarıyıl" : "") + (c.Kredi is { } cr ? $" · Kredi {Ui.N(cr)}" : "") + (c.Akts is { } ec ? $" · AKTS {Ui.N(ec)}" : "")) { Rozet = $"{c.AkademikYil} {Ui.Donem(c.Donem)}" })" />
+        <partial name="_PageHeader" model="@(new SayfaUstBilgisi(c.Ad, string.Join(" · ", new[] { c.Kod, $"{c.AkademikYil} {Ui.Donem(c.Donem)}", c.BolumAdi, string.Join(", ", c.OgretimElemanlari.Where(i => i.Rol != nameof(DersRolu.Yardimci)).Select(i => i.TamAd)) }.Where(x => !string.IsNullOrEmpty(x))) + (c.Yariyil is { } sm ? $" · {sm}. yarıyıl" : "") + (c.Akts is { } ec ? $" · AKTS {Ui.N(ec)}" : "")) { YolParcasi = $"{c.Kod} {c.Ad}" })" />
     </div>
     @if (Model.IdareYetkisi)
     {
@@ -58,7 +58,7 @@
         // Sırası gelmemiş ve hiç girilmemiş sınav türü kilitli gösterilir.
         if (blocker is not null && list.Count == 0)
         {
-            <div class="col-sm-6 col-lg-3">
+            <div class="col-sm-6 col-lg-4">
                 <div class="type-card locked" title="@blocker" aria-disabled="true">
                     <span class="icon"><i class="bi bi-lock"></i></span>
                     <span class="name">@Ui.SinavTuru(type)</span>
@@ -67,9 +67,9 @@
             </div>
             continue;
         }
-        <div class="col-sm-6 col-lg-3">
+        <div class="col-sm-6 col-lg-4">
             <button class="type-card" type="button" data-type-card="@type" aria-expanded="false" aria-controls="menu-@type">
-                <span class="icon"><i class="bi bi-@icon"></i></span>
+                <span class="icon icon-@type.ToLowerInvariant()"><i class="bi bi-@icon"></i></span>
                 <span class="name">@Ui.SinavTuru(type) <span class="fs-xs text-muted-app fw-normal" data-plan-part="@type">@partText</span> <i class="bi bi-chevron-down small ms-1"></i></span>
                 <span class="count">@(list.Count == 0 ? "Sınav girilmedi" : list.Count == 1 ? Ui.Durum(list[0].Durum).Metin : $"{list.Count} sınav")</span>
             </button>
@@ -100,9 +100,9 @@
             </div>
         </div>
     }
-    <div class="col-sm-6 col-lg-3">
+    <div class="col-sm-6 col-lg-4">
         <a class="type-card text-decoration-none" asp-action="Donem" asp-route-id="@c.Id">
-            <span class="icon"><i class="bi bi-bar-chart-line"></i></span>
+            <span class="icon icon-donem"><i class="bi bi-bar-chart-line"></i></span>
             <span class="name">Dönem Değerlendirme</span>
             <span class="count">@Ui.Plan(c.Plan, c.VizeAgirligi)</span>
         </a>
