@@ -34,13 +34,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -103,13 +101,13 @@ req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Kazanım Bölüm $
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"kod":"K%s","ad":"Kazanım Test Dersi","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "khoca1.$SUF@test.local" "Kazanım Hoca 1" '["OgretimElemani"]' "$D"; PW1=$LASTPW; H1ID=$(jget '["kullanici"]["id"]')
-new_user "khoca2.$SUF@test.local" "Kazanım Hoca 2" '["OgretimElemani"]' "$D"; PW2=$LASTPW
+new_user "khoca1.$SUF@test.local" "Kazanım Hoca 1" '["OgretimElemani"]' "$D"; H1ID=$(jget '["kullanici"]["id"]')
+new_user "khoca2.$SUF@test.local" "Kazanım Hoca 2" '["OgretimElemani"]' "$D";
 req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$H1ID")"; check "Hoca 1 derse atanır" 200
 O="/api/courses/$C/outcomes"
 
 echo; echo "== Tek tek ekleme"
-activate "khoca1.$SUF@test.local" "$PW1"; H=$TOKEN
+activate "khoca1.$SUF@test.local"; H=$TOKEN
 req POST "$O" "$H" "$(J aciklama "Türev kavramını açıklar")"; check "Kazanım ekle (numarasız)" 201
 [ "$(jget '["numara"]')/$(jget '["kod"]')" = "1/ÖÇ1" ] && pass "Otomatik numara ÖÇ1" || fail "numara: $(jget '["numara"]')"
 O1=$(jget '["id"]')
@@ -144,7 +142,7 @@ upload "$O/import-file" "$H" "$TMPD/kazanimlar.txt" "replace=true"; check "TXT (
 upload "$O/import-file" "$H" "$TMPD/kazanimlar.xlsx" "replace=true"; check "Desteklenmeyen biçim reddedilir" 400
 
 echo; echo "== Yetki"
-activate "khoca2.$SUF@test.local" "$PW2"; H2=$TOKEN
+activate "khoca2.$SUF@test.local"; H2=$TOKEN
 req GET "$O" "$H2"; check "Atanmamış hoca dersin kazanımlarını göremez" 404
 req POST "$O" "$H2" "$(J aciklama "Yetkisiz kazanım")"; check "Atanmamış hoca kazanım ekleyemez" 404
 req GET "$O" "$ADM"; check "Dekanlık ders kazanımlarını görmez" 404

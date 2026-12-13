@@ -62,7 +62,7 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
         if (await db.Kullanicilar.AnyAsync(u => u.Eposta == eposta, ct))
             throw new CakismaHatasi("Bu e-posta ile kayıtlı bir kullanıcı var.");
 
-        var geciciSifre = GeciciSifre.Uret();
+        // Şifresiz açılır: kişi ilk girişte kurum e-postasına gelen kodla kendi şifresini belirler.
         var kullanici = new Kullanici
         {
             Eposta = eposta,
@@ -70,14 +70,14 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
             KadroNumarasi = istek.KadroNumarasi?.Trim() ?? string.Empty,
             Roller = roller,
             BolumId = bolum.Id,
-            SifreKarmasi = ozetleyici.Karma(geciciSifre),
+            SifreKarmasi = string.Empty,
             AktifMi = true,
-            SifreDegistirmesiGerekir = true
+            SifreDegistirmesiGerekir = false
         };
         db.Kullanicilar.Add(kullanici);
         await db.SaveChangesAsync(ct);
 
-        return new KullaniciOlusturmaSonucu(Harita(kullanici, bolum.Ad), geciciSifre);
+        return new KullaniciOlusturmaSonucu(Harita(kullanici, bolum.Ad));
     }
 
     public async Task<KullaniciDto> GuncelleAsync(Guid id, KullaniciGuncellemeIstegi istek, CancellationToken ct)
@@ -106,6 +106,13 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
             var eposta = istek.Eposta.Trim().ToLowerInvariant();
             if (eposta != kullanici.Eposta && await db.Kullanicilar.AnyAsync(u => u.Eposta == eposta && u.Id != kullanici.Id, ct))
                 throw new CakismaHatasi("Bu e-posta ile kayıtlı bir kullanıcı var.");
+            if (eposta != kullanici.Eposta)
+            {
+                // Adres düzeltildiyse eski (yanlış) adresle belirlenmiş şifre ve oturumlar geçersiz olur;
+                // kişi yeni adresine gelen kodla şifresini belirler.
+                SifreyiKaldir(kullanici);
+                await KodlariIptalEtAsync(kullanici.Id, ct);
+            }
             kullanici.Eposta = eposta;
         }
 
@@ -113,35 +120,39 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
         kullanici.KadroNumarasi = istek.KadroNumarasi?.Trim() ?? string.Empty;
         kullanici.Roller = roller;
         kullanici.BolumId = bolum.Id;
+        if (kullanici.AktifMi && !istek.AktifMi)
+            kullanici.GuvenlikDamgasi = Guid.NewGuid().ToString("N"); // pasife alınan hesabın açık oturumları kapanır
         kullanici.AktifMi = istek.AktifMi;
         await db.SaveChangesAsync(ct);
 
         return Harita(kullanici, bolum.Ad);
     }
 
-    public async Task<SifreSifirlamaSonucu> SifreSifirlaAsync(Guid id, CancellationToken ct)
+    /// <summary>
+    /// Hesabın şifresini iptal eder (ör. hesap ele geçirildiyse): şifre silinir, açık oturumlar ve bekleyen kodlar geçersiz olur.
+    /// Kişi e-posta koduyla yeni şifresini kendisi belirler; yöneticiye şifre gösterilmez.
+    /// </summary>
+    public async Task SifreIptalEtAsync(Guid id, CancellationToken ct)
     {
         var kullanici = await YonetilebilirYukleAsync(id, ct);
+        SifreyiKaldir(kullanici);
+        await KodlariIptalEtAsync(kullanici.Id, ct);
+        await db.SaveChangesAsync(ct);
+    }
 
-        var geciciSifre = GeciciSifre.Uret();
-        kullanici.SifreKarmasi = ozetleyici.Karma(geciciSifre);
-        kullanici.SifreDegistirmesiGerekir = true;
+    private static void SifreyiKaldir(Kullanici kullanici)
+    {
+        kullanici.SifreKarmasi = string.Empty;
+        kullanici.SifreDegistirmesiGerekir = false;
         kullanici.BasarisizGirisSayisi = 0;
         kullanici.KilitliKadar = null;
+        kullanici.GuvenlikDamgasi = Guid.NewGuid().ToString("N");
+    }
 
-        // Kullanıcının bekleyen şifre sıfırlama talebi varsa bu işlemle karşılanmış olur.
-        var bekleyen = await db.SifreSifirlamaIstekleri
-            .Where(r => r.KullaniciId == id && r.Durum == SifirlamaIstekDurumu.Bekleyen)
-            .ToListAsync(ct);
-        foreach (var istek in bekleyen)
-        {
-            istek.Durum = SifirlamaIstekDurumu.Onayli;
-            istek.CozenKullaniciId = guncelKullanici.KullaniciId;
-            istek.CozumZamani = DateTime.UtcNow;
-        }
-        await db.SaveChangesAsync(ct);
-
-        return new SifreSifirlamaSonucu(geciciSifre);
+    private async Task KodlariIptalEtAsync(Guid kullaniciId, CancellationToken ct)
+    {
+        foreach (var kod in await db.DogrulamaKodlari.Where(c => c.KullaniciId == kullaniciId && c.KullanimZamani == null).ToListAsync(ct))
+            kod.KullanimZamani = DateTime.UtcNow;
     }
 
     /// <summary>Hesap formunda seçilebilecek bölümler: Dekanlık fakültesindekileri, Bölüm Başkanlığı kendi bölümünü.</summary>

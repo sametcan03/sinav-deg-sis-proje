@@ -34,13 +34,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -73,13 +71,13 @@ req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Sınav Bölüm $SU
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"kod":"S%s","ad":"Sınav Test Dersi","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "shoca1.$SUF@test.local" "Sinav Hoca 1" '["OgretimElemani"]' "$D"; PW1=$LASTPW; H1ID=$(jget '["kullanici"]["id"]')
-new_user "shoca2.$SUF@test.local" "Sinav Hoca 2" '["OgretimElemani"]' "$D"; PW2=$LASTPW
-new_user "sdekan.$SUF@test.local" "Sinav Dekan"  '["Dekan"]'       "$D"; PWD=$LASTPW
+new_user "shoca1.$SUF@test.local" "Sinav Hoca 1" '["OgretimElemani"]' "$D"; H1ID=$(jget '["kullanici"]["id"]')
+new_user "shoca2.$SUF@test.local" "Sinav Hoca 2" '["OgretimElemani"]' "$D";
+new_user "sdekan.$SUF@test.local" "Sinav Dekan"  '["Dekan"]'       "$D";
 req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$H1ID")"; check "Hoca 1 derse atanır" 200
 
 echo; echo "== Hoca 1: dinamik puanlı sınav"
-activate "shoca1.$SUF@test.local" "$PW1"; H1=$TOKEN
+activate "shoca1.$SUF@test.local"; H1=$TOKEN
 req POST /api/exams "$H1" "$(exam_json "$C" "Vize" 3 100 true CokluSecim 2)"
 check "Sınav oluştur" 201; E1=$(jget '["id"]')
 [ "$(jget '["durum"]')" = "Taslak" ] && pass "Durum Taslak" || fail "Durum Taslak olmalı"
@@ -129,14 +127,14 @@ req POST "/api/exams/$E1/unlock" "$H1";   check "Hoca kilidi açamaz" 403
 req DELETE "/api/exams/$E1" "$H1";        check "Kilitli sınav silinemez" 409
 
 echo; echo "== Kapsam: atanmamış hoca ve dekan"
-activate "shoca2.$SUF@test.local" "$PW2"; H2=$TOKEN
+activate "shoca2.$SUF@test.local"; H2=$TOKEN
 req GET /api/exams "$H2";                 check "Hoca 2 listeler" 200
 lacks "Hoca 2 başka dersin sınavını görmez" "$E1"
 req GET "/api/exams/$E1" "$H2";           check "Hoca 2 sınav detayı 404" 404
 req POST /api/exams "$H2" "$(exam_json "$C" "Yetkisiz" 1 100 true CokluSecim 1)"
 check "Hoca 2 görmediği derse sınav açamaz" 400
 
-activate "sdekan.$SUF@test.local" "$PWD"; DEAN=$TOKEN
+activate "sdekan.$SUF@test.local"; DEAN=$TOKEN
 req GET "/api/exams?dersId=$C" "$DEAN"
 case "$BODY" in *"$E1"*) fail "Dekan fakültesindeki sınavları görmez";; *) pass "Dekan fakültesindeki sınavları görmez";; esac
 req POST /api/exams "$DEAN" "$(exam_json "$C" "Dekan" 1 100 true CokluSecim 1)"

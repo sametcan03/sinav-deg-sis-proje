@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Sds.Application.Auth;
-using Sds.Application.Users;
 using Sds.Core.Enums;
 using Sds.Web.Infrastructure;
 using Sds.Web.Models;
@@ -13,7 +12,7 @@ using Sds.Web.Security;
 
 namespace Sds.Web.Controllers;
 
-public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi sifirlarma, SifreSifirlamaKodServisi kodlar) : Controller
+public class HesapController(OturumServisi oturum, DogrulamaKoduServisi kodlar) : Controller
 {
     [HttpGet, AllowAnonymous]
     public IActionResult Giris(string? donusUrl) =>
@@ -35,7 +34,7 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
         }
 
         var u = yanit.Kullanici;
-        await OturumAcAsync(u.Id, u.Eposta, u.TamAd, u.Roller, yanit.SifreDegistirmesiGerekir);
+        await OturumAcAsync(u.Id, u.Eposta, u.TamAd, u.Roller, yanit.SifreDegistirmesiGerekir, yanit.GuvenlikDamgasi);
         Paneller.Sifirla(Response); // panel her girişte yeniden seçilir
 
         if (yanit.SifreDegistirmesiGerekir)
@@ -46,42 +45,87 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
         return Url.IsLocalUrl(model.DonusUrl) ? Redirect(model.DonusUrl) : RedirectToAction("Liste", "Anasayfa");
     }
 
-    [HttpGet, AllowAnonymous]
-    public IActionResult UnutulanSifre() => View(new UnutulanSifreGorunumModeli());
+    // ---------- İlk giriş / Şifremi unuttum: e-posta → 6 haneli kod → yeni şifre ----------
+    // Adres ve şifre belirleme belirteci adres çubuğunda değil, şifreli TempData çerezinde taşınır.
+    private const string KodEpostasi = "kod-eposta";
+    private const string KodBelirteci = "kod-belirtec";
+    private const string KodIlkGiris = "kod-ilk-giris";
 
-    /// <summary>Yöneticiye şifre sıfırlama talebi iletir; hesabın var olup olmadığı belli edilmez.</summary>
+    [HttpGet, AllowAnonymous]
+    public IActionResult UnutulanSifre() => RedirectToAction(nameof(KodIste));
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult KodIste() => View(new KodIsteGorunumModeli { Eposta = TempData.Peek(KodEpostasi) as string ?? "" });
+
     [HttpPost, AllowAnonymous, EnableRateLimiting("login")]
-    public async Task<IActionResult> UnutulanSifre(UnutulanSifreGorunumModeli model, string? kip, CancellationToken ct)
+    public async Task<IActionResult> KodIste(KodIsteGorunumModeli model, CancellationToken ct)
     {
         if (!ModelState.IsValid)
             return View(model);
-        if (kip == "code")
+        var cikti = await kodlar.KodGonderAsync(model.Eposta, ct);
+        if (cikti.Durum != KodIstekDurumu.Gonderildi)
         {
-            // E-postaya kod gönderilir; hesabın var olup olmadığı yine belli edilmez.
-            await kodlar.GonderAsync(model.Eposta, ct);
-            TempData.Bildirim(BildirimCesiti.Bilgi, "E-posta adresiniz kayıtlıysa 6 haneli kod gönderildi (15 dakika geçerli).");
-            return RedirectToAction(nameof(KodlaSifirla), new { eposta = model.Eposta });
+            ModelState.AddModelError(nameof(model.Eposta), cikti.Mesaj);
+            return View(model);
         }
-        await sifirlarma.TeslimEtAsync(new SifreSifirlamaTeslimIstegi { Eposta = model.Eposta }, ct);
-        return View("UnutulanSifreGonderildi", model);
+        TempData[KodEpostasi] = model.Eposta.Trim().ToLowerInvariant();
+        TempData.Bildirim(BildirimCesiti.Bilgi, cikti.Mesaj);
+        return RedirectToAction(nameof(KodDogrula));
     }
 
     [HttpGet, AllowAnonymous]
-    public IActionResult KodlaSifirla(string? eposta) => View(new KodlaSifirlamaGorunumModeli { Eposta = eposta ?? "" });
+    public IActionResult KodDogrula() => View(new KodDogrulamaGorunumModeli { Eposta = TempData.Peek(KodEpostasi) as string ?? "" });
 
-    /// <summary>E-postadaki kodla yeni şifre belirlenir.</summary>
     [HttpPost, AllowAnonymous, EnableRateLimiting("login")]
-    public async Task<IActionResult> KodlaSifirla(KodlaSifirlamaGorunumModeli model, CancellationToken ct)
+    public async Task<IActionResult> KodDogrula(KodDogrulamaGorunumModeli model, CancellationToken ct)
     {
         if (!ModelState.IsValid)
             return View(model);
-        var cikti = await kodlar.SifirlaAsync(model.Eposta, model.Kod, model.YeniSifre, model.OnaylamaSifresi, ct);
-        if (cikti.Durum != KodSifirlamaDurumu.Basari)
+        var cikti = await kodlar.DogrulaAsync(model.Eposta, model.Kod, ct);
+        if (!cikti.Basarili)
         {
-            ModelState.AddModelError(cikti.Durum == KodSifirlamaDurumu.GecersizKod ? nameof(model.Kod) : nameof(model.YeniSifre), cikti.Hata!);
+            ModelState.AddModelError(nameof(model.Kod), cikti.Hata!);
+            model.Kod = "";
             return View(model);
         }
-        TempData.Bildirim(BildirimCesiti.Basari, "Şifreniz değiştirildi. Yeni şifrenizle giriş yapabilirsiniz.");
+        TempData[KodEpostasi] = model.Eposta.Trim().ToLowerInvariant();
+        TempData[KodBelirteci] = cikti.Belirtec;
+        TempData[KodIlkGiris] = cikti.IlkGiris;
+        return RedirectToAction(nameof(SifreBelirle));
+    }
+
+    [HttpGet, AllowAnonymous]
+    public IActionResult SifreBelirle()
+    {
+        if (TempData.Peek(KodBelirteci) is not string || TempData.Peek(KodEpostasi) is not string eposta)
+            return RedirectToAction(nameof(KodIste));
+        return View(new SifreBelirlemeGorunumModeli { Eposta = eposta, IlkGiris = TempData.Peek(KodIlkGiris) as bool? ?? false });
+    }
+
+    [HttpPost, AllowAnonymous, EnableRateLimiting("login")]
+    public async Task<IActionResult> SifreBelirle(SifreBelirlemeGorunumModeli model, CancellationToken ct)
+    {
+        if (TempData.Peek(KodBelirteci) is not string belirtec || TempData.Peek(KodEpostasi) is not string eposta)
+            return RedirectToAction(nameof(KodIste));
+        model.Eposta = eposta;
+        model.IlkGiris = TempData.Peek(KodIlkGiris) as bool? ?? false;
+        if (!ModelState.IsValid)
+            return View(model);
+        var cikti = await kodlar.SifreBelirleAsync(eposta, belirtec, model.YeniSifre, model.OnaylamaSifresi, ct);
+        if (cikti.Durum != SifreBelirlemeDurumu.Basari)
+        {
+            if (cikti.Durum == SifreBelirlemeDurumu.GecersizBelirtec)
+            {
+                TempData.Remove(KodBelirteci);
+                TempData.Bildirim(BildirimCesiti.Hata, cikti.Hata!);
+                return RedirectToAction(nameof(KodIste));
+            }
+            ModelState.AddModelError(nameof(model.YeniSifre), cikti.Hata!);
+            return View(model);
+        }
+        TempData.Remove(KodBelirteci);
+        TempData.Remove(KodIlkGiris);
+        TempData.Bildirim(BildirimCesiti.Basari, "Şifreniz kaydedildi. Yeni şifrenizle giriş yapabilirsiniz.");
         return RedirectToAction(nameof(Giris));
     }
 
@@ -105,7 +149,8 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
 
         // Oturum yenilenir: şifre değiştirme zorunluluğu kalkar.
         var me = await oturum.GuncelKullaniciGetirAsync(HttpContext.RequestAborted);
-        await OturumAcAsync(me.Id, me.Eposta ?? "", me.Ad ?? "", me.Roller, sifreDegistirmesiGerekir: false);
+        await OturumAcAsync(me.Id, me.Eposta ?? "", me.Ad ?? "", me.Roller, sifreDegistirmesiGerekir: false,
+            await oturum.GuvenlikDamgasiAsync(me.Id, HttpContext.RequestAborted));
         TempData.Bildirim(BildirimCesiti.Basari, "Şifreniz değiştirildi.");
         return RedirectToAction("Liste", "Anasayfa");
     }
@@ -126,10 +171,11 @@ public class HesapController(OturumServisi oturum, SifreSifirlamaIstekServisi si
         return View("Hata", new HataGorunumModeli(403, "Bu sayfayı görüntüleme yetkiniz yok."));
     }
 
-    private Task OturumAcAsync(Guid id, string eposta, string ad, IEnumerable<string> roller, bool sifreDegistirmesiGerekir)
+    private Task OturumAcAsync(Guid id, string eposta, string ad, IEnumerable<string> roller, bool sifreDegistirmesiGerekir, string? damga)
     {
         var talepler = new List<Claim>
         {
+            new(Talepler.Damga, damga ?? ""),
             new(Talepler.Konu, id.ToString()),
             new(Talepler.Eposta, eposta),
             new(Talepler.Ad, ad),

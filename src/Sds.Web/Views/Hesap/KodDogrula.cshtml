@@ -1,0 +1,37 @@
+@model KodDogrulamaGorunumModeli
+@inject Microsoft.Extensions.Configuration.IConfiguration Config
+@{
+    ViewData["Title"] = "Doğrulama Kodu";
+    Layout = "_AuthLayout";
+    var errors = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct().ToList();
+    string Invalid(string name) => ViewData.ModelState[name]?.Errors.Count > 0 ? "is-invalid" : "";
+}
+<div class="auth-steps" aria-label="Adımlar"><span class="done">1 E-posta</span><span class="active">2 Kod</span><span>3 Yeni şifre</span></div>
+<h1 class="auth-title">Doğrulama Kodu</h1>
+<p class="auth-subtitle">E-postanıza gelen 6 haneli kodu girin. Kod 10 dakika geçerlidir; en fazla 5 kez deneyebilirsiniz.</p>
+
+@if (errors.Count > 0)
+{
+    <div class="auth-error" role="alert" data-flash="Hata">
+        <i class="bi bi-exclamation-circle"></i>
+        <div>@foreach (var e in errors) { <div>@e</div> }</div>
+    </div>
+}
+
+<form asp-action="KodDogrula" method="post" novalidate id="code-verify">
+    <div class="auth-field">
+        <label asp-for="Eposta" class="auth-label">Kurum e-postası <span class="auth-required">*</span></label>
+        <input asp-for="Eposta" type="email" class="form-control auth-control @Invalid("Eposta")" autocomplete="username"
+               placeholder="@(Config["Branding:EmailPlaceholder"] ?? "ornek@universite.edu.tr")" />
+    </div>
+    <div class="auth-field">
+        <label asp-for="Kod" class="auth-label">Doğrulama kodu <span class="auth-required">*</span></label>
+        <input asp-for="Kod" class="form-control auth-control auth-code mono @Invalid("Kod")" inputmode="numeric" autocomplete="one-time-code"
+               maxlength="6" pattern="[0-9]{6}" placeholder="______" autofocus />
+    </div>
+    <button type="submit" class="btn auth-submit w-100" id="verify-code">Doğrula</button>
+</form>
+<div class="d-flex justify-content-between mt-3">
+    <a class="auth-link small" asp-action="KodIste" id="resend-code">Yeni kod iste</a>
+    <a class="auth-link small" asp-action="Giris"><i class="bi bi-arrow-left me-1"></i>Girişe dön</a>
+</div>

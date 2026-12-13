@@ -83,7 +83,7 @@ const ok = (cond, label, detail = '') => {
     await page.fill('#OnaylamaSifresi', next);
     await submit(page.locator('main form').first());
   };
-  /** Kullanıcı formunu doldurur, geçici şifreyi döner. */
+  /** Kullanıcı formunu doldurur; hesap şifresiz açılır (şifreyi sahibi e-posta koduyla belirler). */
   const createUser = async (email, name, department, roles) => {
     await go('/Kullanicilar/Olustur');
     await page.fill('#Eposta', email);
@@ -91,7 +91,40 @@ const ok = (cond, label, detail = '') => {
     if (department) await pick('#BolumId', department);
     for (const box of await page.locator('input[name=Roller]').all()) await box.setChecked(roles.includes(await box.getAttribute('value')));
     await submit(page.locator('main form'));
-    return await page.inputValue('#tempPassword').catch(() => '');
+    return await flash();
+  };
+  // Geliştirme ortamında Web uygulaması e-postaları bu klasöre .eml olarak yazar (Email:PickupDirectory).
+  const mailDir = path.join(__dirname, '..', 'src', 'Sds.Web', 'mail-outbox');
+  const mailFiles = email => (fs.existsSync(mailDir) ? fs.readdirSync(mailDir) : []).filter(f => f.endsWith('.eml'))
+    .map(f => path.join(mailDir, f)).filter(f => fs.readFileSync(f, 'utf8').split(/\r?\n/).includes('To: ' + email));
+  /** Adrese gelen yeni kod e-postasını bekler (gönderim arka planda yapılır); konudaki 6 haneli kodu ve metni döner. */
+  const waitCode = async (email, before) => {
+    for (let i = 0; i < 50; i++) {
+      const fresh = mailFiles(email).filter(f => !before.includes(f));
+      if (fresh.length) { const text = fs.readFileSync(fresh[0], 'utf8'); return { code: (text.match(/kodunuz: (\d{6})/) || [])[1] || '', text }; }
+      await page.waitForTimeout(200);
+    }
+    return { code: '', text: '' };
+  };
+  /** Kod iste ekranında e-postayı yazar, kodu e-postadan okuyup doğrular; "Yeni şifre belirle" ekranında kalır. */
+  const requestAndVerify = async email => {
+    const before = mailFiles(email);
+    await page.fill('#Eposta', email);
+    await Promise.all([page.waitForURL(/KodDogrula/), page.click('#send-code')]);
+    const mail = await waitCode(email, before);
+    if ((await page.inputValue('#Eposta')) !== email) await page.fill('#Eposta', email);
+    await page.fill('#Kod', mail.code);
+    await Promise.all([page.waitForNavigation(), page.click('#verify-code')]);
+    return mail;
+  };
+  /** İlk giriş: giriş ekranından kodla şifre belirler ve o şifreyle girer. */
+  const firstLogin = async (email, password) => {
+    await go('/Hesap/KodIste');
+    await requestAndVerify(email);
+    await page.fill('#YeniSifre', password);
+    await page.fill('#OnaylamaSifresi', password);
+    await Promise.all([page.waitForURL(/Hesap\/Giris/), page.click('#save-password')]);
+    await login(email, password);
   };
 
   try {
@@ -147,9 +180,10 @@ const ok = (cond, label, detail = '') => {
     await snap('not-kurallari');
 
     const headEmail = `webbb.${suf}@test.local`;
-    const headTemp = await createUser(headEmail, 'Web Bölüm Başkanı', department, ['OgretimElemani', 'BolumBaskani']);
-    ok(headTemp.length >= 8, 'Bölüm başkanı atandı, geçici şifre gösterildi');
-    await snap('gecici-sifre');
+    const headCreated = await createUser(headEmail, 'Web Bölüm Başkanı', department, ['OgretimElemani', 'BolumBaskani']);
+    ok(headCreated.includes('hesabı açıldı') && headCreated.includes('İlk giriş'), 'Bölüm başkanı hesabı şifresiz açıldı: ilk giriş e-posta koduyla', headCreated);
+    ok((await page.locator('#tempPassword').count()) === 0, 'Geçici şifre üretilmez/gösterilmez');
+    await snap('sifresiz-hesap');
 
     await go('/Dersler/Olustur');
     ok((await main()).includes('Yetkiniz yok'), 'Dekanlık ders tanımlamaz (Bölüm Başkanlığının işi)');
@@ -170,13 +204,47 @@ const ok = (cond, label, detail = '') => {
     await logout();
 
     console.log('\n== Bölüm Başkanlığı: öğretim elemanı, ders, atama');
-    await login(headEmail, headTemp);
-    ok(page.url().includes('/Hesap/SifreDegistir'), 'Geçici şifreyle girişte şifre değiştirme istenir');
-    await go('/Dersler');
-    ok(page.url().includes('SifreDegistir'), 'Şifre değişmeden başka sayfaya geçilemez');
+    await login(headEmail, 'Herhangi1234.');
+    ok(page.url().includes('/Hesap/Giris') && (await page.textContent('body')).includes('E-posta veya şifre hatalı'), 'Şifresi belirlenmemiş hesap şifreyle giremez');
+    // İlk giriş (§3.6): e-posta → 6 haneli kod → yeni şifre belirle.
+    await page.click('#first-login');
+    await page.waitForURL(/KodIste/);
+    await snap('kod-iste');
+    await page.fill('#Eposta', 'biri@gmail.com');
+    await Promise.all([page.waitForLoadState('networkidle'), page.click('#send-code')]);
+    ok(page.url().includes('KodIste') && (await page.textContent('body')).includes('selcuk.edu.tr'), 'Kurum dışı adrese kod gönderilmez');
+    let before = mailFiles(headEmail);
+    await page.fill('#Eposta', headEmail);
+    await Promise.all([page.waitForURL(/KodDogrula/), page.click('#send-code')]);
+    ok((await page.textContent('body')).includes('6 haneli doğrulama kodu gönderildi'), 'Kod gönderildi, kod giriş ekranı açıldı');
+    ok((await page.inputValue('#Eposta')) === headEmail, 'Adres kod ekranına taşındı (adres çubuğunda değil)');
+    ok(!page.url().includes('@') && !page.url().toLowerCase().includes('eposta'), 'Adres URL\'de yok', page.url());
+    const firstMail = await waitCode(headEmail, before);
+    ok(firstMail.code.length === 6 && firstMail.text.includes('ilk giriş'), 'İlk giriş kodu e-postayla geldi (SMTP yokken mail-outbox klasörüne)');
+    await snap('kod-dogrula');
+    await page.fill('#Kod', firstMail.code === '000000' ? '111111' : '000000');
+    await Promise.all([page.waitForLoadState('networkidle'), page.click('#verify-code')]);
+    ok((await page.textContent('body')).includes('Kalan deneme: 4'), 'Hatalı kod: kalan deneme gösterilir');
+    await page.fill('#Kod', firstMail.code);
+    await Promise.all([page.waitForURL(/SifreBelirle/), page.click('#verify-code')]);
+    ok((await main()).includes('ilk şifrenizi belirleyin') || (await page.textContent('body')).includes('ilk şifrenizi belirleyin'), 'Doğru kod: "Yeni şifre belirle" ekranı (ilk giriş)');
+    ok(!/[A-Za-z0-9_-]{40,}/.test(page.url()), 'Şifre belirleme belirteci URL\'de yok');
+    const headFirst = `WebIlk${suf}Sifre.`;
+    // Şifre kuralı anlık: kurallar sağlanmadan "Şifreyi Kaydet" pasif, güç rengiyle gösterilir.
+    ok(await page.locator('#save-password').isDisabled(), 'Şifre kuralları sağlanmadan Kaydet pasif');
+    await page.fill('#YeniSifre', headFirst);
+    await page.fill('#OnaylamaSifresi', headFirst);
+    await snap('sifre-belirle');
+    await Promise.all([page.waitForURL(/Hesap\/Giris/), page.click('#save-password')]);
+    ok((await page.textContent('body')).includes('Şifreniz kaydedildi'), 'Şifre veritabanına kaydedildi, giriş ekranında bilgi');
+    await go('/Hesap/SifreBelirle');
+    ok(page.url().includes('KodIste'), 'Belirteç tek kullanımlık: şifre ekranı yeniden açılmaz');
+    await login(headEmail, headFirst);
+    ok(!page.url().includes('/Hesap/Giris'), 'Kendi belirlediği şifreyle giriş yapıldı', page.url());
+    await go('/Hesap/SifreDegistir');
     const headPassword = `WebBb${suf}Sifre.`;
-    // Şifre kuralı anlık: kurallar sağlanmadan "Şifreyi Kaydet" pasif, güç rengiyle gösterilir; mevcut şifre silinmez.
-    await page.fill('#GuncelSifre', headTemp);
+    // Şifre değiştirme ekranında da kurallar anlık: mevcut şifre silinmez.
+    await page.fill('#GuncelSifre', headFirst);
     ok(await page.locator('main form button[type=submit]').first().isDisabled(), 'Yeni şifre girilmeden Kaydet pasif');
     await page.fill('#YeniSifre', 'abcdefgh');
     ok((await page.textContent('[data-strength-label]')).trim() === 'Zayıf', 'Zayıf şifre anlık gösterilir');
@@ -188,7 +256,7 @@ const ok = (cond, label, detail = '') => {
     await page.fill('#YeniSifre', headPassword);
     ok(['Güçlü', 'Çok güçlü'].includes((await page.textContent('[data-strength-label]')).trim()), 'Kurallara uyan şifre: Güçlü/Çok güçlü');
     ok(await page.locator('main form button[type=submit]').first().isDisabled(), 'Tekrar eşleşmeden Kaydet pasif');
-    await changePassword(headTemp, headPassword);
+    await changePassword(headFirst, headPassword);
     ok((await flash()).includes('Şifreniz değiştirildi'), 'Şifre değiştirildi');
     ok(await page.locator('[data-flash]').first().isVisible(), 'Uyarı mesajı görünür');
     await page.waitForTimeout(5600);
@@ -199,8 +267,9 @@ const ok = (cond, label, detail = '') => {
     ok(roleText.includes('Öğretim Elemanı') && !roleText.includes('Bölüm Başkanlığı'), 'Bölüm başkanı yalnızca öğretim elemanı hesabı açar');
     const teacherEmail = `webhoca.${suf}@test.local`;
     const teacherName = `Web Test Hoca ${suf}`; // benzersiz: atama menüsünde önceki çalıştırmalarla karışmasın
-    const teacherTemp = await createUser(teacherEmail, teacherName, null, ['OgretimElemani']);
-    ok(teacherTemp.length >= 8, 'Öğretim elemanı hesabı açıldı');
+    await go('/Kullanicilar/Olustur');
+    ok((await page.locator('#no-password-note').count()) === 1, 'Hesap formunda "şifresiz açılır, kodla belirlenir" notu');
+    ok((await createUser(teacherEmail, teacherName, null, ['OgretimElemani'])).includes('hesabı açıldı'), 'Öğretim elemanı hesabı şifresiz açıldı');
 
     // Bologna'dan dersleri getir: önce karşılaştırma, onayla uygulama
     await go('/Bologna');
@@ -230,10 +299,9 @@ const ok = (cond, label, detail = '') => {
     await logout();
 
     console.log('\n== Öğretim elemanı: öğrenme çıktıları');
-    await login(teacherEmail, teacherTemp);
     const teacherPassword = `WebHoca${suf}Sifre.`;
-    await changePassword(teacherTemp, teacherPassword);
-    ok((await flash()).includes('Şifreniz değiştirildi'), 'Şifre değiştirildi');
+    await firstLogin(teacherEmail, teacherPassword);
+    ok(!page.url().includes('/Hesap/Giris'), 'Öğretim elemanı ilk girişini kodla yaptı', page.url());
     ok(!(await page.locator('nav').first().innerText()).includes('Yönetim'), 'Öğretim elemanı yönetim menüsünü görmez');
 
     await go(courseUrl);
@@ -514,33 +582,22 @@ const ok = (cond, label, detail = '') => {
 
     console.log('\n== Şifremi unuttum: e-postaya kod');
     await logout();
-    await page.click('a[href$="/Hesap/UnutulanSifre"]');
-    await page.waitForLoadState('networkidle');
-    await page.fill('#Eposta', teacherEmail);
-    await Promise.all([page.waitForURL(/KodlaSifirla/), page.click('#send-code')]);
-    ok((await page.textContent('body')).includes('6 haneli kod gönderildi'), 'Kod gönderildi, kod giriş sayfası açıldı');
-    const mailDir = path.join(__dirname, '..', 'src', 'Sds.Web', 'mail-outbox');
-    const mails = fs.existsSync(mailDir) ? fs.readdirSync(mailDir).filter(f => f.endsWith('.eml')).map(f => path.join(mailDir, f)) : [];
-    const mail = mails.map(f => [f, fs.readFileSync(f, 'utf8')]).filter(([, t]) => t.includes(teacherEmail)).map(([, t]) => t).pop() || '';
-    const resetCode = (mail.match(/kodunuz: (\d{6})/) || [])[1] || '';
-    ok(resetCode.length === 6, 'Kod e-postası yazıldı (SMTP yokken mail-outbox klasörüne)');
-    await page.fill('#Kod', resetCode);
+    await page.click('#first-login');
+    await page.waitForURL(/KodIste/);
+    const resetMail = await requestAndVerify(teacherEmail);
+    ok(resetMail.code.length === 6 && resetMail.text.includes('şifre sıfırlama'), 'Şifreli hesaba sıfırlama kodu geldi');
+    ok(page.url().includes('SifreBelirle') && (await page.textContent('body')).includes('önceki şifreniz'), 'Kod doğrulandı, yeni şifre ekranı');
     const codePassword = `Kodla${suf}Sifre!`;
-    ok(await page.locator('[data-password-form] button[type=submit]').isDisabled(), 'Şifre kuralları sağlanmadan kaydet pasif');
     await page.fill('#YeniSifre', codePassword);
     await page.fill('#OnaylamaSifresi', codePassword);
-    await Promise.all([page.waitForURL(/Hesap\/Giris/), page.click('[data-password-form] button[type=submit]')]);
-    ok((await page.textContent('body')).includes('Şifreniz değiştirildi'), 'Kodla yeni şifre belirlendi, giriş sayfasında bilgi');
+    await Promise.all([page.waitForURL(/Hesap\/Giris/), page.click('#save-password')]);
+    ok((await page.textContent('body')).includes('Şifreniz kaydedildi'), 'Kodla yeni şifre belirlendi');
+    await login(teacherEmail, teacherPassword);
+    ok(page.url().includes('/Hesap/Giris'), 'Eski şifre artık geçmez');
     await login(teacherEmail, codePassword);
     ok(!page.url().includes('/Hesap/Giris'), 'Yeni şifreyle giriş yapıldı');
-
-    console.log('\n== Şifremi unuttum (Bölüm Başkanlığı onaylar)');
     await logout();
-    await page.click('a[href$="/Hesap/UnutulanSifre"]');
-    await page.waitForLoadState('networkidle');
-    await page.fill('#Eposta', teacherEmail);
-    await Promise.all([page.waitForLoadState('networkidle'), page.click('#send-request')]);
-    ok((await page.textContent('body')).includes('Talebiniz alındı'), 'Şifre sıfırlama talebi gönderildi');
+
     await login(headEmail, headPassword);
     // Rol seçimi: iki rolü olan kullanıcı girişte panelini seçer; menü panele göre değişir.
     ok(page.url().includes('/Anasayfa/PanelSec') && (await page.locator('#panel-select [data-panel]').count()) === 2, 'Çok rollü kullanıcı girişte panel seçer', page.url());
@@ -575,15 +632,15 @@ const ok = (cond, label, detail = '') => {
     await downloads('organization', 'Bölüm raporu');
     await go('/KurumRaporlari/GeriDonusum');
     ok((await main()).includes('Geri Dönüşüm'), 'Geri dönüşüm sayfası (7.5)');
-    await go('/SifreSifirlamalar');
-    await snap('sifre-talepleri');
-    const row = page.locator('tr', { hasText: teacherEmail });
-    await submit(row.locator('form[action*="/SifreSifirlamalar/Onayla/"]'));
-    const resetPassword = await page.inputValue('#tempPassword').catch(() => '');
-    ok(resetPassword.length >= 12, 'Talep onaylandı, yeni geçici şifre gösterildi');
+    ok(!(await page.locator('nav').first().innerText()).includes('Şifre talepleri'), 'Menüde yönetici şifre talebi ekranı yok');
+    await go('/Kullanicilar');
+    await Promise.all([page.waitForNavigation(), page.locator('tr', { hasText: teacherEmail }).locator('a[href*="/Kullanicilar/Duzenle/"]').first().click()]);
+    ok((await page.locator('#revoke-password').count()) === 1, 'Hesap düzenlemede "Şifreyi iptal et" var');
+    await submit(page.locator('#revoke-password'));
+    ok((await flash()).includes('iptal'), 'Yönetici şifreyi iptal etti', await flash());
     await logout();
-    await login(teacherEmail, resetPassword);
-    ok(page.url().includes('/Hesap/SifreDegistir'), 'Yeni geçici şifreyle girişte şifre değiştirme istenir');
+    await login(teacherEmail, codePassword);
+    ok(page.url().includes('/Hesap/Giris'), 'İptal edilen şifreyle giriş yapılamaz');
 
     console.log('\n== Yapay zekâ çağrılarının denetim kaydı (4.3)');
     await page.context().clearCookies();

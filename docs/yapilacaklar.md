@@ -23,8 +23,11 @@ Kaynak: el yazısı notlar (2026-12-13) ve tasarım örneği [Elifranakemal/sds]
       İlk girişte kendiliğinden açılır; kapatılınca o panel için bir daha açılmaz, "Hızlı Tur" düğmesiyle yeniden başlatılır.
 - [x] **Dekan dersleri görmeyecek**: dekanlık yalnız bölüm ve bölüm başkanı tanımlar.
       Dekanlık ders, sınav ve öğrenci notu görmez; fakülteyi "Genel Bakış"taki özet raporlardan izler. Hesap olarak
-      yalnız bölüm başkanı/dekanlık hesaplarını yönetir; öğretim elemanı hesabını ve şifre taleplerini Bölüm Başkanlığı yürütür.
+      yalnız bölüm başkanı/dekanlık hesaplarını yönetir; öğretim elemanı hesabını Bölüm Başkanlığı yürütür.
 - [x] **Bölüm başkanı dersleri görmez**: dersin öğretim elemanı izin verirse ("bölüm başkanı görsün") görür.
 - [x] **Rol seçimi**: birden çok rolü olan kullanıcı girişte panel seçer, üst menüden paneller arasında geçer.
 - [x] **Başka fakültede ders**: öğretim elemanı B fakültesindeki dersini de aynı hesapla, aynı sistemde yürütür.
       Atamada fakülte sınırı kaldırıldı; aday listesinde başka fakültedekiler "bölüm · fakülte" adıyla görünür.
+- [x] **E-posta koduyla ilk giriş / şifremi unuttum**: geçici şifre ve yönetici şifre talebi kaldırıldı.
+      Hoca kurum e-postasını yazar, gelen 6 haneli kodu girer, "Yeni şifre belirle" ekranında şifresini kaydeder.
+      Gönderim Brevo / üniversite SMTP / Mailpit ile; kurulum ve güvenlik kuralları: [canliya-alma.md](canliya-alma.md).

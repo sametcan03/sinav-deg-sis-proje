@@ -1,0 +1,41 @@
+@model SifreBelirlemeGorunumModeli
+@{
+    ViewData["Title"] = "Yeni Şifre Belirle";
+    ViewData["InlineErrors"] = true;
+    Layout = "_AuthLayout";
+    var errors = ViewData.ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage).Distinct().ToList();
+    string Invalid(string name) => ViewData.ModelState[name]?.Errors.Count > 0 ? "is-invalid" : "";
+}
+<div class="auth-steps" aria-label="Adımlar"><span class="done">1 E-posta</span><span class="done">2 Kod</span><span class="active">3 Yeni şifre</span></div>
+<h1 class="auth-title">Yeni Şifre Belirle</h1>
+<p class="auth-subtitle">
+    <strong>@Model.Eposta</strong> doğrulandı.
+    @(Model.IlkGiris ? "Hesabınız için ilk şifrenizi belirleyin." : "Yeni şifrenizi belirleyin; önceki şifreniz ve açık oturumlarınız geçersiz olur.")
+    Bu sayfa 10 dakika geçerlidir.
+</p>
+
+@if (errors.Count > 0)
+{
+    <div class="auth-error" role="alert" data-flash="Hata">
+        <i class="bi bi-exclamation-circle"></i>
+        <div>@foreach (var e in errors) { <div>@e</div> }</div>
+    </div>
+}
+
+<form asp-action="SifreBelirle" method="post" novalidate data-password-form id="set-password">
+    @* Parola yöneticileri şifreyi doğru hesaba kaydetsin diye. *@
+    <input type="email" name="kullaniciAdi" value="@Model.Eposta" autocomplete="username" hidden readonly />
+    @foreach (var (name, label) in new[] { ("YeniSifre", "Yeni şifre"), ("OnaylamaSifresi", "Yeni şifre (tekrar)") })
+    {
+        <div class="auth-field">
+            <label for="@name" class="auth-label">@label <span class="auth-required">*</span></label>
+            <div class="auth-password">
+                <input type="password" id="@name" name="@name" class="form-control auth-control @Invalid(name)" autocomplete="new-password" maxlength="128" @(name == "YeniSifre" ? "autofocus" : "") />
+                <button type="button" class="auth-eye" data-toggle-password="@name" title="Şifreyi göster" aria-label="Şifreyi göster"><i class="bi bi-eye"></i></button>
+            </div>
+        </div>
+    }
+    <partial name="_PasswordStrength" />
+    <button type="submit" class="btn auth-submit w-100" id="save-password">Şifreyi Kaydet</button>
+</form>
+<script src="~/js/password-strength.js" asp-append-version="true"></script>

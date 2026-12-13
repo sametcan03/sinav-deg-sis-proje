@@ -30,25 +30,39 @@ services:
     environment:
       ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD}"
       Database__AutoMigrate: "true"
-      Seed__OrganizationFile: "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json"
-      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-dekan@ornek.edu.tr}
-      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-GeciciSifre12345}
-      Seed__DemoPassword: ${SEED_DEMO_PASSWORD:-}
+      Seed__OrganizationFile: "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json;Seeding/Data/selcuk-bologna-2026.json"
+      Seed__CourseCatalogFile: "Seeding/Data/selcuk-bologna-dersler-2026.json"
+      # Şifre verilmezse Dekanlık hesabı şifresiz açılır; ilk girişte e-postaya gelen kodla şifre belirlenir
+      # (yerelde kod Mailpit'e düşer: http://localhost:8025).
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-dekanlik@selcuk.edu.tr}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
       Seed__DemoData: ${SEED_DEMO_DATA:-false}
+      Auth__AllowedEmailDomains__0: ${ALLOWED_EMAIL_DOMAIN:-selcuk.edu.tr}
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-docker-yerel-anahtar-en-az-32-karakter-0123456789}
-      Email__PickupDirectory: /app/mail-outbox
-      Email__Smtp__Host: ${SMTP_HOST:-}
-      Email__Smtp__Port: ${SMTP_PORT:-587}
+      # E-posta: varsayılan Mailpit (hiçbir ileti dışarı çıkmaz). Gerçek gönderim için EMAIL_PROVIDER=Brevo + BREVO_API_KEY
+      # ya da SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASSWORD (üniversite SMTP sunucusu) verin. Bkz. docs/canliya-alma.md
+      Email__Provider: ${EMAIL_PROVIDER:-Smtp}
+      Email__Brevo__ApiKey: ${BREVO_API_KEY:-}
+      Email__Smtp__Host: ${SMTP_HOST:-mailpit}
+      Email__Smtp__Port: ${SMTP_PORT:-1025}
+      Email__Smtp__EnableSsl: ${SMTP_SSL:-false}
       Email__Smtp__UserName: ${SMTP_USER:-}
       Email__Smtp__Password: ${SMTP_PASSWORD:-}
-      Email__From: ${SMTP_FROM:-sds@localhost}
+      Email__From: ${EMAIL_FROM:-sds@selcuk.edu.tr}
       Ai__Provider: ${AI_PROVIDER:-None}
       Ai__Claude__ApiKey: ${CLAUDE_API_KEY:-}
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
-    volumes:
-      - sds_mail:/app/mail-outbox
+
+  # Geliştirme/test e-posta kutusu: gönderilen kodlar http://localhost:8025 adresinde görünür, kimseye gitmez.
+  mailpit:
+    profiles: ["tam", "posta"]
+    image: axllent/mailpit:v1.27
+    container_name: sds-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+      - "127.0.0.1:1025:1025"
 
 volumes:
   sds_pgdata:
-  sds_mail:

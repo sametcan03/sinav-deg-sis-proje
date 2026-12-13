@@ -57,7 +57,8 @@ make_head "$DEPT"; pass "Dekanlık bölüm başkanı atar"
 
 E1="hoca1.$SUF@test.local"; E2="hoca2.$SUF@test.local"
 req POST /api/users "$BB" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 1","roller":["OgretimElemani"],"bolumId":"%s"}' "$E1" "$DEPT")"
-check "Bölüm başkanı hoca hesabı açar" 201; U1=$(jget '["kullanici"]["id"]'); P1=$(jget '["geciciSifre"]')
+check "Bölüm başkanı hoca hesabı açar" 201; U1=$(jget '["kullanici"]["id"]')
+lacks "Yanıtta şifre yok (hesap şifresiz açılır)" "geciciSifre"
 
 req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 2","roller":["OgretimElemani"],"bolumId":"%s"}' "$E2" "$DEPT")"
 check "Dekanlık öğretim elemanı hesabı açamaz (yalnız bölüm başkanı tanımlar)" 403
@@ -108,20 +109,19 @@ req GET /api/courses "$BB"
 contains "Bölüm başkanı bölümünün dersini görür" "$C1"
 
 echo; echo "== Öğretim üyesi kapsamı (Hoca 1)"
-login "$E1" "$P1"
-check "Hoca 1 geçici şifreyle girer" 200
-[ "$(jget '["sifreDegistirmesiGerekir"]')" = "True" ] && pass "mustChangePassword = true" || fail "mustChangePassword true olmalı"
-T1=$TOKEN
-req GET /api/courses "$T1"
-check "Şifre değişmeden dersler açılmaz" 403
-req POST /api/auth/change-password "$T1" "$(J guncelSifre "$P1" yeniSifre "gecici${SUF}sifre")"; check "Büyük harf/özel karakter yok: reddedilir" 400
-contains "Eksik kurallar bildirilir" "özel karakter"
-NEWPW="Gecici${SUF}Sifre."
-req POST /api/auth/change-password "$T1" "$(J guncelSifre "$P1" yeniSifre "$NEWPW")"
-check "Şifre değiştirme" 204
+login "$E1" ""
+check "Şifresi belirlenmemiş hesapla giriş olmaz" 400
+login "$E1" "herhangi"
+check "Şifresiz hesap: genel hata (hesap varlığı belli edilmez)" 401
+NEWPW="Ilk${SUF}Sifre."
+code_set_password "$E1" "$NEWPW"
+check "İlk giriş: e-posta koduyla şifre belirlenir" 204
 login "$E1" "$NEWPW"
 check "Yeni şifreyle giriş" 200
+[ "$(jget '["sifreDegistirmesiGerekir"]')" = "False" ] && pass "Şifre değiştirme zorunluluğu yok" || fail "sifreDegistirmesiGerekir false olmalı"
 T1=$TOKEN
+req POST /api/auth/change-password "$T1" "$(J guncelSifre "$NEWPW" yeniSifre "gecici${SUF}sifre")"; check "Büyük harf/özel karakter yok: reddedilir" 400
+contains "Eksik kurallar bildirilir" "özel karakter"
 req GET /api/courses "$T1"
 check "Hoca dersleri listeler" 200
 contains "Kendi dersini (A) görür" "$C1"
@@ -138,14 +138,20 @@ req GET /api/users "$T1"
 check "Hoca kullanıcı listesini göremez" 403
 
 echo; echo "== Hesap ve ders işlemleri"
-req POST "/api/users/$ME/reset-password" "$BB"
-check "Bölüm başkanı Dekanlık hesabının şifresini sıfırlayamaz" 404
-req POST "/api/users/$U1/reset-password" "$BB"
-check "Bölüm başkanı hocanın şifresini sıfırlar" 200; P1B=$(jget '["geciciSifre"]')
+req POST "/api/users/$ME/revoke-password" "$BB"
+check "Bölüm başkanı Dekanlık hesabının şifresini iptal edemez" 404
+req POST "/api/users/$U1/revoke-password" "$BB"
+check "Bölüm başkanı hocanın şifresini iptal eder (şifre gösterilmez)" 204
 login "$E1" "$NEWPW"
-check "Eski şifre artık geçersiz" 401
+check "İptal edilen şifre artık geçersiz" 401
+req GET /api/courses "$T1"
+check "Açık oturum (eski belirteç) kapanır" 401
+P1B="Yeni${SUF}Sifre."
+echo "  (aynı hesaba yeni kod için 1 dakika bekleniyor: dakikada bir kod)"; sleep 61
+code_set_password "$E1" "$P1B"
+check "Kişi yeni şifresini kodla belirler" 204
 login "$E1" "$P1B"
-check "Yeni geçici şifre çalışır" 200
+check "Yeni şifre çalışır" 200
 req DELETE "/api/courses/$C2" "$ADM"
 check "Dekanlık ders silmez" 403
 req DELETE "/api/courses/$C2" "$BB"
@@ -161,9 +167,14 @@ req PUT "/api/users/$U1" "$BB" "$(printf '{"eposta":"%s","tamAd":"Test Hoca 1","
 check "E-posta güncellenir" 200
 contains "Yeni e-posta yanıtta" "$E1NEW"
 login "$E1NEW" "$P1B"
-check "Yeni e-postayla giriş" 200
+check "E-posta değişince eski şifre iptal olur" 401
 login "$E1" "$P1B"
 check "Eski e-postayla giriş olmaz" 401
+echo "  (aynı hesaba yeni kod için 1 dakika bekleniyor)"; sleep 61
+code_set_password "$E1NEW" "$P1B"
+check "Yeni adrese gelen kodla şifre belirlenir" 204
+login "$E1NEW" "$P1B"
+check "Yeni e-postayla giriş" 200
 E1=$E1NEW
 req PUT "/api/users/$U1" "$BB" "$(printf '{"tamAd":"Test Hoca 1","roller":["OgretimElemani"],"bolumId":"%s","aktifMi":false}' "$DEPT")"
 check "Hoca 1 pasife alınır" 200

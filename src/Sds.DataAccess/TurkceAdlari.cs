@@ -18,7 +18,7 @@ internal static partial class TurkceAdlari
         ["faculties"] = "fakulteler",
         ["departments"] = "bolumler",
         ["users"] = "kullanicilar",
-        ["password_reset_requests"] = "kul_sifre_talepleri",
+        ["data_protection_keys"] = "veri_koruma_anahtarlari",
         ["academic_terms"] = "akademik_donemler",
         ["grading_rule_sets"] = "not_kurallari",
         ["courses"] = "dersler",
@@ -45,7 +45,7 @@ internal static partial class TurkceAdlari
         ["students"] = "ogrenciler",
         ["audit_logs"] = "denetim_kayitlari",
         ["course_student_failures"] = "drs_ogrenci_kalmalar",
-        ["password_reset_codes"] = "kul_sifre_kodlari",
+        ["verification_codes"] = "dogrulama_kodlari",
         ["approval_requests"] = "onay_talepleri"
     };
 
@@ -71,13 +71,9 @@ internal static partial class TurkceAdlari
             ["kadro_numarasi"] = "sicil_no", ["roller"] = "roller", ["aktif_mi"] = "aktif",
             ["sifre_degistirmesi_gerekir"] = "sifre_degistirmeli", ["bolum_id"] = "bolum_id",
             ["son_giris_zamani"] = "son_giris_zamani", ["basarisiz_giris_sayisi"] = "hatali_giris_sayisi",
-            ["kilitli_kadar"] = "kilit_bitis_zamani"
+            ["kilitli_kadar"] = "kilit_bitis_zamani", ["guvenlik_damgasi"] = "guvenlik_damgasi"
         },
-        ["password_reset_requests"] = new()
-        {
-            ["kullanici_id"] = "kullanici_id", ["durum"] = "durum",
-            ["cozen_kullanici_id"] = "sonuclandiran_kullanici_id", ["cozum_zamani"] = "sonuclanma_zamani"
-        },
+        ["data_protection_keys"] = new() { ["friendly_name"] = "ad", ["xml"] = "xml" },
         ["courses"] = new()
         {
             ["kod"] = "kod", ["ad"] = "ad", ["akademik_donem_id"] = "akademik_donem_id",
@@ -217,10 +213,11 @@ internal static partial class TurkceAdlari
             ["ders_id"] = "ders_id", ["ogrenci_id"] = "ogrenci_id", ["cesit"] = "tur", ["not"] = "aciklama",
             ["kaynak"] = "kaynak", ["isaretleyen_kullanici_id"] = "isaretleyen_kullanici_id"
         },
-        ["password_reset_codes"] = new()
+        ["verification_codes"] = new()
         {
-            ["kullanici_id"] = "kullanici_id", ["kod_karmasi"] = "kod_ozeti", ["bitis_zamani"] = "gecerlilik_bitis",
-            ["deneme_sayisi"] = "deneme_sayisi", ["kullanim_zamani"] = "kullanilma_zamani"
+            ["kullanici_id"] = "kullanici_id", ["amac"] = "amac", ["kod_karmasi"] = "kod_ozeti", ["bitis_zamani"] = "gecerlilik_bitis",
+            ["deneme_sayisi"] = "deneme_sayisi", ["dogrulama_zamani"] = "dogrulanma_zamani", ["belirtec_karmasi"] = "belirtec_ozeti",
+            ["kullanim_zamani"] = "kullanilma_zamani", ["ip_adresi"] = "ip_adresi"
         },
         ["approval_requests"] = new()
         {

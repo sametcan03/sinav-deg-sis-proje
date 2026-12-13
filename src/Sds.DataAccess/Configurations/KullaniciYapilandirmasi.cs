@@ -16,6 +16,7 @@ public class KullaniciYapilandirmasi : IEntityTypeConfiguration<Kullanici>
         olusturucu.HasIndex(u => u.Eposta).IsUnique();
 
         olusturucu.Property(u => u.SifreKarmasi).IsRequired().HasMaxLength(512);
+        olusturucu.Property(u => u.GuvenlikDamgasi).IsRequired().HasMaxLength(64);
         olusturucu.Property(u => u.TamAd).IsRequired().HasMaxLength(200);
         olusturucu.Property(u => u.KadroNumarasi).IsRequired().HasMaxLength(50);
 

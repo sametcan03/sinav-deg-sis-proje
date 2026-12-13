@@ -1,5 +1,7 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Sds.Application;
@@ -44,7 +46,24 @@ olusturucu.Services
         o.Cookie.SameSite = SameSiteMode.Lax;
         o.ExpireTimeSpan = TimeSpan.FromHours(8);
         o.SlidingExpiration = true;
+        o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        // Şifre değişti, iptal edildi ya da hesap pasife alındıysa açık oturum kapanır.
+        o.Events.OnValidatePrincipal = async baglam =>
+        {
+            var db = baglam.HttpContext.RequestServices.GetRequiredService<IUygulamaDbBaglami>();
+            if (!Guid.TryParse(baglam.Principal?.FindFirst(Talepler.Konu)?.Value, out var id)
+                || !await Sds.Application.Auth.OturumServisi.OturumGecerliMiAsync(db, id, baglam.Principal?.FindFirst(Talepler.Damga)?.Value, baglam.HttpContext.RequestAborted))
+            {
+                baglam.RejectPrincipal();
+                await baglam.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
+            }
+        };
     });
+
+// Çerez/form şifreleme anahtarları veritabanında: yeniden dağıtımda ve birden çok örnekte oturumlar düşmez.
+olusturucu.Services.AddDataProtection()
+    .SetApplicationName("sds")
+    .PersistKeysToDbContext<UygulamaDbBaglami>();
 
 static bool SifreMiGuncel(AuthorizationHandlerContext baglam) =>
     baglam.User.FindFirst(Talepler.SifreDegisikligi)?.Value != "true";
@@ -116,9 +135,11 @@ await DbTohumlayicisi.TohumYoneticisiAsync(
     uygulama.Configuration["Seed:AdminPassword"],
     uygulama.Configuration["Seed:FacultyName"],
     uygulama.Configuration["Seed:DepartmentName"]);
-await DbTohumlayicisi.TohumDemoHesaplariAsync(uygulama.Services, uygulama.Configuration["Seed:AdminEmail"], uygulama.Configuration["Seed:DemoPassword"]);
-await DemoVeriTohumlayicisi.TohumAsync(uygulama.Services, uygulama.Configuration.GetValue<bool>("Seed:DemoData"));
-await DemoVeriTohumlayicisi.TohumDersKataloguAsync(uygulama.Services, uygulama.Configuration.GetValue<bool>("Seed:DemoData"));
+// Sentetik demo verisi canlı ortama hiçbir zaman yüklenmez; demo hesaplarının hazır şifresi yoktur.
+var demoVeri = uygulama.Configuration.GetValue<bool>("Seed:DemoData") && !uygulama.Environment.IsProduction();
+await DbTohumlayicisi.TohumDemoHesaplariAsync(uygulama.Services, uygulama.Configuration["Seed:AdminEmail"], demoVeri);
+await DemoVeriTohumlayicisi.TohumAsync(uygulama.Services, demoVeri);
+await DemoVeriTohumlayicisi.TohumDersKataloguAsync(uygulama.Services, demoVeri);
 await DbTohumlayicisi.TohumVarsayilanSablonAsync(uygulama.Services);
 
 if (!uygulama.Environment.IsDevelopment())
@@ -149,6 +170,9 @@ uygulama.Use(async (baglam, sonraki) =>
 });
 uygulama.UseAuthorization();
 
+// Barındırma sağlık denetimi (Render healthCheckPath): veritabanına bağlanabiliyor mu.
+uygulama.MapGet("/health", async (UygulamaDbBaglami db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct) ? Results.Ok("ok") : Results.StatusCode(503)).AllowAnonymous();
 uygulama.MapControllerRoute("default", "{controller=Anasayfa}/{action=Liste}/{id?}");
 
 uygulama.Run();

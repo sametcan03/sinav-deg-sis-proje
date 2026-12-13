@@ -22,7 +22,12 @@ public class SifreDegistirmeIstegi
 
 public record KullaniciBilgisi(Guid Id, string Eposta, string TamAd, string[] Roller);
 
-public record GirisYaniti(string ErisimBelirteci, DateTime BitisZamani, bool SifreDegistirmesiGerekir, KullaniciBilgisi Kullanici);
+public record GirisYaniti(string ErisimBelirteci, DateTime BitisZamani, bool SifreDegistirmesiGerekir, KullaniciBilgisi Kullanici)
+{
+    /// <summary>Web oturum çerezine yazılır; API yanıtında gösterilmez.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? GuvenlikDamgasi { get; init; }
+}
 
 /// <param name="BolumId">Kullanıcının bölümü; Dekanlık ve Bölüm Başkanlığı kapsamı buradan gelir.</param>
 public record BenYaniti(Guid Id, string? Eposta, string? Ad, string[] Roller, bool SifreDegistirmesiGerekir,

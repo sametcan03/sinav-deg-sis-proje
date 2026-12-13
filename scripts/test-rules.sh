@@ -34,13 +34,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 

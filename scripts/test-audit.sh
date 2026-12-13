@@ -34,13 +34,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -75,9 +73,9 @@ mk_course() { # kod bolum basbaskan_token
 mk_course "A${SUF}" "$D1" "$BB1";   C1=$(jget '["id"]')
 mk_course "B${SUF}" "$D1B" "$BB1B"; C1B=$(jget '["id"]')
 
-new_user "dekan.$SUF@test.local"  "Test Dekan"  '["Dekan"]'           "$D1";  PW_DEAN=$LASTPW
-new_user "baskan.$SUF@test.local" "Test Baskan" '["BolumBaskani"]' "$D1";  PW_HEAD=$LASTPW
-new_user "hoca.$SUF@test.local"   "Test Hoca"   '["OgretimElemani"]'     "$D1";  PW_INST=$LASTPW
+new_user "dekan.$SUF@test.local"  "Test Dekan"  '["Dekan"]'           "$D1"; 
+new_user "baskan.$SUF@test.local" "Test Baskan" '["BolumBaskani"]' "$D1"; 
+new_user "hoca.$SUF@test.local"   "Test Hoca"   '["OgretimElemani"]'     "$D1"; 
 
 echo; echo "== Denetim kayıtlarını okuma (Dekanlık)"
 req GET /api/audit-logs "" ""
@@ -110,7 +108,7 @@ req GET "/api/audit-logs/999999999" "$ADM"
 check "Olmayan kayıt 404" 404
 
 echo; echo "== Rol kapsamları ve audit yetkisi"
-activate "dekan.$SUF@test.local" "$PW_DEAN"; DEAN=$TOKEN
+activate "dekan.$SUF@test.local"; DEAN=$TOKEN
 req GET /api/audit-logs "$DEAN";            check "Dekan audit okur" 200
 req GET /api/courses "$DEAN";               check "Dekan dersleri listeler" 200
 case "$BODY" in *"$C1"*) fail "Dekan fakültesindeki dersi görmez (Bölüm 1)";; *) pass "Dekan fakültesindeki dersi görmez (Bölüm 1)";; esac
@@ -118,13 +116,13 @@ case "$BODY" in *"$C1B"*) fail "Dekan fakültesindeki dersi görmez (Bölüm 1b)
 req POST /api/courses "$DEAN" "$(printf '{"kod":"X","ad":"x","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$D1")"
 check "Dekanlık ders tanımlamaz" 403
 
-activate "baskan.$SUF@test.local" "$PW_HEAD"; HEAD=$TOKEN
+activate "baskan.$SUF@test.local"; HEAD=$TOKEN
 req GET /api/courses "$HEAD";               check "Bölüm Başkanı dersleri listeler" 200
 contains "Başkan kendi bölümünün dersini görür" "$C1"
 lacks "Başkan aynı fakültenin başka bölümünü görmez" "$C1B"
 req GET /api/audit-logs "$HEAD";            check "Bölüm Başkanı audit okuyamaz" 403
 
-activate "hoca.$SUF@test.local" "$PW_INST"; INST=$TOKEN
+activate "hoca.$SUF@test.local"; INST=$TOKEN
 req GET /api/audit-logs "$INST";            check "Öğretim elemanı audit okuyamaz" 403
 req GET /api/courses "$INST";               check "Atanmamış hoca dersleri listeler" 200
 lacks "Atanmamış hoca hiçbir dersi görmez" "$C1"

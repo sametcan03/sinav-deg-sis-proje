@@ -41,7 +41,6 @@ cd src/Sds.Api
 dotnet user-secrets set "ConnectionStrings:Default" "Host=localhost;Port=5433;Database=sds;Username=sds_user;Password=..."
 dotnet user-secrets set "Jwt:SigningKey" "en-az-32-karakterlik-rastgele-bir-anahtar"
 dotnet user-secrets set "Seed:AdminEmail" "admin@ornek.edu.tr"
-dotnet user-secrets set "Seed:AdminPassword" "GeciciSifre123"
 ```
 
 ```bash
@@ -52,7 +51,8 @@ dotnet run --project src/Sds.Api   # API (isteğe bağlı), Swagger: http://loca
 ```
 
 Web ve API aynı user-secrets'ı kullanır; ayarları bir kez girmeniz yeterlidir. Seed ile verilen hesap fakültenin
-ilk **Dekanlık Yönetimi** hesabıdır; ilk girişte geçici şifresini değiştirmeniz istenir. Fakülte ve bölüm yoksa
+ilk **Dekanlık Yönetimi** hesabıdır ve şifresiz açılır: giriş ekranındaki **İlk giriş / Şifremi unuttum** ile
+e-postanıza gelen 6 haneli kodu girip şifrenizi belirlersiniz (geliştirmede kod `src/Sds.Web/mail-outbox/` klasörüne yazılır). Fakülte ve bölüm yoksa
 `Seed:FacultyName` / `Seed:DepartmentName` adlarıyla (varsayılan "Teknoloji Fakültesi / Bilgisayar Mühendisliği")
 oluşturulur.
 
@@ -112,8 +112,8 @@ dotnet user-secrets set "Seed:CourseCatalogFile" "Seeding/Data/selcuk-bologna-de
   zaten kayıtlıysa atlanır; sonradan arayüzde yapılan düzeltmeler yeniden başlatmada geri alınmaz.
 - Görev dağılımında e-posta yoktur; dosyadaki adresler `ad.soyad@selcuk.edu.tr` biçiminde **tahmindir**.
   Yönetici bunları **Kullanıcılar → Düzenle** ekranından gerçek adreslerle değiştirmelidir.
-- Bölüm başkanına `BolumBaskani`, dekana `Dekan`, diğerlerine `OgretimElemani` rolü verilir. Hesaplar bilinmeyen bir şifreyle
-  açılır: yönetici **Şifreyi sıfırla** ile geçici şifre verir ya da kişi **Şifremi Unuttum** ile talep gönderir.
+- Bölüm başkanına `BolumBaskani`, dekana `Dekan`, diğerlerine `OgretimElemani` rolü verilir. Hesaplar **şifresiz**
+  açılır; kişi **İlk giriş / Şifremi unuttum** ile kurum e-postasına gelen kodla şifresini kendisi belirler.
 - Dersler ve hoca–ders atamaları görev dağılımında olmadığı için **Yönetim → Dersler** ekranından girilir.
 
 ### Tam sistem (Docker) ve demo verisi
@@ -125,16 +125,17 @@ cp .env.example .env   # POSTGRES_PASSWORD ve SEED_* alanlarını doldurun
 docker compose --profile tam up -d --build   # Arayüz: http://localhost:8080
 ```
 
-Profilsiz `docker compose up -d` yalnızca PostgreSQL'i başlatır. `Seed:DemoPassword` verilirse her rol için
-demo hesapları (`demo.bolumbaskani@sds.local`, `demo.ogretim@sds.local`, `demo.yardimci@sds.local` …) açılır;
-`Seed:DemoData=true` ise bir kez dolu demo verisi yüklenir: açık ve kapanmış dönem, DEMO101/DEMO205 dersleri,
+Profilsiz `docker compose up -d` yalnızca PostgreSQL'i başlatır; `--profile posta` yerel e-posta yakalayıcı
+Mailpit'i (<http://localhost:8025>) başlatır. Geliştirmede `Seed:DemoData=true` ise şifresiz demo hesapları
+(`demo.bolumbaskani@sds.local`, `demo.ogretim@sds.local` …; şifre kodla belirlenir) açılır ve bir kez dolu demo verisi yüklenir: açık ve kapanmış dönem, DEMO101/DEMO205 dersleri,
 öğrenciler, kazanımlar, puanlanmış sınavlar, iyileştirme eylemleri ve bekleyen onay talepleri. Ayrıca açık döneme örnek bir ders kataloğu (BM kodlu ~20 ders) açılır ve demo hesaplarıyla bölümdeki öğretim elemanlarına atanır; her açılışta yalnız eksik dersler eklenir.
 
 ### E-posta
 
-Şifre sıfırlama kodu e-postayla gider. `Email:Smtp:Host` (ve `Port`, `EnableSsl`, `UserName`, `Password`,
-`Email:From`) verilirse SMTP kullanılır; verilmezse iletiler `Email:PickupDirectory` klasörüne `.eml` olarak yazılır
-(geliştirmede `mail-outbox/`).
+İlk giriş / şifre sıfırlama kodu e-postayla gider. `Email:Provider` = `Brevo` (`Email:Brevo:ApiKey`), `Smtp`
+(`Email:Smtp:Host`, `Port`, `EnableSsl`, `UserName`, `Password`) ya da boş (ayara göre seçilir); verilmezse iletiler
+`Email:PickupDirectory` klasörüne `.eml` olarak yazılır (geliştirmede `mail-outbox/`). Sağlayıcı seçimi ve canlı
+ortam kurulumu: [docs/canliya-alma.md](docs/canliya-alma.md).
 
 ### Yapay zeka
 
@@ -175,16 +176,14 @@ anahtarı, optik veri, sonuçlar, kazanım eşleştirme, rapor). API'yi doğruda
 8. **MÜDEK örnek kâğıtları**: `GET /api/courses/{id}/mudek-samples` — her sınavın en iyi, ortalamaya en yakın ve
    en kötü kâğıdı (soru bazında cevap, puan, öğrenme çıktısı). Arayüzde ders sayfasından PDF/Word/Excel indirilir.
 
-### Şifremi unuttum
+### İlk giriş / Şifremi unuttum
 
-Kullanıcı giriş ekranındaki "Şifremi Unuttum" ile talep gönderir (`POST /api/auth/password-reset-requests`);
-hesabın var olup olmadığı belli edilmez. Hesabı yöneten Dekanlık Yönetimi ya da Bölüm Başkanlığı talepleri
-**Şifre talepleri** menüsünden (`GET /api/password-reset-requests`) onaylar ya da reddeder. Onayda yeni bir geçici
-şifre üretilir ve bir kez gösterilir; bu kullanıcıya iletilir, kullanıcı ilk girişte kendi şifresini belirler.
-
-Ya da **Şifremi Unuttum → Kod gönder** ile e-posta adresine 6 haneli bir kod gider (15 dakika geçerli, 5 deneme);
-kod ve yeni şifre **Kodla sıfırla** ekranına girilir (`POST /api/auth/password-reset-code`,
-`POST /api/auth/reset-with-code`).
+Geçici şifre ve yönetici şifre talebi yoktur. Kişi giriş ekranındaki **İlk giriş / Şifremi unuttum** ile kurum
+e-postasını yazar, gelen 6 haneli kodu girer (10 dakika, 5 deneme; adres başına dakikada 1, saatte 5 kod) ve
+**Yeni şifre belirle** ekranında şifresini kaydeder. Hesabın var olup olmadığı belli edilmez; yalnız
+`Auth:AllowedEmailDomains` alan adlarına kod gider. API: `POST /api/auth/code`, `POST /api/auth/code/verify`,
+`POST /api/auth/code/set-password`. Yönetici şifreyi yalnız iptal edebilir (`POST /api/users/{id}/revoke-password`;
+açık oturumlar kapanır). Ayrıntı: [docs/canliya-alma.md §3.6](docs/canliya-alma.md#36-e-posta-koduyla-ilk-giriş-ve-şifre-sıfırlama).
 
 ### Onay akışları
 
@@ -208,7 +207,7 @@ Giriş sınırı dakikada 10 olduğu için betikler arasında bir dakika bekleyi
 çalışır; dersleri betiğin açtığı bir Bölüm Başkanı tanımlar. Birim testleri: `dotnet test Sds.slnx`.
 
 Arayüz testi gerçek tarayıcıyla bütün akışı (Dekanlık → Bölüm Başkanı → öğretim elemanı → vize sihirbazı
-`ornek-veri/` dosyalarıyla → rapor → şifre talebi) dener (`npm i playwright` ve `npx playwright install chromium` gerekir):
+`ornek-veri/` dosyalarıyla → rapor → e-posta koduyla ilk giriş / şifremi unuttum) dener (`npm i playwright` ve `npx playwright install chromium` gerekir):
 
 ```bash
 node scripts/test-web.js <dekanlik-eposta> <şifre> [ekran-görüntüsü-klasörü]

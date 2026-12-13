@@ -38,13 +38,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -112,9 +110,9 @@ req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Eşleştirme Böl�
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"kod":"E%s","ad":"Olasılık","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ehoca.$SUF@test.local" "Eşleştirme Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["kullanici"]["id"]')
+new_user "ehoca.$SUF@test.local" "Eşleştirme Hoca" '["OgretimElemani"]' "$D"; HID=$(jget '["kullanici"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$HID")"; check "Hoca derse atanır" 200
-activate "ehoca.$SUF@test.local" "$PWH"; H=$TOKEN
+activate "ehoca.$SUF@test.local"; H=$TOKEN
 req POST "/api/courses/$C/outcomes/import" "$H" '{"metin":"1. Olasılık kavramını tanımlar.\n2. Koşullu olasılık hesaplar.\n3. Rastgele değişkenleri yorumlar."}'
 check "3 kazanım" 200
 OC=$(echo "$BODY" | python3 -c 'import sys,json;print(" ".join(o["id"] for o in json.load(sys.stdin)["ciktilar"]))'); read -r OC1 OC2 OC3 <<< "$OC"

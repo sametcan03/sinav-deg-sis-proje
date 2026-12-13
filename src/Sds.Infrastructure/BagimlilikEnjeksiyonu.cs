@@ -17,11 +17,40 @@ public static class BagimlilikEnjeksiyonu
         servisler.Configure<JwtSecenekleri>(ayar.GetSection("Jwt"));
         servisler.AddSingleton<ISifreOzetleyicisi, BcryptSifreOzetleyicisi>();
         var epostaSecenekleri = ayar.GetSection("Email").Get<Email.EpostaSecenekleri>() ?? new Email.EpostaSecenekleri();
+        if (string.IsNullOrWhiteSpace(epostaSecenekleri.Kimden))
+            epostaSecenekleri.Kimden = "sds@localhost";
+        if (string.IsNullOrWhiteSpace(epostaSecenekleri.GonderenAdi))
+            epostaSecenekleri.GonderenAdi = "Sınav Değerlendirme Sistemi";
         servisler.AddSingleton(epostaSecenekleri);
-        if (string.IsNullOrWhiteSpace(epostaSecenekleri.Smtp.Sunucu))
-            servisler.AddSingleton<IEpostaGonderici, Email.KlasorEpostaGonderici>();
-        else
-            servisler.AddSingleton<IEpostaGonderici, Email.SmtpEpostaGonderici>();
+        var saglayici = (epostaSecenekleri.Saglayici ?? "").Trim().ToLowerInvariant();
+        if (saglayici == "")
+            saglayici = !string.IsNullOrWhiteSpace(epostaSecenekleri.Brevo.ApiAnahtari) ? "brevo"
+                : !string.IsNullOrWhiteSpace(epostaSecenekleri.Smtp.Sunucu) ? "smtp" : "folder";
+        switch (saglayici)
+        {
+            case "brevo":
+                if (string.IsNullOrWhiteSpace(epostaSecenekleri.Brevo.ApiAnahtari))
+                    throw new InvalidOperationException("Email:Provider=Brevo için Email:Brevo:ApiKey gerekli.");
+                servisler.AddHttpClient("brevo", c => c.Timeout = TimeSpan.FromSeconds(20));
+                servisler.AddKeyedSingleton<IEpostaGonderici>("gercek", (sp, _) => new Email.BrevoEpostaGonderici(
+                    epostaSecenekleri, sp.GetRequiredService<IHttpClientFactory>().CreateClient("brevo")));
+                break;
+            case "smtp":
+                if (string.IsNullOrWhiteSpace(epostaSecenekleri.Smtp.Sunucu))
+                    throw new InvalidOperationException("Email:Provider=Smtp için Email:Smtp:Host gerekli.");
+                servisler.AddKeyedSingleton<IEpostaGonderici, Email.SmtpEpostaGonderici>("gercek");
+                break;
+            default:
+                servisler.AddKeyedSingleton<IEpostaGonderici, Email.KlasorEpostaGonderici>("gercek");
+                break;
+        }
+        servisler.AddSingleton<Email.EpostaKuyrugu>();
+        servisler.AddSingleton<IEpostaGonderici>(sp => sp.GetRequiredService<Email.EpostaKuyrugu>());
+        servisler.AddHostedService<Email.EpostaGondermeHizmeti>();
+        servisler.AddSingleton(new Application.Auth.DogrulamaKoduSecenekleri
+        {
+            IzinliAlanlar = ayar.GetSection("Auth:AllowedEmailDomains").Get<string[]>() ?? ["selcuk.edu.tr"]
+        });
         servisler.AddSingleton<IBelirtecServisi, JwtBelirtecServisi>();
         servisler.AddSingleton<IBelgeMetinCikaricisi, BelgeMetinCikaricisi>();
         servisler.AddSingleton<IRaporPdfCizicisi, QuestPdfRaporCizicisi>();

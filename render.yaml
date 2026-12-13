@@ -4,21 +4,28 @@ services:
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
-    healthCheckPath: /Account/Login
+    healthCheckPath: /health
     envVars:
+      # Neon PostgreSQL bağlantı adresi (postgres://...; havuzsuz/"direct" uç). Bkz. docs/canliya-alma.md §2.
       - key: DATABASE_URL
-        fromDatabase:
-          name: sds-db
-          property: connectionString
+        sync: false
+      # İlk Dekanlık hesabı: yalnız e-posta verilir; şifre ilk girişte e-posta koduyla belirlenir.
       - key: Seed__AdminEmail
         sync: false
-      - key: Seed__AdminPassword
+      # Bologna'dan çekilen fakülte/bölüm/öğretim elemanı listesi ve ders kataloğu (hesaplar şifresiz açılır).
+      - key: Seed__OrganizationFile
+        value: "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json;Seeding/Data/selcuk-bologna-2026.json"
+      - key: Seed__CourseCatalogFile
+        value: Seeding/Data/selcuk-bologna-dersler-2026.json
+      - key: Auth__AllowedEmailDomains__0
+        value: selcuk.edu.tr
+      # E-posta: Render ücretsiz planında giden SMTP portları kapalı olduğundan Brevo HTTP API kullanılır.
+      - key: Email__Provider
+        value: Brevo
+      - key: Email__Brevo__ApiKey
+        sync: false
+      - key: Email__From
         sync: false
       - key: Ai__Claude__ApiKey
         sync: false
 
-databases:
-  - name: sds-db
-    plan: free
-    databaseName: sds
-    user: sds_user

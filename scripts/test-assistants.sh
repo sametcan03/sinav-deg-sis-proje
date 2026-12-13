@@ -34,13 +34,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -73,15 +71,15 @@ open_term
 make_head "$D"
 req POST /api/courses "$BB" "{\"kod\":\"Y$SUF\",\"ad\":\"Yardımcı Test Dersi\",\"akademikDonemId\":\"$TERM_ID\",\"bolumId\":\"$D\"}"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ysorumlu.$SUF@test.local" "Y Sorumlu" '["OgretimElemani"]' "$D"; PWS=$LASTPW; SID=$(jget '["kullanici"]["id"]')
-new_user "yyardimci.$SUF@test.local" "Y Yardimci" '["OgretimElemani"]' "$D"; PWY=$LASTPW; YID=$(jget '["kullanici"]["id"]')
+new_user "ysorumlu.$SUF@test.local" "Y Sorumlu" '["OgretimElemani"]' "$D"; SID=$(jget '["kullanici"]["id"]')
+new_user "yyardimci.$SUF@test.local" "Y Yardimci" '["OgretimElemani"]' "$D"; YID=$(jget '["kullanici"]["id"]')
 new_user "ydiger.$SUF@test.local" "Y Diger" '["OgretimElemani"]' "$D"; DID=$(jget '["kullanici"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$SID")"; check "Bölüm başkanı sorumlu atar" 200
 contains "Görev: sorumlu" '"rol":"Sorumlu"'
 
 echo; echo "== Sorumlu öğretim elemanı yardımcı atar"
-activate "ysorumlu.$SUF@test.local" "$PWS"; HS=$TOKEN
-activate "yyardimci.$SUF@test.local" "$PWY"; HY=$TOKEN
+activate "ysorumlu.$SUF@test.local"; HS=$TOKEN
+activate "yyardimci.$SUF@test.local"; HY=$TOKEN
 req GET "/api/courses/$C" "$HY"; check "Atanmadan önce yardımcı dersi görmez" 404
 req POST "/api/courses/$C/assistants" "$HS" "$(J kullaniciId "$YID")"; check "Sorumlu yardımcı atar" 200
 contains "Görev: yardımcı" '"rol":"Yardimci"'

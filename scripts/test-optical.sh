@@ -34,13 +34,11 @@ new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   creator_for "$3" "$4"
   req POST /api/users "$CREATOR" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["geciciSifre"]')
 }
-activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
-  login "$1" "$2"
+activate() { # eposta -> TOKEN: hesap şifresiz açılır, şifre e-posta koduyla belirlenir (§3.6)
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
-  check "Şifre değiştirme: $1" 204
+  code_set_password "$1" "$NEW"
+  check "Kodla şifre belirleme: $1" 204
   login "$1" "$NEW"
 }
 
@@ -126,11 +124,11 @@ req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Optik Bölüm $SUF
 [ -n "$BB" ] || make_head "$D"
 req POST /api/courses "$BB" "$(printf '{"kod":"O%s","ad":"Optik Test Dersi","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ohoca.$SUF@test.local" "Optik Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["kullanici"]["id"]')
+new_user "ohoca.$SUF@test.local" "Optik Hoca" '["OgretimElemani"]' "$D"; HID=$(jget '["kullanici"]["id"]')
 req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$HID")"; check "Hoca derse atanır" 200
 
 echo; echo "== Öğretim üyesi yetkileri"
-activate "ohoca.$SUF@test.local" "$PWH"; H=$TOKEN
+activate "ohoca.$SUF@test.local"; H=$TOKEN
 req GET /api/optical-templates "$H";       check "Hoca aktif şablonları listeler" 200
 contains "Hoca şablonu görür" "$T1"
 req POST "/api/optical-templates/$T1/preview" "$H" "$(preview "$T1" 10 "$LINE1")"

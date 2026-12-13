@@ -44,22 +44,5 @@ public class KullaniciGuncellemeIstegi
     public bool AktifMi { get; init; } = true;
 }
 
-/// <summary>Geçici şifre yalnızca bu yanıtta görünür, bir daha okunamaz.</summary>
-public record KullaniciOlusturmaSonucu(KullaniciDto Kullanici, string GeciciSifre);
-
-public record SifreSifirlamaSonucu(string GeciciSifre);
-
-// ---------- Şifre sıfırlama talepleri ----------
-
-public class SifreSifirlamaTeslimIstegi
-{
-    [Required, EmailAddress, StringLength(254)]
-    public string Eposta { get; init; } = string.Empty;
-}
-
-public record SifreSifirlamaIstekDto(
-    Guid Id, Guid KullaniciId, string KullaniciEpostasi, string KullaniciTamAd, string? BolumAdi,
-    string Durum, DateTime OlusturmaZamani, DateTime? CozumZamani, string? CozenAdi);
-
-/// <summary>Onaylanan talep: geçici şifre yalnızca bu yanıtta görünür.</summary>
-public record SifreSifirlamaOnaySonucu(SifreSifirlamaIstekDto Istek, KullaniciDto Kullanici, string GeciciSifre);
+/// <summary>Hesap şifresiz açılır; kişi ilk girişte e-posta koduyla şifresini kendisi belirler.</summary>
+public record KullaniciOlusturmaSonucu(KullaniciDto Kullanici);

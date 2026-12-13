@@ -22,6 +22,29 @@ namespace Sds.DataAccess.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Microsoft.AspNetCore.DataProtection.EntityFrameworkCore.DataProtectionKey", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("FriendlyName")
+                        .HasColumnType("text")
+                        .HasColumnName("ad");
+
+                    b.Property<string>("Xml")
+                        .HasColumnType("text")
+                        .HasColumnName("xml");
+
+                    b.HasKey("Id")
+                        .HasName("pk_veri_koruma_anahtarlari");
+
+                    b.ToTable("veri_koruma_anahtarlari", (string)null);
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.AkademikDonem", b =>
                 {
                     b.Property<Guid>("Id")
@@ -367,6 +390,71 @@ namespace Sds.DataAccess.Migrations
                     b.ToTable("drs_ogretim_uyeleri", (string)null);
                 });
 
+            modelBuilder.Entity("Sds.Core.Entities.DogrulamaKodu", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Amac")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("amac");
+
+                    b.Property<string>("BelirtecKarmasi")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("belirtec_ozeti");
+
+                    b.Property<DateTime>("BitisZamani")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("gecerlilik_bitis");
+
+                    b.Property<int>("DenemeSayisi")
+                        .HasColumnType("integer")
+                        .HasColumnName("deneme_sayisi");
+
+                    b.Property<DateTime?>("DogrulamaZamani")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dogrulanma_zamani");
+
+                    b.Property<DateTime?>("GuncellemeZamani")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("guncelleme_zamani");
+
+                    b.Property<string>("IpAdresi")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("ip_adresi");
+
+                    b.Property<string>("KodKarmasi")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("kod_ozeti");
+
+                    b.Property<Guid>("KullaniciId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("kullanici_id");
+
+                    b.Property<DateTime?>("KullanimZamani")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("kullanilma_zamani");
+
+                    b.Property<DateTime>("OlusturmaZamani")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("olusturma_zamani");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dogrulama_kodlari");
+
+                    b.HasIndex("KullaniciId", "OlusturmaZamani")
+                        .HasDatabaseName("ix_dogrulama_kodlari_kullanici_id_olusturma_zamani");
+
+                    b.ToTable("dogrulama_kodlari", (string)null);
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.Fakulte", b =>
                 {
                     b.Property<Guid>("Id")
@@ -578,6 +666,12 @@ namespace Sds.DataAccess.Migrations
                     b.Property<DateTime?>("GuncellemeZamani")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("guncelleme_zamani");
+
+                    b.Property<string>("GuvenlikDamgasi")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("guvenlik_damgasi");
 
                     b.Property<string>("KadroNumarasi")
                         .IsRequired()
@@ -1190,95 +1284,6 @@ namespace Sds.DataAccess.Migrations
                         .HasDatabaseName("ix_snv_ek_puanlar_sonuc_id");
 
                     b.ToTable("snv_ek_puanlar", (string)null);
-                });
-
-            modelBuilder.Entity("Sds.Core.Entities.SifreSifirlamaIstegi", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<Guid?>("CozenKullaniciId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("sonuclandiran_kullanici_id");
-
-                    b.Property<DateTime?>("CozumZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("sonuclanma_zamani");
-
-                    b.Property<string>("Durum")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
-                        .HasColumnName("durum");
-
-                    b.Property<DateTime?>("GuncellemeZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("guncelleme_zamani");
-
-                    b.Property<Guid>("KullaniciId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("kullanici_id");
-
-                    b.Property<DateTime>("OlusturmaZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("olusturma_zamani");
-
-                    b.HasKey("Id")
-                        .HasName("pk_kul_sifre_talepleri");
-
-                    b.HasIndex("CozenKullaniciId")
-                        .HasDatabaseName("ix_kul_sifre_talepleri_sonuclandiran_kullanici_id");
-
-                    b.HasIndex("KullaniciId")
-                        .HasDatabaseName("ix_kul_sifre_talepleri_kullanici_id");
-
-                    b.ToTable("kul_sifre_talepleri", (string)null);
-                });
-
-            modelBuilder.Entity("Sds.Core.Entities.SifreSifirlamaKodu", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid")
-                        .HasColumnName("id");
-
-                    b.Property<DateTime>("BitisZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("gecerlilik_bitis");
-
-                    b.Property<int>("DenemeSayisi")
-                        .HasColumnType("integer")
-                        .HasColumnName("deneme_sayisi");
-
-                    b.Property<DateTime?>("GuncellemeZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("guncelleme_zamani");
-
-                    b.Property<string>("KodKarmasi")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("kod_ozeti");
-
-                    b.Property<Guid>("KullaniciId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("kullanici_id");
-
-                    b.Property<DateTime?>("KullanimZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("kullanilma_zamani");
-
-                    b.Property<DateTime>("OlusturmaZamani")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("olusturma_zamani");
-
-                    b.HasKey("Id")
-                        .HasName("pk_kul_sifre_kodlari");
-
-                    b.HasIndex("KullaniciId")
-                        .HasDatabaseName("ix_kul_sifre_kodlari_kullanici_id");
-
-                    b.ToTable("kul_sifre_kodlari", (string)null);
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.Sinav", b =>
@@ -1949,6 +1954,18 @@ namespace Sds.DataAccess.Migrations
                     b.Navigation("Kullanici");
                 });
 
+            modelBuilder.Entity("Sds.Core.Entities.DogrulamaKodu", b =>
+                {
+                    b.HasOne("Sds.Core.Entities.Kullanici", "Kullanici")
+                        .WithMany()
+                        .HasForeignKey("KullaniciId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dogrulama_kodlari_kullanicilar_kullanici_id");
+
+                    b.Navigation("Kullanici");
+                });
+
             modelBuilder.Entity("Sds.Core.Entities.IyilestirmeIslemi", b =>
                 {
                     b.HasOne("Sds.Core.Entities.Ders", null)
@@ -2113,38 +2130,6 @@ namespace Sds.DataAccess.Migrations
                         .HasConstraintName("fk_snv_ek_puanlar_snv_sonuclar_sonuc_id");
 
                     b.Navigation("SinavSonucu");
-                });
-
-            modelBuilder.Entity("Sds.Core.Entities.SifreSifirlamaIstegi", b =>
-                {
-                    b.HasOne("Sds.Core.Entities.Kullanici", "CozenKullanici")
-                        .WithMany()
-                        .HasForeignKey("CozenKullaniciId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .HasConstraintName("fk_kul_sifre_talepleri_kullanicilar_sonuclandiran_kullanici_id");
-
-                    b.HasOne("Sds.Core.Entities.Kullanici", "Kullanici")
-                        .WithMany()
-                        .HasForeignKey("KullaniciId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_kul_sifre_talepleri_kullanicilar_kullanici_id");
-
-                    b.Navigation("CozenKullanici");
-
-                    b.Navigation("Kullanici");
-                });
-
-            modelBuilder.Entity("Sds.Core.Entities.SifreSifirlamaKodu", b =>
-                {
-                    b.HasOne("Sds.Core.Entities.Kullanici", "Kullanici")
-                        .WithMany()
-                        .HasForeignKey("KullaniciId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired()
-                        .HasConstraintName("fk_kul_sifre_kodlari_kullanicilar_kullanici_id");
-
-                    b.Navigation("Kullanici");
                 });
 
             modelBuilder.Entity("Sds.Core.Entities.Sinav", b =>

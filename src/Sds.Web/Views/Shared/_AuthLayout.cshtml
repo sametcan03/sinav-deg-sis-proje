@@ -32,7 +32,7 @@
                 @if (TempData.BildirimOku() is { } authFlash)
                 {
                     <div class="auth-note mb-3 d-flex align-items-start gap-2" role="status" data-flash="@authFlash.Cesit">
-                        <i class="bi bi-@(authFlash.Cesit == Sds.Web.Infrastructure.BildirimCesiti.Basari ? "check-circle text-success" : "info-circle")"></i>
+                        <i class="bi bi-@(authFlash.Cesit switch { Sds.Web.Infrastructure.BildirimCesiti.Basari => "check-circle text-success", Sds.Web.Infrastructure.BildirimCesiti.Hata => "exclamation-circle text-danger", _ => "info-circle" })"></i>
                         <div>@authFlash.Mesaj</div>
                     </div>
                 }
