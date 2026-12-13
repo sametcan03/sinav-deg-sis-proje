@@ -69,6 +69,9 @@ Roller yönergeye göredir (`docs/gereksinim-yonergesi.docx` §2); teknik bir y�
 
 Fakülteler kurulumda (kurum verisi dosyası ya da ilk Dekanlık hesabı ayarı) oluşur.
 
+Arayüzde her panelin **Hızlı Tur**'u vardır: sayfaları adım adım gezdirip ilgili öğeyi vurgular. İlk girişte
+kendiliğinden açılır, sonra üst menüdeki "Hızlı Tur" düğmesiyle yeniden başlatılır.
+
 ### Kurum kimliği
 
 Giriş ekranındaki logo, kurum adı ve e-posta örneği `src/Sds.Web/appsettings.json` içindeki `Branding`

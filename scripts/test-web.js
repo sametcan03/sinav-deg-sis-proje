@@ -35,6 +35,8 @@ const ok = (cond, label, detail = '') => {
 (async () => {
   const browser = await chromium.launch();
   const context = await browser.newContext({ viewport: { width: 1360, height: 900 }, acceptDownloads: true });
+  // Hızlı tur ilk girişte kendiliğinden açılır; akış testlerinde kapalı, en sonda ayrı bağlamda denenir.
+  await context.addInitScript(() => { try { localStorage.setItem('sds-tour-auto', 'off'); } catch (e) { } });
   const page = await context.newPage();
   page.on('console', m => { if (m.type() === 'error') consoleErrors.push(`${page.url()}: ${m.text()}`); });
   page.on('pageerror', e => consoleErrors.push(`${page.url()}: ${e.message}`));
@@ -596,6 +598,42 @@ const ok = (cond, label, detail = '') => {
     ok((await page.locator('#completion colgroup col').count()) >= 8 && (await page.locator('.card-header.section-header').count()) >= 1, 'Fakülte raporu tablosu: belirgin başlık, eşit sütunlar');
     await go('/Onaylar?sekme=inbox');
     ok((await page.locator('#tab-inbox').count()) === 1, 'Dekanlık onay sayfasında "Onayıma düşenler" sekmesi');
+
+    console.log('\n== Hızlı tur');
+    const tourContext = await browser.newContext({ viewport: { width: 1360, height: 900 } });
+    const tp = await tourContext.newPage();
+    tp.on('pageerror', e => consoleErrors.push(`${tp.url()}: ${e.message}`));
+    await tp.goto(BASE + '/Hesap/Giris');
+    await tp.fill('#Eposta', deanEmail);
+    await tp.fill('#Sifre', deanPassword);
+    await Promise.all([tp.waitForNavigation(), tp.click('main button[type=submit]')]);
+    await tp.waitForLoadState('networkidle');
+    const tourText = async () => (await tp.locator('#tour').innerText()).replace(/\s+/g, ' ');
+    ok(await tp.locator('#tour').isVisible() && /Hızlı tur · 1\/\d+/.test(await tourText()) && (await tourText()).includes('Hoş geldiniz'),
+      'İlk girişte hızlı tur kendiliğinden açılır', await tp.locator('#tour').count() ? await tourText() : '');
+    ok((await tp.locator('.tour-mark').count()) >= 1, 'Turda ilgili öğe vurgulanır');
+    await Promise.all([tp.waitForNavigation(), tp.click('#tour [data-tour-next]')]);
+    await tp.waitForLoadState('networkidle');
+    ok(tp.url().includes('/Donemler') && (await tourText()).includes('· 2/') && (await tourText()).includes('Dönemler'), 'İleri: tur sonraki sayfaya geçer ve devam eder', tp.url());
+    await tp.click('#tour [data-tour-back]');
+    await tp.waitForFunction(() => (document.querySelector('#tour [data-tour-count]')?.textContent || '').includes('· 1/'));
+    ok(tp.url().includes('/KurumRaporlari/Fakulte') && (await tourText()).includes('· 1/'), 'Geri: önceki adıma döner', tp.url());
+    await tp.click('#tour [data-tour-close]');
+    ok((await tp.locator('#tour').count()) === 0, 'Kapat: tur kapanır');
+    await tp.reload(); await tp.waitForLoadState('networkidle');
+    ok((await tp.locator('#tour').count()) === 0, 'Kapatılan tur bir daha kendiliğinden açılmaz');
+    await tp.click('#tour-start');
+    await tp.waitForLoadState('networkidle');
+    ok(await tp.locator('#tour').isVisible() && (await tourText()).includes('· 1/'), '"Hızlı Tur" düğmesi turu baştan açar');
+    const total = Number((await tourText()).match(/1\/(\d+)/)[1]);
+    for (let k = 1; k < total; k++) {
+      await tp.click('#tour [data-tour-next]');
+      await tp.waitForFunction(n => (document.querySelector('#tour [data-tour-count]')?.textContent || '').includes(`· ${n}/`), k + 1);
+    }
+    ok((await tourText()).includes('Tur her zaman açık') && (await tp.locator('#tour [data-tour-next]').innerText()).includes('Bitir'), 'Son adım: "Bitir"');
+    await tp.click('#tour [data-tour-next]');
+    ok((await tp.locator('#tour').count()) === 0, 'Bitir: tur kapanır');
+    await tourContext.close();
   } catch (e) {
     fail++;
     console.log('  HATA  Beklenmeyen hata: ' + e.message.split('\n')[0]);
