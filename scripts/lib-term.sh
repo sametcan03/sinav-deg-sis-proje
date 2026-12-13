@@ -4,10 +4,10 @@ open_term() {
   req GET /api/terms "$ADM"
   TERM_ID=$(echo "$BODY" | python3 -c 'import sys,json
 ts=json.load(sys.stdin)
-print(next((t["id"] for t in ts if t["status"]=="Acik"), ""))' 2>/dev/null)
+print(next((t["id"] for t in ts if t["durum"]=="Acik"), ""))' 2>/dev/null)
   if [ -z "$TERM_ID" ]; then
     local y=$(( $(date +%Y) + 100 ))
-    req POST /api/terms "$ADM" "{\"year\":\"$y-$((y+1))\",\"season\":\"Fall\"}"
+    req POST /api/terms "$ADM" "{\"yil\":\"$y-$((y+1))\",\"sezon\":\"Guz\"}"
     TERM_ID=$(jget '["id"]')
   fi
   [ -n "$TERM_ID" ] || { echo "HATA: açık dönem bulunamadı/açılamadı."; exit 1; }
@@ -17,17 +17,17 @@ print(next((t["id"] for t in ts if t["status"]=="Acik"), ""))' 2>/dev/null)
 # Kullanım: make_head <bolum_id>   Sonuç: BB (token), BBID, BBEMAIL. $ADM fakültenin Dekanlık Yönetimi olmalı.
 make_head() {
   local email="bb.$1.$RANDOM@test.local" pw newpw t; BBEMAIL=$email
-  req POST /api/users "$ADM" "{\"email\":\"$email\",\"fullName\":\"Test Bölüm Başkanı\",\"roles\":[\"Instructor\",\"DepartmentHead\"],\"departmentId\":\"$1\"}"
+  req POST /api/users "$ADM" "{\"eposta\":\"$email\",\"tamAd\":\"Test Bölüm Başkanı\",\"roller\":[\"OgretimElemani\",\"BolumBaskani\"],\"bolumId\":\"$1\"}"
   [ "$STATUS" = "201" ] || { echo "HATA: bölüm başkanı oluşturulamadı ($STATUS) ${BODY:0:160}"; exit 1; }
-  pw=$(jget '["temporaryPassword"]'); BBID=$(jget '["user"]["id"]'); newpw="Bb${RANDOM}Sifre${RANDOM}."
-  req POST /api/auth/login "" "{\"email\":\"$email\",\"password\":\"$pw\"}"; t=$(jget '["accessToken"]')
-  req POST /api/auth/change-password "$t" "{\"currentPassword\":\"$pw\",\"newPassword\":\"$newpw\"}"
-  req POST /api/auth/login "" "{\"email\":\"$email\",\"password\":\"$newpw\"}"; BB=$(jget '["accessToken"]')
+  pw=$(jget '["geciciSifre"]'); BBID=$(jget '["kullanici"]["id"]'); newpw="Bb${RANDOM}Sifre${RANDOM}."
+  req POST /api/auth/login "" "{\"eposta\":\"$email\",\"sifre\":\"$pw\"}"; t=$(jget '["erisimBelirteci"]')
+  req POST /api/auth/change-password "$t" "{\"guncelSifre\":\"$pw\",\"yeniSifre\":\"$newpw\"}"
+  req POST /api/auth/login "" "{\"eposta\":\"$email\",\"sifre\":\"$newpw\"}"; BB=$(jget '["erisimBelirteci"]')
   [ -n "$BB" ] || { echo "HATA: bölüm başkanı girişi yapılamadı ($STATUS)"; exit 1; }
 }
 
 # Dekanlık Yönetimi hesabının fakültesi. Sonuç: MY_FACULTY.
 my_faculty() {
-  req GET /api/auth/me "$ADM"; MY_FACULTY=$(jget '["facultyId"]')
+  req GET /api/auth/me "$ADM"; MY_FACULTY=$(jget '["fakulteId"]')
   [ -n "$MY_FACULTY" ] && [ "$MY_FACULTY" != "None" ] || { echo "HATA: giriş yapan hesap bir fakülteye bağlı Dekanlık Yönetimi olmalı."; exit 1; }
 }

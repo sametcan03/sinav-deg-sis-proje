@@ -29,7 +29,7 @@ public class DonemRaporServisi(IUygulamaDbBaglami db, DersKapsami kapsam, NotKur
             .ToList()
     };
 
-    /// <summary>Yetki denetimi çağırana aittir: <paramref name="courses"/> hangi derslerin okunabileceğini belirler.</summary>
+    /// <summary>Yetki denetimi çağırana aittir: <paramref name="dersler"/> hangi derslerin okunabileceğini belirler.</summary>
     internal async Task<DonemRaporDto> HedefIcinKurAsync(IQueryable<Core.Entities.Ders> dersler, Guid dersId, CancellationToken ct)
     {
         var ders = await dersler.Where(c => c.Id == dersId)

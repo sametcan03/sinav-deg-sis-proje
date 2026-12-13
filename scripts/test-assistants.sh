@@ -26,19 +26,19 @@ check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: bekl
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
 . "$(dirname "$0")/lib-term.sh"
-login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
+login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jget '["erisimBelirteci"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
-  [ -n "$4" ] && dept=",\"departmentId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"%s","roles":%s%s}' "$1" "$2" "$3" "$dept")"
+  [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
+  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["temporaryPassword"]')
+  LASTPW=$(jget '["geciciSifre"]')
 }
 activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
   login "$1" "$2"
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J currentPassword "$2" newPassword "$NEW")"
+  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
   check "Şifre değiştirme: $1" 204
   login "$1" "$NEW"
 }
@@ -54,8 +54,8 @@ SUF=$(date +%s)
 
 exam_json() { # dersId ad soruSayisi puan dinamik(true/false) bicim kitapcik [ekAlanlar]
   local course=""
-  [ -n "$1" ] && course="\"courseId\":\"$1\","
-  printf '{%s"name":"%s","examDate":"2026-11-15","type":"Vize","format":"%s","questionCount":%s,"maxScore":%s,"bookletCount":%s,"distributePointsDynamically":%s%s}' \
+  [ -n "$1" ] && course="\"dersId\":\"$1\","
+  printf '{%s"ad":"%s","sinavTarihi":"2026-11-15","tur":"Vize","bicim":"%s","soruSayisi":%s,"enFazlaPuan":%s,"kitapcikSayisi":%s,"puanlariDinamikDagit":%s%s}' \
     "$course" "$2" "$6" "$3" "$4" "$7" "$5" "$8"
 }
 
@@ -67,62 +67,62 @@ if [ -z "$ADM" ]; then echo "Giriş başarısız, test durduruldu."; exit 1; fi
 
 echo; echo "== Hazırlık: bölüm, bölüm başkanı, ders, 3 öğretim elemanı"
 my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
-req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Yardımcı Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Yardımcı Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 open_term
 make_head "$D"
-req POST /api/courses "$BB" "{\"code\":\"Y$SUF\",\"name\":\"Yardımcı Test Dersi\",\"academicTermId\":\"$TERM_ID\",\"departmentId\":\"$D\"}"
+req POST /api/courses "$BB" "{\"kod\":\"Y$SUF\",\"ad\":\"Yardımcı Test Dersi\",\"akademikDonemId\":\"$TERM_ID\",\"bolumId\":\"$D\"}"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ysorumlu.$SUF@test.local" "Y Sorumlu" '["OgretimElemani"]' "$D"; PWS=$LASTPW; SID=$(jget '["user"]["id"]')
-new_user "yyardimci.$SUF@test.local" "Y Yardimci" '["OgretimElemani"]' "$D"; PWY=$LASTPW; YID=$(jget '["user"]["id"]')
-new_user "ydiger.$SUF@test.local" "Y Diger" '["OgretimElemani"]' "$D"; DID=$(jget '["user"]["id"]')
-req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$SID")"; check "Bölüm başkanı sorumlu atar" 200
-contains "Görev: sorumlu" '"role":"Sorumlu"'
+new_user "ysorumlu.$SUF@test.local" "Y Sorumlu" '["OgretimElemani"]' "$D"; PWS=$LASTPW; SID=$(jget '["kullanici"]["id"]')
+new_user "yyardimci.$SUF@test.local" "Y Yardimci" '["OgretimElemani"]' "$D"; PWY=$LASTPW; YID=$(jget '["kullanici"]["id"]')
+new_user "ydiger.$SUF@test.local" "Y Diger" '["OgretimElemani"]' "$D"; DID=$(jget '["kullanici"]["id"]')
+req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$SID")"; check "Bölüm başkanı sorumlu atar" 200
+contains "Görev: sorumlu" '"rol":"Sorumlu"'
 
 echo; echo "== Sorumlu öğretim elemanı yardımcı atar"
 activate "ysorumlu.$SUF@test.local" "$PWS"; HS=$TOKEN
 activate "yyardimci.$SUF@test.local" "$PWY"; HY=$TOKEN
 req GET "/api/courses/$C" "$HY"; check "Atanmadan önce yardımcı dersi görmez" 404
-req POST "/api/courses/$C/assistants" "$HS" "$(J userId "$YID")"; check "Sorumlu yardımcı atar" 200
-contains "Görev: yardımcı" '"role":"Yardimci"'
-req POST "/api/courses/$C/assistants" "$HS" "$(J userId "$YID")"; check "Aynı yardımcı ikinci kez atanamaz" 409
+req POST "/api/courses/$C/assistants" "$HS" "$(J kullaniciId "$YID")"; check "Sorumlu yardımcı atar" 200
+contains "Görev: yardımcı" '"rol":"Yardimci"'
+req POST "/api/courses/$C/assistants" "$HS" "$(J kullaniciId "$YID")"; check "Aynı yardımcı ikinci kez atanamaz" 409
 
 echo; echo "== Yardımcı: sınav işleri evet, atama ve ayar hayır"
 req GET "/api/courses/$C" "$HY"; check "Yardımcı dersi görür" 200
-req POST /api/exams "$HY" "$(exam_json "$C" "Vize" 3 100 true MultipleChoice 1)"; check "Yardımcı sınav oluşturur" 201; E=$(jget '["id"]')
-contains "Yardımcı için canManage true" '"canManage":true'
-req PUT "/api/exams/$E" "$HY" "$(exam_json "" "Vize (yardımcı düzenledi)" 3 100 true MultipleChoice 1)"; check "Yardımcı sınavı düzenler" 200
-req POST "/api/courses/$C/assistants" "$HY" "$(J userId "$DID")"; check "Yardımcı başka yardımcı atayamaz" 403
-req PUT "/api/courses/$C/weights" "$HY" '{"midtermWeight":30}'; check "Yardımcı ders ağırlığını değiştiremez" 403
-req POST "/api/courses/$C/outcomes" "$HY" "$(J description "Yardımcının çıktısı")"; check "Yardımcı öğrenme çıktısı tanımlayamaz" 403
-req POST "/api/courses/$C/instructors" "$HY" "$(J userId "$DID")"; check "Yardımcı bölüm başkanlığı işi yapamaz" 403
-req PUT "/api/courses/$C/weights" "$HS" '{"midtermWeight":30}'; check "Sorumlu ağırlığı değiştirir" 200
+req POST /api/exams "$HY" "$(exam_json "$C" "Vize" 3 100 true CokluSecim 1)"; check "Yardımcı sınav oluşturur" 201; E=$(jget '["id"]')
+contains "Yardımcı için canManage true" '"yonetmeYetkisi":true'
+req PUT "/api/exams/$E" "$HY" "$(exam_json "" "Vize (yardımcı düzenledi)" 3 100 true CokluSecim 1)"; check "Yardımcı sınavı düzenler" 200
+req POST "/api/courses/$C/assistants" "$HY" "$(J kullaniciId "$DID")"; check "Yardımcı başka yardımcı atayamaz" 403
+req PUT "/api/courses/$C/weights" "$HY" '{"vizeAgirligi":30}'; check "Yardımcı ders ağırlığını değiştiremez" 403
+req POST "/api/courses/$C/outcomes" "$HY" "$(J aciklama "Yardımcının çıktısı")"; check "Yardımcı öğrenme çıktısı tanımlayamaz" 403
+req POST "/api/courses/$C/instructors" "$HY" "$(J kullaniciId "$DID")"; check "Yardımcı bölüm başkanlığı işi yapamaz" 403
+req PUT "/api/courses/$C/weights" "$HS" '{"vizeAgirligi":30}'; check "Sorumlu ağırlığı değiştirir" 200
 
 echo; echo "== Değerlendirme planı (3.2)"
-PLAN='{"components":[{"type":"Vize","weight":30},{"type":"Proje","weight":20},{"type":"Final","weight":50}]}'
+PLAN='{"bilesenler":[{"tur":"Vize","agirlik":30},{"tur":"Proje","agirlik":20},{"tur":"Final","agirlik":50}]}'
 req PUT "/api/courses/$C/plan" "$HY" "$PLAN"; check "Yardımcı planı değiştiremez" 403
-req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Vize","weight":30},{"type":"Final","weight":50}]}'
+req PUT "/api/courses/$C/plan" "$HS" '{"bilesenler":[{"tur":"Vize","agirlik":30},{"tur":"Final","agirlik":50}]}'
 check "Toplamı 100 olmayan plan reddedilir" 400
-req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Butunleme","weight":40},{"type":"Final","weight":60}]}'
+req PUT "/api/courses/$C/plan" "$HS" '{"bilesenler":[{"tur":"Butunleme","agirlik":40},{"tur":"Final","agirlik":60}]}'
 check "Bütünleme plana giremez" 400
 req PUT "/api/courses/$C/plan" "$HS" "$PLAN"; check "Sorumlu planı kaydeder" 200
-contains "Planda proje var" '"type":"Proje","weight":20'
+contains "Planda proje var" '"tur":"Proje","agirlik":20'
 req GET "/api/courses/$C/term-report" "$HS"; check "Dönem raporu" 200
-contains "Rapor planı gösterir" '"type":"Proje","weight":20'
+contains "Rapor planı gösterir" '"tur":"Proje","agirlik":20'
 contains "Sınavı olmayan bileşen uyarısı" 'proje bileşeni için sınav yok'
-req PUT "/api/courses/$C/plan" "$HS" '{"components":[{"type":"Final","weight":100}]}'; check "Tek finalli plan" 200
-contains "Vize ağırlığı 0" '"midtermWeight":0'
+req PUT "/api/courses/$C/plan" "$HS" '{"bilesenler":[{"tur":"Final","agirlik":100}]}'; check "Tek finalli plan" 200
+contains "Vize ağırlığı 0" '"vizeAgirligi":0'
 
 echo; echo "== Yetkiyi kaldırma"
 req DELETE "/api/courses/$C/assistants/$SID" "$HS"; check "Sorumlu başka sorumluyu yardımcı yoluyla kaldıramaz" 404
 req DELETE "/api/courses/$C/assistants/$YID" "$HS"; check "Sorumlu yardımcının yetkisini kaldırır" 200
 req GET "/api/exams/$E" "$HY"; check "Yetkisi kalkan yardımcı sınavı göremez" 404
-req PUT "/api/exams/$E" "$HY" "$(exam_json "" "Vize" 3 100 true MultipleChoice 1)"; check "Yetkisi kalkan yardımcı değişiklik yapamaz" 404
-req POST "/api/courses/$C/instructors" "$BB" "{\"userId\":\"$YID\",\"role\":\"Assistant\"}"; check "Bölüm başkanı da yardımcı atayabilir" 200
+req PUT "/api/exams/$E" "$HY" "$(exam_json "" "Vize" 3 100 true CokluSecim 1)"; check "Yetkisi kalkan yardımcı değişiklik yapamaz" 404
+req POST "/api/courses/$C/instructors" "$BB" "{\"kullaniciId\":\"$YID\",\"rol\":\"Yardimci\"}"; check "Bölüm başkanı da yardımcı atayabilir" 200
 req DELETE "/api/courses/$C/assistants/$YID" "$BB"; check "Bölüm başkanı yardımcıyı kaldırabilir" 200
 
 echo; echo "== Denetim kaydı"
-req GET "/api/audit-logs?entityType=CourseInstructor&entityId=$C/$YID" "$ADM"
-COUNT=$(jget '["totalCount"]')
+req GET "/api/audit-logs?varlikTuru=CourseInstructor&varlikId=$C/$YID" "$ADM"
+COUNT=$(jget '["toplamSayisi"]')
 [ "${COUNT:-0}" -ge 4 ] && pass "Yardımcı atama ve kaldırmaları denetimde ($COUNT kayıt)" || fail "Denetimde 4 kayıt olmalı (gelen: $COUNT)"
 contains "Görev bilgisi kayıtta" "Yardimci"
 

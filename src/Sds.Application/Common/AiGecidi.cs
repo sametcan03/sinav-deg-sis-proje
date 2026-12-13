@@ -41,8 +41,8 @@ public class AiGecidi(IUygulamaDbBaglami db, IAiIstemcisi ai, IGuncelKullanici g
 
     public bool YapilandirildiMi => ai.YapilandirildiMi;
 
-    /// <param name="buildPrompt">Kullanıcı istemini kurar; argüman kağıt metnidir (PDF belge olarak gidiyorsa null).</param>
-    /// <param name="confirmDocument">Taranmış PDF için öğretim elemanının açık onayı.</param>
+    /// <param name="kurmaIstemi">Kullanıcı istemini kurar; argüman kağıt metnidir (PDF belge olarak gidiyorsa null).</param>
+    /// <param name="onaylamaBelgesi">Taranmış PDF için öğretim elemanının açık onayı.</param>
     public async Task<AiYaniti> TamamlaAsync(
         string ozellik, Guid sinavId, string sistemIstemi, Func<string?, string> kurmaIstemi, string? sema,
         SinavKagitServisi.KagitIcerigi? kagit, bool onaylamaBelgesi, CancellationToken ct)

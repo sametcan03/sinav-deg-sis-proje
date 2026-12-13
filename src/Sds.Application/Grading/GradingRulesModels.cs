@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Sds.Application.Grading;
 
-/// <param name="Terms">Bu sürüme bağlı dönemler ("2026-2027 Güz (Açık)").</param>
+/// <param name="Donemler">Bu sürüme bağlı dönemler ("2026-2027 Güz (Açık)").</param>
 public record NotlandirmaKuralSetDto(
     Guid Id, int Surum, string Not, DateTime OlusturmaZamani, string? Olusturan, string? GecerlilikBaslangici,
     List<HarfNotAraligi> HarfNotlari, string GecenHarf, decimal GecenPuan, decimal EnAzFinalPuani,

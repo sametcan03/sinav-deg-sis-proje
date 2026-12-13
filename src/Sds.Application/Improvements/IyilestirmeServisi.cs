@@ -11,9 +11,9 @@ using Sds.Core.Entities;
 namespace Sds.Application.Improvements;
 
 /// <summary>Yapay zekânın yapılandırılmış önerisi: eylem, gerekçe, dayandığı çıktı, sorular ve oran.</summary>
-/// <param name="RateKind">Belirtilen oranın türü (<see cref="RateKinds"/>); boşsa çıktı başarısı, çıktı yoksa ilk sorunun doğru oranı.</param>
-/// <param name="Option">wrongOption türünde oranı verilen şık.</param>
-/// <param name="Topic">topicSuccess türünde başarısı verilen konu.</param>
+/// <param name="OranCesiti">Belirtilen oranın türü (<see cref="RateKinds"/>); boşsa çıktı başarısı, çıktı yoksa ilk sorunun doğru oranı.</param>
+/// <param name="Secenek">wrongOption türünde oranı verilen şık.</param>
+/// <param name="Konu">topicSuccess türünde başarısı verilen konu.</param>
 public record AiOnerisi([property: JsonPropertyName("action")] string Islem, [property: JsonPropertyName("rationale")] string Dayanak, [property: JsonPropertyName("outcomeCode")] string? CiktiKodu, [property: JsonPropertyName("questionNumbers")] List<int> SoruNumaralari, [property: JsonPropertyName("citedRate")] decimal? BelirtilenOran, [property: JsonPropertyName("rateKind")] string? OranCesiti = null, [property: JsonPropertyName("option")] string? Secenek = null, [property: JsonPropertyName("topic")] string? Konu = null);
 
 /// <summary>
@@ -97,7 +97,7 @@ public class IyilestirmeServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKu
     /// <summary>
     /// Öneriyi rapordaki sayılarla karşılaştırır: (tutarlı mı, ölçülen oran, not). Çıktı ve sorular raporda olmalı, soru o
     /// çıktıya bağlı olmalı, belirtilen oran türüne göre ölçülen orana ±1 puan yakın olmalı. Yapay zekâ önerisinde
-    /// (<paramref name="requireJustification"/>) yönergenin istediği gibi soru, oran ve (soru bir çıktıya bağlıysa) çıktı
+    /// (<paramref name="gerektirmeGerekcesi"/>) yönergenin istediği gibi soru, oran ve (soru bir çıktıya bağlıysa) çıktı
     /// belirtilmiş olmalı; eksikse öneri "gerekçe eksik" sayılır.
     /// </summary>
     public static (bool Tutarli, decimal? Gercek, string? Not) Denetle(SinavRaporDto rapor, AiOnerisi s, bool gerektirmeGerekcesi = true)

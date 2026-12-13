@@ -15,8 +15,8 @@ public class DenetimGunlukFiltresi
 
     public static readonly string[] Islemler = ["Create", "Update", "Delete", "HardDelete", "Login", "LoginFailed", "Lock", "Unlock", "Archive", "Export", "AiCall", "Error"];
     public static readonly string[] VarlikTurleri =
-        ["User", "Faculty", "Department", "Course", "CourseInstructor", "Exam", "ExamQuestion", "AnswerKey", "OpticalTemplate",
-         "ExamFile", "ExamResult", "Student", "LearningOutcome", "QuestionOutcome", "ExamAnalysis"];
+        ["Kullanici", "Fakulte", "Bolum", "Ders", "DersOgretimElemani", "Sinav", "SinavSorusu", "CevapAnahtari", "OptikSablon",
+         "SinavDosyasi", "SinavSonucu", "Ogrenci", "OgrenmeCiktisi", "SoruCiktisi", "SinavAnalizi"];
 }
 
 public record DenetimGunlukListelemeGorunumModeli(DenetimGunlukFiltresi Filtre, SayfaliSonuc<DenetimGunlukDto> Sonuc)

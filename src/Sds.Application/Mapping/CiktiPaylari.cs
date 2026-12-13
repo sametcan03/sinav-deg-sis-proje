@@ -7,7 +7,7 @@ namespace Sds.Application.Mapping;
 /// </summary>
 public static class CiktiPaylari
 {
-    /// <param name="links">Sorunun (reddedilmemiş) bağları: çıktı ve isteğe bağlı yüzde ağırlık.</param>
+    /// <param name="baglantilar">Sorunun (reddedilmemiş) bağları: çıktı ve isteğe bağlı yüzde ağırlık.</param>
     public static Dictionary<Guid, decimal> Icin(IReadOnlyCollection<(Guid CiktiId, decimal? Agirlik)> baglantilar)
     {
         if (baglantilar.Count == 0)

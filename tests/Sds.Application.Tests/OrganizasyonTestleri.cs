@@ -31,7 +31,7 @@ public class OrganizasyonTestleri
     private RaporServisi Raporlar => new(_kurum.Db, _kurum.Guncel, _kurum.Erisim, new NotlandirmaServisi(_kurum.Db), new KaydedenAi("{}"), _kurum.Kurallar);
     private DonemRaporServisi Donemler => new(_kurum.Db, _kurum.Kapsam, _kurum.Kurallar, Raporlar);
 
-    /// <summary>BM101 dersi, 2 soruluk vize (S1 metni sabit), ÖÇ1'e bağlı; <paramref name="correct"/> öğrenci S1'i doğru yapar (4 öğrenciden).</summary>
+    /// <summary>BM101 dersi, 2 soruluk vize (S1 metni sabit), ÖÇ1'e bağlı; <paramref name="dogru"/> öğrenci S1'i doğru yapar (4 öğrenciden).</summary>
     private (Ders Ders, Sinav Sinav) Ders(AkademikDonem donem, int dogru, SinavDurumu durum = SinavDurumu.Tamamlanan)
     {
         var ders = new Ders { Kod = "BM101", Ad = "Ayrık", BolumId = _kurum.Cs.Id, AkademikDonemId = donem.Id };

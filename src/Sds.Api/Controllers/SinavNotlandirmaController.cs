@@ -34,7 +34,7 @@ public class SinavNotlandirmaController(
 
     /// <summary>Soru dosyasını yapay zekâyla ayrıştırır: numara, metin, şıklar, cevap, puan. Anahtar kesinleşmez.</summary>
     [HttpPost("answer-key-draft/parse")]
-    /// <param name="confirmScannedDocument">Taranmış PDF'in kişisel veri içermediği onayı (4.3); yoksa 400.</param>
+    /// <param name="taranmisOnaylamaBelgesi">Taranmış PDF'in kişisel veri içermediği onayı (4.3); yoksa 400.</param>
     public async Task<ActionResult<Sds.Application.Mapping.CevapAnahtarTaslakDto>> TaslakAyristir(Guid sinavId,
         [FromQuery] bool taranmisOnaylamaBelgesi, CancellationToken ct) =>
         await ayristirici.AyristirAsync(sinavId, taranmisOnaylamaBelgesi, ct);

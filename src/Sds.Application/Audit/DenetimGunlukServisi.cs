@@ -31,8 +31,8 @@ public class DenetimGunlukServisi(IUygulamaDbBaglami db, IGuncelKullanici guncel
         }
         if (!string.IsNullOrWhiteSpace(filtre.VarlikTuru))
         {
-            var tur = filtre.VarlikTuru.Trim();
-            sorgu = sorgu.Where(a => a.VarlikTuru == tur);
+            var turler = DenetimVarlikAdlari.Esdegerler(filtre.VarlikTuru.Trim());
+            sorgu = sorgu.Where(a => turler.Contains(a.VarlikTuru));
         }
         if (!string.IsNullOrWhiteSpace(filtre.VarlikId))
         {

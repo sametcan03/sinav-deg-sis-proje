@@ -3,7 +3,7 @@ namespace Sds.Application.Abstractions;
 /// <summary>Modele gönderilen belge (ör. PDF sınav kağıdı). Desteklemeyen sağlayıcı metin sürümünü kullanır.</summary>
 public record AiBelgesi(string MedyaTuru, byte[] Veri, string Baslik);
 
-/// <param name="JsonSchema">Doluysa model yanıtı bu JSON şemasına uygun döner (yapılandırılmış çıktı).</param>
+/// <param name="JsonSemasi">Doluysa model yanıtı bu JSON şemasına uygun döner (yapılandırılmış çıktı).</param>
 public record AiIstegi(
     string SistemIstemi,
     string KullaniciIstemi,

@@ -6,7 +6,7 @@ public abstract class UygulamaHatasi(string mesaj, int durumKodu) : Exception(me
     public int DurumKodu { get; } = durumKodu;
 }
 
-/// <param name="field">Hatalı form alanının adı (ör. "QuestionCount"); arayüz bu alanı temizleyip işaretler.</param>
+/// <param name="alan">Hatalı form alanının adı (ör. "QuestionCount"); arayüz bu alanı temizleyip işaretler.</param>
 public class HataliIstekHatasi(string mesaj, string? alan = null) : UygulamaHatasi(mesaj, 400)
 {
     public string? Alan { get; } = alan;

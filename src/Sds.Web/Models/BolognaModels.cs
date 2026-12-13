@@ -6,5 +6,5 @@ namespace Sds.Web.Models;
 
 public record BolognaFormGorunumModeli(List<BolumDto> Bolumler, List<AkademikDonemDto> AcikDonemler);
 
-/// <param name="Data">Onayda aynı dosyanın yeniden gönderilmesi için Base64 içerik.</param>
+/// <param name="Veri">Onayda aynı dosyanın yeniden gönderilmesi için Base64 içerik.</param>
 public record BolognaOnizlemeGorunumModeli(BolognaOnizlemeDto Onizleme, string DosyaAdi, string Veri);

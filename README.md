@@ -9,11 +9,23 @@ hangi sorularda eksik olunduğunu gösteren grafikli bir rapor üretir.
 | Katman | Proje | İçerik |
 |---|---|---|
 | Çekirdek | `Sds.Core` | Entity'ler ve enum'lar; başka projeye bağımlı değil |
-| İş katmanı | `Sds.Application` | Servisler, DTO'lar, yetki kuralları, arayüzler (`IAppDbContext`, `IAiClient`, ...) |
+| İş katmanı | `Sds.Application` | Servisler, DTO'lar, yetki kuralları, arayüzler (`IUygulamaDbBaglami`, `IAiIstemcisi`, ...) |
 | Veri erişimi | `Sds.DataAccess` | EF Core (PostgreSQL), migration'lar, denetim kaydı (audit) |
 | Altyapı | `Sds.Infrastructure` | JWT, BCrypt, belge okuma (PDF/DOCX/TXT), yapay zeka (Claude), PDF rapor (QuestPDF) |
 | Sunum (API) | `Sds.Api` | REST API: controller'lar (ince), JWT kimlik doğrulama, hata yönetimi |
 | Sunum (Web) | `Sds.Web` | ASP.NET Core MVC (Razor Views) arayüzü: çerez oturumu, aynı servisleri doğrudan kullanır |
+
+### Adlandırma
+
+Sınıf, metot, özellik ve değişken adları Türkçedir (ör. `SinavServisi`, `NotlandirmaServisi.PuanlaAsync`); proje ve
+ad alanı adları (`Sds.*`) değişmez. API yolları İngilizce kalır (`/api/exams/...`), JSON alanları Türkçedir
+(`{"mesaj": ...}`, `sinavId`). Web adresleri Türkçedir (`/Sinavlar/Ayrinti/{id}`, `/Hesap/Giris`).
+
+- Ayar anahtarları (`Ai:Provider`, `Jwt:SigningKey`, `Seed:...`) İngilizce kalır; mevcut user-secrets ve `.env` dosyaları değişmez.
+- Yapay zekâ sözleşmesi (JSON şeması ve sistem talimatındaki alanlar) İngilizcedir; C# kayıtları `JsonPropertyName` ile eşlenir.
+- `TurkceAdlandirma` migration'ı veritabanındaki enum değerlerini (`Fall` → `Guz`, `Midterm` → `Vize` ...) ve saklanan JSON
+  anahtarlarını Türkçeye çevirir; geri alınabilir. Denetim kaydı değiştirilmez: eski kayıtlarda varlık türü İngilizce
+  (`Exam`), yenilerde Türkçedir (`Sinav`); filtre iki adı da bulur.
 
 ## Kurulum
 
@@ -97,7 +109,7 @@ dotnet user-secrets set "Seed:CourseCatalogFile" "Seeding/Data/selcuk-bologna-de
   zaten kayıtlıysa atlanır; sonradan arayüzde yapılan düzeltmeler yeniden başlatmada geri alınmaz.
 - Görev dağılımında e-posta yoktur; dosyadaki adresler `ad.soyad@selcuk.edu.tr` biçiminde **tahmindir**.
   Yönetici bunları **Kullanıcılar → Düzenle** ekranından gerçek adreslerle değiştirmelidir.
-- Bölüm başkanına `DepartmentHead`, dekana `Dean`, diğerlerine `Instructor` rolü verilir. Hesaplar bilinmeyen bir şifreyle
+- Bölüm başkanına `BolumBaskani`, dekana `Dekan`, diğerlerine `OgretimElemani` rolü verilir. Hesaplar bilinmeyen bir şifreyle
   açılır: yönetici **Şifreyi sıfırla** ile geçici şifre verir ya da kişi **Şifremi Unuttum** ile talep gönderir.
 - Dersler ve hoca–ders atamaları görev dağılımında olmadığı için **Yönetim → Dersler** ekranından girilir.
 
@@ -125,7 +137,7 @@ demo hesapları (`demo.bolumbaskani@sds.local`, `demo.ogretim@sds.local`, `demo.
 
 Soru–kazanım eşleştirmesi ve rapor yorumu için kullanılır; kapalıyken de sistem çalışır
 (eşleştirme elle yapılır, rapor yorumsuz üretilir). Sağlayıcı `Ai:Provider` ayarıyla seçilir;
-`Claude` ve `Gemini` desteklenir; başka bir sağlayıcı için `IAiClient` arayüzünün yeni bir uygulaması eklenir.
+`Claude` ve `Gemini` desteklenir; başka bir sağlayıcı için `IAiIstemcisi` arayüzünün yeni bir uygulaması eklenir.
 Komutlar `src/Sds.Web` (ve API kullanılıyorsa `src/Sds.Api`) klasöründe çalıştırılır; ayar açılışta okunur.
 
 ```bash

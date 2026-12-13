@@ -8,7 +8,7 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Recovery;
 
-/// <param name="Kind">Course ya da Exam.</param>
+/// <param name="Cesit">Course ya da Exam.</param>
 public record SilinenOgeDto(Guid Id, string Cesit, string Baslik, string? DersKodu, DateTime? SilinmeZamani, string? Silen);
 
 /// <summary>

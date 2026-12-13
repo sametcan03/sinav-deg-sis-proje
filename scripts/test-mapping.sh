@@ -30,19 +30,19 @@ check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: bekl
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
 . "$(dirname "$0")/lib-term.sh"
-login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
+login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jget '["erisimBelirteci"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
-  [ -n "$4" ] && dept=",\"departmentId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"%s","roles":%s%s}' "$1" "$2" "$3" "$dept")"
+  [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
+  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["temporaryPassword"]')
+  LASTPW=$(jget '["geciciSifre"]')
 }
 activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
   login "$1" "$2"
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J currentPassword "$2" newPassword "$NEW")"
+  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
   check "Şifre değiştirme: $1" 204
   login "$1" "$NEW"
 }
@@ -60,11 +60,11 @@ TMPD=$(mktemp -d)
 trap 'rm -f "$BODYFILE"; rm -rf "$TMPD"' EXIT
 
 upload() { # yol token dosya
-  STATUS=$(curl -s -o "$BODYFILE" -w "%{http_code}" -X POST "$BASE$1" -H "Authorization: Bearer $2" -F "file=@$3")
+  STATUS=$(curl -s -o "$BODYFILE" -w "%{http_code}" -X POST "$BASE$1" -H "Authorization: Bearer $2" -F "dosya=@$3")
   BODY=$(cat "$BODYFILE")
 }
 q() { # soruNo python-ifadesi (q = soru sozlugu)
-  echo "$BODY" | python3 -c 'import sys,json;d=json.load(sys.stdin);q=next(x for x in d["questions"] if x["number"]==int(sys.argv[1]));print(eval(sys.argv[2]))' "$1" "$2" 2>/dev/null
+  echo "$BODY" | python3 -c 'import sys,json;d=json.load(sys.stdin);q=next(x for x in d["sorular"] if x["numara"]==int(sys.argv[1]));print(eval(sys.argv[2]))' "$1" "$2" 2>/dev/null
 }
 last_request() { # python-ifadesi (r = son istek kaydi)
   tail -1 "$FAKE_LOG" | python3 -c 'import sys,json;r=json.load(sys.stdin);print(eval(sys.argv[1]))' "$1" 2>/dev/null
@@ -106,41 +106,41 @@ if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit
 
 echo; echo "== Hazırlık: ders, hoca, kazanımlar, sınav"
 my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
-req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Eşleştirme Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Eşleştirme Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 [ -n "$TERM_ID" ] || open_term
 [ -n "$BB" ] || make_head "$D"
-req POST /api/courses "$BB" "$(printf '{"code":"E%s","name":"Olasılık","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
+req POST /api/courses "$BB" "$(printf '{"kod":"E%s","ad":"Olasılık","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ehoca.$SUF@test.local" "Eşleştirme Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
-req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
+new_user "ehoca.$SUF@test.local" "Eşleştirme Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["kullanici"]["id"]')
+req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$HID")"; check "Hoca derse atanır" 200
 activate "ehoca.$SUF@test.local" "$PWH"; H=$TOKEN
-req POST "/api/courses/$C/outcomes/import" "$H" '{"text":"1. Olasılık kavramını tanımlar.\n2. Koşullu olasılık hesaplar.\n3. Rastgele değişkenleri yorumlar."}'
+req POST "/api/courses/$C/outcomes/import" "$H" '{"metin":"1. Olasılık kavramını tanımlar.\n2. Koşullu olasılık hesaplar.\n3. Rastgele değişkenleri yorumlar."}'
 check "3 kazanım" 200
-OC=$(echo "$BODY" | python3 -c 'import sys,json;print(" ".join(o["id"] for o in json.load(sys.stdin)["outcomes"]))'); read -r OC1 OC2 OC3 <<< "$OC"
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Olasılık Vize (çok çıktılı)","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":4,"maxScore":100}' "$C")"
+OC=$(echo "$BODY" | python3 -c 'import sys,json;print(" ".join(o["id"] for o in json.load(sys.stdin)["ciktilar"]))'); read -r OC1 OC2 OC3 <<< "$OC"
+req POST /api/exams "$H" "$(printf '{"dersId":"%s","ad":"Olasılık Vize (çok çıktılı)","sinavTarihi":"2026-11-20","tur":"Vize","bicim":"CokluSecim","soruSayisi":4,"enFazlaPuan":100}' "$C")"
 check "Sınav (4 soru)" 201; E=$(jget '["id"]')
 
 echo; echo "== Sınav kağıdı"
 req GET "/api/exams/$E/outcome-mapping" "$H"; check "Eşleştirme (boş)" 200
-[ "$(jget '["hasPaper"]')/$(jget '["aiConfigured"]')" = "False/True" ] && pass "Kağıt yok, yapay zeka açık" || fail "durum: ${BODY:0:200}"
+[ "$(jget '["kagitVarMi"]')/$(jget '["aiYapilandirilmis"]')" = "False/True" ] && pass "Kağıt yok, yapay zeka açık" || fail "durum: ${BODY:0:200}"
 req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Kağıt yokken öneri istenemez" 400
 upload "/api/exams/$E/paper" "$H" "$TMPD/kagit.png"; check "Desteklenmeyen dosya (PNG) reddedilir" 400
 upload "/api/exams/$E/paper" "$H" "$TMPD/kagit.pdf"; check "PDF sınav kağıdı yükle" 200
 contains "PDF metni çıkarıldı" "Cift gelme olasiligi"
 req GET "/api/exams/$E/paper" "$H"; check "Kağıt bilgisi" 200
-[ "$(jget '["contentType"]')" = "application/pdf" ] && pass "İçerik türü PDF" || fail "contentType: $(jget '["contentType"]')"
+[ "$(jget '["icerikTuru"]')" = "application/pdf" ] && pass "İçerik türü PDF" || fail "contentType: $(jget '["icerikTuru"]')"
 
 echo; echo "== Yapay zeka önerisi (PDF)"
 : > "$FAKE_LOG"
 req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Öneri iste" 200
-[ "$(jget '["suggestedCount"]')/$(jget '["approvedCount"]')" = "5/0" ] && pass "5 öneri (1. soru iki çıktılı), onaylı yok" || fail "sayılar: ${BODY:0:300}"
-roles() { q "$1" '",".join(f"{o["code"]}:{"B" if o["isPrimary"] else "İ"}:{o["share"]:g}" for o in q["outcomes"] if o["status"]!="Reddedilen")'; }
+[ "$(jget '["onerilenSayi"]')/$(jget '["onayliSayi"]')" = "5/0" ] && pass "5 öneri (1. soru iki çıktılı), onaylı yok" || fail "sayılar: ${BODY:0:300}"
+roles() { q "$1" '",".join(f"{o["kod"]}:{"B" if o["birincilMi"] else "İ"}:{o["pay"]:g}" for o in q["ciktilar"] if o["durum"]!="Reddedilen")'; }
 [ "$(roles 1)" = "ÖÇ1:B:50,ÖÇ2:İ:50" ] && pass "S1 → ÖÇ1 birincil, ÖÇ2 ikincil (güveni yüksek olsa da), pay %50/%50 (4.2)" || fail "soru 1: $(roles 1)"
-[ "$(q 1 '[o["rationale"] for o in q["outcomes"] if o["code"]=="ÖÇ2"][0]')" = "Soru 1, ÖÇ2 kazanımını ikincil olarak ölçüyor." ] && pass "İkincil ilişkinin gerekçesi saklandı" || fail "gerekçe: $(q 1 'q["outcomes"]')"
-[ "$(q 1 'q["topic"]')" = "Konu 1" ] && pass "Soru konusu kaydedildi" || fail "konu: $(q 1 'q["topic"]')"
-[ "$(q 2 'q["outcomes"][0]["code"]+"/"+q["outcomes"][0]["status"]+"/"+q["outcomes"][0]["source"]')" = "ÖÇ2/Suggested/Ai" ] && pass "Soru 2 -> ÖÇ2 önerisi" || fail "soru 2: $(q 2 'q["outcomes"]')"
-[ "$(q 4 'q["outcomes"][0]["code"]')" = "ÖÇ1" ] && pass "Soru 4 -> ÖÇ1 önerisi" || fail "soru 4"
-[ "$(q 1 'q["outcomes"][0]["confidence"]')" = "0.9" ] && pass "Güven puanı ve gerekçe saklandı" || fail "confidence: $(q 1 'q["outcomes"][0]')"
+[ "$(q 1 '[o["dayanak"] for o in q["ciktilar"] if o["kod"]=="ÖÇ2"][0]')" = "Soru 1, ÖÇ2 kazanımını ikincil olarak ölçüyor." ] && pass "İkincil ilişkinin gerekçesi saklandı" || fail "gerekçe: $(q 1 'q["ciktilar"]')"
+[ "$(q 1 'q["konu"]')" = "Konu 1" ] && pass "Soru konusu kaydedildi" || fail "konu: $(q 1 'q["konu"]')"
+[ "$(q 2 'q["ciktilar"][0]["kod"]+"/"+q["ciktilar"][0]["durum"]+"/"+q["ciktilar"][0]["kaynak"]')" = "ÖÇ2/Onerilen/Ai" ] && pass "Soru 2 -> ÖÇ2 önerisi" || fail "soru 2: $(q 2 'q["ciktilar"]')"
+[ "$(q 4 'q["ciktilar"][0]["kod"]')" = "ÖÇ1" ] && pass "Soru 4 -> ÖÇ1 önerisi" || fail "soru 4"
+[ "$(q 1 'q["ciktilar"][0]["guven"]')" = "0.9" ] && pass "Güven puanı ve gerekçe saklandı" || fail "confidence: $(q 1 'q["ciktilar"][0]')"
 [ "$(last_request 'r["body"]["model"]')" = "claude-opus-5-5" ] && pass "Model claude-opus-5-5" || fail "model: $(last_request 'r["body"].get("model")')"
 [ "$(last_request '[b["type"] for b in r["body"]["messages"][0]["content"]][0]+"/"+r["body"]["messages"][0]["content"][0]["source"]["media_type"]')" = "document/application/pdf" ] \
   && pass "PDF modele belge olarak gönderildi" || fail "içerik blokları: $(last_request '[b["type"] for b in r["body"]["messages"][0]["content"]]')"
@@ -154,29 +154,29 @@ case "$(last_request 'r["beta"]')" in *server-side-fallback-2026-07-01*) pass "B
   && pass "Şema birincil/ikincil rol istiyor" || fail "role şeması yok"
 
 echo; echo "== Öneriyi tek tek kabul et / sil (4.2)"
-req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?accept=false" "$H"; check "S1'in birincil önerisi (ÖÇ1) silinir" 200
+req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?kabulEtme=false" "$H"; check "S1'in birincil önerisi (ÖÇ1) silinir" 200
 [ "$(roles 1)" = "ÖÇ2:B:100" ] && pass "Kalan ÖÇ2 birincil, puanın tamamı" || fail "soru 1: $(roles 1)"
-req POST "/api/exams/$E/questions/1/outcomes/$OC2/decision?accept=true" "$H"; check "S1'in ÖÇ2 önerisi kabul" 200
-[ "$(q 1 '[o["status"] for o in q["outcomes"] if o["code"]=="ÖÇ2"][0]')/$(jget '["suggestedCount"]')" = "Approved/3" ] && pass "Yalnızca bu öneri onaylandı (3 öneri bekliyor)" || fail "durum: $(q 1 'q["outcomes"]')"
-req POST "/api/exams/$E/questions/1/outcomes/$OC3/decision?accept=true" "$H"; check "Olmayan öneri 404" 404
-req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?accept=true" "$BB"; check "Bölüm başkanı (hoca değil) karar veremez" 403
+req POST "/api/exams/$E/questions/1/outcomes/$OC2/decision?kabulEtme=true" "$H"; check "S1'in ÖÇ2 önerisi kabul" 200
+[ "$(q 1 '[o["durum"] for o in q["ciktilar"] if o["kod"]=="ÖÇ2"][0]')/$(jget '["onerilenSayi"]')" = "Onayli/3" ] && pass "Yalnızca bu öneri onaylandı (3 öneri bekliyor)" || fail "durum: $(q 1 'q["ciktilar"]')"
+req POST "/api/exams/$E/questions/1/outcomes/$OC3/decision?kabulEtme=true" "$H"; check "Olmayan öneri 404" 404
+req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?kabulEtme=true" "$BB"; check "Bölüm başkanı (hoca değil) karar veremez" 403
 
 echo; echo "== Onay / red / elle eşleştirme"
-req PUT "/api/exams/$E/questions/2/outcomes" "$H" "$(printf '{"outcomeIds":["%s"],"topic":"Koşullu olasılık"}' "$OC3")"
+req PUT "/api/exams/$E/questions/2/outcomes" "$H" "$(printf '{"ciktiIdler":["%s"],"konu":"Koşullu olasılık"}' "$OC3")"
 check "Soru 2'yi elle ÖÇ3'e bağla" 200
-[ "$(q 2 '",".join(sorted(f"{o["code"]}:{o["status"]}:{o["source"]}" for o in q["outcomes"]))')" = "ÖÇ2:Rejected:Ai,ÖÇ3:Approved:Manual" ] \
-  && pass "ÖÇ2 önerisi reddedildi, ÖÇ3 onaylı" || fail "soru 2: $(q 2 'q["outcomes"]')"
-[ "$(q 2 'q["topic"]')" = "Koşullu olasılık" ] && pass "Konu elle güncellendi" || fail "konu: $(q 2 'q["topic"]')"
-req PUT "/api/exams/$E/questions/2/outcomes" "$H" '{"outcomeIds":["00000000-0000-0000-0000-000000000001"]}'
+[ "$(q 2 '",".join(sorted(f"{o["kod"]}:{o["durum"]}:{o["kaynak"]}" for o in q["ciktilar"]))')" = "ÖÇ2:Reddedilen:Ai,ÖÇ3:Onayli:Elle" ] \
+  && pass "ÖÇ2 önerisi reddedildi, ÖÇ3 onaylı" || fail "soru 2: $(q 2 'q["ciktilar"]')"
+[ "$(q 2 'q["konu"]')" = "Koşullu olasılık" ] && pass "Konu elle güncellendi" || fail "konu: $(q 2 'q["konu"]')"
+req PUT "/api/exams/$E/questions/2/outcomes" "$H" '{"ciktiIdler":["00000000-0000-0000-0000-000000000001"]}'
 check "Başka derse ait kazanım reddedilir" 400
-req PUT "/api/exams/$E/questions/9/outcomes" "$H" '{"outcomeIds":[]}'; check "Olmayan soru 404" 404
+req PUT "/api/exams/$E/questions/9/outcomes" "$H" '{"ciktiIdler":[]}'; check "Olmayan soru 404" 404
 
 req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Tekrar öneri iste" 200
-[ "$(q 2 '",".join(sorted(f"{o["code"]}:{o["status"]}" for o in q["outcomes"]))')" = "ÖÇ2:Rejected,ÖÇ3:Approved" ] \
-  && pass "Reddedilen öneri tekrar eklenmedi, onaylı korundu" || fail "soru 2: $(q 2 'q["outcomes"]')"
-[ "$(q 2 'q["topic"]')" = "Koşullu olasılık" ] && pass "Elle girilen konu korundu" || fail "konu: $(q 2 'q["topic"]')"
+[ "$(q 2 '",".join(sorted(f"{o["kod"]}:{o["durum"]}" for o in q["ciktilar"]))')" = "ÖÇ2:Reddedilen,ÖÇ3:Onayli" ] \
+  && pass "Reddedilen öneri tekrar eklenmedi, onaylı korundu" || fail "soru 2: $(q 2 'q["ciktilar"]')"
+[ "$(q 2 'q["konu"]')" = "Koşullu olasılık" ] && pass "Elle girilen konu korundu" || fail "konu: $(q 2 'q["konu"]')"
 req POST "/api/exams/$E/outcome-mapping/approve-all" "$H"; check "Tümünü onayla" 200
-[ "$(jget '["suggestedCount"]')/$(jget '["approvedCount"]')/$(jget '["unmappedQuestionCount"]')" = "0/4/0" ] && pass "4 onaylı, eşleşmemiş soru yok" || fail "sayılar: ${BODY:0:200}"
+[ "$(jget '["onerilenSayi"]')/$(jget '["onayliSayi"]')/$(jget '["eslesmemisSoruSayisi"]')" = "0/4/0" ] && pass "4 onaylı, eşleşmemiş soru yok" || fail "sayılar: ${BODY:0:200}"
 req DELETE "/api/courses/$C/outcomes/$OC1" "$H"; check "Soruya bağlı kazanım silinemez" 409
 
 echo; echo "== Kişisel veri güvencesi ve denetim kaydı (4.3)"
@@ -192,23 +192,23 @@ req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{}'; check "Taranmış PD
 contains "Onay istendi" "taranmış görünüyor"
 [ ! -s "$FAKE_LOG" ] && pass "Yapay zekâya hiçbir istek gitmedi" || fail "istek gitti"
 req POST "/api/exams/$E/answer-key-draft/parse" "$H"; check "Anahtar ayrıştırma da onaysız gönderilmez" 400
-req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{"confirmScannedDocument":true}'; check "Onayla gönderilir" 200
+req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{"taranmisOnaylamaBelgesi":true}'; check "Onayla gönderilir" 200
 [ "$(last_request '[b["type"] for b in r["body"]["messages"][0]["content"]][0]')" = "document" ] && pass "Onaylı taranmış PDF belge olarak gitti" || fail "bloklar"
-req GET "/api/audit-logs?action=AiCall&entityId=$E&pageSize=100" "$ADM"; check "Denetim kaydında yapay zekâ çağrıları" 200
-AILOG=$(echo "$BODY" | python3 -c 'import sys,json;d=json.load(sys.stdin)["items"];print(len(d));[print(a["userEmail"]+" | "+(a["summary"] or "")) for a in d]')
+req GET "/api/audit-logs?islem=AiCall&varlikId=$E&sayfaBoyutu=100" "$ADM"; check "Denetim kaydında yapay zekâ çağrıları" 200
+AILOG=$(echo "$BODY" | python3 -c 'import sys,json;d=json.load(sys.stdin)["ogeler"];print(len(d));[print(a["kullaniciEpostasi"]+" | "+(a["ozet"] or "")) for a in d]')
 [ "$(echo "$AILOG" | head -1)" -ge 4 ] && pass "Her çağrı kayıtlı ($(echo "$AILOG" | head -1) kayıt)" || fail "kayıt sayısı: $AILOG"
 case "$AILOG" in *"ehoca.$SUF@test.local | Soru–çıktı eşleştirme önerisi · Claude claude-opus-5-5"*) pass "Kayıtta kullanıcı, özellik, sağlayıcı ve model";; *) fail "kayıt: $AILOG";; esac
 case "$AILOG" in *"kişisel veri bulundu"*"alan kimliksizleştirildi"*|*"alan kimliksizleştirildi"*"kişisel veri bulundu"*) pass "Kayıtta gönderim biçimi ve kimliksizleştirme sayısı";; *) fail "kayıt: $AILOG";; esac
 case "$AILOG" in *"onayıyla"*) pass "Onaylı taranmış PDF gönderimi kayıtlı";; *) fail "onay kaydı yok";; esac
-req GET "/api/audit-logs?action=AiCall" "$H"; check "Öğretim elemanı denetim kaydını göremez" 403
+req GET "/api/audit-logs?islem=AiCall" "$H"; check "Öğretim elemanı denetim kaydını göremez" 403
 
 echo; echo "== Metin ve Word kağıdı"
-req PUT "/api/exams/$E/paper/text" "$H" "$(J text "1) Zar atma sorusu. 2) Koşullu olasılık. 3) Beklenen değer. 4) Normal dağılım.")"
+req PUT "/api/exams/$E/paper/text" "$H" "$(J metin "1) Zar atma sorusu. 2) Koşullu olasılık. 3) Beklenen değer. 4) Normal dağılım.")"
 check "Kağıdı metin olarak kaydet" 200
-req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{"overwriteTopics":true}'; check "Metinle öneri" 200
+req POST "/api/exams/$E/outcome-mapping/suggest" "$H" '{"uzerineYazmaKonulari":true}'; check "Metinle öneri" 200
 [ "$(last_request '[b["type"] for b in r["body"]["messages"][0]["content"]]')" = "['text']" ] && pass "Metin kağıtta belge bloğu yok" || fail "bloklar: $(last_request '[b["type"] for b in r["body"]["messages"][0]["content"]]')"
 case "$(last_request 'r["body"]["messages"][0]["content"][0]["text"]')" in *"<sinav_kagidi>"*"Zar atma sorusu"*) pass "Kağıt metni istem içinde";; *) fail "kağıt metni yok";; esac
-[ "$(q 2 'q["topic"]')" = "Konu 2" ] && pass "overwriteTopics ile konu yenilendi" || fail "konu: $(q 2 'q["topic"]')"
+[ "$(q 2 'q["konu"]')" = "Konu 2" ] && pass "overwriteTopics ile konu yenilendi" || fail "konu: $(q 2 'q["konu"]')"
 upload "/api/exams/$E/paper" "$H" "$TMPD/kagit.docx"; check "Word sınav kağıdı" 200
 contains "DOCX metni çıkarıldı" "Koşullu olasılık sorusu"
 req DELETE "/api/exams/$E/paper" "$H"; check "Kağıdı sil" 204

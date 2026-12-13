@@ -26,19 +26,19 @@ check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: bekl
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
 . "$(dirname "$0")/lib-term.sh"
-login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
+login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jget '["erisimBelirteci"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
-  [ -n "$4" ] && dept=",\"departmentId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"%s","roles":%s%s}' "$1" "$2" "$3" "$dept")"
+  [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
+  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["temporaryPassword"]')
+  LASTPW=$(jget '["geciciSifre"]')
 }
 activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
   login "$1" "$2"
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J currentPassword "$2" newPassword "$NEW")"
+  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
   check "Şifre değiştirme: $1" 204
   login "$1" "$NEW"
 }
@@ -55,18 +55,18 @@ OPTFILE=$(mktemp)
 trap 'rm -f "$BODYFILE" "$OPTFILE"' EXIT
 
 key() { # cevaplar_json [sira_json]
-  if [ -n "$2" ]; then printf '{"answers":%s,"questionOrder":%s}' "$1" "$2"; else printf '{"answers":%s}' "$1"; fi
+  if [ -n "$2" ]; then printf '{"cevaplar":%s,"soruSirasi":%s}' "$1" "$2"; else printf '{"cevaplar":%s}' "$1"; fi
 }
 upload() { # sinavId token
   STATUS=$(curl -s -o "$BODYFILE" -w "%{http_code}" -X POST "$BASE/api/exams/$1/optical-file" \
-    -H "Authorization: Bearer $2" -F "file=@$OPTFILE;type=text/plain;filename=optik.txt")
+    -H "Authorization: Bearer $2" -F "dosya=@$OPTFILE;type=text/plain;filename=optik.txt")
   BODY=$(cat "$BODYFILE")
 }
 score_of() { # ogrenciNo -> finalScore (sonuc listesi BODY icinde)
-  echo "$BODY" | python3 -c 'import sys,json;print(next(("%.2f" % r["finalScore"] for r in json.load(sys.stdin) if r["studentNo"]==sys.argv[1]),"yok"))' "$1"
+  echo "$BODY" | python3 -c 'import sys,json;print(next(("%.2f" % r["finalPuani"] for r in json.load(sys.stdin) if r["ogrenciNo"]==sys.argv[1]),"yok"))' "$1"
 }
 field_of() { # ogrenciNo alan
-  echo "$BODY" | python3 -c 'import sys,json;print(next((str(r[sys.argv[2]]) for r in json.load(sys.stdin) if r["studentNo"]==sys.argv[1]),"yok"))' "$1" "$2"
+  echo "$BODY" | python3 -c 'import sys,json;print(next((str(r[sys.argv[2]]) for r in json.load(sys.stdin) if r["ogrenciNo"]==sys.argv[1]),"yok"))' "$1" "$2"
 }
 
 echo; echo "== Admin girişi"
@@ -77,19 +77,19 @@ if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit
 
 echo; echo "== Hazırlık: ders, hoca, optik şablon"
 my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
-req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Puan Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Puan Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 [ -n "$TERM_ID" ] || open_term
 [ -n "$BB" ] || make_head "$D"
-req POST /api/courses "$BB" "$(printf '{"code":"P%s","name":"Puan Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
+req POST /api/courses "$BB" "$(printf '{"kod":"P%s","ad":"Puan Test Dersi","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "phoca.$SUF@test.local" "Puan Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
-req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
-req POST /api/optical-templates "$ADM" "$(printf '{"name":"TEST Puan Şablon %s","studentNoStart":1,"studentNoEnd":12,"fullNameStart":13,"fullNameEnd":30,"bookletStart":31,"bookletEnd":31,"answersStart":32,"optionCount":5,"blankMarker":" ","multipleMarker":"*"}' "$SUF")"
+new_user "phoca.$SUF@test.local" "Puan Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["kullanici"]["id"]')
+req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$HID")"; check "Hoca derse atanır" 200
+req POST /api/optical-templates "$ADM" "$(printf '{"ad":"TEST Puan Şablon %s","ogrenciNoBaslangic":1,"ogrenciNoBitis":12,"tamAdBaslangic":13,"tamAdBitis":30,"kitapcikBaslangic":31,"kitapcikBitis":31,"cevaplarBaslangic":32,"secenekSayisi":5,"bosIsaret":" ","cokluIsaret":"*"}' "$SUF")"
 check "Optik şablon" 201; T=$(jget '["id"]')
 
 echo; echo "== Sınav ve cevap anahtarı"
 activate "phoca.$SUF@test.local" "$PWH"; H=$TOKEN
-req POST /api/exams "$H" "$(printf '{"courseId":"%s","name":"Puan Vize","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":5,"maxScore":100,"bookletCount":2,"opticalTemplateId":"%s"}' "$C" "$T")"
+req POST /api/exams "$H" "$(printf '{"dersId":"%s","ad":"Puan Vize","sinavTarihi":"2026-11-20","tur":"Vize","bicim":"CokluSecim","soruSayisi":5,"enFazlaPuan":100,"kitapcikSayisi":2,"optikSablonId":"%s"}' "$C" "$T")"
 check "Sınav (5 soru, 2 kitapçık, dinamik puan)" 201; E=$(jget '["id"]')
 
 req PUT "/api/exams/$E/answer-keys/A" "$H" "$(key '["A","B","C","D","E"]')"; check "A anahtarı (taslakta girilebilir)" 200
@@ -101,9 +101,9 @@ req PUT "/api/exams/$E/answer-keys/A" "$H" "$(key '["A","B","C","D","E"]' '[5,4,
 req PUT "/api/exams/$E/answer-keys/B" "$H" "$(key '["E","D","C","B","A"]' '[1,1,3,4,5]')"; check "Hatalı soru sırası reddedilir" 400
 # B kitapçığında sorular ters sırada: B'nin 1. sorusu A'nın 5. sorusu.
 req PUT "/api/exams/$E/answer-keys/b" "$H" "$(key '["e","d","c","b","a"]' '[5,4,3,2,1]')"; check "B anahtarı (ters sıra, küçük harf)" 200
-[ "$(jget '["questionOrder"]')" = "[5, 4, 3, 2, 1]" ] && pass "B soru sırası kaydedildi" || fail "questionOrder: $(jget '["questionOrder"]')"
+[ "$(jget '["soruSirasi"]')" = "[5, 4, 3, 2, 1]" ] && pass "B soru sırası kaydedildi" || fail "questionOrder: $(jget '["soruSirasi"]')"
 req GET "/api/exams/$E/answer-keys" "$H"; check "Anahtarları listele" 200
-contains "B anahtarı büyük harfe çevrildi" '"answers":\["E","D","C","B","A"\]'
+contains "B anahtarı büyük harfe çevrildi" '"cevaplar":\["E","D","C","B","A"\]'
 
 echo; echo "== Optik dosya"
 N1="${SUF}1"; N2="${SUF}2"; N3="${SUF}3"; N4="${SUF}4"; N5="${SUF}5"
@@ -123,26 +123,26 @@ open(path, "w", encoding="utf-8").write("\r\n".join(rows) + "\r\n\r\n")
 PY
 req POST "/api/exams/$E/complete" "$H"; check "Sınavı tamamla" 200
 upload "$E" "$H"; check "Optik dosya yükle" 200
-[ "$(jget '["rowCount"]')" = "6" ] && pass "6 satır okundu (boş satırlar atlandı)" || fail "rowCount: $(jget '["rowCount"]')"
-[ "$(jget '["matchedCount"]')/$(jget '["newStudentCount"]')/$(jget '["duplicateCount"]')/$(jget '["unmatchedCount"]')" = "4/4/1/1" ] \
+[ "$(jget '["satirSayisi"]')" = "6" ] && pass "6 satır okundu (boş satırlar atlandı)" || fail "rowCount: $(jget '["satirSayisi"]')"
+[ "$(jget '["eslesenSayi"]')/$(jget '["yeniOgrenciSayisi"]')/$(jget '["yinelenenSayi"]')/$(jget '["eslesmeyenSayi"]')" = "4/4/1/1" ] \
   && pass "Eşleşen 4, yeni öğrenci 4, tekrar 1, eşleşmeyen 1" || fail "özet: $(echo "$BODY" | head -c 300)"
-[ "$(jget '["gradedCount"]')" = "4" ] && pass "4 öğrenci puanlandı" || fail "gradedCount: $(jget '["gradedCount"]')"
+[ "$(jget '["notlananSayi"]')" = "4" ] && pass "4 öğrenci puanlandı" || fail "gradedCount: $(jget '["notlananSayi"]')"
 
 req GET "/api/exams/$E/results" "$H"; check "Sonuçlar" 200
 [ "$(score_of "$N1")" = "100.00" ] && pass "Ali 100" || fail "Ali: $(score_of "$N1")"
 [ "$(score_of "$N2")" = "100.00" ] && pass "Ayşe (B kitapçığı) 100" || fail "Ayşe: $(score_of "$N2")"
 [ "$(score_of "$N3")" = "40.00" ] && pass "Can 40" || fail "Can: $(score_of "$N3")"
-[ "$(field_of "$N3" correctCount)/$(field_of "$N3" wrongCount)/$(field_of "$N3" blankCount)" = "2/2/1" ] \
+[ "$(field_of "$N3" dogruSayi)/$(field_of "$N3" yanlisSayi)/$(field_of "$N3" bosSayi)" = "2/2/1" ] \
   && pass "Can: 2 doğru, 2 yanlış (çoklu + tanınmayan), 1 boş" || fail "Can sayıları yanlış"
 [ "$(score_of "$N4")" = "80.00" ] && pass "Deniz (B kitapçığı) 80" || fail "Deniz: $(score_of "$N4")"
 
 echo; echo "== Ek puan kaldırma gerekçesi (yönerge 3: her değişiklikte gerekçe)"
-req POST "/api/exams/$E/adjustments/bonus" "$H" '{"amount":5,"reason":"Katılım"}'; check "Bonus 5 puan" 200
+req POST "/api/exams/$E/adjustments/bonus" "$H" '{"miktar":5,"gerekce":"Katılım"}'; check "Bonus 5 puan" 200
 req GET "/api/exams/$E/results" "$H"; [ "$(score_of "$N3")" = "45.00" ] && pass "Can 40 + 5 = 45" || fail "Can: $(score_of "$N3")"
 req DELETE "/api/exams/$E/adjustments" "$H"; check "Tamamlanmış sınavda gerekçesiz kaldırma reddedilir" 400
-req DELETE "/api/exams/$E/adjustments?reason=Yanl%C4%B1%C5%9F%20verildi" "$H"; check "Gerekçeyle kaldırılır" 204
+req DELETE "/api/exams/$E/adjustments?gerekce=Yanl%C4%B1%C5%9F%20verildi" "$H"; check "Gerekçeyle kaldırılır" 204
 req GET "/api/exams/$E/results" "$H"; [ "$(score_of "$N3")" = "40.00" ] && pass "Can yeniden 40" || fail "Can: $(score_of "$N3")"
-req GET "/api/audit-logs?entityType=ScoreAdjustment&action=Delete" "$ADM"
+req GET "/api/audit-logs?varlikTuru=ScoreAdjustment&islem=Delete" "$ADM"
 echo "$BODY" | grep -q "Gerekçe: Yanlış verildi" && pass "Gerekçe denetim kaydında" || fail "Denetimde gerekçe yok: ${BODY:0:200}"
 
 echo; echo "== İptal edilen soru (dinamik puan: kalan sorulara dağıtılır)"
@@ -153,21 +153,21 @@ req GET "/api/exams/$E/results" "$H"
 [ "$(score_of "$N4")" = "75.00" ] && pass "Deniz 75" || fail "Deniz: $(score_of "$N4")"
 CANID=$(field_of "$N3" id)
 req GET "/api/exams/$E/results/$CANID" "$H"; check "Öğrenci cevap detayı" 200
-D3=$(echo "$BODY" | python3 -c 'import sys,json;a=json.load(sys.stdin)["answers"];print(a[2]["isCanceled"], a[3]["givenOption"], a[3]["isCorrect"], a[0]["correctOptions"])')
+D3=$(echo "$BODY" | python3 -c 'import sys,json;a=json.load(sys.stdin)["cevaplar"];print(a[2]["iptalEdildiMi"], a[3]["verilenSecenek"], a[3]["dogruMi"], a[0]["dogruSecenekler"])')
 [ "$D3" = "True * False A" ] && pass "Detayda iptal, çoklu işaret ve doğru cevap görünür" || fail "detay: $D3"
 
 echo; echo "== Elle eşleştirme"
-req GET "/api/exams/$E/optical-records?status=Unmatched" "$H"; check "Eşleşmeyen kayıtlar" 200
+req GET "/api/exams/$E/optical-records?durum=Eslesmeyen" "$H"; check "Eşleşmeyen kayıtlar" 200
 REC=$(jget '[0]["id"]')
-req PUT "/api/exams/$E/optical-records/$REC" "$H" "$(J studentNo "$N1")"
+req PUT "/api/exams/$E/optical-records/$REC" "$H" "$(J ogrenciNo "$N1")"
 check "Başka kayıtla eşleşmiş öğrenciye atanamaz" 409
-req PUT "/api/exams/$E/optical-records/$REC" "$H" "$(J studentNo "$N5" fullName "Elif Okunamadı")"
+req PUT "/api/exams/$E/optical-records/$REC" "$H" "$(J ogrenciNo "$N5" tamAd "Elif Okunamadı")"
 check "Yeni numarayla elle eşleştir" 200
-[ "$(jget '["matchStatus"]')" = "ElleEslesen" ] && pass "Durum ManuallyMatched" || fail "matchStatus: $(jget '["matchStatus"]')"
+[ "$(jget '["eslestirmeDurumu"]')" = "ElleEslesen" ] && pass "Durum ElleEslesen" || fail "matchStatus: $(jget '["eslestirmeDurumu"]')"
 req GET "/api/exams/$E/results" "$H"
 [ "$(score_of "$N5")" = "100.00" ] && pass "Elle eşleşen öğrenci puanlandı" || fail "N5: $(score_of "$N5")"
-CANREC=$(curl -s "$BASE/api/exams/$E/optical-records" -H "Authorization: Bearer $H" | python3 -c 'import sys,json;print(next(r["id"] for r in json.load(sys.stdin) if r["rawStudentNo"]==sys.argv[1]))' "$N3")
-req PUT "/api/exams/$E/optical-records/$CANREC" "$H" '{"ignore":true}'; check "Kaydı puanlamadan çıkar" 200
+CANREC=$(curl -s "$BASE/api/exams/$E/optical-records" -H "Authorization: Bearer $H" | python3 -c 'import sys,json;print(next(r["id"] for r in json.load(sys.stdin) if r["hamOgrenciNo"]==sys.argv[1]))' "$N3")
+req PUT "/api/exams/$E/optical-records/$CANREC" "$H" '{"yoksayma":true}'; check "Kaydı puanlamadan çıkar" 200
 req GET "/api/exams/$E/results" "$H"
 [ "$(score_of "$N3")" = "yok" ] && pass "Çıkarılan kaydın sonucu silindi" || fail "Can hâlâ listede"
 LEN=$(echo "$BODY" | python3 -c 'import sys,json;print(len(json.load(sys.stdin)))')

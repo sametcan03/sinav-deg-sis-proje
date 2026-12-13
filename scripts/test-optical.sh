@@ -26,19 +26,19 @@ check() { if [ "$STATUS" = "$2" ]; then pass "$1 ($STATUS)"; else fail "$1: bekl
 contains() { if echo "$BODY" | grep -q "$2"; then pass "$1"; else fail "$1"; fi; }
 lacks() { if echo "$BODY" | grep -q "$2"; then fail "$1"; else pass "$1"; fi; }
 . "$(dirname "$0")/lib-term.sh"
-login() { req POST /api/auth/login "" "$(J email "$1" password "$2")"; TOKEN=$(jget '["accessToken"]'); }
+login() { req POST /api/auth/login "" "$(J eposta "$1" sifre "$2")"; TOKEN=$(jget '["erisimBelirteci"]'); }
 
 new_user() { # eposta ad roller_json bolum_id(bos olabilir)
   local dept=""
-  [ -n "$4" ] && dept=",\"departmentId\":\"$4\""
-  req POST /api/users "$ADM" "$(printf '{"email":"%s","fullName":"%s","roles":%s%s}' "$1" "$2" "$3" "$dept")"
+  [ -n "$4" ] && dept=",\"bolumId\":\"$4\""
+  req POST /api/users "$ADM" "$(printf '{"eposta":"%s","tamAd":"%s","roller":%s%s}' "$1" "$2" "$3" "$dept")"
   check "Kullanıcı oluştur: $2" 201
-  LASTPW=$(jget '["temporaryPassword"]')
+  LASTPW=$(jget '["geciciSifre"]')
 }
 activate() { # eposta geciciSifre -> TOKEN (yeni sifre ile)
   login "$1" "$2"
   local NEW="Test${SUF}Sifre."
-  req POST /api/auth/change-password "$TOKEN" "$(J currentPassword "$2" newPassword "$NEW")"
+  req POST /api/auth/change-password "$TOKEN" "$(J guncelSifre "$2" yeniSifre "$NEW")"
   check "Şifre değiştirme: $1" 204
   login "$1" "$NEW"
 }
@@ -56,9 +56,9 @@ SUF=$(date +%s)
 tpl() { # ad [alan=deger ...]  (deger JSON olarak yorumlanir; olmazsa metin)
   python3 - "$@" <<'PY'
 import json, sys
-d = {"name": sys.argv[1], "studentNoStart": 1, "studentNoEnd": 10, "fullNameStart": 11, "fullNameEnd": 30,
-     "bookletStart": 31, "bookletEnd": 31, "answersStart": 32, "optionCount": 5,
-     "blankMarker": " ", "multipleMarker": "*", "isActive": True}
+d = {"ad": sys.argv[1], "ogrenciNoBaslangic": 1, "ogrenciNoBitis": 10, "tamAdBaslangic": 11, "tamAdBitis": 30,
+     "kitapcikBaslangic": 31, "kitapcikBitis": 31, "cevaplarBaslangic": 32, "secenekSayisi": 5,
+     "bosIsaret": " ", "cokluIsaret": "*", "aktifMi": True}
 for kv in sys.argv[2:]:
     k, v = kv.split("=", 1)
     try: d[k] = json.loads(v)
@@ -68,7 +68,7 @@ PY
 }
 preview() { # sablonId soruSayisi satir...
   local id=$1 n=$2; shift 2
-  python3 -c 'import json,sys;print(json.dumps({"questionCount":int(sys.argv[1]),"lines":sys.argv[2:]}))' "$n" "$@"
+  python3 -c 'import json,sys;print(json.dumps({"soruSayisi":int(sys.argv[1]),"dizeler":sys.argv[2:]}))' "$n" "$@"
 }
 LINE1=$(printf '%-10s%-20s%s%s' "2026000001" "AHMET  YILMAZ" "A" "ABCDE *XEb")
 # Bash printf bayt sayar; Türkçe karakterli satır karakter bazında hizalanmalı.
@@ -81,52 +81,52 @@ ADM=$TOKEN
 if [ -z "$ADM" ]; then echo "Admin girişi başarısız, test durduruldu."; exit 1; fi
 
 echo; echo "== Şablon oluşturma ve doğrulamalar"
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Şablon $SUF" encoding=utf-8)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Şablon $SUF" kodlama=utf-8)"
 check "Şablon oluştur" 201; T1=$(jget '["id"]')
-[ "$(jget '["encoding"]')" = "UTF-8" ] && pass "Kodlama standart yazıma çevrildi (UTF-8)" || fail "encoding UTF-8 olmalı"
+[ "$(jget '["kodlama"]')" = "UTF-8" ] && pass "Kodlama standart yazıma çevrildi (UTF-8)" || fail "encoding UTF-8 olmalı"
 req POST /api/optical-templates "$ADM" "$(tpl "test şablon $SUF")"
 check "Aynı isim (büyük/küçük harf farkıyla) reddedilir" 409
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Çakışma $SUF" fullNameStart=8)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Çakışma $SUF" tamAdBaslangic=8)"
 check "Çakışan alanlar reddedilir" 400
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Sıra $SUF" answersStart=25)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Sıra $SUF" cevaplarBaslangic=25)"
 check "Cevap alanı diğer alanlardan önce olamaz" 400
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Ters $SUF" studentNoStart=10 studentNoEnd=1)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Ters $SUF" ogrenciNoBaslangic=10 ogrenciNoBitis=1)"
 check "Bitiş < başlangıç reddedilir" 400
-req POST /api/optical-templates "$ADM" "$(tpl "TEST İşaret $SUF" multipleMarker=C)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST İşaret $SUF" cokluIsaret=C)"
 check "Seçenek harfi işaret olamaz" 400
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Aynı $SUF" blankMarker=* multipleMarker=*)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Aynı $SUF" bosIsaret=* cokluIsaret=*)"
 check "Boş ve çoklu işaret aynı olamaz" 400
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Kod $SUF" encoding=latin-5)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Kod $SUF" kodlama=latin-5)"
 check "Desteklenmeyen kodlama reddedilir" 400
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Tür $SUF" examTypeStart=31)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Tür $SUF" sinavTurBaslangic=31)"
 check "Sınav türü alanı yarım girilemez" 400
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Seçenek $SUF" optionCount=11)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Seçenek $SUF" secenekSayisi=11)"
 check "Seçenek sayısı 10'u aşamaz" 400
 
 echo; echo "== Önizleme (satır okuma)"
 req POST "/api/optical-templates/$T1/preview" "$ADM" "$(preview "$T1" 10 "$LINE1" "$LINE2")"
 check "Önizleme" 200
 row() { echo "$BODY" | python3 -c 'import sys,json;r=json.load(sys.stdin)[int(sys.argv[1])];print(r[sys.argv[2]])' "$1" "$2" 2>/dev/null; }
-[ "$(row 0 studentNo)" = "2026000001" ] && pass "Öğrenci no okundu" || fail "studentNo: $(row 0 studentNo)"
-[ "$(row 0 fullName)" = "AHMET YILMAZ" ] && pass "Ad soyad okundu, fazla boşluk temizlendi" || fail "fullName: $(row 0 fullName)"
-[ "$(row 0 booklet)" = "A" ] && pass "Kitapçık okundu" || fail "booklet: $(row 0 booklet)"
-[ "$(row 0 answers)" = "ABCDE-*?EB" ] && pass "Cevaplar: harf, boş(-), çoklu(*), tanınmayan(?), küçük harf" || fail "answers: $(row 0 answers)"
-[ "$(row 0 blankCount)/$(row 0 multipleCount)/$(row 0 invalidCount)" = "1/1/1" ] && pass "Boş/çoklu/tanınmayan sayıları" || fail "sayılar yanlış"
-[ "$(row 1 fullName)" = "ŞÜKRÜ ÇAĞLAR" ] && pass "Türkçe karakterli ad okundu" || fail "fullName: $(row 1 fullName)"
-[ "$(row 1 answers)" = "AB--------" ] && pass "Kısa satırda eksik cevaplar boş sayıldı" || fail "answers: $(row 1 answers)"
+[ "$(row 0 ogrenciNo)" = "2026000001" ] && pass "Öğrenci no okundu" || fail "studentNo: $(row 0 ogrenciNo)"
+[ "$(row 0 tamAd)" = "AHMET YILMAZ" ] && pass "Ad soyad okundu, fazla boşluk temizlendi" || fail "fullName: $(row 0 tamAd)"
+[ "$(row 0 kitapcik)" = "A" ] && pass "Kitapçık okundu" || fail "booklet: $(row 0 kitapcik)"
+[ "$(row 0 cevaplar)" = "ABCDE-*?EB" ] && pass "Cevaplar: harf, boş(-), çoklu(*), tanınmayan(?), küçük harf" || fail "answers: $(row 0 cevaplar)"
+[ "$(row 0 bosSayi)/$(row 0 cokluSayi)/$(row 0 gecersizSayi)" = "1/1/1" ] && pass "Boş/çoklu/tanınmayan sayıları" || fail "sayılar yanlış"
+[ "$(row 1 tamAd)" = "ŞÜKRÜ ÇAĞLAR" ] && pass "Türkçe karakterli ad okundu" || fail "fullName: $(row 1 tamAd)"
+[ "$(row 1 cevaplar)" = "AB--------" ] && pass "Kısa satırda eksik cevaplar boş sayıldı" || fail "answers: $(row 1 cevaplar)"
 contains "Kısa satır uyarısı" "Satır kısa"
 req POST "/api/optical-templates/$T1/preview" "$ADM" "$(preview "$T1" 0 "$LINE1")"
 check "Soru sayısı 0 ile önizleme reddedilir" 400
 
 echo; echo "== Hazırlık: ders ve hoca"
 my_faculty; F=$MY_FACULTY; pass "Dekanlık Yönetiminin fakültesi"
-req POST /api/departments "$ADM" "$(J facultyId "$F" name "TEST Optik Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
+req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Optik Bölüm $SUF")"; check "Bölüm" 201; D=$(jget '["id"]')
 [ -n "$TERM_ID" ] || open_term
 [ -n "$BB" ] || make_head "$D"
-req POST /api/courses "$BB" "$(printf '{"code":"O%s","name":"Optik Test Dersi","academicTermId":"'"$TERM_ID"'","departmentId":"%s"}' "$SUF" "$D")"
+req POST /api/courses "$BB" "$(printf '{"kod":"O%s","ad":"Optik Test Dersi","akademikDonemId":"'"$TERM_ID"'","bolumId":"%s"}' "$SUF" "$D")"
 check "Ders" 201; C=$(jget '["id"]')
-new_user "ohoca.$SUF@test.local" "Optik Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["user"]["id"]')
-req POST "/api/courses/$C/instructors" "$BB" "$(J userId "$HID")"; check "Hoca derse atanır" 200
+new_user "ohoca.$SUF@test.local" "Optik Hoca" '["OgretimElemani"]' "$D"; PWH=$LASTPW; HID=$(jget '["kullanici"]["id"]')
+req POST "/api/courses/$C/instructors" "$BB" "$(J kullaniciId "$HID")"; check "Hoca derse atanır" 200
 
 echo; echo "== Öğretim üyesi yetkileri"
 activate "ohoca.$SUF@test.local" "$PWH"; H=$TOKEN
@@ -140,14 +140,14 @@ req PUT "/api/optical-templates/$T1" "$H" "$(tpl "TEST Hoca $SUF")"
 check "Hoca şablon düzenleyemez" 403
 
 echo; echo "== Sınavlarla ilişki"
-EXAM=$(printf '{"courseId":"%s","name":"Optik Vize","examDate":"2026-11-20","type":"Vize","format":"CokluSecim","questionCount":10,"maxScore":100,"opticalTemplateId":"%s"}' "$C" "$T1")
+EXAM=$(printf '{"dersId":"%s","ad":"Optik Vize","sinavTarihi":"2026-11-20","tur":"Vize","bicim":"CokluSecim","soruSayisi":10,"enFazlaPuan":100,"optikSablonId":"%s"}' "$C" "$T1")
 req POST /api/exams "$H" "$EXAM"; check "Şablonlu sınav oluştur" 201; E=$(jget '["id"]')
 contains "Sınavda şablon adı görünür" "TEST Şablon $SUF"
 req GET "/api/optical-templates/$T1" "$ADM"
-[ "$(jget '["examCount"]')" = "1" ] && pass "Şablonun sınav sayısı 1" || fail "examCount 1 olmalı"
+[ "$(jget '["sinavSayisi"]')" = "1" ] && pass "Şablonun sınav sayısı 1" || fail "examCount 1 olmalı"
 req DELETE "/api/optical-templates/$T1" "$ADM"; check "Kullanılan şablon silinemez" 409
 
-req PUT "/api/optical-templates/$T1" "$ADM" "$(tpl "TEST Şablon $SUF" encoding=UTF-8 isActive=false)"
+req PUT "/api/optical-templates/$T1" "$ADM" "$(tpl "TEST Şablon $SUF" kodlama=UTF-8 aktifMi=false)"
 check "Şablon pasife alınır" 200
 req GET /api/optical-templates "$H";       lacks "Hoca pasif şablonu görmez" "$T1"
 req GET "/api/optical-templates/$T1" "$H"; check "Hoca pasif şablona erişemez" 404
@@ -157,25 +157,25 @@ check "Pasif şablonlu taslak sınav (şablon değişmeden) güncellenir" 200
 EXAM2=$(echo "$EXAM" | sed 's/"Optik Vize"/"Optik Final"/')
 req POST /api/exams "$H" "$EXAM2";        check "Pasif şablonla yeni sınav açılamaz" 400
 
-req PUT "/api/optical-templates/$T1" "$ADM" "$(tpl "TEST Şablon $SUF" encoding=UTF-8)"
+req PUT "/api/optical-templates/$T1" "$ADM" "$(tpl "TEST Şablon $SUF" kodlama=UTF-8)"
 check "Şablon tekrar aktif" 200
 req POST "/api/exams/$E/complete" "$H";   check "Sınav tamamlanır" 200
-req PUT "/api/optical-templates/$T1" "$ADM" "$(tpl "TEST Şablon $SUF" encoding=UTF-8 answersStart=40)"
+req PUT "/api/optical-templates/$T1" "$ADM" "$(tpl "TEST Şablon $SUF" kodlama=UTF-8 cevaplarBaslangic=40)"
 check "Taslak dışı sınavda kullanılan şablonun düzeni değişmez" 409
-req PUT "/api/optical-templates/$T1" "$ADM" "$(tpl "TEST Şablon (yeni ad) $SUF" encoding=UTF-8)"
+req PUT "/api/optical-templates/$T1" "$ADM" "$(tpl "TEST Şablon (yeni ad) $SUF" kodlama=UTF-8)"
 check "Aynı düzenle ad değiştirilebilir" 200
 
 echo; echo "== Silme"
-req POST /api/optical-templates "$ADM" "$(tpl "TEST Silinecek $SUF" examTypeStart=31 examTypeEnd=31 bookletStart=32 bookletEnd=32 answersStart=33)"
+req POST /api/optical-templates "$ADM" "$(tpl "TEST Silinecek $SUF" sinavTurBaslangic=31 sinavTurBitis=31 kitapcikBaslangic=32 kitapcikBitis=32 cevaplarBaslangic=33)"
 check "Sınav türü alanlı şablon" 201; T2=$(jget '["id"]')
 req DELETE "/api/optical-templates/$T2" "$ADM"; check "Kullanılmayan şablon silinir" 204
 req GET "/api/optical-templates/$T2" "$ADM";    check "Silinen şablon 404" 404
 
 echo; echo "== Denetim kayıtları"
-req GET "/api/audit-logs?entityType=OpticalTemplate&entityId=$T1" "$ADM"
-[ "$(jget '["totalCount"]')" = "4" ] && pass "Şablon için 4 kayıt (oluştur + 3 güncelleme)" || fail "4 kayıt olmalı (gelen: $(jget '["totalCount"]'))"
-req GET "/api/audit-logs?entityType=OpticalTemplate&entityId=$T2&action=HardDelete" "$ADM"
-[ "$(jget '["totalCount"]')" = "1" ] && pass "Silme HardDelete olarak kayıtlı" || fail "1 HardDelete kaydı olmalı"
+req GET "/api/audit-logs?varlikTuru=OpticalTemplate&varlikId=$T1" "$ADM"
+[ "$(jget '["toplamSayisi"]')" = "4" ] && pass "Şablon için 4 kayıt (oluştur + 3 güncelleme)" || fail "4 kayıt olmalı (gelen: $(jget '["toplamSayisi"]'))"
+req GET "/api/audit-logs?varlikTuru=OpticalTemplate&varlikId=$T2&islem=HardDelete" "$ADM"
+[ "$(jget '["toplamSayisi"]')" = "1" ] && pass "Silme HardDelete olarak kayıtlı" || fail "1 HardDelete kaydı olmalı"
 
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"

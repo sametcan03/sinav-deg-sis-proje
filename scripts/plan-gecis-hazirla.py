@@ -25,33 +25,33 @@ def call(method, path, token=None, body=None, files=None):
         return e.code, e.read().decode()
 
 def login(email, pw):
-    s, b = call("POST", "/api/auth/login", body={"email": email, "password": pw}); assert s == 200, b; return b["accessToken"]
+    s, b = call("POST", "/api/auth/login", body={"eposta": email, "sifre": pw}); assert s == 200, b; return b["erisimBelirteci"]
 
 suf = str(int(time.time()))[-6:]
 adm = login(EMAIL, PW)
 _, me = call("GET", "/api/auth/me", adm)
-s, dept = call("POST", "/api/departments", adm, {"facultyId": me["facultyId"], "name": f"TEST Geçiş Bölüm {suf}"}); assert s == 201, dept
+s, dept = call("POST", "/api/departments", adm, {"fakulteId": me["fakulteId"], "ad": f"TEST Geçiş Bölüm {suf}"}); assert s == 201, dept
 _, terms = call("GET", "/api/terms", adm)
-term = next(t for t in terms if t["status"] == "Acik")
-s, u = call("POST", "/api/users", adm, {"email": f"gecis.{suf}@test.local", "fullName": "Geçiş Başkanı",
-                                         "roles": ["OgretimElemani", "BolumBaskani"], "departmentId": dept["id"]}); assert s == 201, u
-tmp = u["temporaryPassword"]; t0 = login(f"gecis.{suf}@test.local", tmp)
-call("POST", "/api/auth/change-password", t0, {"currentPassword": tmp, "newPassword": f"Gecis{suf}Sifre"})
+term = next(t for t in terms if t["durum"] == "Acik")
+s, u = call("POST", "/api/users", adm, {"eposta": f"gecis.{suf}@test.local", "tamAd": "Geçiş Başkanı",
+                                         "roller": ["OgretimElemani", "BolumBaskani"], "bolumId": dept["id"]}); assert s == 201, u
+tmp = u["geciciSifre"]; t0 = login(f"gecis.{suf}@test.local", tmp)
+call("POST", "/api/auth/change-password", t0, {"guncelSifre": tmp, "yeniSifre": f"Gecis{suf}Sifre"})
 head = login(f"gecis.{suf}@test.local", f"Gecis{suf}Sifre")
-s, course = call("POST", "/api/courses", head, {"code": f"GEC{suf}", "name": "Geçiş Kanıt Dersi", "academicTermId": term["id"],
-                                                 "departmentId": dept["id"], "midtermWeight": 30}); assert s == 201, course
-s, _ = call("POST", f"/api/courses/{course['id']}/instructors", head, {"userId": u["user"]["id"]}); assert s == 200
+s, course = call("POST", "/api/courses", head, {"kod": f"GEC{suf}", "ad": "Geçiş Kanıt Dersi", "akademikDonemId": term["id"],
+                                                 "bolumId": dept["id"], "vizeAgirligi": 30}); assert s == 201, course
+s, _ = call("POST", f"/api/courses/{course['id']}/instructors", head, {"kullaniciId": u["kullanici"]["id"]}); assert s == 200
 
 students = [("801", "Normal"), ("802", "Finale girmedi"), ("803", "Baraj alti"), ("804", "Butunlemeyle"),
             ("805", "Vizeye girmedi"), ("806", "Sinirda"), ("807", "Butunlemede de kaldi")]
 scores = {"Vize": [70, 80, 90, 40, None, 50, 30], "Final": [65, None, 40, 30, 80, 45, 20], "Butunleme": [None, None, None, 75, None, None, 35]}
 for typ, vals in scores.items():
-    s, exam = call("POST", "/api/exams", head, {"courseId": course["id"], "name": typ, "examDate": "2026-11-20", "type": typ,
-                                                "format": "AcikBiten", "questionCount": 1, "maxScore": 100, "bookletCount": 1}); assert s == 201, exam
+    s, exam = call("POST", "/api/exams", head, {"dersId": course["id"], "ad": typ, "sinavTarihi": "2026-11-20", "tur": typ,
+                                                "bicim": "AcikBiten", "soruSayisi": 1, "enFazlaPuan": 100, "kitapcikSayisi": 1}); assert s == 201, exam
     wb = openpyxl.Workbook(); ws = wb.active; ws.append(["OGRENCINO", "ADSOYAD", "SINAVNOTU"])
     for (no, name), v in zip(students, vals):
         ws.append([f"9{suf}{no}", name, "G" if v is None else v])
     buf = io.BytesIO(); wb.save(buf)
     s, r = call("POST", f"/api/exams/{exam['id']}/open-ended-scores", head, files=("notlar.xlsx", buf.getvalue())); assert s == 200, r
     s, r = call("POST", f"/api/exams/{exam['id']}/complete", head); assert s == 200, r  # sınav sırası: sonraki tür için tamamlanır
-print(f"Hazır: {course['code']} (vize %30), 3 sınav, {len(students)} öğrenci")
+print(f"Hazır: {course['kod']} (vize %30), 3 sınav, {len(students)} öğrenci")

@@ -351,7 +351,7 @@ public class RaporServisi(
 
     public Task<SinavPuanSayfaDto> PuanSayfasiKurAsync(Guid sinavId, CancellationToken ct) => PuanSayfasiKurAsync(sinavId, true, ct);
 
-    /// <param name="anonymize">5.3 Toplu raporda öğrenci kimliği gizlenir ("Ö-001", "Öğrenci 1"); kimlikli liste açıkça istenir.</param>
+    /// <param name="anonimlestirme">5.3 Toplu raporda öğrenci kimliği gizlenir ("Ö-001", "Öğrenci 1"); kimlikli liste açıkça istenir.</param>
     public async Task<SinavPuanSayfaDto> PuanSayfasiKurAsync(Guid sinavId, bool anonimlestirme, CancellationToken ct)
     {
         var sinav = await erisim.GorunurGetirAsync(sinavId, ct);

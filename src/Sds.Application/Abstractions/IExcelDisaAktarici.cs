@@ -5,7 +5,7 @@ using Sds.Application.Reports;
 namespace Sds.Application.Abstractions;
 
 /// <summary>Kurumsal form başlığı: logo, kurum adı ve doküman kontrol bilgileri.</summary>
-/// <param name="Report">6.2 Rapor üst bilgisi; verilirse formun genel bilgilerine eklenir.</param>
+/// <param name="Rapor">6.2 Rapor üst bilgisi; verilirse formun genel bilgilerine eklenir.</param>
 public record ExcelFormUstBilgisi(
     string Organizasyon, byte[]? Logo = null, string? BelgeNo = null, string? RevizyonTarihi = null, string? RevizyonNo = null,
     RaporUstBilgiDto? Rapor = null);

@@ -252,7 +252,7 @@ public static class DemoVeriTohumlayicisi
         return listeleme;
     }
 
-    /// <param name="weak">Başarısı düşük tutulacak çıktının sırası (0 tabanlı); -1 = yok.</param>
+    /// <param name="zayif">Başarısı düşük tutulacak çıktının sırası (0 tabanlı); -1 = yok.</param>
     private static Sinav YeniSinav(UygulamaDbBaglami db, Ders ders, Kullanici ogretimElemani, string ad, SinavTuru tur, DateOnly tarih,
         List<Ogrenci> ogrenciler, List<OgrenmeCiktisi> ciktilar, Random rastgele, int zayif, double yetenek)
     {

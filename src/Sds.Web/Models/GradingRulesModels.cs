@@ -3,8 +3,8 @@ using Sds.Application.Terms;
 
 namespace Sds.Web.Models;
 
-/// <param name="Versions">Yeniden eskiye sürümler; ilki en son yayımlanan.</param>
-/// <param name="OpenTerms">Yürürlük dönemi olarak seçilebilecek açık dönemler.</param>
+/// <param name="Surumler">Yeniden eskiye sürümler; ilki en son yayımlanan.</param>
+/// <param name="AcikDonemler">Yürürlük dönemi olarak seçilebilecek açık dönemler.</param>
 public record NotKurallariGorunumModeli(List<NotlandirmaKuralSetDto> Surumler, List<AkademikDonemDto> AcikDonemler, NotKurallariIstegi? Gonderilen)
 {
     public NotlandirmaKuralSetDto? EnSon => Surumler.FirstOrDefault();

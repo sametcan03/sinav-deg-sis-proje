@@ -21,20 +21,20 @@ public record DonemDersDto(
 /// <summary>Değerlendirme planı bileşeni: tür (Midterm, Final, Project, ...) ve yüzde ağırlık.</summary>
 public record PlanOgeDto(string Tur, int Agirlik, int Sayi = 1);
 
-/// <param name="Type">Midterm, Final ya da Makeup.</param>
-/// <param name="PassRate">Sınav bazında geçme notunu (100 üzerinden) alanların oranı.</param>
+/// <param name="Tur">Midterm, Final ya da Makeup.</param>
+/// <param name="GecmeOrani">Sınav bazında geçme notunu (100 üzerinden) alanların oranı.</param>
 public record DonemSinavDto(
     Guid Id, string Tur, string Ad, DateOnly SinavTarihi, string Bicim, decimal EnFazlaPuan,
     int OgrenciSayisi, int DevamsizSayi, decimal Ortalama, decimal EnAz, decimal EnFazla, decimal Medyan, decimal StdSapmaDev, decimal GecmeOrani);
 
-/// <param name="SuccessRate">Dönem sonunda başarılı (geçer harf notu) öğrenci oranı.</param>
+/// <param name="BasariOrani">Dönem sonunda başarılı (geçer harf notu) öğrenci oranı.</param>
 public record DonemOzetDto(
     int OgrenciSayisi, decimal AgirlikliOrtalama, decimal AgirlikliEnAz, decimal AgirlikliEnFazla, decimal AgirlikliMedyan,
     decimal AgirlikliStdSapmaDev, int GecenSayi, int BasarisizSayi, decimal BasariOrani, decimal EnAzFinalPuani);
 
 /// <param name="Vize">Vize puanı (100 üzerinden); girmediyse null.</param>
-/// <param name="Components">Plandaki öteki bileşenlerin puanı (Project, Homework, ...), 100 üzerinden.</param>
-/// <param name="FinalUsed">Ağırlıklı nota katılan sınav: Final, Makeup ya da (ikisine de girmediyse) null.</param>
+/// <param name="Bilesenler">Plandaki öteki bileşenlerin puanı (Project, Homework, ...), 100 üzerinden.</param>
+/// <param name="FinalKullanilan">Ağırlıklı nota katılan sınav: Final, Makeup ya da (ikisine de girmediyse) null.</param>
 public record DonemOgrenciDto(
     Guid OgrenciId, string OgrenciNo, string TamAd,
     decimal? Vize, string? VizeHarfi, decimal? Final, string? FinalHarfi, decimal? Butunleme, string? ButunlemeHarfi,

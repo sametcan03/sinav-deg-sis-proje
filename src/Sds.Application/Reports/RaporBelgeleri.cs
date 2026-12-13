@@ -87,7 +87,7 @@ public class RaporUstBilgiServisi(IUygulamaDbBaglami db)
         return await DersAsync(sinav.DersId, $"{DegerlendirmePlani.Ad(sinav.Tur)} ({sinav.Ad})", ct);
     }
 
-    /// <param name="examType">Dönem raporlarında dersin bütün sınav türleri yazılır.</param>
+    /// <param name="sinavTuru">Dönem raporlarında dersin bütün sınav türleri yazılır.</param>
     public async Task<RaporUstBilgiDto> DersAsync(Guid dersId, string? sinavTuru, CancellationToken ct)
     {
         var c = await db.Dersler.AsNoTracking().Where(x => x.Id == dersId)

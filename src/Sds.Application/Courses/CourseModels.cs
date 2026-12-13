@@ -3,15 +3,15 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Courses;
 
-/// <param name="Role">Responsible (sorumlu) ya da Assistant (yardımcı).</param>
+/// <param name="Rol">Responsible (sorumlu) ya da Assistant (yardımcı).</param>
 public record DersOgretimElemaniDto(Guid KullaniciId, string TamAd, string Rol = "Sorumlu");
 
 /// <summary>Derse atanabilecek öğretim elemanı (dersin fakültesinden, aktif).</summary>
 public record OgretimElemaniAdayDto(Guid Id, string TamAd, string? BolumAdi);
 
-/// <param name="MidtermWeight">Dönem notunda vizenin yüzde ağırlığı (kalanı final/bütünleme).</param>
-/// <param name="Term">Fall, Spring, Summer</param>
-/// <param name="TermStatus">Dersin döneminin durumu: Open, Closed, Archived. Yalnızca açık dönemde değişiklik yapılır.</param>
+/// <param name="VizeAgirligi">Dönem notunda vizenin yüzde ağırlığı (kalanı final/bütünleme).</param>
+/// <param name="Donem">Fall, Spring, Summer</param>
+/// <param name="DonemDurumu">Dersin döneminin durumu: Open, Closed, Archived. Yalnızca açık dönemde değişiklik yapılır.</param>
 public record DersDto(
     Guid Id, string Kod, string Ad, string AkademikYil, string Donem,
     Guid BolumId, string BolumAdi, string FakulteAdi,

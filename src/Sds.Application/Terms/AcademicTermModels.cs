@@ -3,8 +3,8 @@ using Sds.Core.Enums;
 
 namespace Sds.Application.Terms;
 
-/// <param name="Season">Fall, Spring, Summer</param>
-/// <param name="Status">Open, Closed, Archived</param>
+/// <param name="Sezon">Fall, Spring, Summer</param>
+/// <param name="Durum">Open, Closed, Archived</param>
 public record AkademikDonemDto(
     Guid Id, string Yil, string Sezon, string Durum, int DersSayisi,
     DateTime OlusturmaZamani, DateTime? KapanisZamani, DateTime? ArsivlenmeZamani);

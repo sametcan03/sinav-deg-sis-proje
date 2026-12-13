@@ -31,7 +31,7 @@ public static class BagimlilikEnjeksiyonu
         servisler.AddSingleton<Sds.Application.Reports.IRaporBelgeCizicisi, Reports.RaporBelgeCizicisi>();
         servisler.AddSingleton(ayar.GetSection("Grading").Get<NotlandirmaPolitikasi>() ?? new NotlandirmaPolitikasi());
 
-        // Yapay zeka sağlayıcısı yapılandırmadan seçilir; yeni sağlayıcı için IAiClient uygulaması eklenir.
+        // Yapay zeka sağlayıcısı yapılandırmadan seçilir; yeni sağlayıcı için IAiIstemcisi uygulaması eklenir.
         var ai = ayar.GetSection("Ai");
         servisler.Configure<AiSecenekleri>(ai);
         switch (ai["Provider"]?.Trim().ToLowerInvariant())

@@ -28,8 +28,8 @@ public record GuvenirlikDto(string Yontem, decimal? Katsayi, int OgeSayisi, int 
 public record PuanKutuDto(string Etiket, int Sayi, decimal Oran);
 
 /// <summary>5.2 Çıktı başarısının hesabı: bir sorunun çıktıya katkısı.</summary>
-/// <param name="Share">Sorunun puanından bu çıktıya düşen pay (%).</param>
-/// <param name="AverageEarned">Öğrencilerin bu sorudan çıktıya taşıdığı ortalama puan.</param>
+/// <param name="Pay">Sorunun puanından bu çıktıya düşen pay (%).</param>
+/// <param name="OrtalamaKazanilan">Öğrencilerin bu sorudan çıktıya taşıdığı ortalama puan.</param>
 public record CiktiKatkiDto(int SoruNumarasi, decimal SoruPuanlari, decimal Pay, decimal AtfedilenPuan,
     decimal OrtalamaKazanilan, decimal BasariOrani);
 
@@ -41,8 +41,8 @@ public record CiktiToplamlariDto(decimal EslenenPuan, decimal AtfedilenPuan, dec
 
 public record HarfSayiDto(string Harf, int Sayi);
 
-/// <param name="StudentCount">Sınava giren (puanlanan) öğrenci sayısı.</param>
-/// <param name="AbsentCount">Sınıf listesinde olup sınava girmeyen öğrenci sayısı.</param>
+/// <param name="OgrenciSayisi">Sınava giren (puanlanan) öğrenci sayısı.</param>
+/// <param name="DevamsizSayi">Sınıf listesinde olup sınava girmeyen öğrenci sayısı.</param>
 public record SinavBilgiDto(
     Guid Id, string DersKodu, string DersAdi, string Ad, DateOnly SinavTarihi, string Tur, string Durum,
     int SoruSayisi, decimal EnFazlaPuan, int OgrenciSayisi,
@@ -55,12 +55,12 @@ public record PuanOzetDto(
 
 public record HistogramKutuDto(decimal Kimden, decimal Kime, int Sayi);
 
-/// <param name="Discrimination">Ayırt edicilik: üst %27 ile alt %27 grubun doğru oranı farkı (-1..1). 0.30 üstü iyi kabul edilir.
+/// <param name="AyirtEdicilik">Ayırt edicilik: üst %27 ile alt %27 grubun doğru oranı farkı (-1..1). 0.30 üstü iyi kabul edilir.
 /// Yeterli veri yoksa (en az <see cref="ReportService.MinItemAnalysisStudents"/> öğrenci) null.</param>
-/// <param name="Difficulty">5.1 Madde güçlük indeksi p (0..1): doğru cevaplayanların oranı; açık uçluda ortalama puan / soru puanı.
+/// <param name="Gucluk">5.1 Madde güçlük indeksi p (0..1): doğru cevaplayanların oranı; açık uçluda ortalama puan / soru puanı.
 /// Yeterli veri yoksa null.</param>
-/// <param name="DifficultyLevel">Çok zor, Zor, Orta, Kolay, Çok kolay; yeterli veri yoksa "Yetersiz veri".</param>
-/// <param name="DiscriminationLevel">Çok iyi, İyi, Düzeltilmeli, Zayıf, Negatif; yeterli veri yoksa "Yetersiz veri".</param>
+/// <param name="GuclukDuzeyi">Çok zor, Zor, Orta, Kolay, Çok kolay; yeterli veri yoksa "Yetersiz veri".</param>
+/// <param name="AyirtEdicilikDuzeyi">Çok iyi, İyi, Düzeltilmeli, Zayıf, Negatif; yeterli veri yoksa "Yetersiz veri".</param>
 public record SoruIstatistikDto(
     int Numara, string? Konu, string? Metin, decimal EnYuksekPuan, bool Iptal,
     decimal DogruOran, decimal YanlisOran, decimal BosOran,
@@ -69,11 +69,11 @@ public record SoruIstatistikDto(
     Dictionary<string, decimal>? SecenekOranlari = null, List<PuanKutuDto>? PuanKutulari = null,
     decimal? Gucluk = null, string? GuclukDuzeyi = null, string? AyirtEdicilikDuzeyi = null);
 
-/// <param name="SuccessRate">Kazanıma bağlı sorulardan alınan puanın, alınabilecek puana oranı.</param>
-/// <param name="StudentsBelowThresholdRate">Bu kazanımda başarısı eşiğin (Threshold) altında kalan öğrenci oranı.</param>
-/// <param name="Level">Yetersiz, Gelişmeli, Yeterli (eşikler Dekanlık not kurallarından); hiç soru yoksa "Ölçülmedi",
+/// <param name="BasariOrani">Kazanıma bağlı sorulardan alınan puanın, alınabilecek puana oranı.</param>
+/// <param name="EsikOraniAltindaOgrenciler">Bu kazanımda başarısı eşiğin (Threshold) altında kalan öğrenci oranı.</param>
+/// <param name="Duzey">Yetersiz, Gelişmeli, Yeterli (eşikler Dekanlık not kurallarından); hiç soru yoksa "Ölçülmedi",
 /// soru var ama değerlendirilebilecek sonuç yoksa "Yetersiz veri".</param>
-/// <param name="StudentCount">5.2 İlişkili öğrenci sayısı: çıktının sorularında puanı değerlendirilen öğrenci.</param>
+/// <param name="OgrenciSayisi">5.2 İlişkili öğrenci sayısı: çıktının sorularında puanı değerlendirilen öğrenci.</param>
 public record CiktiIstatistikDto(
     Guid CiktiId, int Numara, string Kod, string Aciklama,
     List<int> SoruNumaralari, decimal? BasariOrani, decimal? EsikOraniAltindaOgrenciler,
@@ -92,7 +92,7 @@ public record AiBulguDto(string Baslik, string Ayrinti, List<string> CiktiKodlar
 /// <summary>Öğrenci × soru puan tablosu (Excel analiz formunun "Liste" sayfası). Sınava girmeyenler dahil değildir.</summary>
 public record SinavPuanSayfaDto(List<int> SoruNumaralari, List<decimal> SoruEnYuksekPuan, List<OgrenciPuanSatirDto> Ogrenciler);
 
-/// <param name="QuestionScores">Soru sırasına göre alınan puan; soru bazında puan yoksa null.</param>
+/// <param name="SoruPuanlari">Soru sırasına göre alınan puan; soru bazında puan yoksa null.</param>
 public record OgrenciPuanSatirDto(string OgrenciNo, string TamAd, decimal Puan, string Harf, List<decimal?> SoruPuanlari);
 
 /// <summary>
@@ -102,10 +102,10 @@ public record OgrenciPuanSatirDto(string OgrenciNo, string TamAd, decimal Puan, 
 public record OgrenciAnalizDto(Guid SinavId, bool Anonimlestirilmis, List<string> CiktiKodlari, List<OgrenciCiktiSatirDto> Ogrenciler,
     List<OrnekKagitDto> Ornekler, decimal Esik);
 
-/// <param name="Rates">Çıktı kodu → bu öğrencinin çıktı başarısı (%); ölçülmediyse null.</param>
+/// <param name="Oranlar">Çıktı kodu → bu öğrencinin çıktı başarısı (%); ölçülmediyse null.</param>
 public record OgrenciCiktiSatirDto(string OgrenciNo, string TamAd, decimal Puan, Dictionary<string, decimal?> Oranlar, int ZayifSayi);
 
-/// <param name="Band">Yüksek, Orta ya da Düşük başarı.</param>
+/// <param name="Aralik">Yüksek, Orta ya da Düşük başarı.</param>
 public record OrnekKagitDto(string Aralik, string Etiket, decimal Puan, List<OrnekCevapDto> Cevaplar);
 
 /// <summary>5.3 Bir öğrencinin çıktı başarısı (sonuç sayfası). Level: eşiklere göre düzey; puanı yoksa "Yetersiz veri".</summary>
