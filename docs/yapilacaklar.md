@@ -1,0 +1,22 @@
+# Yapılacaklar
+
+Kaynak: el yazısı notlar (2026-12-13) ve tasarım örneği [Elifranakemal/sds](https://github.com/Elifranakemal/sds).
+
+## 1. Tasarım (önce)
+
+- [x] Üst menü: ikonlu, çerçeveli düğmeler; kırmızı sayaç rozetleri; kullanıcı adının altında rol · birim.
+      ("Hızlı Tur" düğmesi kılavuzla birlikte eklenecek.)
+- [x] Ana sayfa (Derslerim): "Güncel Akademik Yıl" başlığı, sarı ikonlu ders kartları, "Ders Açma Talebi" düğmesi.
+- [x] Ders sayfası: üç sütunlu, renkli ikonlu sınav kutucukları; başlık altında kod · dönem · bölüm · öğretim elemanı.
+- [ ] Ders sayfası: "Dersin Öğrencileri", "Soru Bankası", "Geçmiş Yıllar" kartları.
+- [ ] Dekanlık / bölüm başkanlığı: "Genel Bakış" sayfası (ders, öğretim elemanı, öğrenci, bölüm sayaçları; bölüm karşılaştırması).
+
+## 2. Eksikler
+
+- [ ] **MÜDEK**: her sınavın en iyi / ortalama / kötü kâğıdı örnek olarak gösterilip indirilebilsin.
+- [ ] **Devamsızlık vb. kaldırılsın**: devamsızlık ve imza eksikliği işaretleme özellikleri gerekmiyor.
+- [ ] **Hızlı tanıtım / kılavuz**: her rol için adım adım tur.
+- [ ] **Dekan dersleri görmeyecek**: dekanlık yalnız bölüm ve bölüm başkanı tanımlar.
+- [ ] **Bölüm başkanı dersleri görmez**: dersin öğretim elemanı izin verirse ("bölüm başkanı görsün") görür.
+- [ ] **Rol seçimi**: birden çok rolü olan kullanıcı girişte panel seçer, üst menüden paneller arasında geçer.
+- [ ] **Başka fakültede ders**: öğretim elemanı B fakültesindeki dersini de aynı hesapla, aynı sistemde yürütür.
