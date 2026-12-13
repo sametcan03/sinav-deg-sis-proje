@@ -144,6 +144,13 @@ req GET "/api/exams/$E/report" "$ADM"; check "Dekanlık sınav raporunu görmez"
 req GET "/api/exams/$E/report" "$H"; check "Hoca raporu görür" 200
 [ -n "$(py "d['aiAnalizi']['model']")" ] && pass "Kaydedilen yorum raporda" || fail "yorum raporda yok"
 
+echo; echo "== MÜDEK örnek kâğıtları"
+req GET "/api/courses/$C/mudek-samples" "$H"; check "MÜDEK örnekleri" 200
+[ "$(py "'/'.join(k['cesit'] for k in d['sinavlar'][0]['kagitlar'])")" = "EnIyi/Ortalama/EnKotu" ] && pass "En iyi, ortalama, en kötü kâğıt" || fail "kağıtlar: $(py "d['sinavlar'][0]['kagitlar']")"
+[ "$(py "'%g/%g' % (d['sinavlar'][0]['kagitlar'][0]['puan'], d['sinavlar'][0]['kagitlar'][2]['puan'])")" = "100/50" ] && pass "En iyi 100, en kötü 50" || fail "puanlar"
+[ "$(py "len(d['sinavlar'][0]['kagitlar'][0]['sorular'])")" = "6" ] && pass "Kâğıtta 6 sorunun dökümü" || fail "sorular"
+req GET "/api/courses/$C/mudek-samples" "$ADM"; check "Dekanlık MÜDEK örneklerini görmez" 404
+
 echo; echo "== PDF rapor"
 STATUS=$(curl -s -o "$TMPD/rapor.pdf" -D "$TMPD/h.txt" -w "%{http_code}" "$BASE/api/exams/$E/report/pdf" -H "Authorization: Bearer $H")
 check "PDF indir" 200

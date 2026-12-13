@@ -53,6 +53,7 @@ public static class BagimlilikEnjeksiyonu
         servisler.AddScoped<CiktiEslestirmeServisi>();
         servisler.AddScoped<RaporServisi>();
         servisler.AddScoped<DonemRaporServisi>();
+        servisler.AddScoped<MudekOrnekServisi>();
         servisler.AddScoped<OptikSablonServisi>();
         servisler.AddScoped<DenetimGunlukServisi>();
         servisler.AddScoped<Sds.Application.Audit.DisaaktarmaDenetimi>();
