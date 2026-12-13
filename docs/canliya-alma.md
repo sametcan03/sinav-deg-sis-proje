@@ -21,9 +21,20 @@ yoktur: **her öğretim elemanı kendi kurum e-postasıyla, e-postasına gelen 6
 - **Bologna aktarımı öğretim elemanlarının e-posta adreslerini getirmeli.** Hesaplar
   `src/Sds.DataAccess/Seeding/Data/selcuk-bologna-2026.json` ve `selcuk-teknoloji-bilgisayar-2026.json` dosyalarından
   **şifresiz** açılır; kod bu dosyadaki adrese gider.
-  > **Dikkat:** Dosyadaki adresler `ad.soyad@selcuk.edu.tr` kalıbıyla **tahmin edilmiştir** (Bologna sitesi adres
-  > yayımlamıyor). Canlıya almadan önce adresler BİDB / Personel Daire Başkanlığı listesiyle karşılaştırılıp
-  > düzeltilmelidir. Yanlış adrese kod gitmez (adres kayıtlı değilse "kayıtlıysa gönderildi" iletisi görünür ama
+  > **Dikkat:** Dosyadaki adresler şimdilik `ad.soyad@selcuk.edu.tr` kalıbıyla **tahmin edilmiştir**: ders listeleri
+  > adres içermez; koordinatör bilgisi her dersin ayrıntı penceresindedir (`/Home/IDersAyrinti`, adresin orada
+  > olduğu site kesintisi nedeniyle henüz doğrulanamadı). Gerçek adresleri çekmek için:
+  >
+  > ```bash
+  > python3 scripts/bologna-eposta.py --kuru   # önce yalnız rapor
+  > python3 scripts/bologna-eposta.py          # JSON'u gerçek adreslerle günceller
+  > ```
+  >
+  > Betik 534 programın ders listesinden her koordinatörün bir dersini açar (~1.700 istek, ~15 dk) ve bulduğu
+  > `@selcuk.edu.tr` adresini yazar; bulunamayanlar `scripts/bologna-eposta-rapor.csv` dosyasına düşer ve
+  > BİDB / Personel Daire Başkanlığı listesiyle tamamlanır. Bologna sitesi yurt dışından erişimi zaman zaman
+  > kesiyor; betiği kampüs ağında ya da Türkiye'deki bir bilgisayarda çalıştırın. Güncellenen JSON commit'lenip
+  > **ilk canlı açılıştan önce** dağıtılmalıdır (tohumlama yalnız eksik hesapları ekler). Yanlış adrese kod gitmez (adres kayıtlı değilse "kayıtlıysa gönderildi" iletisi görünür ama
   > kod gönderilmez); hoca giremez, kimse başkasının hesabına da giremez. Sonradan Bölüm Başkanlığı
   > **Kullanıcılar → Düzenle** ekranından adresi düzeltebilir (adres değişince eski şifre iptal olur).
 - Bir e-posta gönderim hesabı (§4): hızlı deneme için **Brevo**, gerçek kullanım için **üniversite SMTP (BİDB)**.
