@@ -219,6 +219,8 @@ const ok = (cond, label, detail = '') => {
     await submit(page.locator('main form'));
     ok(page.url().includes('/Dersler/Ayrinti'), 'Ders tanımlandı');
     const courseUrl = new URL(page.url()).pathname;
+    ok((await page.locator('#content-hidden').count()) === 1 && (await page.locator('#type-cards').count()) === 0,
+        'Bölüm başkanı, hoca izin vermedikçe dersin içeriğini görmez (yalnız tanım ve atama)');
     await pick('select[name=kullaniciId]', teacherName);
     await submit(page.locator('form[action*="OgretimElemaniEkle"]'));
     ok((await main()).includes(teacherName), 'Öğretim elemanı derse atandı');
@@ -249,6 +251,9 @@ const ok = (cond, label, detail = '') => {
     await submit(page.locator('#oc-file form'));
     ok((await flash()).includes('4 yeni'), 'Öğrenme çıktıları dosyadan aktarıldı', await flash());
     await snap('ders-detay');
+    ok((await page.locator('#head-visibility').innerText()).includes('göremez'), 'Sorumlu hoca bölüm başkanı görme iznini görür (kapalı)');
+    await submit(page.locator('#head-visibility'));
+    ok((await flash()).includes('Bölüm başkanı artık'), 'Hoca "Bölüm başkanı görsün" iznini verdi', await flash());
 
     console.log('\n== Vize sihirbazı');
     await page.click('[data-type-card=Vize]');
@@ -530,6 +535,8 @@ const ok = (cond, label, detail = '') => {
     await Promise.all([page.waitForLoadState('networkidle'), page.click('#send-request')]);
     ok((await page.textContent('body')).includes('Talebiniz alındı'), 'Şifre sıfırlama talebi gönderildi');
     await login(headEmail, headPassword);
+    await go(courseUrl);
+    ok((await page.locator('#type-cards').count()) === 1 && (await page.locator('#content-hidden').count()) === 0, 'İzin verilince bölüm başkanı dersin içeriğini görür');
     ok((await page.locator('nav .badge').count()) >= 1, 'Bölüm başkanının menüsünde bekleyen talep görünür');
     ok((await page.locator('#nav-approvals .badge').count()) === 1, 'Menüde "Onaylar" bekleyen talep sayısıyla görünür');
     await go('/Onaylar');

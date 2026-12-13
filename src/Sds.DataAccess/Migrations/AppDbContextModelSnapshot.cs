@@ -267,6 +267,10 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("numeric(4,1)")
                         .HasColumnName("akts");
 
+                    b.Property<bool>("BaskanGorebilir")
+                        .HasColumnType("boolean")
+                        .HasColumnName("baskan_gorebilir");
+
                     b.Property<Guid>("BolumId")
                         .HasColumnType("uuid")
                         .HasColumnName("bolum_id");

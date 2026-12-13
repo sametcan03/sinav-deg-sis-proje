@@ -219,7 +219,7 @@ public class DonemPlanTestleri
         await Assert.ThrowsAsync<YasakHatasi>(() => _kurum.Dersler.DegerlendirmePlaniAyarlaAsync(ders.Id,
             new DegerlendirmePlanIstegi { Bilesenler = [new("Final", 100)] }, default));
         _kurum.Olarak(_kurum.CsBaskani); // bölüm başkanı dersi yönetir ama planı sorumlu öğretim elemanı belirler
-        await Assert.ThrowsAsync<YasakHatasi>(() => _kurum.Dersler.DegerlendirmePlaniAyarlaAsync(ders.Id,
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Dersler.DegerlendirmePlaniAyarlaAsync(ders.Id,
             new DegerlendirmePlanIstegi { Bilesenler = [new("Final", 100)] }, default));
         _kurum.Olarak(_kurum.CsOgretmeni);
         var dto = await _kurum.Dersler.DegerlendirmePlaniAyarlaAsync(ders.Id,

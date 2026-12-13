@@ -42,6 +42,9 @@ public class DerslerController(
         var idareYetkisi = acik && await kapsam.IdareYetkisiAsync(id, ct);
         var sorumluMi = acik && await kapsam.SorumluMiAsync(id, ct);
         var ogretimElemanlari = idareYetkisi || sorumluMi ? await dersler.AtanabilirOgretimElemanlariAsync(id, ct) : [];
+        // Bölüm Başkanlığı, sorumlu öğretim elemanı izin vermedikçe yalnız dersin tanımını ve atamalarını görür.
+        if (!await kapsam.IcerikGorunurMuAsync(id, ct))
+            return View(new DersAyrintiGorunumModeli(ders, false, idareYetkisi, false, [], [], ogretimElemanlari, IcerikGorunur: false));
         var tamamlanan = await sinavlar.TamamlananTurlerAsync(id, ct);
         var engeller = Enum.GetValues<SinavTuru>()
             .Select(t => (t, SinavServisi.SiraEngeli(t, tamamlanan)))
@@ -51,6 +54,17 @@ public class DerslerController(
             await ciktilar.ListeleAsync(id, ct), await sinavlar.ListeleAsync(id, ct), ogretimElemanlari, engeller,
             (await servisler.GetRequiredService<DonemKarsilastirmaServisi>().KarsilastirAsync(id, ct)).Donemler,
             (await servisler.GetRequiredService<DonemRaporServisi>().KurAsync(id, ct)).Ogrenciler));
+    }
+
+    /// <summary>Sorumlu öğretim elemanı, bölüm başkanının dersin içeriğini görmesine izin verir ya da izni kaldırır.</summary>
+    [HttpPost]
+    public async Task<IActionResult> BaskanGorunurlugu(Guid id, bool gorebilir, CancellationToken ct)
+    {
+        await dersler.BaskanGorunurluguAyarlaAsync(id, gorebilir, ct);
+        TempData.Bildirim(BildirimCesiti.Basari, gorebilir
+            ? "Bölüm başkanı artık dersin sınavlarını, notlarını ve raporlarını görebilir."
+            : "Bölüm başkanının ders içeriğini görme izni kaldırıldı.");
+        return RedirectToAction(nameof(Ayrinti), new { id });
     }
 
     // ---------- Dönem değerlendirmesi ----------

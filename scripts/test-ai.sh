@@ -192,7 +192,7 @@ contains "Özgün metin saklandı" '"asilMetin":'
 req POST "/api/exams/$E/report/improvements/$A1/decision" "$H" '{"karar":"Accept","not":"Gelecek hafta"}'; check "Kabul" 200
 req POST "/api/exams/$E/report/improvements" "$H" '{"metin":"Önermelerde başarı yeterli","ciktiNumarasi":2,"soruNumaralari":[2]}'; check "Kendi değerlendirmesi" 200
 contains "Kaynak öğretim elemanı" '"kaynak":"Instructor"'
-req POST "/api/exams/$E/report/improvements" "$BB" '{"metin":"Başka dersin hocası değil"}'; check "Derse atanmamış kişi ekleyemez" 403
+req POST "/api/exams/$E/report/improvements" "$BB" '{"metin":"Başka dersin hocası değil"}'; check "Derse atanmamış kişi ekleyemez (bölüm başkanı içeriği görmez)" 404
 
 echo; echo "== 6.2 İndirilen rapor = ekran"
 req GET "/api/exams/$E/report" "$H"; echo "$BODY" > "$OPTFILE.json"

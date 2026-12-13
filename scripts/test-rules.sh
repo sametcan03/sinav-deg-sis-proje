@@ -89,6 +89,8 @@ req POST /api/departments "$ADM" "$(J fakulteId "$F" ad "TEST Kural Bölüm $SUF
 make_head "$D"
 req POST /api/courses "$BB" "{\"kod\":\"K$SUF\",\"ad\":\"Eski Dönem Dersi\",\"akademikDonemId\":\"$OLD\",\"bolumId\":\"$D\"}"; check "Eski dönemde ders" 201; CO=$(jget '["id"]')
 req POST /api/courses "$BB" "{\"kod\":\"L$SUF\",\"ad\":\"Yeni Dönem Dersi\",\"akademikDonemId\":\"$NEW\",\"bolumId\":\"$D\"}"; check "Yeni dönemde ders" 201; CN=$(jget '["id"]')
+# Bölüm başkanı (öğretim elemanı da) kendini derslere atar; böylece dönem raporunu görür.
+for c in "$CO" "$CN"; do req POST "/api/courses/$c/instructors" "$BB" "$(J kullaniciId "$BBID")"; check "Bölüm başkanı derse atanır" 200; done
 req POST "/api/terms/$OLD/close" "$ADM"; check "Eski dönem kapatılır" 200
 req POST "/api/terms/$OLD/archive" "$ADM"; check "Eski dönem arşivlenir" 200
 

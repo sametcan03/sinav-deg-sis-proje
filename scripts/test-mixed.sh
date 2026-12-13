@@ -162,7 +162,12 @@ req POST "/api/exams/$E/lock" "$H"; check "Kilitle" 200
 req POST "/api/exams/$E/answer-keys/A/versions/1/restore" "$H"; check "Kilitli sınavda eski sürüme dönülemez" 409
 req PUT "/api/optical-templates/$T" "$ADM" "$(printf "$TPL" "$SUF" 4)"; check "Kilitli sınavın şablon düzeni değişmez" 409
 req PUT "/api/exams/$E/score-grid" "$H" "$(grid '1,1' '1,1' ',"gerekce":"kilitliyken deneme"')"; check "Kilitli sınavda puan değişmez" 409
-req GET "/api/exams/$E/score-grid" "$BB"; check "Bölüm başkanı tabloyu görür" 200
+req GET "/api/exams/$E/score-grid" "$BB"; check "Bölüm başkanı izin olmadan tabloyu görmez" 404
+req PUT "/api/courses/$C/head-visibility" "$BB" '{"gorebilir":true}'; check "Bölüm başkanı kendine izin veremez" 404
+req PUT "/api/courses/$C/head-visibility" "$H" '{"gorebilir":true}'; check "Sorumlu hoca bölüm başkanına izin verir" 200
+contains "İzin dersin bilgisinde" '"baskanGorebilir":true'
+req GET "/api/exams/$E/score-grid" "$BB"; check "Bölüm başkanı izinle tabloyu görür" 200
+req PUT "/api/exams/$E/score-grid" "$BB" "$(grid '1,1' '1,1')"; check "İzin yalnız görmektir: bölüm başkanı puan değiştiremez" 403
 
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"

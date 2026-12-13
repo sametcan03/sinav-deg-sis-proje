@@ -115,7 +115,7 @@ req GET "/api/exams/$E/results" "$H"; contains "Öğrenci puanlandı (4 doğru =
 req POST "/api/exams/$E/optical-records/manual" "$H" "$(J ogrenciNo "Y${SUF:4}" cevaplar "ABCDE")"; check "Aynı öğrenci ikinci kez girilemez" 409
 req POST "/api/exams/$E/optical-records/manual" "$H" "$(J ogrenciNo "Q${SUF:4}" cevaplar "ABXDE")"; check "Geçersiz şık reddedilir" 400
 req POST "/api/exams/$E/optical-records/manual" "$H" "$(J ogrenciNo "Q${SUF:4}" cevaplar "ABCDEA")"; check "Soru sayısından fazla cevap reddedilir" 400
-req POST "/api/exams/$E/optical-records/manual" "$BB" "$(J ogrenciNo "Q${SUF:4}" cevaplar "A")"; check "Derse atanmamış kullanıcı giremez" 403
+req POST "/api/exams/$E/optical-records/manual" "$BB" "$(J ogrenciNo "Q${SUF:4}" cevaplar "A")"; check "Derse atanmamış kullanıcı giremez (bölüm başkanı içeriği görmez)" 404
 req POST "/api/exams/$E/optical-records/$MR/reset" "$H"; check "Elle girilen kayıt silinir (geri al)" 200
 req GET "/api/exams/$E/optical-records" "$H"; lacks "Kayıt listeden kalktı" "$MR"
 req POST "/api/exams/$E/optical-records/manual" "$H" "$(J ogrenciNo "Y${SUF:4}" tamAd "Elle Öğrenci" cevaplar "ABCDE")"; check "Yeniden girilir" 200

@@ -21,6 +21,7 @@
                                  || (t.Type == "Butunleme" && planTypes.ContainsKey("Final"))
                                  || examsByType[t.Type].Any()).ToList();
     var hidden = types.Where(t => !shown.Contains(t)).ToList();
+    var students = Model.Ogrenciler ?? [];
 }
 <div class="d-flex flex-wrap align-items-start gap-2">
     <div class="flex-grow-1">
@@ -36,6 +37,26 @@
         </div>
     }
 </div>
+@if (Model.SorumluMi)
+{
+    <form asp-action="BaskanGorunurlugu" asp-route-id="@c.Id" method="post" class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2" id="head-visibility">
+        <i class="bi bi-eye@(c.BaskanGorebilir ? "" : "-slash")"></i>
+        <span class="flex-grow-1 small">
+            @if (c.BaskanGorebilir) { <text>Bölüm başkanı bu dersin sınavlarını, notlarını ve raporlarını <b>görebilir</b>.</text> }
+            else { <text>Bölüm başkanı bu dersin içeriğini <b>göremez</b>; yalnız ders tanımını ve atamaları görür.</text> }
+        </span>
+        <input type="hidden" name="gorebilir" value="@(c.BaskanGorebilir ? "false" : "true")" />
+        <button class="btn btn-sm @(c.BaskanGorebilir ? "btn-soft" : "btn-primary")" type="submit">@(c.BaskanGorebilir ? "İzni kaldır" : "Bölüm başkanı görsün")</button>
+    </form>
+}
+@if (!Model.IcerikGorunur)
+{
+    <div class="empty-panel mb-4" id="content-hidden">
+        <i class="bi bi-eye-slash fs-3 d-block mb-2"></i>
+        Dersin sınavları, notları ve raporları, sorumlu öğretim elemanı izin verdiğinde görünür.
+        Ders tanımını ve öğretim elemanı atamalarını aşağıdan yönetebilirsiniz.
+    </div>
+}
 @if (c.DonemDurumu != "Acik")
 {
     <div class="alert alert-secondary d-flex align-items-center gap-2" role="status">
@@ -47,6 +68,8 @@
     </div>
 }
 
+@if (Model.IcerikGorunur)
+{
 <div class="row g-3 mb-4" id="type-cards">
     @foreach (var (type, icon) in shown)
     {
@@ -120,7 +143,7 @@
 }
 
 
-@{ var students = Model.Ogrenciler ?? []; }
+
 <div class="card mb-4" id="course-students">
     <div class="card-header d-flex flex-wrap align-items-center gap-2">
         <span class="flex-grow-1">Dersin Öğrencileri</span>
@@ -199,7 +222,10 @@
     }
 </div>
 
+}
 <div class="row g-3">
+    @if (Model.IcerikGorunur)
+    {
     <div class="col-xl-8">
         <div class="card">
             <div class="card-header d-flex align-items-center">
@@ -272,7 +298,10 @@
         </div>
     </div>
 
-    <div class="col-xl-4">
+    }
+    <div class="@(Model.IcerikGorunur ? "col-xl-4" : "col-xl-6")">
+        @if (Model.IcerikGorunur)
+        {
         <div class="card mb-3" id="plan">
             <div class="card-header d-flex align-items-center">
                 <span class="flex-grow-1">Değerlendirme planı</span>
@@ -335,6 +364,7 @@
             </div>
         </div>
 
+        }
         <div class="card">
             <div class="card-header">Öğretim elemanları</div>
             <ul class="list-group list-group-flush">

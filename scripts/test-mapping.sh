@@ -160,7 +160,7 @@ req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?kabulEtme=false" "$H"
 req POST "/api/exams/$E/questions/1/outcomes/$OC2/decision?kabulEtme=true" "$H"; check "S1'in ÖÇ2 önerisi kabul" 200
 [ "$(q 1 '[o["durum"] for o in q["ciktilar"] if o["kod"]=="ÖÇ2"][0]')/$(jget '["onerilenSayi"]')" = "Onayli/3" ] && pass "Yalnızca bu öneri onaylandı (3 öneri bekliyor)" || fail "durum: $(q 1 'q["ciktilar"]')"
 req POST "/api/exams/$E/questions/1/outcomes/$OC3/decision?kabulEtme=true" "$H"; check "Olmayan öneri 404" 404
-req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?kabulEtme=true" "$BB"; check "Bölüm başkanı (hoca değil) karar veremez" 403
+req POST "/api/exams/$E/questions/1/outcomes/$OC1/decision?kabulEtme=true" "$BB"; check "Bölüm başkanı (hoca değil) karar veremez" 404
 
 echo; echo "== Onay / red / elle eşleştirme"
 req PUT "/api/exams/$E/questions/2/outcomes" "$H" "$(printf '{"ciktiIdler":["%s"],"konu":"Koşullu olasılık"}' "$OC3")"

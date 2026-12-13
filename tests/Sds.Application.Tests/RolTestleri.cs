@@ -42,9 +42,18 @@ public class RolTestleri
         _kurum.Olarak(_kurum.CsOgretmeni);
         Assert.Equal([csBenim.Id], await GorunurAsync());
 
+        // Bölüm başkanı içeriği yalnız sorumlu öğretim elemanının izin verdiği derste görür; tanımı hepsinde.
         _kurum.Olarak(_kurum.CsBaskani);
-        Assert.Equal(new[] { csBenim.Id, csDiger.Id }.Order(), (await GorunurAsync()).Order());
-        Assert.DoesNotContain(ee.Id, await GorunurAsync());
+        Assert.Empty(await GorunurAsync());
+        Assert.Equal(new[] { csBenim.Id, csDiger.Id }.Order(), (await _kurum.Kapsam.TanimliDerslerAsync(default)).Select(c => c.Id).ToList().Order());
+        _kurum.Olarak(_kurum.CsOgretmeni);
+        await _kurum.Dersler.BaskanGorunurluguAyarlaAsync(csBenim.Id, true, default);
+        _kurum.Olarak(_kurum.CsBaskani);
+        Assert.Equal([csBenim.Id], await GorunurAsync());
+        _kurum.Olarak(_kurum.CsOgretmen2); // başkasının dersine izin veremez
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Dersler.BaskanGorunurluguAyarlaAsync(csBenim.Id, true, default));
+        _kurum.Olarak(_kurum.CsBaskani); // bölüm başkanı kendine izin veremez
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Dersler.BaskanGorunurluguAyarlaAsync(csDiger.Id, true, default));
 
         // Dekanlık ders görmez (yalnız özet raporlar).
         _kurum.Olarak(_kurum.TeknikDekani);
@@ -76,6 +85,10 @@ public class RolTestleri
     {
         var sinav = _kurum.Sinav(_kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni));
 
+        _kurum.Olarak(_kurum.CsBaskani);
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Erisim.GorunurGetirAsync(sinav.Id, default)); // izin yok
+        _kurum.Olarak(_kurum.CsOgretmeni);
+        await _kurum.Dersler.BaskanGorunurluguAyarlaAsync(sinav.DersId, true, default);
         _kurum.Olarak(_kurum.CsBaskani);
         Assert.Equal(sinav.Id, (await _kurum.Erisim.GorunurGetirAsync(sinav.Id, default)).Id);
         await Assert.ThrowsAsync<YasakHatasi>(() => _kurum.Erisim.YonetilebilirGetirAsync(sinav.Id, default));

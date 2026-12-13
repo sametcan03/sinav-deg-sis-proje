@@ -59,4 +59,9 @@ public class DerslerController(DersServisi dersler) : ControllerBase
     [HttpDelete("{id:guid}/assistants/{kullaniciId:guid}")]
     public async Task<ActionResult<DersDto>> YardimciKaldir(Guid id, Guid kullaniciId, CancellationToken ct) =>
         await dersler.YardimciKaldirAsync(id, kullaniciId, ct);
+
+    /// <summary>Sorumlu öğretim elemanı, Bölüm Başkanlığının dersin içeriğini görmesine izin verir ya da izni kaldırır.</summary>
+    [HttpPut("{id:guid}/head-visibility")]
+    public async Task<ActionResult<DersDto>> BaskanGorunurlugu(Guid id, BaskanGorunurlukIstegi istek, CancellationToken ct) =>
+        await dersler.BaskanGorunurluguAyarlaAsync(id, istek.Gorebilir, ct);
 }
