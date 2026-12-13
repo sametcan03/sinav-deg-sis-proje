@@ -370,6 +370,11 @@ const ok = (cond, label, detail = '') => {
     const pdf = await page.request.get(BASE + reportPath.replace('/Rapor/', '/RaporPdf/'));
     ok(pdf.ok() && (await pdf.body()).subarray(0, 4).toString() === '%PDF', 'PDF rapor indirildi');
 
+    await go(courseUrl);
+    await Promise.all([page.waitForNavigation(), page.locator('#mudek-samples a').first().click()]);
+    ok((await page.locator('[data-mudek-exam]').count()) > 0 && (await page.locator('[data-paper=EnIyi]').count()) > 0
+      && (await page.locator('[data-paper=EnKotu]').count()) > 0, 'MÜDEK: en iyi / ortalama / en kötü kâğıt');
+    await downloads('mudek', 'MÜDEK örnek kâğıtları');
     await go(courseUrl.replace('/Ayrinti/', '/Donem/'));
     ok(/Vize %\d+/.test(await main()), 'Dönem analizi açıldı (ağırlık dönemin not kurallarından)');
     await downloads('outcomes', 'Ders öğrenme çıktısı raporu');

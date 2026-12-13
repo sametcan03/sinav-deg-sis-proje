@@ -18,6 +18,11 @@ public class DersDonemController(DonemRaporServisi donemler, DersServisi dersler
     public async Task<ActionResult<DonemKarsilastirmaDto>> Karsilastir(Guid dersId, [FromQuery] Guid? donemId, CancellationToken ct) =>
         await karsilastirma.KarsilastirAsync(dersId, ct, donemId);
 
+    /// <summary>MÜDEK örnek kâğıtları: her sınavın en iyi, ortalamaya en yakın ve en kötü kâğıdı (öğrenci kimliğiyle).</summary>
+    [HttpGet("mudek-samples")]
+    public async Task<ActionResult<MudekOrnekleriDto>> MudekOrnekleri(Guid dersId, [FromServices] MudekOrnekServisi ornekler, CancellationToken ct) =>
+        await ornekler.DersAsync(dersId, ct);
+
     private async Task<DonemRaporDto> IndirmeIcinAsync(Guid dersId, bool kimlikli, DisaaktarmaDenetimi denetim, string what, CancellationToken ct)
     {
         var rapor = await donemler.KurAsync(dersId, ct);

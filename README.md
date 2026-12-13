@@ -169,6 +169,8 @@ anahtarı, optik veri, sonuçlar, kazanım eşleştirme, rapor). API'yi doğruda
    `PUT /api/exams/{id}/questions/{no}/outcomes` (düzelt) ya da `.../outcome-mapping/approve-all`.
 7. **Rapor**: `GET /api/exams/{id}/report` (JSON), `POST /api/exams/{id}/report/analysis` (yapay zeka yorumu),
    `GET /api/exams/{id}/report/pdf` (grafikli PDF).
+8. **MÜDEK örnek kâğıtları**: `GET /api/courses/{id}/mudek-samples` — her sınavın en iyi, ortalamaya en yakın ve
+   en kötü kâğıdı (soru bazında cevap, puan, öğrenme çıktısı). Arayüzde ders sayfasından PDF/Word/Excel indirilir.
 
 ### Şifremi unuttum
 

@@ -146,6 +146,18 @@ public class DerslerController(
         return BelgeDosyasi(RaporBelgeleri.DersCiktilari(await DonemUstBilgisi(id, ct), rapor), bicim);
     }
 
+    /// <summary>MÜDEK örnek kâğıtları: her sınavın en iyi, ortalama ve en kötü kâğıdı.</summary>
+    public async Task<IActionResult> Mudek(Guid id, CancellationToken ct) =>
+        View(await servisler.GetRequiredService<MudekOrnekServisi>().DersAsync(id, ct));
+
+    /// <summary>MÜDEK örnek kâğıtları (PDF, Excel, Word). Öğrenci kimliği içerdiği için indirme denetim kaydına yazılır.</summary>
+    public async Task<IActionResult> MudekDosyasi(Guid id, string bicim, CancellationToken ct)
+    {
+        var ornekler = await servisler.GetRequiredService<MudekOrnekServisi>().DersAsync(id, ct);
+        await servisler.GetRequiredService<Sds.Application.Audit.DisaaktarmaDenetimi>().KimlikliAsync("Course", id, $"MÜDEK örnek kâğıtları ({bicim})", ct);
+        return BelgeDosyasi(MudekOrnekServisi.Belge(await DonemUstBilgisi(id, ct), ornekler), bicim);
+    }
+
     private Task<RaporUstBilgiDto> DonemUstBilgisi(Guid dersId, CancellationToken ct) =>
         servisler.GetRequiredService<RaporUstBilgiServisi>().DersAsync(dersId, null, ct);
 

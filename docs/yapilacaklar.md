@@ -13,7 +13,9 @@ Kaynak: el yazısı notlar (2026-12-13) ve tasarım örneği [Elifranakemal/sds]
 
 ## 2. Eksikler
 
-- [ ] **MÜDEK**: her sınavın en iyi / ortalama / kötü kâğıdı örnek olarak gösterilip indirilebilsin.
+- [x] **MÜDEK**: her sınavın en iyi / ortalama / kötü kâğıdı örnek olarak gösterilip indirilebilsin.
+      Ders sayfasında "MÜDEK Örnek Kâğıtları": en yüksek puan, ortalamaya en yakın ve en düşük puanlı kâğıt; soru bazında
+      cevap, puan ve öğrenme çıktısı. PDF/Word/Excel indirilir (kimlikli, denetim kaydına yazılır). API: `GET /api/courses/{id}/mudek-samples`.
 - [x] **Devamsızlık vb. kaldırılsın**: devamsızlık ve imza eksikliği işaretleme özellikleri gerekmiyor.
       Ekran, API ucu, rapor alanı ve tablo kaldırıldı (göç: DevamsizlikKaldirildi). Sınava girmeme ("girmedi") kaydı duruyor.
 - [ ] **Hızlı tanıtım / kılavuz**: her rol için adım adım tur.
