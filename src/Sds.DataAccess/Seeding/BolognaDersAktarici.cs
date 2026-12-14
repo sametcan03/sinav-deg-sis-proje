@@ -41,7 +41,7 @@ public static class BolognaDersAktarici
         var kullanicilar = await db.Kullanicilar.Where(k => k.AktifMi && (k.Roller & KullaniciRolleri.OgretimElemani) != 0)
             .ToDictionaryAsync(k => k.Eposta, k => k.Id, ct);
         var kurallar = kapsam.ServiceProvider.GetRequiredService<NotKurallariServisi>();
-        var donemler = new Dictionary<(Guid Fakulte, Donem Donem), AkademikDonem>();
+        var donemler = new Dictionary<(Guid Fakulte, Donem Donem), Guid>();
         var mevcutKodlar = new Dictionary<Guid, HashSet<string>>();
         int eklenen = 0, atanan = 0, bolumYok = 0;
 
@@ -54,19 +54,17 @@ public static class BolognaDersAktarici
             }
             foreach (var ders in bolumGrubu.Dersler)
             {
-                var donem = await DonemAsync(db, kurallar, donemler, bolum.FakulteId, ders.Yariyil % 2 == 0 ? Donem.Bahar : Donem.Guz, ct);
-                if (!mevcutKodlar.TryGetValue(donem.Id, out var kodlar))
+                var donemId = await DonemAsync(db, kurallar, donemler, bolum.FakulteId, ders.Yariyil % 2 == 0 ? Donem.Bahar : Donem.Guz, ct);
+                if (!mevcutKodlar.TryGetValue(donemId, out var kodlar))
                 {
-                    kodlar = db.Entry(donem).State == EntityState.Added
-                        ? []
-                        : (await db.Dersler.IgnoreQueryFilters().Where(d => d.AkademikDonemId == donem.Id).Select(d => d.Kod).ToListAsync(ct)).ToHashSet();
-                    mevcutKodlar[donem.Id] = kodlar;
+                    kodlar = (await db.Dersler.IgnoreQueryFilters().Where(d => d.AkademikDonemId == donemId).Select(d => d.Kod).ToListAsync(ct)).ToHashSet();
+                    mevcutKodlar[donemId] = kodlar;
                 }
                 if (!kodlar.Add(ders.Kod)) continue;
 
                 var yeni = new Ders
                 {
-                    Kod = ders.Kod, Ad = ders.Ad, AkademikDonem = donem, BolumId = bolum.Id,
+                    Kod = ders.Kod, Ad = ders.Ad, AkademikDonemId = donemId, BolumId = bolum.Id,
                     Yariyil = ders.Yariyil, Akts = ders.Akts,
                 };
                 if (ders.Koordinator is { } eposta && kullanicilar.TryGetValue(eposta, out var kullaniciId))
@@ -77,11 +75,10 @@ public static class BolognaDersAktarici
                 db.Dersler.Add(yeni);
                 eklenen++;
             }
-            // Bellek şişmesin: her bölümden sonra yazılır ve izleme bırakılır.
+            // Bellek şişmesin: her bölümden sonra yazılır ve izleme bırakılır. Dönemler kimlikle tutulduğu için
+            // yeniden okunmaz (uzak veritabanında her bölümde tüm dönemleri okumak açılışı dakikalarca uzatıyordu).
             await db.SaveChangesAsync(ct);
             db.ChangeTracker.Clear();
-            foreach (var anahtar in donemler.Keys.ToList())
-                donemler[anahtar] = await db.AkademikDonemler.FirstAsync(d => d.Id == donemler[anahtar].Id, ct);
         }
 
         var ozet = $"Bologna ders kataloğu yüklendi: {eklenen} ders eklendi, {atanan} derse koordinatörü atandı"
@@ -96,12 +93,12 @@ public static class BolognaDersAktarici
     }
 
     /// <summary>Fakültenin 2026-2027 Güz/Bahar dönemi; yoksa fakültenin güncel not kurallarıyla açılır.</summary>
-    private static async Task<AkademikDonem> DonemAsync(UygulamaDbBaglami db, NotKurallariServisi kurallar,
-        Dictionary<(Guid, Donem), AkademikDonem> onbellek, Guid fakulteId, Donem donemTuru, CancellationToken ct)
+    private static async Task<Guid> DonemAsync(UygulamaDbBaglami db, NotKurallariServisi kurallar,
+        Dictionary<(Guid, Donem), Guid> onbellek, Guid fakulteId, Donem donemTuru, CancellationToken ct)
     {
-        if (onbellek.TryGetValue((fakulteId, donemTuru), out var donem))
-            return donem;
-        donem = await db.AkademikDonemler.FirstOrDefaultAsync(d => d.FakulteId == fakulteId && d.Yil == AkademikYil && d.Sezon == donemTuru, ct);
+        if (onbellek.TryGetValue((fakulteId, donemTuru), out var donemId))
+            return donemId;
+        var donem = await db.AkademikDonemler.FirstOrDefaultAsync(d => d.FakulteId == fakulteId && d.Yil == AkademikYil && d.Sezon == donemTuru, ct);
         if (donem is null)
         {
             // Kural yoksa ilk sürümü burada eklenir; aynı fakültenin ikinci dönemi yeniden eklemesin diye hemen yazılır.
@@ -110,7 +107,7 @@ public static class BolognaDersAktarici
             db.AkademikDonemler.Add(donem);
             await db.SaveChangesAsync(ct);
         }
-        return onbellek[(fakulteId, donemTuru)] = donem;
+        return onbellek[(fakulteId, donemTuru)] = donem.Id;
     }
 
     private static string? DosyaYolu(string dosya) => Path.IsPathRooted(dosya)
