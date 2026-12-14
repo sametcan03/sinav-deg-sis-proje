@@ -16,10 +16,10 @@ public record DonemRaporDto(
 
 public record DonemDersDto(
     Guid Id, string Kod, string Ad, string AkademikYil, string Donem, string BolumAdi, string FakulteAdi,
-    int VizeAgirligi, int FinalAgirligi, List<PlanOgeDto>? Plan = null);
+    int VizeAgirligi, decimal FinalAgirligi, List<PlanOgeDto>? Plan = null);
 
 /// <summary>Değerlendirme planı bileşeni: tür (Midterm, Final, Project, ...) ve yüzde ağırlık.</summary>
-public record PlanOgeDto(string Tur, int Agirlik, int Sayi = 1);
+public record PlanOgeDto(string Tur, decimal Agirlik, int Sayi = 1, int? GrupIciAgirlik = null);
 
 /// <param name="Tur">Midterm, Final ya da Makeup.</param>
 /// <param name="GecmeOrani">Sınav bazında geçme notunu (100 üzerinden) alanların oranı.</param>

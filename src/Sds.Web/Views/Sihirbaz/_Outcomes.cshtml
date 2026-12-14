@@ -40,11 +40,21 @@
                                     </td>
                                 }
                             </tr>
+                            <tr>
+                                <td class="fw-semibold" title="Şıklar karıştırıldıysa: bu kitapçığın A, B, C... şıklarının A kitapçığındaki karşılıkları">Şık sırası</td>
+                                @for (var i = 0; i < e.SoruSayisi; i++)
+                                {
+                                    var sec = key.SecenekSiralari is { } ss && i < ss.Count ? ss[i] : "";
+                                    <td><input class="form-control form-control-sm px-1 text-center @(sec.Length > 0 ? "filled" : "")" style="min-width:4.2rem" name="secenek" value="@sec"
+                                               maxlength="10" placeholder="ABCDE" aria-label="@booklet kitapçığı @(i + 1). sorunun şık sırası" disabled="@(!Model.Duzenlenebilir)" /></td>
+                                }
+                            </tr>
                         </tbody>
                     </table>
                 </div>
                 <div class="d-flex align-items-center gap-2">
-                    <span class="fs-xs text-muted-app flex-grow-1">Üst satır A kitapçığındaki soru numarası değil, @booklet kitapçığındaki sıradır; her hücreye o sorunun A'daki numarasını seçin.</span>
+                    <span class="fs-xs text-muted-app flex-grow-1">Üst satır A kitapçığındaki soru numarası değil, @booklet kitapçığındaki sıradır; her hücreye o sorunun A'daki numarasını seçin.
+                        Şıklar da karıştırıldıysa "Şık sırası"na bu kitapçığın A, B, C... şıklarının A kitapçığındaki karşılığını yazın (ör. CABDE: buradaki A şıkkı A kitapçığındaki C'dir); boş bırakılan aynı sıradadır. Şık sırası yalnız şık analizini etkiler, puanlama her kitapçığın kendi anahtarıyla yapılır.</span>
                     @if (Model.Duzenlenebilir) { <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-save me-1"></i>Kaydet</button> }
                 </div>
             </form>

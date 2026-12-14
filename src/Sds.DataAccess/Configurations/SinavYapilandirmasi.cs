@@ -19,6 +19,7 @@ public class SinavYapilandirmasi : IEntityTypeConfiguration<Sinav>
         olusturucu.Property(e => e.Durum).HasConversion<string>().HasMaxLength(20);
         olusturucu.Property(e => e.EnFazlaPuan).HasPrecision(6, 2);
         olusturucu.Property(e => e.ArsivBasvurusu).HasMaxLength(500);
+        olusturucu.Property(e => e.GenelDegerlendirme).HasMaxLength(8000);
 
         olusturucu.HasOne(e => e.Ders)
             .WithMany(c => c.Sinavlar)

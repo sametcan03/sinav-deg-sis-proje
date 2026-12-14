@@ -640,6 +640,11 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("sira");
 
+                    b.Property<string>("SecenekSirasi")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("secenek_sirasi");
+
                     b.Property<int>("SoruNumarasi")
                         .HasColumnType("integer")
                         .HasColumnName("soru_no");
@@ -1350,6 +1355,15 @@ namespace Sds.DataAccess.Migrations
                         .HasPrecision(6, 2)
                         .HasColumnType("numeric(6,2)")
                         .HasColumnName("toplam_puan");
+
+                    b.Property<string>("GenelDegerlendirme")
+                        .HasMaxLength(8000)
+                        .HasColumnType("character varying(8000)")
+                        .HasColumnName("genel_degerlendirme");
+
+                    b.Property<DateTime?>("GenelDegerlendirmeZamani")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("genel_degerlendirme_zamani");
 
                     b.Property<DateTime?>("GuncellemeZamani")
                         .HasColumnType("timestamp with time zone")

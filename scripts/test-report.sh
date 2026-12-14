@@ -142,6 +142,12 @@ req GET "/api/exams/$E/report" "$ADM"; check "Dekanlık sınav raporunu görmez"
 req GET "/api/exams/$E/report" "$H"; check "Hoca raporu görür" 200
 [ -n "$(py "d['aiAnalizi']['model']")" ] && pass "Kaydedilen yorum raporda" || fail "yorum raporda yok"
 
+echo; echo "== Sınavın genel değerlendirmesi (§10)"
+req PUT "/api/exams/$E/report/evaluation" "$H" '{"metin":"Sınav genelinde başarı orta düzeyde.\nÖÇ2 için ek uygulama yapılacak."}'; check "Genel değerlendirme kaydedildi" 200
+[ "$(py "d['genelDegerlendirme']['metin'].split(chr(10))[1]")" = "ÖÇ2 için ek uygulama yapılacak." ] && pass "Düzenlenmiş metin raporda" || fail "genel değerlendirme: $(py "d.get('genelDegerlendirme')")"
+req PUT "/api/exams/$E/report/evaluation" "$ADM" '{"metin":"x"}'; check "Dekanlık genel değerlendirme yazamaz" 404
+req PUT "/api/exams/$E/report/evaluation" "$H" "{\"metin\":\"$(printf 'a%.0s' $(seq 1 8001))\"}"; check "8000 karakter sınırı" 400
+
 echo; echo "== MÜDEK örnek kâğıtları"
 req GET "/api/courses/$C/mudek-samples" "$H"; check "MÜDEK örnekleri" 200
 [ "$(py "'/'.join(k['cesit'] for k in d['sinavlar'][0]['kagitlar'])")" = "EnIyi/Ortalama/EnKotu" ] && pass "En iyi, ortalama, en kötü kâğıt" || fail "kağıtlar: $(py "d['sinavlar'][0]['kagitlar']")"
@@ -160,7 +166,7 @@ grep -qi "content-type: application/pdf" "$TMPD/h.txt" && pass "İçerik türü 
 [ "$(head -c 4 "$TMPD/rapor.pdf")" = "%PDF" ] && pass "Geçerli PDF başlığı" || fail "PDF değil"
 if command -v pdftotext >/dev/null; then
   pdftotext -layout "$TMPD/rapor.pdf" "$TMPD/rapor.txt"
-  for word in "Sınav Analiz Raporu" "Öğrenme çıktılarına göre başarı" "Koşullu olasılık hesaplar." "Değerlendirme (yapay zeka)" "ÖÇ2 eksik" "Soru analizi" "Puan dağılımı"; do
+  for word in "Sınav Analiz Raporu" "Öğrenme çıktılarına göre başarı" "Koşullu olasılık hesaplar." "Sınavın genel değerlendirmesi" "ÖÇ2 için ek uygulama yapılacak." "Soru analizi" "Puan dağılımı"; do
     grep -q "$word" "$TMPD/rapor.txt" && pass "PDF'te: $word" || fail "PDF'te yok: $word"
   done
 fi

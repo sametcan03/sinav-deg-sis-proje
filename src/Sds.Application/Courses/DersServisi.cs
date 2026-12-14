@@ -105,7 +105,10 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
     {
         await kapsam.SorumluDogrulaAsync(id, ct, "Değerlendirme planını yalnızca dersin sorumlu öğretim elemanı değiştirebilir.");
 
-        var plan = DegerlendirmePlani.Dogrula(istek.Bilesenler.Select(NotKurallariServisi.BilesenYap));
+        var bilesenler = istek.Bilesenler.Select(NotKurallariServisi.BilesenYap);
+        var plan = istek.YariyilIciAgirligi is { } grup
+            ? DegerlendirmePlani.Gruplu(grup, bilesenler)
+            : DegerlendirmePlani.Dogrula(bilesenler.Select(b => b with { GrupIciAgirlik = null }));
         var ders = await db.Dersler.FirstAsync(c => c.Id == id, ct);
         ders.DegerlendirmePlani = DegerlendirmePlani.Serilestir(plan);
         ders.VizeAgirligi = DegerlendirmePlani.VizeAgirligi(plan);
@@ -325,7 +328,7 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
                 .Select(i => new DersOgretimElemaniDto(i.KullaniciId, i.TamAd, i.Rol.ToString()))
                 .ToList(),
             c.VizeAgirligi, c.AkademikDonemId, c.DonemDurumu.ToString(), c.Yariyil, c.Kredi, c.Akts,
-            DegerlendirmePlani.Oku(c.DegerlendirmePlani, c.VizeAgirligi).Select(p => new PlanOgeDto(p.Tur.ToString(), p.Agirlik, p.Sayi)).ToList(),
+            DegerlendirmePlani.Oku(c.DegerlendirmePlani, c.VizeAgirligi).Select(p => new PlanOgeDto(p.Tur.ToString(), p.Agirlik, p.Sayi, p.GrupIciAgirlik)).ToList(),
             c.RaporDurumu == RaporDurumu.Gonderildi, c.RaporDurumu.ToString(), c.RaporGonderimZamani, c.RevizyonNotu)).ToList();
     }
 

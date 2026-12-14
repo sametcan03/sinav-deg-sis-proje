@@ -16,7 +16,18 @@ public record SinavRaporDto(
     AiAnalizDto? AiAnalizi,
     List<HarfSayiDto>? HarfDagilimi = null,
     CiktiToplamlariDto? CiktiToplamlari = null,
-    GuvenirlikDto? Guvenirlik = null);
+    GuvenirlikDto? Guvenirlik = null,
+    GenelDegerlendirmeDto? GenelDegerlendirme = null);
+
+/// <summary>§10 Sınavın genel değerlendirmesi (öğretim elemanının metni; yapay zekâ yorumundan düzenlenebilir).</summary>
+public record GenelDegerlendirmeDto(string Metin, DateTime? Zaman);
+
+public class GenelDegerlendirmeIstegi
+{
+    /// <summary>Boş metin değerlendirmeyi kaldırır.</summary>
+    [System.ComponentModel.DataAnnotations.MaxLength(8000, ErrorMessage = "Genel değerlendirme en fazla 8000 karakter olabilir.")]
+    public string? Metin { get; set; }
+}
 
 /// <summary>
 /// 5.1 Güvenirlik: çoktan seçmelide KR-20, puanlı (açık uçlu/karma) sınavda Cronbach alfa. 0,70 ve üstü yeterli kabul edilir.
@@ -85,7 +96,27 @@ public record ZayifSoruDto(int Numara, string? Konu, decimal YanlisVeyaBosOran);
 public record KonuIstatistikDto(string Konu, List<int> SoruNumaralari, decimal BasariOrani);
 
 public record AiAnalizDto(
-    string Ozet, List<AiBulguDto> Bulgular, List<string> Tavsiyeler, string Model, DateTime OlusturmaZamani);
+    string Ozet, List<AiBulguDto> Bulgular, List<string> Tavsiyeler, string Model, DateTime OlusturmaZamani)
+{
+    /// <summary>§10 Yorumun düz metni: öğretim elemanı genel değerlendirmeye aktarıp düzenler.</summary>
+    public string DuzMetin()
+    {
+        var s = new System.Text.StringBuilder(Ozet.Trim());
+        if (Bulgular.Count > 0)
+        {
+            s.Append("\n\n");
+            foreach (var b in Bulgular)
+                s.Append("- ").Append(b.Baslik).Append(": ").Append(b.Ayrinti).Append('\n');
+        }
+        if (Tavsiyeler.Count > 0)
+        {
+            s.Append("\nÖneriler:\n");
+            foreach (var t in Tavsiyeler)
+                s.Append("- ").Append(t).Append('\n');
+        }
+        return s.ToString().TrimEnd();
+    }
+}
 
 public record AiBulguDto(string Baslik, string Ayrinti, List<string> CiktiKodlari, List<int> SoruNumaralari);
 

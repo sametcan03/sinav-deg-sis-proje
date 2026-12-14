@@ -72,6 +72,13 @@ public class DegerlendirmePlanIstegi
 {
     [Required, MinLength(1)]
     public List<Sds.Application.Reports.PlanOgeDto> Bilesenler { get; init; } = [];
+
+    /// <summary>
+    /// §7 Gruplu plan: yarıyıl içi grubunun dönem notundaki ağırlığı (1-100). Verilirse <see cref="Bilesenler"/>'deki
+    /// ağırlıklar finalden başka bileşenlerin grup içi paylarıdır (toplam 100); final kalan payı alır.
+    /// </summary>
+    [Range(1, 100)]
+    public int? YariyilIciAgirligi { get; init; }
 }
 
 public class DersAgirlikIstegi

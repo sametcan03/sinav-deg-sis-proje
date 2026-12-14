@@ -62,17 +62,19 @@ public class RaporServisi(
         var iptal = NotlandirmaServisi.IptalSorular(anahtarlar.Values);
         var puan = NotlandirmaServisi.SoruPuanlari(sinav, sorular, iptal);
 
+        var ceviri = await SecenekCevirisi.YukleAsync(db, sinavId, ct); // §9 kitapçık şıkları → asıl şıklar
         var devamsizSayi = await db.SinavSonuclari.CountAsync(r => r.SinavId == sinavId && r.Katilim != KatilimDurumu.Katildi, ct);
         var sonuclar = (await db.SinavSonuclari.AsNoTracking()
                 .Where(r => r.SinavId == sinavId && r.Katilim == KatilimDurumu.Katildi && r.HamPuan != null)
                 .Select(r => new
                 {
-                    r.OgrenciId, r.Ogrenci.OgrenciNo, r.Ogrenci.TamAd,
+                    r.OgrenciId, r.Ogrenci.OgrenciNo, r.Ogrenci.TamAd, r.Kitapcik,
                     Puan = r.FinalPuani ?? r.HamPuan ?? 0m,
-                    Cevaplar = r.Cevaplar.Select(a => new { a.SinavSoruId, a.VerilenSecenek, a.Puan }).ToList()
+                    Cevaplar = r.Cevaplar.Select(a => new { a.SinavSoruId, a.SinavSorusu.Numara, a.VerilenSecenek, a.Puan }).ToList()
                 })
                 .ToListAsync(ct))
-            .Select(r => new OgrenciSatiri(r.Puan, r.Cevaplar.ToDictionary(a => a.SinavSoruId, a => (a.VerilenSecenek, a.Puan)),
+            .Select(r => new OgrenciSatiri(r.Puan, r.Cevaplar.ToDictionary(a => a.SinavSoruId,
+                    a => (ceviri.Cevir(r.Kitapcik, a.Numara, a.VerilenSecenek), a.Puan)),
                 r.OgrenciId, r.OgrenciNo, r.TamAd))
             .ToList();
 
@@ -258,7 +260,26 @@ public class RaporServisi(
             sinav.Bicim.ToString(), devamsizSayi, ders.AkademikYil, ders.Bolum, ders.Fakulte);
         return new SinavRaporDto(bilgi, ozet, histogram, soruIstatistikleri, ciktiIstatistikleri, konuIstatistikleri, uyarilar,
             await EnSonAnalizAsync(sinavId, ct), harfler, toplamlar,
-            Guvenirlik(sinav, sorular.Where(q => !iptal.Contains(q.Numara)).ToList(), puan, sonuclar));
+            Guvenirlik(sinav, sorular.Where(q => !iptal.Contains(q.Numara)).ToList(), puan, sonuclar),
+            string.IsNullOrWhiteSpace(sinav.GenelDegerlendirme) ? null : new GenelDegerlendirmeDto(sinav.GenelDegerlendirme, sinav.GenelDegerlendirmeZamani));
+    }
+
+    /// <summary>
+    /// §10 Sınavın genel değerlendirmesini kaydeder (boş metin kaldırır). Öğretim elemanı kendi metnini yazar ya da
+    /// yapay zekâ yorumunu aktarıp düzenler. Kilitli ve arşivlenmiş sınavda değiştirilemez.
+    /// </summary>
+    public async Task<SinavRaporDto> GenelDegerlendirmeKaydetAsync(Guid sinavId, string? metin, CancellationToken ct)
+    {
+        var sinav = await erisim.YonetilebilirGetirAsync(sinavId, ct);
+        if (sinav.Durum is SinavDurumu.Kilitli or SinavDurumu.Arsivlenen)
+            throw new CakismaHatasi("Kilitli ya da arşivlenmiş sınavın değerlendirmesi değiştirilemez.");
+        metin = metin?.Replace("\r\n", "\n").Trim();
+        if (metin is { Length: > 8000 })
+            throw new HataliIstekHatasi("Genel değerlendirme en fazla 8000 karakter olabilir.", "Metin");
+        sinav.GenelDegerlendirme = string.IsNullOrEmpty(metin) ? null : metin;
+        sinav.GenelDegerlendirmeZamani = sinav.GenelDegerlendirme is null ? null : DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await KurAsync(sinavId, ct);
     }
 
     /// <summary>
@@ -277,10 +298,11 @@ public class RaporServisi(
             .Where(r => r.SinavId == sinavId && r.Katilim == KatilimDurumu.Katildi && r.HamPuan != null)
             .Select(r => new
             {
-                r.Ogrenci.OgrenciNo, r.Ogrenci.TamAd, Puan = r.FinalPuani ?? r.HamPuan ?? 0m,
-                Cevaplar = r.Cevaplar.Select(a => new { a.SinavSoruId, a.VerilenSecenek, a.Puan }).ToList()
+                r.Ogrenci.OgrenciNo, r.Ogrenci.TamAd, r.Kitapcik, Puan = r.FinalPuani ?? r.HamPuan ?? 0m,
+                Cevaplar = r.Cevaplar.Select(a => new { a.SinavSoruId, a.SinavSorusu.Numara, a.VerilenSecenek, a.Puan }).ToList()
             })
             .ToListAsync(ct);
+        var ceviri = await SecenekCevirisi.YukleAsync(db, sinavId, ct); // §9 örnek kâğıtta asıl şık gösterilir
         var baglantilar = await db.SoruCiktilari.AsNoTracking()
             .Where(l => l.SinavSorusu.SinavId == sinavId && l.Durum != BaglantiDurumu.Reddedilen)
             .Select(l => new { l.SinavSoruId, l.OgrenmeCiktiId, l.Agirlik, l.OgrenmeCiktisi.Numara })
@@ -320,7 +342,7 @@ public class RaporServisi(
                 ornekler.Add(new OrnekKagitDto(aralik, $"{aralik} başarı örneği", r.Puan, sorular.Select(q =>
                 {
                     var a = cevaplar.GetValueOrDefault(q.Id);
-                    return new OrnekCevapDto(q.Numara, a?.VerilenSecenek, dogru.GetValueOrDefault(q.Numara), a?.Puan ?? 0, decimal.Round(puan[q.Numara], 2));
+                    return new OrnekCevapDto(q.Numara, ceviri.Cevir(r.Kitapcik, q.Numara, a?.VerilenSecenek), dogru.GetValueOrDefault(q.Numara), a?.Puan ?? 0, decimal.Round(puan[q.Numara], 2));
                 }).ToList()));
             }
         }

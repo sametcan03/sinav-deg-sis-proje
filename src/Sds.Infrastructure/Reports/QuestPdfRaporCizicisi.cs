@@ -44,7 +44,10 @@ internal sealed class QuestPdfRaporCizicisi : IRaporPdfCizicisi
                 if (rapor.Guvenirlik is { } rel)
                     sutun.Item().Text($"Güvenirlik ({rel.Yontem}): " + (rel.Katsayi is { } c ? $"{N(c)} — {rel.Yorum}" : rel.Yorum)
                         + $" ({rel.OgeSayisi} soru, {rel.OgrenciSayisi} öğrenci)").FontSize(9);
-                if (rapor.AiAnalizi is { } ai)
+                // §10 Öğretim elemanının genel değerlendirmesi varsa yapay zekâ yorumunun yerine o basılır.
+                if (rapor.GenelDegerlendirme is { } gd)
+                    Kisim(sutun.Item(), "Sınavın genel değerlendirmesi", c => c.Item().Text(gd.Metin));
+                else if (rapor.AiAnalizi is { } ai)
                     Analiz(sutun.Item(), ai);
                 Ciktilar(sutun.Item(), rapor.Ciktilar);
                 if (rapor.CiktiToplamlari is { EslenenPuan: > 0 } toplamlar)

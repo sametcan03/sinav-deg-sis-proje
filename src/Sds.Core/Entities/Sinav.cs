@@ -39,6 +39,10 @@ public class Sinav : TemelVarlik, IYumusakSilinebilir
     public DateTime? KilitlenmeZamani { get; set; }
     public Guid? KilitleyenKullaniciId { get; set; }
 
+    /// <summary>§10 Sınavın genel değerlendirmesi: öğretim elemanının yazdığı ya da yapay zekâ yorumundan düzenlediği metin.</summary>
+    public string? GenelDegerlendirme { get; set; }
+    public DateTime? GenelDegerlendirmeZamani { get; set; }
+
     public DateTime? ArsivlenmeZamani { get; set; }
     public string? ArsivBasvurusu { get; set; }
 

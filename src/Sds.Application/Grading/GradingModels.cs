@@ -6,7 +6,8 @@ namespace Sds.Application.Grading;
 
 /// <param name="Cevaplar">Kitapçıktaki sıraya göre doğru seçenekler; "" = iptal edilen soru.</param>
 /// <param name="SoruSirasi">Kitapçıktaki her sıranın asıl (A kitapçığı) soru numarası.</param>
-public record CevapAnahtarDto(string Kitapcik, List<string> Cevaplar, List<int> SoruSirasi);
+/// <param name="SecenekSiralari">§9 Kitapçıktaki her sıranın şık sırası ("CABDE"; "" = asıl sırayla aynı).</param>
+public record CevapAnahtarDto(string Kitapcik, List<string> Cevaplar, List<int> SoruSirasi, List<string>? SecenekSiralari = null);
 
 public class CevapAnahtarIstegi
 {
@@ -22,6 +23,13 @@ public class CevapAnahtarIstegi
     /// A kitapçığı için verilmez.
     /// </summary>
     public List<int>? SoruSirasi { get; init; }
+
+    /// <summary>
+    /// §9 Kitapçıktaki her sıranın şık sırası: bu kitapçığın A, B, C... şıklarının asıl sorudaki karşılıkları (örn.
+    /// "CABDE"). "" = aynı sıra; null = kayıtlı sıralar korunur; [] = hepsi silinir. Yalnız şık analizi (dağılım, en çok seçilen yanlış şık) için kullanılır;
+    /// puanlama kitapçığın kendi cevap anahtarıyla yapılır. A kitapçığı için verilmez.
+    /// </summary>
+    public List<string>? SecenekSiralari { get; init; }
 }
 
 // ---------- Optik dosya ----------

@@ -74,7 +74,7 @@ public class NotKurallariServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelK
                     .OrderByDescending(t => t.Yil).ThenByDescending(t => t.Sezon)
                     .Select(t => $"{t.Yil} {DersKapsami.SezonAdi(t.Sezon)} ({DurumAdi(t.Durum)})")
                     .ToList(),
-                politika.GecerliVarsayilanPlan.Select(p => new Reports.PlanOgeDto(p.Tur.ToString(), p.Agirlik, p.Sayi)).ToList(),
+                politika.GecerliVarsayilanPlan.Select(p => new Reports.PlanOgeDto(p.Tur.ToString(), p.Agirlik, p.Sayi, p.GrupIciAgirlik)).ToList(),
                 s.GecerliTarih);
         }).ToList();
     }
@@ -109,7 +109,7 @@ public class NotKurallariServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelK
             GecenPuan = istek.GecenPuan,
             EnAzFinalPuani = istek.EnAzFinalPuani,
             VarsayilanVizeAgirligi = istek.VarsayilanVizeAgirligi,
-            VarsayilanPlan = istek.VarsayilanPlan is { Count: > 0 } dp ? DegerlendirmePlani.Dogrula(dp.Select(BilesenYap)) : null,
+            VarsayilanPlan = istek.VarsayilanPlan is { Count: > 0 } dp ? DegerlendirmePlani.Dogrula(dp.Select(BilesenYap).Select(b => b with { GrupIciAgirlik = null })) : null,
             CiktiZayifEsik = istek.CiktiZayifEsik,
             CiktiIyiEsik = istek.CiktiIyiEsik
         }.Yaz(surum);
@@ -130,7 +130,7 @@ public class NotKurallariServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelK
     /// <summary>Plan satırı → bileşen; bilinmeyen tür 400.</summary>
     public static DegerlendirmeBileseni BilesenYap(Reports.PlanOgeDto c) =>
         Enum.TryParse<SinavTuru>(c.Tur, true, out var t) && Enum.IsDefined(t)
-            ? new DegerlendirmeBileseni(t, c.Agirlik, c.Sayi)
+            ? new DegerlendirmeBileseni(t, c.Agirlik, c.Sayi, c.GrupIciAgirlik)
             : throw new HataliIstekHatasi($"Bilinmeyen bileşen: {c.Tur}.", "plan");
 
     /// <summary>Dönem sırası: önce akademik yıl, sonra Güz → Bahar → Yaz.</summary>

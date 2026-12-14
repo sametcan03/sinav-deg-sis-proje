@@ -275,7 +275,8 @@ public class SihirbazController(
     public async Task<IActionResult> Bonus(Guid id, decimal miktar, string? gerekce, List<Guid>? ogrenciIdler, CancellationToken ct)
     {
         var sonuc = await duzeltmeler.BonusEkleAsync(id, new BonusIstegi { Miktar = miktar, Gerekce = gerekce, OgrenciIdler = ogrenciIdler }, ct);
-        TempData.Bildirim(BildirimCesiti.Basari, $"{sonuc.EtkilenenSayi} öğrenciye {Ui.N(miktar)} puan eklendi.");
+        TempData.Bildirim(BildirimCesiti.Basari, $"{sonuc.EtkilenenSayi} öğrenciye {Ui.N(miktar)} puan eklendi."
+            + (sonuc.Uyarilar.Count > 0 ? " " + string.Join(" ", sonuc.Uyarilar) : ""));
         return Adim(id, 4);
     }
 
@@ -346,7 +347,7 @@ public class SihirbazController(
 
     /// <summary>B, C... kitapçıklarının her sırasındaki sorunun A'daki numarası.</summary>
     [HttpPost]
-    public async Task<IActionResult> SiraKaydet(Guid id, string kitapcik, List<int> sira, CancellationToken ct)
+    public async Task<IActionResult> SiraKaydet(Guid id, string kitapcik, List<int> sira, List<string?>? secenek, CancellationToken ct)
     {
         var anahtar = (await cevapAnahtarlari.ListeleAsync(id, ct)).FirstOrDefault(k => k.Kitapcik == kitapcik)
             ?? throw new HataliIstekHatasi($"Önce {kitapcik} kitapçığının cevap anahtarını girin.");
@@ -354,8 +355,12 @@ public class SihirbazController(
         // yalnızca her sıranın A kitapçığındaki karşılığı değişir.
         if (sira.Count != anahtar.Cevaplar.Count || sira.Distinct().Count() != sira.Count || sira.Any(q => q < 1 || q > anahtar.Cevaplar.Count))
             throw new HataliIstekHatasi("Her hücreye farklı bir soru numarası girilmeli (tüm hücreleri doldurun).");
-        await cevapAnahtarlari.AyarlaAsync(id, kitapcik, new CevapAnahtarIstegi { Cevaplar = anahtar.Cevaplar, SoruSirasi = sira }, ct);
-        TempData.Bildirim(BildirimCesiti.Basari, $"{kitapcik} kitapçığının soru eşleştirmesi kaydedildi; sonuçlar yeniden hesaplandı.");
+        await cevapAnahtarlari.AyarlaAsync(id, kitapcik, new CevapAnahtarIstegi
+        {
+            Cevaplar = anahtar.Cevaplar, SoruSirasi = sira, SecenekSiralari = (secenek ?? []).Select(s => s ?? "").ToList()
+        }, ct);
+        var sikli = (secenek ?? []).Any(s => !string.IsNullOrWhiteSpace(s));
+        TempData.Bildirim(BildirimCesiti.Basari, $"{kitapcik} kitapçığının soru{(sikli ? " ve şık" : "")} eşleştirmesi kaydedildi; sonuçlar yeniden hesaplandı.");
         return Adim(id, 5);
     }
 

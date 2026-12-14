@@ -119,4 +119,41 @@ public class DegerlendirmePlanTestleri
         await Assert.ThrowsAsync<CakismaHatasi>(() =>
             _kurum.Dersler.DegerlendirmePlaniAyarlaAsync(ders.Id, Istek(("Final", 100)), default));
     }
+
+    /// <summary>§7 Hocanın örneği: ara sınav grubu (vize %70, proje %20, kısa sınav %10) dönem notuna %40.</summary>
+    [Fact]
+    public async Task Gruplu_plan_grup_ici_paylardan_etkin_agirlik_hesaplar()
+    {
+        var ders = _kurum.Ders(_kurum.Cs, null, _kurum.CsOgretmeni);
+        _kurum.Olarak(_kurum.CsOgretmeni);
+
+        var dto = await _kurum.Dersler.DegerlendirmePlaniAyarlaAsync(ders.Id, new DegerlendirmePlanIstegi
+        {
+            YariyilIciAgirligi = 40,
+            Bilesenler = [new("Vize", 70), new("Proje", 20), new("KisaSinav", 10), new("Final", 999)]
+        }, default);
+
+        Assert.Equal([new PlanOgeDto("Vize", 28, 1, 70), new PlanOgeDto("KisaSinav", 4, 1, 10), new PlanOgeDto("Proje", 8, 1, 20),
+            new PlanOgeDto("Final", 60)], dto.Plan);
+        var plan = DegerlendirmePlani.Oku((await _kurum.Db.Dersler.AsNoTracking().FirstAsync(c => c.Id == ders.Id)).DegerlendirmePlani, 0);
+        Assert.True(DegerlendirmePlani.GrupluMu(plan));
+        Assert.Equal("Yarıyıl içi %40 (Vize %70 · Kısa sınav %10 · Proje %20) · Final %60", DegerlendirmePlani.Acikla(plan, DegerlendirmePlani.Ad));
+
+        // 50·0,28 + 100·0,04 + 80·0,08 + 70·0,60 = 14 + 4 + 6,4 + 42
+        var r = DonemNotu.Hesapla(plan, Puanlar((SinavTuru.Vize, 50), (SinavTuru.KisaSinav, 100), (SinavTuru.Proje, 80), (SinavTuru.Final, 70)), _politika);
+        Assert.Equal(66.4m, r.Agirlikli);
+    }
+
+    [Fact]
+    public void Gruplu_plan_kesirli_etkin_agirlik_ve_hatali_paylar()
+    {
+        var plan = DegerlendirmePlani.Gruplu(35, [new(SinavTuru.Vize, 70), new(SinavTuru.Odev, 30)]);
+        Assert.Equal([24.5m, 10.5m, 65m], plan.Select(c => c.Agirlik));
+        Assert.Equal(25, DegerlendirmePlani.VizeAgirligi(plan)); // eski tam sayı vize alanı yuvarlanır
+
+        Assert.Throws<HataliIstekHatasi>(() => DegerlendirmePlani.Gruplu(40, [new(SinavTuru.Vize, 70), new(SinavTuru.Proje, 20)]));
+        Assert.Throws<HataliIstekHatasi>(() => DegerlendirmePlani.Gruplu(0, [new(SinavTuru.Vize, 100)]));
+        // Grup %100: final yok, harf yalnız ağırlıklı nota göre.
+        Assert.DoesNotContain(DegerlendirmePlani.Gruplu(100, [new(SinavTuru.Proje, 100)]), c => c.Tur == SinavTuru.Final);
+    }
 }

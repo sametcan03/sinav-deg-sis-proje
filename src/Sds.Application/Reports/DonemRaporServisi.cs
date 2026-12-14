@@ -153,7 +153,7 @@ public class DonemRaporServisi(IUygulamaDbBaglami db, DersKapsami kapsam, NotKur
         return new DonemRaporDto(
             new DonemDersDto(ders.Id, ders.Kod, ders.Ad, ders.AkademikYil, ders.Donem.ToString(),
                 ders.Bolum, ders.Fakulte, vizeAgirligi, plan.FirstOrDefault(c => c.Tur == SinavTuru.Final)?.Agirlik ?? 0,
-                plan.Select(c => new PlanOgeDto(c.Tur.ToString(), c.Agirlik, c.Sayi)).ToList()),
+                plan.Select(c => new PlanOgeDto(c.Tur.ToString(), c.Agirlik, c.Sayi, c.GrupIciAgirlik)).ToList()),
             sinavIstatistikleri, ozet, ogrenciler, harfler, histogram, ciktilar, uyarilar, politika.Surum);
     }
 

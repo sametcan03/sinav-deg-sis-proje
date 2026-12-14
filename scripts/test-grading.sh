@@ -98,6 +98,7 @@ req PUT "/api/exams/$E/answer-keys/A" "$H" "$(key '["AB","B","C","D","E"]')"; ch
 req PUT "/api/exams/$E/answer-keys/C" "$H" "$(key '["A","B","C","D","E"]')"; check "Olmayan kitapçık reddedilir" 400
 req PUT "/api/exams/$E/answer-keys/A" "$H" "$(key '["A","B","C","D","E"]' '[5,4,3,2,1]')"; check "A için soru sırası verilemez" 400
 req PUT "/api/exams/$E/answer-keys/B" "$H" "$(key '["E","D","C","B","A"]' '[1,1,3,4,5]')"; check "Hatalı soru sırası reddedilir" 400
+req PUT "/api/exams/$E/answer-keys/B" "$H" '{"cevaplar":["E","D","C","B","A"],"soruSirasi":[5,4,3,2,1],"secenekSiralari":["ABCDD","","","",""]}'; check "Hatalı şık sırası reddedilir (§9)" 400
 # B kitapçığında sorular ters sırada: B'nin 1. sorusu A'nın 5. sorusu.
 req PUT "/api/exams/$E/answer-keys/b" "$H" "$(key '["e","d","c","b","a"]' '[5,4,3,2,1]')"; check "B anahtarı (ters sıra, küçük harf)" 200
 [ "$(jget '["soruSirasi"]')" = "[5, 4, 3, 2, 1]" ] && pass "B soru sırası kaydedildi" || fail "questionOrder: $(jget '["soruSirasi"]')"
@@ -141,6 +142,10 @@ req GET "/api/exams/$E/results" "$H"; [ "$(score_of "$N3")" = "45.00" ] && pass 
 req DELETE "/api/exams/$E/adjustments" "$H"; check "Tamamlanmış sınavda gerekçesiz kaldırma reddedilir" 400
 req DELETE "/api/exams/$E/adjustments?gerekce=Yanl%C4%B1%C5%9F%20verildi" "$H"; check "Gerekçeyle kaldırılır" 204
 req GET "/api/exams/$E/results" "$H"; [ "$(score_of "$N3")" = "40.00" ] && pass "Can yeniden 40" || fail "Can: $(score_of "$N3")"
+req POST "/api/exams/$E/adjustments/bonus" "$H" '{"miktar":70,"gerekce":"Tavan denemesi"}'; check "Bonus 70 puan" 200
+echo "$BODY" | grep -q "tavanına ulaştı" && pass "Tavana takılanlar bildirildi (§7)" || fail "tavan uyarısı yok: ${BODY:0:200}"
+req GET "/api/exams/$E/results" "$H"; [ "$(score_of "$N3")" = "100.00" ] && pass "Can 40 + 70 → 100'de kalır (bonus sınırı)" || fail "Can: $(score_of "$N3")"
+req DELETE "/api/exams/$E/adjustments?gerekce=Tavan%20denemesi" "$H"; check "Tavan denemesi kaldırıldı" 204
 req GET "/api/audit-logs?varlikTuru=ScoreAdjustment&islem=Delete" "$ADM"
 echo "$BODY" | grep -q "Gerekçe: Yanlış verildi" && pass "Gerekçe denetim kaydında" || fail "Denetimde gerekçe yok: ${BODY:0:200}"
 
