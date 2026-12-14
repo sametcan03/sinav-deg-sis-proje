@@ -29,6 +29,11 @@ olusturucu.Services.Configure<Microsoft.AspNetCore.Builder.ForwardedHeadersOptio
     o.KnownProxies.Clear();
 });
 
+// Web çerezle oturum açar; girişte üretilen JWT burada kullanılmaz. Anahtar verilmemişse (ör. Render) giriş
+// çökmesin diye her açılışta rastgele bir anahtar üretilir. API ayrı çalışıyorsa kendi Jwt:SigningKey'ini ister.
+if ((olusturucu.Configuration["Jwt:SigningKey"] ?? "").Length < 32)
+    olusturucu.Configuration["Jwt:SigningKey"] = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+
 olusturucu.Services.VeriErisimiEkle(baglantiString);
 olusturucu.Services.UygulamaEkle();
 olusturucu.Services.AltyapiEkle(olusturucu.Configuration);
