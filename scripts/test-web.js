@@ -168,8 +168,10 @@ const ok = (cond, label, detail = '') => {
     ok((await main()).includes('Sürüm 1') || (await main()).includes('Sürüm '), 'Not kuralları sürümleri listelenir');
     ok((await page.locator('#bands tbody tr').count()) >= 9, 'Harf aralıkları formda');
     await go('/Fakulteler');
-    ok((await page.locator('tr:has(.badge:has-text("Sizin fakülteniz")) a[href*="/Fakulteler/Duzenle/"]').count()) === 1
+    ok((await page.locator('tr:has([data-managed-faculty]) a[href*="/Fakulteler/Duzenle/"]').count()) === 1
         && (await page.locator('a[href*="/Fakulteler/Duzenle/"]').count()) === 1, 'Fakülte listesinde yalnız kendi fakültesi düzenlenir');
+    if (!(await page.locator('[data-all-faculties]').count()))
+      ok((await page.locator('main tbody tr').count()) === 1, 'Dekanlık yalnız kendi fakültesini görür');
     await go('/NotKurallari');
     ok((await page.inputValue('#GecerliTarih')).length === 10, 'Yürürlük tarihi formda (yönerge: tarih ve dönem)');
     await page.fill('#CiktiZayifEsik', '80');
@@ -294,6 +296,14 @@ const ok = (cond, label, detail = '') => {
         'Bölüm başkanı, rapor gönderilmedikçe dersin içeriğini görmez (yalnız tanım ve atama)');
     ok((await page.locator('#report-status-badge').innerText()).includes('Taslak') && (await page.locator('#report-submit').count()) === 0,
         'Bölüm başkanı taslak durumunu görür, gönderemez');
+    // Atama listesi: önce bu fakülte, sonra diğer fakültelerin öğretim elemanları; arama kutusu listeyi süzer.
+    ok((await page.locator('#assign-instructor optgroup[label="Bu fakülte"]').count()) === 1
+        && (await page.locator('#assign-instructor optgroup[label="Diğer fakülteler"] option').count()) > 0,
+      'Atama listesinde diğer fakültelerin öğretim elemanları ayrı grupta');
+    await page.fill('[data-filter-select="#assign-instructor"]', teacherName);
+    const shown = await page.locator('#assign-instructor option:not([hidden]):not([value=""])').count();
+    ok(shown === 1 && (await page.inputValue('#assign-instructor')) !== '', 'Arama kutusu listeyi süzer, tek eşleşme seçilir', String(shown));
+    await page.fill('[data-filter-select="#assign-instructor"]', '');
     await pick('select[name=kullaniciId]', teacherName);
     await submit(page.locator('form[action*="OgretimElemaniEkle"]'));
     ok((await main()).includes(teacherName), 'Öğretim elemanı derse atandı');

@@ -47,3 +47,5 @@ Her satır **Tespit edilen eksiklik – Yapılan düzeltme – Son durum** düze
 | Temiz sistem | Canlıda demo verisi kapalı (`Seed__DemoData` yok); yalnız kurum yapısı ve Bologna ders kataloğu yüklenir |
 | İlk yönetici hesapları | Teslim e-postasında; ilk girişte e-posta koduyla şifre belirlenir |
 | Öğretim elemanı hesapları | Bologna ve personel rehberinden; 1.742 kişinin 1.710'u gerçek kurum adresiyle, kalan 32 kişinin adresini Bölüm Başkanlığı düzeltir (liste: `scripts/selcuk-eposta-uygula.py` raporu) |
+| Fakülte kapsamı | Her Dekanlık yalnız kendi fakültesini görür; kurulum sorumlusu (`Seed__AdminEmail`) tüm fakülteleri görür ve "Yönet" ile seçtiği fakülteyi yönetir. Dekanlık, fakültedeki mevcut öğretim elemanını aratıp bölüm başkanı/Dekanlık yapabilir |
+| Bölümler/fakülteler arası ders | Başka bölümün ya da fakültenin öğretim elemanı derse atanabilir ve dersi görür; atama listesi "Bu fakülte / Diğer fakülteler" diye gruplu ve aranabilir |

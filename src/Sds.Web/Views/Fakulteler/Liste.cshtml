@@ -1,11 +1,16 @@
 @model List<Sds.Application.Organization.FakulteDto>
 @{
     ViewData["Title"] = "Fakülteler";
+    var tum = ViewBag.TumFakulteler is true;
 }
 <partial name="_PageHeader" model="@(new SayfaUstBilgisi("Fakülteler", $"{Model.Count} fakülte"))" />
 @if (Model.Count > 0 && !Model.Any(f => f.BenimMi))
 {
     <div class="alert alert-warning" data-no-faculty>Hesabınız bir fakülteye bağlı değil; fakülte adını düzenleyemezsiniz. Hesabın bölümünü Kullanıcılar sayfasından belirleyin.</div>
+}
+@if (tum)
+{
+    <div class="alert alert-info" data-all-faculties>Kurulum sorumlusu olarak tüm fakülteleri görüyorsunuz. <strong>Yönet</strong> ile seçtiğiniz fakültenin Dekanlık işlemlerini (bölümler, dönemler, Dekanlık ve bölüm başkanı atama, raporlar) yaparsınız. Diğer Dekanlık hesapları yalnız kendi fakültelerini görür.</div>
 }
 <div class="row g-3">
     <div class="col-lg-8">
@@ -17,9 +22,18 @@
                     @foreach (var f in Model)
                     {
                         <tr>
-                            <td>@f.Ad @if (f.BenimMi) { <span class="badge text-bg-primary ms-1">Sizin fakülteniz</span> }</td>
+                            <td>@f.Ad @if (f.BenimMi) { <span class="badge text-bg-primary ms-1" data-managed-faculty>@(tum ? "Yönettiğiniz fakülte" : "Sizin fakülteniz")</span> }</td>
                             <td class="text-end nowrap">
-                                <a class="btn btn-sm btn-outline-secondary" asp-controller="Bolumler" asp-action="Liste" asp-route-fakulteId="@f.Id" title="Bölümler"><i class="bi bi-diagram-3"></i></a>
+                                @if (f.BenimMi)
+                                {
+                                    <a class="btn btn-sm btn-outline-secondary" asp-controller="Bolumler" asp-action="Liste" title="Bölümler"><i class="bi bi-diagram-3"></i></a>
+                                }
+                                @if (tum && !f.BenimMi)
+                                {
+                                    <form asp-action="Sec" asp-route-id="@f.Id" method="post" class="d-inline">
+                                        <button class="btn btn-sm btn-primary" type="submit" data-select-faculty="@f.Ad">Yönet</button>
+                                    </form>
+                                }
                                 @if (f.BenimMi)
                                 {
                                     <a class="btn btn-sm btn-outline-primary" asp-action="Duzenle" asp-route-id="@f.Id" title="Düzenle"><i class="bi bi-pencil"></i></a>
@@ -37,6 +51,6 @@
         </div>
     </div>
     <div class="col-lg-4">
-        <p class="small text-body-secondary">Fakülteler kurulumda tanımlanır. Dekanlık Yönetimi kendi fakültesinin adını düzenleyebilir; bölümleri Bölümler sayfasından yönetir.</p>
+        <p class="small text-body-secondary">Fakülteler kurulumda tanımlanır. Dekanlık Yönetimi yalnız kendi fakültesini görür, adını düzenleyebilir ve bölümleri Bölümler sayfasından yönetir.</p>
     </div>
 </div>

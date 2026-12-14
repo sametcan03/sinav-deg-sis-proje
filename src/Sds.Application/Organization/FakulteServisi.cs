@@ -12,8 +12,11 @@ public class FakulteServisi(IUygulamaDbBaglami db, KurumKapsami kurum)
 {
     public async Task<List<FakulteDto>> ListeleAsync(CancellationToken ct)
     {
-        var benim = kurum.DekanMi ? (await kurum.BenAsync(ct)).FakulteId : null;
+        // Her Dekanlık yalnız kendi fakültesini görür; kurulum sorumlusu hepsini (yönettiği fakülte işaretli).
+        var benim = (await kurum.BenAsync(ct)).FakulteId;
+        var hepsi = kurum.TumFakultelerMi;
         return await db.Fakulteler.AsNoTracking()
+            .Where(f => hepsi || f.Id == benim)
             .OrderBy(f => f.Ad)
             .Select(f => new FakulteDto(f.Id, f.Ad, f.Id == benim))
             .ToListAsync(ct);

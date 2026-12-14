@@ -57,7 +57,7 @@ yoktur: **her öğretim elemanı kendi kurum e-postasıyla, e-postasına gelen 6
    | Değişken | Değer |
    |---|---|
    | `DATABASE_URL` | Neon adresi (§2) |
-   | `Seed__AdminEmail` | İlk Dekanlık hesabının kurum adresi (şifre verilmez) |
+   | `Seed__AdminEmail` | İlk Dekanlık hesabının kurum adresi (şifre verilmez). Bu hesap **kurulum sorumlusudur**: tüm fakülteleri görür, "Yönet" ile seçtiği fakültenin Dekanlığını atar. Ek kurulum sorumluları: `Auth__SystemAdmins__0`, `__1`… |
    | `Email__Brevo__ApiKey` | Brevo API anahtarı (§4.2) |
    | `Email__From` | Gönderen adres, Brevo'da doğrulanmış olmalı (§4.2) |
    | `Ai__Claude__ApiKey` | (İsteğe bağlı) yapay zekâ özellikleri için; yalnız Render panelinde girilir |

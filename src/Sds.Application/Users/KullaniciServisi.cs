@@ -29,6 +29,11 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
             var s = arama.Trim().ToLower();
             sorgu = sorgu.Where(u => u.Eposta.ToLower().Contains(s) || u.TamAd.ToLower().Contains(s));
         }
+        else if (await DekanFakultesiAsync(ct) is { } fakulte && await BaskanBolumuAsync(ct) is var bolum)
+        {
+            // Dekanlık listesi yönetici hesaplarıdır; fakültenin öğretim elemanları aranınca çıkar (yetki vermek için).
+            sorgu = sorgu.Where(u => (u.Roller & YoneticiRolleri) != 0 || (bolum != null && u.BolumId == bolum));
+        }
 
         var satirlar = await sorgu.OrderBy(u => u.TamAd)
             .Select(u => new
@@ -86,7 +91,7 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
 
         var roller = RolAyristiricisi.Ayristir(istek.Roller);
         var bolum = await BolumCozAsync(istek.BolumId, ct);
-        await AtamaYetkisiDogrulaAsync(bolum, roller, ct);
+        await AtamaYetkisiDogrulaAsync(bolum, roller, ct, kullanici.Roller);
 
         var kaybedermeDekani = kullanici.Roller.HasFlag(KullaniciRolleri.Dekan) && (!roller.HasFlag(KullaniciRolleri.Dekan) || !istek.AktifMi);
         if (kaybedermeDekani)
@@ -174,21 +179,24 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
         : kurum.BolumBaskaniMi ? [KullaniciRolleri.OgretimElemani] : [];
 
     /// <summary>
-    /// İsteği yapanın yönetebildiği hesaplar: Dekanlık fakültesindeki herkesi, Bölüm Başkanlığı bölümündeki
-    /// yalnızca öğretim elemanı hesaplarını (başka yetkisi olmayanları). İkisi birden varsa birleşim.
+    /// İsteği yapanın yönetebildiği hesaplar: Dekanlık fakültesindeki herkesi (öğretim elemanına bölüm başkanlığı ya da
+    /// Dekanlık vermek için; listede yalnız yöneticiler görünür, öğretim elemanları aranınca çıkar), Bölüm Başkanlığı
+    /// bölümündeki yalnızca öğretim elemanı hesaplarını (başka yetkisi olmayanları). İkisi birden varsa birleşim.
     /// </summary>
     public async Task<IQueryable<Kullanici>> YonetilebilirKullanicilarAsync(CancellationToken ct)
     {
-        var me = await kurum.BenAsync(ct);
-        var dekanFakultesi = kurum.DekanMi ? me.FakulteId : null;
-        var baskanBolumu = kurum.BolumBaskaniMi ? me.BolumId : null;
+        var dekanFakultesi = await DekanFakultesiAsync(ct);
+        var baskanBolumu = await BaskanBolumuAsync(ct);
         if (dekanFakultesi is null && baskanBolumu is null)
             throw new YasakHatasi("Hesapları Dekanlık Yönetimi ve Bölüm Başkanlığı yönetir.");
 
         return db.Kullanicilar.AsNoTracking().Where(u =>
-            (dekanFakultesi != null && u.Bolum != null && u.Bolum.FakulteId == dekanFakultesi && (u.Roller & YoneticiRolleri) != 0)
+            (dekanFakultesi != null && u.Bolum != null && u.Bolum.FakulteId == dekanFakultesi)
             || (baskanBolumu != null && u.BolumId == baskanBolumu && (u.Roller & ~BaskanVerilebilir) == 0));
     }
+
+    private async Task<Guid?> DekanFakultesiAsync(CancellationToken ct) => kurum.DekanMi ? (await kurum.BenAsync(ct)).FakulteId : null;
+    private async Task<Guid?> BaskanBolumuAsync(CancellationToken ct) => kurum.BolumBaskaniMi ? (await kurum.BenAsync(ct)).BolumId : null;
 
     /// <summary>Kapsam dışındaki hesap 404 (varlığı sızdırılmaz). Dönen kullanıcı izlenir.</summary>
     private async Task<Kullanici> YonetilebilirYukleAsync(Guid id, CancellationToken ct)
@@ -200,12 +208,15 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
     }
 
     /// <summary>Hesabın bölümü ve rolleri isteği yapanın yetkisinde mi.</summary>
-    private async Task AtamaYetkisiDogrulaAsync(Bolum bolum, KullaniciRolleri roller, CancellationToken ct)
+    private async Task AtamaYetkisiDogrulaAsync(Bolum bolum, KullaniciRolleri roller, CancellationToken ct,
+        KullaniciRolleri? onceki = null)
     {
         var baskan = await kurum.BaskaniMiAsync(bolum.Id, ct);
-        if (await kurum.DekaniMiAsync(bolum.FakulteId, ct) && (!baskan || (roller & YoneticiRolleri) != 0))
+        // Dekanlık yönetici rolünü verir ya da (önceden yöneticiyse) geri alır; düz öğretim elemanı hesabı Bölüm Başkanlığındadır.
+        var yoneticiIslemi = (roller & YoneticiRolleri) != 0 || (onceki is { } o && (o & YoneticiRolleri) != 0);
+        if (await kurum.DekaniMiAsync(bolum.FakulteId, ct) && (!baskan || yoneticiIslemi))
         {
-            if ((roller & YoneticiRolleri) == 0)
+            if (!yoneticiIslemi)
                 throw new YasakHatasi("Dekanlık yalnız bölüm başkanı tanımlar; öğretim elemanı hesabını bölümün Bölüm Başkanlığı açar.");
             return;
         }

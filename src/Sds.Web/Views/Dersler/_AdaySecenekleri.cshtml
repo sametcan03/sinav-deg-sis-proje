@@ -1,0 +1,21 @@
+@model List<Sds.Application.Courses.OgretimElemaniAdayDto>
+@* Önce dersin fakültesindeki öğretim elemanları (bölümüyle), sonra diğer fakültelerdekiler (bölüm · fakülte). *@
+@{
+    var baska = Model.Where(u => u.BolumAdi?.Contains(" · ") == true).ToList();
+    var bu = Model.Except(baska).ToList();
+}
+<optgroup label="Bu fakülte">
+    @foreach (var u in bu)
+    {
+        <option value="@u.Id">@u.TamAd (@u.BolumAdi)</option>
+    }
+</optgroup>
+@if (baska.Count > 0)
+{
+    <optgroup label="Diğer fakülteler">
+        @foreach (var u in baska)
+        {
+            <option value="@u.Id">@u.TamAd (@u.BolumAdi)</option>
+        }
+    </optgroup>
+}

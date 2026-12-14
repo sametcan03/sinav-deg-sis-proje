@@ -17,6 +17,8 @@ public class SahteGuncelKullanici : IGuncelKullanici
     public KullaniciRolleri Roller { get; set; } = KullaniciRolleri.Dekan;
     public bool SifreDegistirmesiGerekir => false;
     public string? IpAdresi => null;
+    public bool TumFakultelerMi { get; set; }
+    public Guid? SeciliFakulteId { get; set; }
 }
 
 public static class TestDb
