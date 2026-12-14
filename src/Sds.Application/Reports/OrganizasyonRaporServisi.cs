@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Sds.Application.Abstractions;
 using Sds.Application.Common;
+using Sds.Application.Grading;
 using Sds.Core.Enums;
 
 namespace Sds.Application.Reports;
@@ -76,7 +77,7 @@ public class OrganizasyonRaporServisi(IUygulamaDbBaglami db, KurumKapsami kurum,
     private async Task<List<DersTamamlanmaDto>> DerslerKurAsync(IQueryable<Core.Entities.Ders> sorgu, CancellationToken ct)
     {
         var dersler = await sorgu.AsNoTracking().OrderBy(c => c.Kod)
-            .Select(c => new { c.Id, c.Kod, c.Ad, Bolum = c.Bolum.Ad }).ToListAsync(ct);
+            .Select(c => new { c.Id, c.Kod, c.Ad, Bolum = c.Bolum.Ad, c.DegerlendirmePlani, c.VizeAgirligi }).ToListAsync(ct);
         var idler = dersler.Select(c => c.Id).ToList();
         var ogretimElemanlari = (await db.DersOgretimElemanlari.AsNoTracking().Where(i => idler.Contains(i.DersId))
                 .Join(db.Kullanicilar, i => i.KullaniciId, u => u.Id, (i, u) => new { i.DersId, i.Rol, u.TamAd }).ToListAsync(ct))
@@ -91,19 +92,31 @@ public class OrganizasyonRaporServisi(IUygulamaDbBaglami db, KurumKapsami kurum,
         var sonuc = new List<DersTamamlanmaDto>();
         foreach (var c in dersler)
         {
-            var rapor = await donemler.HedefIcinKurAsync(db.Dersler.AsNoTracking(), c.Id, ct);
             var dersSinavlari = sinavlar[c.Id].ToList();
+            if (dersSinavlari.Count == 0)
+            {
+                // Sınavı olmayan derste rapor kurulmaz (uzak veritabanında her ders için ayrı sorgu sayfayı çok yavaşlatıyordu);
+                // sonuç yoktur, eksikler planın bileşenlerinden okunur.
+                var plan = DegerlendirmePlani.Oku(c.DegerlendirmePlani, c.VizeAgirligi);
+                var eksikler = new List<string> { "Sınav yok" };
+                eksikler.AddRange(DonemRaporServisi.EksikBilesenUyarilari(plan, []));
+                if (olcerme.GetValueOrDefault(c.Id) == 0)
+                    eksikler.Add("Değerlendirme/önlem yazılmadı");
+                sonuc.Add(new DersTamamlanmaDto(c.Id, c.Kod, c.Ad, c.Bolum,
+                    string.Join(", ", ogretimElemanlari[c.Id].OrderBy(i => i.Rol).Select(i => i.TamAd)),
+                    0, 0, 0, 0, 0, 0, olcerme.GetValueOrDefault(c.Id), false, eksikler.Distinct().ToList()));
+                continue;
+            }
+            var rapor = await donemler.HedefIcinKurAsync(db.Dersler.AsNoTracking(), c.Id, ct);
             var taslaklar = dersSinavlari.Count(e => e.Durum == SinavDurumu.Taslak);
             var zayif = rapor.Ciktilar.Where(o => o.Duzey == "Yetersiz").Select(o => o.Kod).Distinct().Count();
             var eksik = new List<string>();
-            if (dersSinavlari.Count == 0)
-                eksik.Add("Sınav yok");
             if (taslaklar > 0)
                 eksik.Add($"{taslaklar} sınav taslakta");
             eksik.AddRange(rapor.Uyarilar.Where(w => w.Contains("sınav yok") || w.Contains("final sınavı yok")));
-            if (dersSinavlari.Count > 0 && rapor.Ozet.OgrenciSayisi == 0)
+            if (rapor.Ozet.OgrenciSayisi == 0)
                 eksik.Add("Sonuç yok");
-            if (dersSinavlari.Count > 0 && rapor.Ciktilar.All(o => o.BasariOrani is null))
+            if (rapor.Ciktilar.All(o => o.BasariOrani is null))
                 eksik.Add("Çıktı başarısı ölçülmedi (eşleştirme yok)");
             var m = olcerme.GetValueOrDefault(c.Id);
             if (m == 0)

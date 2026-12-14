@@ -49,3 +49,5 @@ Her satır **Tespit edilen eksiklik – Yapılan düzeltme – Son durum** düze
 | Öğretim elemanı hesapları | Bologna ve personel rehberinden; 1.742 kişinin 1.710'u gerçek kurum adresiyle, kalan 32 kişinin adresini Bölüm Başkanlığı düzeltir (liste: `scripts/selcuk-eposta-uygula.py` raporu) |
 | Fakülte kapsamı | Her Dekanlık yalnız kendi fakültesini görür; kurulum sorumlusu (`Seed__AdminEmail`) tüm fakülteleri görür ve "Yönet" ile seçtiği fakülteyi yönetir. Dekanlık, fakültedeki mevcut öğretim elemanını aratıp bölüm başkanı/Dekanlık yapabilir |
 | Bölümler/fakülteler arası ders | Başka bölümün ya da fakültenin öğretim elemanı derse atanabilir ve dersi görür; atama listesi "Bu fakülte / Diğer fakülteler" diye gruplu ve aranabilir |
+| Canlıda yavaşlık | Fakülte genel bakışı her ders için ayrı rapor kuruyordu (195 ders → 790 sorgu; uzak veritabanında dakikalar). Sınavı olmayan derste rapor kurulmaz → 10 sorgu |
+| Girişte "400" hatası | Düğmeye iki kez basınca ikinci gönderim geçersiz sayılıyordu. Gönderilen form yanıt gelene kadar yeniden gönderilmez; süresi dolmuş form da 400 yerine uyarıyla sayfaya döner |

@@ -26,6 +26,31 @@
         if (message && !confirm(message)) e.preventDefault();
     });
 
+    // Çift gönderimi önle: sunucu yanıt verene kadar aynı form yeniden gönderilmez, düğme "Bekleyin…" olur.
+    // (Girişe iki kez basmak, ilk istek oturumu açtıktan sonra ikincinin geçersiz sayılmasına yol açıyordu.)
+    document.addEventListener('submit', e => {
+        const form = e.target;
+        if (e.defaultPrevented || form.target || form.hasAttribute('data-allow-resubmit')) return;
+        const now = Date.now();
+        if (form.dataset.sentAt && now - Number(form.dataset.sentAt) < 15000) { e.preventDefault(); return; }
+        form.dataset.sentAt = String(now);
+        const buttons = [...form.querySelectorAll('button[type=submit], button:not([type]), input[type=submit]')];
+        // Başka bir betik gönderimi kendisi üstlendiyse (fetch ile) kilitleme.
+        setTimeout(() => {
+            if (e.defaultPrevented) { delete form.dataset.sentAt; return; }
+            buttons.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
+        }, 0);
+        setTimeout(() => { delete form.dataset.sentAt; buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); }); }, 15000);
+    });
+    // Geri tuşuyla dönülen sayfada düğmeler yeniden etkin olsun.
+    window.addEventListener('pageshow', ev => {
+        if (!ev.persisted) return;
+        document.querySelectorAll('form[data-sent-at]').forEach(f => {
+            delete f.dataset.sentAt;
+            f.querySelectorAll('[aria-busy]').forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
+        });
+    });
+
     // Cevap anahtarı kutuları: yazınca sonrakine geç.
     document.querySelectorAll('[data-autonext]').forEach((input, i, all) => input.addEventListener('input', () => {
         input.value = input.value.toUpperCase();
