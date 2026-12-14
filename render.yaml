@@ -19,6 +19,9 @@ services:
         value: Seeding/Data/selcuk-bologna-dersler-2026.json
       - key: Auth__AllowedEmailDomains__0
         value: selcuk.edu.tr
+      # Öğrenci adresiyle açılan hesaplar (ör. ilk Dekanlık hesabı) için; hesabı olmayan adres kod alsa da giriş yapamaz.
+      - key: Auth__AllowedEmailDomains__1
+        value: ogr.selcuk.edu.tr
       # E-posta: Render ücretsiz planında giden SMTP portları kapalı olduğundan Brevo HTTP API kullanılır.
       - key: Email__Provider
         value: Brevo
