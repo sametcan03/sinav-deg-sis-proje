@@ -675,3 +675,10 @@ main .report-table .col-num, main .report-table .col-date { width: auto; }
 .auth-steps span.active { background: var(--app-yellow-soft); color: #7a5b00; box-shadow: inset 0 0 0 1px #f5c400; }
 .auth-steps span.done { background: #e8f5ec; color: #1f7a3d; }
 .auth-code { letter-spacing: .5em; font-size: 1.4rem; text-align: center; }
+
+/* Dar masaüstünde (992–1499 px) üst menü sığsın: panel adı ve "Hızlı Tur" yalnız ikonla, kullanıcı adı kısalır. */
+@media (min-width: 992px) and (max-width: 1499.98px) {
+    .nav-label-wide { display: none; }
+    .btn-tour .bi { margin-right: 0 !important; }
+    .app-user-name, .app-user-role { max-width: 150px; }
+}
