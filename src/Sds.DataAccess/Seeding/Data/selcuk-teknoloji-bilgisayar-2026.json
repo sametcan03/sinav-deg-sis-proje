@@ -1,38 +1,115 @@
 {
-  "kaynak": "Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü: 2026-2027 akademik personel görev dağılımı (01.09.2026) ve bölüm akademik kadro sayfası",
-  "fakulteler": [
+ "kaynak": "Selçuk Üniversitesi Teknoloji Fakültesi Bilgisayar Mühendisliği Bölümü: 2026-2027 akademik personel görev dağılımı (01.09.2026) ve bölüm akademik kadro sayfası. E-postalar selcuk.edu.tr birim personel sayfalarından; bulunamayanlar ad.soyad tahminidir.",
+ "fakulteler": [
+  {
+   "ad": "Teknoloji Fakültesi",
+   "bolumler": [
     {
-      "ad": "Teknoloji Fakültesi",
-      "bolumler": [
-        {
-          "ad": "Bilgisayar Mühendisliği",
-          "kadro": [
-            { "tamAd": "Prof. Dr. Fatih Başçiftçi", "eposta": "fatih.basciftci@selcuk.edu.tr", "roller": ["OgretimElemani", "BolumBaskani"] },
-            { "tamAd": "Prof. Dr. Humar Kahramanlı Örnek", "eposta": "humar.kahramanliornek@selcuk.edu.tr", "roller": ["OgretimElemani", "Dekan"] },
-            { "tamAd": "Prof. Dr. Adem Alpaslan Altun", "eposta": "ademalpaslan.altun@selcuk.edu.tr" },
-            { "tamAd": "Prof. Dr. Şakir Taşdemir", "eposta": "sakir.tasdemir@selcuk.edu.tr" },
-            { "tamAd": "Prof. Dr. Nurettin Doğan", "eposta": "nurettin.dogan@selcuk.edu.tr" },
-            { "tamAd": "Doç. Dr. Gül Nihal Güğül", "eposta": "gulnihal.gugul@selcuk.edu.tr" },
-            { "tamAd": "Doç. Dr. İlkay Çınar", "eposta": "ilkay.cinar@selcuk.edu.tr" },
-            { "tamAd": "Doç. Dr. Onur İnan", "eposta": "onur.inan@selcuk.edu.tr" },
-            { "tamAd": "Doç. Dr. İlker Ali Özkan", "eposta": "ilkerali.ozkan@selcuk.edu.tr" },
-            { "tamAd": "Doç. Dr. Murat Köklü", "eposta": "murat.koklu@selcuk.edu.tr" },
-            { "tamAd": "Doç. Dr. Adem Gölcük", "eposta": "adem.golcuk@selcuk.edu.tr" },
-            { "tamAd": "Doç. Dr. Tahir Sağ", "eposta": "tahir.sag@selcuk.edu.tr" },
-            { "tamAd": "Doç. Dr. Ahmet Cevahir Çınar", "eposta": "ahmetcevahir.cinar@selcuk.edu.tr" },
-            { "tamAd": "Dr. Öğr. Üyesi Selahattin Alan", "eposta": "selahattin.alan@selcuk.edu.tr" },
-            { "tamAd": "Dr. Öğr. Üyesi Züleyha Yılmaz Acar", "eposta": "zuleyha.yilmazacar@selcuk.edu.tr" },
-            { "tamAd": "Dr. Öğr. Üyesi Sema Servi", "eposta": "sema.servi@selcuk.edu.tr" },
-            { "tamAd": "Dr. Öğr. Üyesi Ali Çetinkaya", "eposta": "ali.cetinkaya@selcuk.edu.tr" },
-            { "tamAd": "Öğr. Gör. Mustafa Gökmen", "eposta": "mustafa.gokmen@selcuk.edu.tr" },
-            { "tamAd": "Arş. Gör. Dr. Musa Doğan", "eposta": "musa.dogan@selcuk.edu.tr" },
-            { "tamAd": "Arş. Gör. Burak Tezcan", "eposta": "burak.tezcan@selcuk.edu.tr" },
-            { "tamAd": "Arş. Gör. Yusuf Eryeşil", "eposta": "yusuf.eryesil@selcuk.edu.tr" },
-            { "tamAd": "Arş. Gör. Gülnihal Uykun", "eposta": "gulnihal.uykun@selcuk.edu.tr" },
-            { "tamAd": "Arş. Gör. Ahmet Erharman", "eposta": "ahmet.erharman@selcuk.edu.tr" }
-          ]
-        }
-      ]
+     "ad": "Bilgisayar Mühendisliği",
+     "kadro": [
+      {
+       "tamAd": "Prof. Dr. Fatih Başçiftçi",
+       "eposta": "basciftci@selcuk.edu.tr",
+       "roller": [
+        "OgretimElemani",
+        "BolumBaskani"
+       ]
+      },
+      {
+       "tamAd": "Prof. Dr. Humar Kahramanlı Örnek",
+       "eposta": "hkahramanli@selcuk.edu.tr",
+       "roller": [
+        "OgretimElemani",
+        "Dekan"
+       ]
+      },
+      {
+       "tamAd": "Prof. Dr. Adem Alpaslan Altun",
+       "eposta": "altun@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Prof. Dr. Şakir Taşdemir",
+       "eposta": "stasdemir@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Prof. Dr. Nurettin Doğan",
+       "eposta": "nurettin.dogan@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Doç. Dr. Gül Nihal Güğül",
+       "eposta": "gul.gugul@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Doç. Dr. İlkay Çınar",
+       "eposta": "ilkay.cinar@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Doç. Dr. Onur İnan",
+       "eposta": "oinan@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Doç. Dr. İlker Ali Özkan",
+       "eposta": "ilkerozkan@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Doç. Dr. Murat Köklü",
+       "eposta": "mkoklu@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Doç. Dr. Adem Gölcük",
+       "eposta": "adem.golcuk@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Doç. Dr. Tahir Sağ",
+       "eposta": "tahirsag@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Doç. Dr. Ahmet Cevahir Çınar",
+       "eposta": "accinar@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Dr. Öğr. Üyesi Selahattin Alan",
+       "eposta": "salan@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Dr. Öğr. Üyesi Züleyha Yılmaz Acar",
+       "eposta": "zuleyhayilmaz@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Dr. Öğr. Üyesi Sema Servi",
+       "eposta": "semaservi@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Dr. Öğr. Üyesi Ali Çetinkaya",
+       "eposta": "ali.cetinkaya@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Öğr. Gör. Mustafa Gökmen",
+       "eposta": "gokmen@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Arş. Gör. Dr. Musa Doğan",
+       "eposta": "musa.dogan@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Arş. Gör. Burak Tezcan",
+       "eposta": "btezcan@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Arş. Gör. Yusuf Eryeşil",
+       "eposta": "yusuf.eryesil@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Arş. Gör. Gülnihal Uykun",
+       "eposta": "gulnihal.uykun@selcuk.edu.tr"
+      },
+      {
+       "tamAd": "Arş. Gör. Ahmet Erharman",
+       "eposta": "ahmet.erharman@selcuk.edu.tr"
+      }
+     ]
     }
-  ]
+   ]
+  }
+ ]
 }

@@ -21,22 +21,14 @@ yoktur: **her öğretim elemanı kendi kurum e-postasıyla, e-postasına gelen 6
 - **Bologna aktarımı öğretim elemanlarının e-posta adreslerini getirmeli.** Hesaplar
   `src/Sds.DataAccess/Seeding/Data/selcuk-bologna-2026.json` ve `selcuk-teknoloji-bilgisayar-2026.json` dosyalarından
   **şifresiz** açılır; kod bu dosyadaki adrese gider.
-  > **Dikkat:** Dosyadaki adresler şimdilik `ad.soyad@selcuk.edu.tr` kalıbıyla **tahmin edilmiştir**: ders listeleri
-  > adres içermez; koordinatör bilgisi her dersin ayrıntı penceresindedir (`/Home/IDersAyrinti`, adresin orada
-  > olduğu site kesintisi nedeniyle henüz doğrulanamadı). Gerçek adresleri çekmek için:
-  >
-  > ```bash
-  > python3 scripts/bologna-eposta.py --kuru   # önce yalnız rapor
-  > python3 scripts/bologna-eposta.py          # JSON'u gerçek adreslerle günceller
-  > ```
-  >
-  > Betik 534 programın ders listesinden her koordinatörün bir dersini açar (~1.700 istek, ~15 dk) ve bulduğu
-  > `@selcuk.edu.tr` adresini yazar; bulunamayanlar `scripts/bologna-eposta-rapor.csv` dosyasına düşer ve
-  > BİDB / Personel Daire Başkanlığı listesiyle tamamlanır. Bologna sitesi yurt dışından erişimi zaman zaman
-  > kesiyor; betiği kampüs ağında ya da Türkiye'deki bir bilgisayarda çalıştırın. Güncellenen JSON commit'lenip
-  > **ilk canlı açılıştan önce** dağıtılmalıdır (tohumlama yalnız eksik hesapları ekler). Yanlış adrese kod gitmez (adres kayıtlı değilse "kayıtlıysa gönderildi" iletisi görünür ama
-  > kod gönderilmez); hoca giremez, kimse başkasının hesabına da giremez. Sonradan Bölüm Başkanlığı
-  > **Kullanıcılar → Düzenle** ekranından adresi düzeltebilir (adres değişince eski şifre iptal olur).
+  Adresler üniversitenin personel rehberinden (`www.selcuk.edu.tr` birim personel sayfaları) alınan listeyle
+  ad-soyad üzerinden eşleştirildi (`scripts/selcuk-personel-cek.py` → `selcuk-personel.csv`,
+  `scripts/selcuk-eposta-uygula.py` ile uygulanır): **1.742 öğretim elemanının 1.710'u gerçek adresiyle** kayıtlı.
+  Bulunamayan 32 kişi (rehberde yok ya da aynı ada birden çok adres var) `scripts/selcuk-eposta-rapor.csv`
+  dosyasına yazılır (betik çalışınca yerelde üretilir, depoya girmez); bunların adresini Bölüm Başkanlığı **Kullanıcılar → Düzenle** ekranından düzeltir (adres
+  değişince eski şifre iptal olur). Yanlış adrese kod gitmez (adres kayıtlı değilse "kayıtlıysa gönderildi"
+  iletisi görünür ama kod gönderilmez); kimse başkasının hesabına giremez. Tohumlama yalnız eksik hesapları
+  eklediği için güncel JSON **ilk canlı açılıştan önce** dağıtılmalıdır.
 - Bir e-posta gönderim hesabı (§4): hızlı deneme için **Brevo**, gerçek kullanım için **üniversite SMTP (BİDB)**.
 - Neon ve Render hesapları (ikisi de ücretsiz planla başlar), GitHub deposu.
 - İlk Dekanlık hesabı için gerçek bir kurum adresi (ör. `dekanlik@selcuk.edu.tr` ya da dekan yardımcısının adresi).
@@ -263,7 +255,7 @@ Kodlar <http://localhost:8025> adresindeki gelen kutusunda görünür; dış dü
 - [ ] Hiçbir varsayılan şifre yok: `Seed__AdminPassword` verilmez; Dekanlık hesabı da kodla açılır.
 - [ ] API anahtarları ve veritabanı şifresi yalnız Render/GitHub gizli değerlerinde; depoda yok.
 - [ ] HTTPS: Render sertifikayı kendisi sağlar; çerezler `Secure` + `HttpOnly`.
-- [ ] Bologna e-posta adresleri doğrulandı (§1).
+- [x] Bologna e-posta adresleri doğrulandı (§1; 1.710 / 1.742, kalan 32 Bölüm Başkanlığınca düzeltilecek).
 - [ ] Gönderen adres doğrulandı; ilk kod kendi adresinizle denendi ve istenmeyen klasörüne düşmedi.
 - [ ] Neon yedeği alındı.
 - [ ] Denetim kayıtları ekranında kod istekleri ve şifre belirlemeler görünüyor.
