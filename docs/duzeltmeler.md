@@ -1,0 +1,48 @@
+# Bildirilen eksiklikler ve yapılan düzeltmeler
+
+Kaynaklar: proje incelemesinde grubumuza iletilen el yazısı notlar (2026-12-13, ayrıntısı
+[yapilacaklar.md](yapilacaklar.md)) ve tüm gruplara gönderilen "Nihai Düzeltmeler ve Teslim Süreci" yazısı (§1–§12).
+Her satır **Tespit edilen eksiklik – Yapılan düzeltme – Son durum** düzenindedir. Testler: birim testleri
+(`tests/Sds.Application.Tests`), API betikleri (`scripts/test-*.sh`) ve tarayıcıyla uçtan uca test (`scripts/test-web.js`).
+
+## A. Grubumuza özel iletilen eksiklikler
+
+| Tespit edilen eksiklik | Yapılan düzeltme | Son durum |
+| --- | --- | --- |
+| Arayüz tasarımı sade, örnek projeye göre zayıf | Üst menü ikonlu ve rozetli, ders kartları, üç sütunlu sınav kutucukları, "Genel Bakış" sayfaları | Tamamlandı |
+| MÜDEK için en iyi / ortalama / kötü kâğıt yok | "MÜDEK Örnek Kâğıtları" sayfası, PDF/Word/Excel indirme; §6 ile grup başına sayı seçilebilir hâle getirildi | Tamamlandı |
+| Devamsızlık ve imza eksikliği gereksiz | Ekran, API ucu, rapor alanı ve tablo kaldırıldı ("sınava girmedi" kaydı duruyor) | Tamamlandı |
+| Sistemi tanıtan bir kılavuz yok | Her panelde "Hızlı Tur" (ilk girişte açılır) ve rol başına kullanım kılavuzları (`docs/kilavuzlar`) | Tamamlandı |
+| Dekanlık dersleri görmemeli | Dekanlık ders, sınav ve not görmez; fakülteyi özet raporlardan izler (API'de de 404) | Tamamlandı |
+| Bölüm başkanı dersin içeriğini kendiliğinden görmemeli | Önce hoca izni ile, son hâlinde §11'deki "Bölüm Başkanlığına Gönder" akışıyla | Tamamlandı |
+| Birden çok rolü olan kullanıcı | Girişte panel seçimi, üst menüden panel değiştirme | Tamamlandı |
+| Hoca başka fakültede de ders verebilmeli | Atamada fakülte sınırı kaldırıldı; aynı hesapla iki fakültenin dersi yürütülür | Tamamlandı |
+| Geçici şifrelerin iletilmesi güvensiz | E-posta koduyla ilk giriş ve "Şifremi unuttum" (ayrıntı: B-2) | Tamamlandı |
+
+## B. Ortak hususlar (yazıdaki §1–§12)
+
+| § | Tespit edilen eksiklik / istek | Yapılan düzeltme | Son durum |
+| --- | --- | --- | --- |
+| 1 | Rol sınırları; ekranda gizlemek yetki değildir | Yetki uygulama katmanında (`DersKapsami`, `KurumKapsami`) denetlenir; Web ve API aynı servisleri kullanır. Yetkisiz istek API'de 403/404 alır (`test-mixed`, `test-audit`, `test-assistants`, `RolTestleri`). Bölüm başkanı kendi bölümü dışını yönetemez; yardımcı öğretim elemanı yalnız atandığı dersi yönetir, yardımcı atayamaz. | Tamamlandı |
+| 2 | Kendi hesap yönetimi, ilk girişte şifre değiştirme, tahmin edilemeyen ilk şifre | Hesaplar **şifresiz** açılır; kimseye şifre gönderilmez. Kullanıcı ilk girişte kurum e-postasına gelen 6 haneli, 10 dakika geçerli, tek kullanımlık kodla kimliğini doğrular ve **şifresini kendisi belirler** (güç kuralı var). Şifre sıfırlama da aynı yoldan yapılır; yönetici "şifreyi geçersiz kıl" deyince kullanıcı yine kodla yeni şifre belirler. Kod denemesi ve gönderimi sınırlıdır (5 deneme; dakikada 1, saatte 5 kod). Bu yol, "geçici şifre + ilk girişte değiştir" kuralının amacını, geçici şifreyi hiç üretmeden karşılar. | Tamamlandı |
+| 3 | Soru kitapçığı yükleme; cevap anahtarı üç yoldan; onaysız değerlendirme yok | PDF/Word/görsel yükleme; anahtar (a) yapay zekâ ile kitapçıktan, (b) elle, (c) optik dosyadaki anahtar satırından. Anahtar öğretim elemanı kaydetmeden puanlama başlamaz; değişiklikler sürümlenir. | Tamamlandı |
+| 4 | Yapay zekâ entegrasyonu; anahtar kodda olmamalı; servis yokken manuel işlemler sürmeli | Claude API; anahtar yalnız ortam değişkeninde (Render paneli), depoda yok. Yapay zekâ kapalı/erişilemezken tüm işlemler elle yapılır (`test-ai`). Yapay zekâya kişisel veri gitmez (kimliksizleştirme testi). | Tamamlandı |
+| 5 | Ders bilgileri Bologna'dan aktarılmalı | Bölüm başkanı "Bologna'dan aktar" ekranıyla ders kodu/adı, dönem, tür, kredi/AKTS ve öğrenme çıktılarını alır; değişiklikleri eski/yeni karşılaştırmasıyla gösterir. Bologna'da öğretim elemanı bilgisi yalnız koordinatör adı olduğundan eşleştirme bölüm başkanınca yapılır. | Tamamlandı |
+| 6 | Başarı gruplarında yalnız birer örnek olmamalı | Öğretim elemanı yüksek, orta, düşük gruplarının her birinden 0–20 öğrenci seçer; kâğıtlarda soru bazında cevap, puan, doğru/yanlış/kısmi/boş; seçimle PDF/Word/Excel indirilir (`MudekOrnekTestleri`, `test-report`, `test-web`). | Tamamlandı |
+| 7 | Bileşen grupları ve grup içi ağırlıklar; bonusun sınırı aşmaması | Değerlendirme planı (tür, adet, ağırlık; toplam 100 denetimi) ve bonus düzeltmesi vardı. Grup içi ağırlık (ör. ara sınav grubu: sınav %70, proje %20, quiz %10 → dönem notuna %40) ekleniyor. | Devam ediyor |
+| 8 | İşlem kayıtları: görüntüleme, filtre, indirme; Dekanlık → Bölüm → Öğretim elemanı hiyerarşisi | Tüm değişiklikler önce/sonra değerleriyle kaydedilir. Dekanlık fakültesini, bölüm başkanı bölümünü, öğretim elemanı kendini ve yardımcılarını görür; yardımcının işlemi kendi kimliğiyle yazılır. Filtrelenen kayıtlar CSV olarak indirilir (`DenetimKapsamTestleri`, `test-audit`). | Tamamlandı |
+| 9 | Kitapçıklar arası soru **ve seçenek** eşleştirmesi | Soru sırası eşleştirmesi ve tek soru olarak analiz vardı; seçenek sırası eşleştirmesi ekleniyor. | Devam ediyor |
+| 10 | Sınavın genel değerlendirmesi; öğretim elemanı metni düzenleyebilmeli | Yapay zekâ sınavın genel değerlendirmesini üretiyor; düzenleme ve kendi metnini yazma ekleniyor. | Devam ediyor |
+| 11 | Raporlar bölüm başkanına kendiliğinden açılmamalı; taslak / gönderildi / revizyon | Rapor durumu: Taslak → "Bölüm Başkanlığına Gönder" → Gönderildi; bölüm başkanı gerekçeyle revizyon ister, rapor hocaya döner ve yeniden gönderilene kadar kapanır. Hoca gönderimi geri çekebilir (`RolTestleri`, `test-mixed`, `test-web`). | Tamamlandı |
+| 12 | İsteğe bağlı sistem admini | Eklenmedi (isteğe bağlı). İlk Dekanlık hesabı kurulumda ortam ayarından açılır; API anahtarları Render panelinde tutulur. | Yapılmadı (isteğe bağlı) |
+
+## C. Teslim maddeleri
+
+| Madde | Durum |
+| --- | --- |
+| GitHub, README, kurulum | README ve `docs/canliya-alma.md` |
+| Canlı sistem | Render + Neon PostgreSQL; e-posta Brevo ([canliya-alma.md](canliya-alma.md)) |
+| Sesli tanıtım videosu | Ekip tarafından çekilecek |
+| Kullanıcı kılavuzları | `docs/kilavuzlar` (PDF) |
+| Temiz sistem | Canlıda demo verisi kapalı (`Seed__DemoData` yok); yalnız kurum yapısı ve Bologna ders kataloğu yüklenir |
+| İlk yönetici hesapları | Teslim e-postasında; ilk girişte e-posta koduyla şifre belirlenir |
