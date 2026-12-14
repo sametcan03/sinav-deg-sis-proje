@@ -63,7 +63,7 @@ yoktur: **her öğretim elemanı kendi kurum e-postasıyla, e-postasına gelen 6
    | `Ai__Claude__ApiKey` | (İsteğe bağlı) yapay zekâ özellikleri için; yalnız Render panelinde girilir |
 
    `render.yaml`'da sabit olanlar: `Seed__OrganizationFile` (Bologna kurum/kadro), `Seed__CourseCatalogFile`
-   (ders kataloğu), `Auth__AllowedEmailDomains__0=selcuk.edu.tr`, `Email__Provider=Brevo`, sağlık denetimi `/health`.
+   (ders kataloğu), `Auth__AllowedEmailDomains__0=selcuk.edu.tr` ve `__1=ogr.selcuk.edu.tr` (öğrenci adresleri), `Email__Provider=Brevo`, sağlık denetimi `/health`.
 3. Gizli değerler (API anahtarları, veritabanı şifresi) **depoya yazılmaz**, yalnız Render panelinde tutulur.
 4. İlk açılışta göçler ve tohumlama 1–2 dakika sürebilir; `https://<servis>.onrender.com/health` `200` dönünce hazırdır.
 5. Veri koruma anahtarları (çerez ve TempData şifrelemesi) veritabanında (`veri_koruma_anahtarlari`) saklanır; yeniden
