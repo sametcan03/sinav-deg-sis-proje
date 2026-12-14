@@ -56,15 +56,31 @@ public class DerslerController(
             (await servisler.GetRequiredService<DonemRaporServisi>().KurAsync(id, ct)).Ogrenciler));
     }
 
-    /// <summary>Sorumlu öğretim elemanı, bölüm başkanının dersin içeriğini görmesine izin verir ya da izni kaldırır.</summary>
+    /// <summary>"Bölüm Başkanlığına Gönder" (yönerge §11).</summary>
     [HttpPost]
-    public async Task<IActionResult> BaskanGorunurlugu(Guid id, bool gorebilir, CancellationToken ct)
+    public async Task<IActionResult> RaporuGonder(Guid id, CancellationToken ct)
     {
-        await dersler.BaskanGorunurluguAyarlaAsync(id, gorebilir, ct);
-        TempData.Bildirim(BildirimCesiti.Basari, gorebilir
-            ? "Bölüm başkanı artık dersin sınavlarını, notlarını ve raporlarını görebilir."
-            : "Bölüm başkanının ders içeriğini görme izni kaldırıldı.");
+        await dersler.RaporuGonderAsync(id, ct);
+        TempData.Bildirim(BildirimCesiti.Basari, "Raporlar Bölüm Başkanlığına gönderildi; bölüm başkanı artık dersin sınavlarını, notlarını ve raporlarını görebilir.");
         return RedirectToAction(nameof(Ayrinti), new { id });
+    }
+
+    /// <summary>Sorumlu öğretim elemanı gönderimi geri çeker.</summary>
+    [HttpPost]
+    public async Task<IActionResult> RaporuGeriCek(Guid id, CancellationToken ct)
+    {
+        await dersler.RaporuGeriCekAsync(id, ct);
+        TempData.Bildirim(BildirimCesiti.Basari, "Gönderim geri çekildi; raporlar yeniden taslak ve bölüm başkanına görünmez.");
+        return RedirectToAction(nameof(Ayrinti), new { id });
+    }
+
+    /// <summary>Bölüm Başkanlığı revizyon ister.</summary>
+    [HttpPost]
+    public async Task<IActionResult> RevizyonIste(Guid id, string? not, CancellationToken ct)
+    {
+        await dersler.RevizyonIsteAsync(id, not ?? string.Empty, ct);
+        TempData.Bildirim(BildirimCesiti.Basari, "Revizyon istendi; raporlar öğretim elemanına döndü.");
+        return RedirectToAction(nameof(Liste));
     }
 
     // ---------- Dönem değerlendirmesi ----------
@@ -146,14 +162,14 @@ public class DerslerController(
         return BelgeDosyasi(RaporBelgeleri.DersCiktilari(await DonemUstBilgisi(id, ct), rapor), bicim);
     }
 
-    /// <summary>MÜDEK örnek kâğıtları: her sınavın en iyi, ortalama ve en kötü kâğıdı.</summary>
-    public async Task<IActionResult> Mudek(Guid id, CancellationToken ct) =>
-        View(await servisler.GetRequiredService<MudekOrnekServisi>().DersAsync(id, ct));
+    /// <summary>MÜDEK örnek kâğıtları (§6): her sınavın yüksek, orta ve düşük başarı gruplarından seçilen sayıda kâğıt.</summary>
+    public async Task<IActionResult> Mudek(Guid id, CancellationToken ct, int yuksek = 1, int orta = 1, int dusuk = 1) =>
+        View(await servisler.GetRequiredService<MudekOrnekServisi>().DersAsync(id, ct, yuksek, orta, dusuk));
 
     /// <summary>MÜDEK örnek kâğıtları (PDF, Excel, Word). Öğrenci kimliği içerdiği için indirme denetim kaydına yazılır.</summary>
-    public async Task<IActionResult> MudekDosyasi(Guid id, string bicim, CancellationToken ct)
+    public async Task<IActionResult> MudekDosyasi(Guid id, string bicim, CancellationToken ct, int yuksek = 1, int orta = 1, int dusuk = 1)
     {
-        var ornekler = await servisler.GetRequiredService<MudekOrnekServisi>().DersAsync(id, ct);
+        var ornekler = await servisler.GetRequiredService<MudekOrnekServisi>().DersAsync(id, ct, yuksek, orta, dusuk);
         await servisler.GetRequiredService<Sds.Application.Audit.DisaaktarmaDenetimi>().KimlikliAsync("Course", id, $"MÜDEK örnek kâğıtları ({bicim})", ct);
         return BelgeDosyasi(MudekOrnekServisi.Belge(await DonemUstBilgisi(id, ct), ornekler), bicim);
     }

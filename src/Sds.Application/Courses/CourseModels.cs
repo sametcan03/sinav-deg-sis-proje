@@ -18,11 +18,15 @@ public record DersDto(
     List<DersOgretimElemaniDto> OgretimElemanlari, int VizeAgirligi = 40,
     Guid AkademikDonemId = default, string DonemDurumu = "Acik",
     int? Yariyil = null, decimal? Kredi = null, decimal? Akts = null,
-    List<Sds.Application.Reports.PlanOgeDto>? Plan = null, bool BaskanGorebilir = false);
+    List<Sds.Application.Reports.PlanOgeDto>? Plan = null, bool BaskanGorebilir = false,
+    string RaporDurumu = "Taslak", DateTime? RaporGonderimZamani = null, string? RevizyonNotu = null);
 
-public class BaskanGorunurlukIstegi
+/// <summary>Bölüm Başkanlığının revizyon isteği: neyin düzeltilmesi gerektiği.</summary>
+public class RevizyonIstegi
 {
-    public bool Gorebilir { get; init; }
+    [System.ComponentModel.DataAnnotations.Required(ErrorMessage = "Revizyon gerekçesi zorunludur.")]
+    [System.ComponentModel.DataAnnotations.StringLength(2000)]
+    public string Not { get; init; } = string.Empty;
 }
 
 public class DersIstegi

@@ -128,12 +128,50 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
     /// Derse öğretim elemanı atar: bölümün Bölüm Başkanlığı, fakültedeki aktif öğretim elemanlarından; görev
     /// sorumlu (varsayılan) ya da yardımcı olabilir.
     /// </summary>
-    /// <summary>Sorumlu öğretim elemanı, Bölüm Başkanlığının dersin içeriğini görmesine izin verir ya da izni kaldırır.</summary>
-    public async Task<DersDto> BaskanGorunurluguAyarlaAsync(Guid id, bool gorebilir, CancellationToken ct)
+    /// <summary>
+    /// "Bölüm Başkanlığına Gönder" (yönerge §11): sorumlu öğretim elemanı taslak ya da revizyon istenmiş raporları gönderir;
+    /// Bölüm Başkanlığı dersin sınavlarını, notlarını ve raporlarını bundan sonra görür.
+    /// </summary>
+    public async Task<DersDto> RaporuGonderAsync(Guid id, CancellationToken ct)
     {
-        await kapsam.SorumluDogrulaAsync(id, ct, "Bölüm başkanının görme iznini yalnızca dersin sorumlu öğretim elemanı verir.");
+        await kapsam.SorumluDogrulaAsync(id, ct, "Raporları Bölüm Başkanlığına yalnızca dersin sorumlu öğretim elemanı gönderir.");
         var ders = await db.Dersler.FirstAsync(c => c.Id == id, ct);
-        ders.BaskanGorebilir = gorebilir;
+        if (ders.RaporDurumu == RaporDurumu.Gonderildi)
+            throw new CakismaHatasi("Raporlar zaten Bölüm Başkanlığına gönderildi.");
+        ders.RaporDurumu = RaporDurumu.Gonderildi;
+        ders.RaporGonderimZamani = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return await YukleAsync(id, ct);
+    }
+
+    /// <summary>Sorumlu öğretim elemanı gönderdiği raporları düzeltmek için geri çeker (yeniden taslak olur).</summary>
+    public async Task<DersDto> RaporuGeriCekAsync(Guid id, CancellationToken ct)
+    {
+        await kapsam.SorumluDogrulaAsync(id, ct, "Gönderimi yalnızca dersin sorumlu öğretim elemanı geri çeker.");
+        var ders = await db.Dersler.FirstAsync(c => c.Id == id, ct);
+        if (ders.RaporDurumu != RaporDurumu.Gonderildi)
+            throw new CakismaHatasi("Geri çekilecek gönderilmiş rapor yok.");
+        ders.RaporDurumu = RaporDurumu.Taslak;
+        await db.SaveChangesAsync(ct);
+        return await YukleAsync(id, ct);
+    }
+
+    /// <summary>
+    /// Bölüm Başkanlığı gönderilmiş raporlar için gerekçeyle revizyon ister; raporlar öğretim elemanına döner ve
+    /// yeniden gönderilene kadar Bölüm Başkanlığına görünmez.
+    /// </summary>
+    public async Task<DersDto> RevizyonIsteAsync(Guid id, string not, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(not))
+            throw new HataliIstekHatasi("Revizyon gerekçesi zorunludur.", "not");
+        if (!kurum.BolumBaskaniMi || !await (await kapsam.GorunurDerslerAsync(ct)).AnyAsync(c => c.Id == id, ct))
+            throw new BulunamadiHatasi("Ders bulunamadı.");
+        var ders = await db.Dersler.FirstAsync(c => c.Id == id, ct);
+        if (ders.RaporDurumu != RaporDurumu.Gonderildi)
+            throw new CakismaHatasi("Yalnızca gönderilmiş raporlar için revizyon istenir.");
+        await kapsam.DonemAcikDogrulaAsync(id, ct);
+        ders.RaporDurumu = RaporDurumu.RevizyonIstendi;
+        ders.RevizyonNotu = not.Trim();
         await db.SaveChangesAsync(ct);
         return await YukleAsync(id, ct);
     }
@@ -266,7 +304,7 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
             .Select(c => new
             {
                 c.Id, c.Kod, c.Ad, c.AkademikDonemId, c.AkademikDonem.Yil, c.AkademikDonem.Sezon, DonemDurumu = c.AkademikDonem.Durum,
-                c.BolumId, c.VizeAgirligi, c.Yariyil, c.Kredi, c.Akts, c.DegerlendirmePlani, c.BaskanGorebilir,
+                c.BolumId, c.VizeAgirligi, c.Yariyil, c.Kredi, c.Akts, c.DegerlendirmePlani, c.RaporDurumu, c.RaporGonderimZamani, c.RevizyonNotu,
                 BolumAdi = c.Bolum.Ad,
                 FakulteAdi = c.Bolum.Fakulte.Ad
             })
@@ -288,7 +326,7 @@ public class DersServisi(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
                 .ToList(),
             c.VizeAgirligi, c.AkademikDonemId, c.DonemDurumu.ToString(), c.Yariyil, c.Kredi, c.Akts,
             DegerlendirmePlani.Oku(c.DegerlendirmePlani, c.VizeAgirligi).Select(p => new PlanOgeDto(p.Tur.ToString(), p.Agirlik, p.Sayi)).ToList(),
-            c.BaskanGorebilir)).ToList();
+            c.RaporDurumu == RaporDurumu.Gonderildi, c.RaporDurumu.ToString(), c.RaporGonderimZamani, c.RevizyonNotu)).ToList();
     }
 
     private async Task BenzersizDogrulaAsync(string kod, Guid donemId, Guid? harictutmaId, CancellationToken ct)

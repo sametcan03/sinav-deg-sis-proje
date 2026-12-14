@@ -60,8 +60,18 @@ public class DerslerController(DersServisi dersler) : ControllerBase
     public async Task<ActionResult<DersDto>> YardimciKaldir(Guid id, Guid kullaniciId, CancellationToken ct) =>
         await dersler.YardimciKaldirAsync(id, kullaniciId, ct);
 
-    /// <summary>Sorumlu öğretim elemanı, Bölüm Başkanlığının dersin içeriğini görmesine izin verir ya da izni kaldırır.</summary>
-    [HttpPut("{id:guid}/head-visibility")]
-    public async Task<ActionResult<DersDto>> BaskanGorunurlugu(Guid id, BaskanGorunurlukIstegi istek, CancellationToken ct) =>
-        await dersler.BaskanGorunurluguAyarlaAsync(id, istek.Gorebilir, ct);
+    /// <summary>"Bölüm Başkanlığına Gönder" (yönerge §11): sorumlu öğretim elemanı raporları gönderir.</summary>
+    [HttpPost("{id:guid}/report/submit")]
+    public async Task<ActionResult<DersDto>> RaporuGonder(Guid id, CancellationToken ct) =>
+        await dersler.RaporuGonderAsync(id, ct);
+
+    /// <summary>Sorumlu öğretim elemanı gönderimi geri çeker; raporlar yeniden taslak olur.</summary>
+    [HttpPost("{id:guid}/report/withdraw")]
+    public async Task<ActionResult<DersDto>> RaporuGeriCek(Guid id, CancellationToken ct) =>
+        await dersler.RaporuGeriCekAsync(id, ct);
+
+    /// <summary>Bölüm Başkanlığı gönderilmiş raporlar için gerekçeyle revizyon ister.</summary>
+    [HttpPost("{id:guid}/report/revision")]
+    public async Task<ActionResult<DersDto>> RevizyonIste(Guid id, RevizyonIstegi istek, CancellationToken ct) =>
+        await dersler.RevizyonIsteAsync(id, istek.Not, ct);
 }

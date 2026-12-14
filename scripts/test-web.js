@@ -145,7 +145,7 @@ const ok = (cond, label, detail = '') => {
 
     console.log('\n== Dekanlık Yönetimi: bölüm, dönem, bölüm başkanı, optik şablon');
     const nav = await page.locator('nav').first().innerText();
-    ok(nav.includes('Yönetim') && nav.includes('Denetim kayıtları'), 'Dekanlık menüsü (Yönetim, Denetim kayıtları)');
+    ok(nav.includes('Yönetim') && nav.includes('İşlem kayıtları'), 'Dekanlık menüsü (Yönetim, İşlem kayıtları)');
     ok(nav.includes('Genel Bakış') && !nav.includes('Derslerim') && !nav.includes('Sınavlar'), 'Dekanlık ders görmez: menüde Genel Bakış var, Derslerim/Sınavlar yok');
     await go('/');
     ok(page.url().includes('/KurumRaporlari/Fakulte'), 'Dekanlığın açılış sayfası fakültenin genel bakışı', page.url());
@@ -291,7 +291,9 @@ const ok = (cond, label, detail = '') => {
     ok(page.url().includes('/Dersler/Ayrinti'), 'Ders tanımlandı');
     const courseUrl = new URL(page.url()).pathname;
     ok((await page.locator('#content-hidden').count()) === 1 && (await page.locator('#type-cards').count()) === 0,
-        'Bölüm başkanı, hoca izin vermedikçe dersin içeriğini görmez (yalnız tanım ve atama)');
+        'Bölüm başkanı, rapor gönderilmedikçe dersin içeriğini görmez (yalnız tanım ve atama)');
+    ok((await page.locator('#report-status-badge').innerText()).includes('Taslak') && (await page.locator('#report-submit').count()) === 0,
+        'Bölüm başkanı taslak durumunu görür, gönderemez');
     await pick('select[name=kullaniciId]', teacherName);
     await submit(page.locator('form[action*="OgretimElemaniEkle"]'));
     ok((await main()).includes(teacherName), 'Öğretim elemanı derse atandı');
@@ -322,9 +324,11 @@ const ok = (cond, label, detail = '') => {
     await submit(page.locator('#oc-file form'));
     ok((await flash()).includes('4 yeni'), 'Öğrenme çıktıları dosyadan aktarıldı', await flash());
     await snap('ders-detay');
-    ok((await page.locator('#head-visibility').innerText()).includes('göremez'), 'Sorumlu hoca bölüm başkanı görme iznini görür (kapalı)');
-    await submit(page.locator('#head-visibility'));
-    ok((await flash()).includes('Bölüm başkanı artık'), 'Hoca "Bölüm başkanı görsün" iznini verdi', await flash());
+    ok((await page.locator('#report-status').getAttribute('data-status')) === 'Taslak', 'Yeni dersin raporu taslak (§11)');
+    await submit(page.locator('#report-submit'));
+    ok((await flash()).includes('Bölüm Başkanlığına gönderildi'), 'Hoca "Bölüm Başkanlığına Gönder" dedi', await flash());
+    ok((await page.locator('#report-status-badge').innerText()).includes('Gönderildi') && (await page.locator('#report-withdraw').count()) === 1,
+        'Durum "Gönderildi", geri çekme düğmesi görünür');
 
     console.log('\n== Vize sihirbazı');
     await page.click('[data-type-card=Vize]');
@@ -445,7 +449,18 @@ const ok = (cond, label, detail = '') => {
     await Promise.all([page.waitForNavigation(), page.locator('#mudek-samples a').first().click()]);
     ok((await page.locator('[data-mudek-exam]').count()) > 0 && (await page.locator('[data-paper=EnIyi]').count()) > 0
       && (await page.locator('[data-paper=EnKotu]').count()) > 0, 'MÜDEK: en iyi / ortalama / en kötü kâğıt');
+    ok((await page.locator('[data-paper-summary]').first().innerText()).includes('doğru'), 'MÜDEK kâğıdında doğru/yanlış özeti (§6)');
+    await page.fill('#yuksek', '2'); await page.fill('#orta', '0'); await page.fill('#dusuk', '1');
+    await submit(page.locator('#mudek-counts'));
+    const firstExam = page.locator('[data-mudek-exam]').first();
+    ok(page.url().includes('yuksek=2') && (await firstExam.locator('[data-paper=Ortalama]').count()) === 0
+      && (await firstExam.locator('[data-paper=EnIyi]').count()) === Math.min(2, await firstExam.locator('[data-paper]').count()),
+      'Öğretim elemanı grup başına öğrenci sayısını seçer (§6)', page.url());
+    ok((await page.locator('[data-downloads="mudek"] a[data-format]').first().getAttribute('href')).includes('yuksek=2'), 'İndirme seçilen sayılarla yapılır');
     await downloads('mudek', 'MÜDEK örnek kâğıtları');
+    await go('/DenetimKayitlari');
+    const ownLog = await main();
+    ok(ownLog.includes(teacherEmail) && !ownLog.includes(deanEmail), 'Öğretim elemanı yalnız kendi (ve yardımcılarının) işlem kayıtlarını görür (§8)');
     await go(courseUrl.replace('/Ayrinti/', '/Donem/'));
     ok(/Vize %\d+/.test(await main()), 'Dönem analizi açıldı (ağırlık dönemin not kurallarından)');
     await downloads('outcomes', 'Ders öğrenme çıktısı raporu');
@@ -612,7 +627,13 @@ const ok = (cond, label, detail = '') => {
     navText = await page.locator('nav').first().innerText();
     ok(navText.includes('Bölüm Dersleri') && navText.includes('Yönetim') && navText.includes('Bölüm Başkanlığı Paneli'), 'Bölüm başkanlığı panelinde yönetim menüsü', navText);
     await go(courseUrl);
-    ok((await page.locator('#type-cards').count()) === 1 && (await page.locator('#content-hidden').count()) === 0, 'İzin verilince bölüm başkanı dersin içeriğini görür');
+    ok((await page.locator('#type-cards').count()) === 1 && (await page.locator('#content-hidden').count()) === 0, 'Gönderilince bölüm başkanı dersin içeriğini görür');
+    await page.fill('#revizyon-notu', 'Final analizini tamamlayın');
+    await submit(page.locator('#revision-request'));
+    ok((await flash()).includes('Revizyon istendi'), 'Bölüm başkanı revizyon istedi', await flash());
+    await go(courseUrl);
+    ok((await page.locator('#content-hidden').count()) === 1 && (await page.locator('#report-status').getAttribute('data-status')) === 'RevizyonIstendi'
+        && (await page.locator('#revision-note').innerText()).includes('Final analizini'), 'Revizyondaki rapor bölüm başkanına kapanır, not görünür');
     ok((await page.locator('nav .badge').count()) >= 1, 'Bölüm başkanının menüsünde bekleyen talep görünür');
     ok((await page.locator('#nav-approvals .badge').count()) === 1, 'Menüde "Onaylar" bekleyen talep sayısıyla görünür');
     await go('/Onaylar');
@@ -650,6 +671,8 @@ const ok = (cond, label, detail = '') => {
     await login(deanEmail, deanPassword);
     await go('/DenetimKayitlari');
     ok(!(await main()).includes(' 0 kayıt'), 'Denetim kayıtları filtresiz listeleniyor');
+    const auditCsv = await page.request.get(BASE + await page.getAttribute('#audit-download', 'href'));
+    ok(auditCsv.ok() && (await auditCsv.text()).includes('Kayıt no;Zaman'), 'İşlem kayıtları CSV olarak indirilir (§8)');
     await go('/DenetimKayitlari?Islem=AiCall');
     const ailog = await main();
     ok(ailog.includes('Yapay zekâ çağrısı') && ailog.includes('Cevap anahtarı ayrıştırma') && ailog.includes('claude-opus-5-5')

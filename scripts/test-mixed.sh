@@ -160,12 +160,23 @@ req POST "/api/exams/$E/lock" "$H"; check "Kilitle" 200
 req POST "/api/exams/$E/answer-keys/A/versions/1/restore" "$H"; check "Kilitli sınavda eski sürüme dönülemez" 409
 req PUT "/api/optical-templates/$T" "$ADM" "$(printf "$TPL" "$SUF" 4)"; check "Kilitli sınavın şablon düzeni değişmez" 409
 req PUT "/api/exams/$E/score-grid" "$H" "$(grid '1,1' '1,1' ',"gerekce":"kilitliyken deneme"')"; check "Kilitli sınavda puan değişmez" 409
-req GET "/api/exams/$E/score-grid" "$BB"; check "Bölüm başkanı izin olmadan tabloyu görmez" 404
-req PUT "/api/courses/$C/head-visibility" "$BB" '{"gorebilir":true}'; check "Bölüm başkanı kendine izin veremez" 404
-req PUT "/api/courses/$C/head-visibility" "$H" '{"gorebilir":true}'; check "Sorumlu hoca bölüm başkanına izin verir" 200
-contains "İzin dersin bilgisinde" '"baskanGorebilir":true'
-req GET "/api/exams/$E/score-grid" "$BB"; check "Bölüm başkanı izinle tabloyu görür" 200
-req PUT "/api/exams/$E/score-grid" "$BB" "$(grid '1,1' '1,1')"; check "İzin yalnız görmektir: bölüm başkanı puan değiştiremez" 403
+req GET "/api/exams/$E/score-grid" "$BB"; check "Rapor taslakken bölüm başkanı tabloyu görmez (§11)" 404
+req GET "/api/courses/$C" "$H"; contains "Yeni ders taslak" '"raporDurumu":"Taslak"'
+req POST "/api/courses/$C/report/submit" "$BB"; check "Bölüm başkanı raporu kendisi gönderemez" 404
+req POST "/api/courses/$C/report/revision" "$BB" '{"not":"eksik"}'; check "Gönderilmemiş rapora revizyon istenemez" 404
+req POST "/api/courses/$C/report/submit" "$H"; check "Sorumlu hoca Bölüm Başkanlığına gönderir" 200
+contains "Durum gönderildi" '"raporDurumu":"Gonderildi"'
+req POST "/api/courses/$C/report/submit" "$H"; check "İki kez gönderilmez" 409
+req GET "/api/exams/$E/score-grid" "$BB"; check "Gönderilince bölüm başkanı tabloyu görür" 200
+req PUT "/api/exams/$E/score-grid" "$BB" "$(grid '1,1' '1,1')"; check "Görmek değiştirmek değildir: bölüm başkanı puan değiştiremez" 403
+req POST "/api/courses/$C/report/revision" "$BB" '{"not":""}'; check "Revizyon gerekçesiz istenemez" 400
+req POST "/api/courses/$C/report/revision" "$BB" '{"not":"Soru 2 analizini düzeltin"}'; check "Bölüm başkanı revizyon ister" 200
+contains "Durum revizyon istendi, not kayıtlı" '"raporDurumu":"RevizyonIstendi"'
+req GET "/api/exams/$E/score-grid" "$BB"; check "Revizyondaki rapor bölüm başkanına kapanır" 404
+req POST "/api/courses/$C/report/submit" "$H"; check "Hoca düzeltip yeniden gönderir" 200
+req POST "/api/courses/$C/report/withdraw" "$H"; check "Hoca gönderimi geri çeker" 200
+contains "Geri çekilince taslak" '"raporDurumu":"Taslak"'
+req POST "/api/courses/$C/report/submit" "$H"; check "Yeniden gönderilir" 200
 
 echo
 echo "Sonuç: $PASS başarılı, $FAIL başarısız"

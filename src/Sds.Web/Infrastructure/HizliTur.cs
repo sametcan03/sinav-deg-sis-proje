@@ -41,8 +41,9 @@ public static class HizliTur
         new("Ders sayfası ve sınavlar", "Dersin sayfasında Vize, Final, Bütünleme gibi sınav kutucukları vardır. Kutucuğa tıklayınca yeni sınav girişi, " +
             "düzenleme ve rapor seçenekleri açılır. Sınav sihirbazı optik dosyası ya da ekrandan cevap girişiyle adım adım ilerler.",
             "ders", ["#type-cards"]),
-        new("Bölüm başkanı görünürlüğü", "Dersin içeriğini (sınavlar, notlar, raporlar) bölüm başkanı ancak siz izin verirseniz görür. " +
-            "İzni bu kutudan verir ya da geri alırsınız.", "ders", ["#head-visibility"]),
+        new("Bölüm Başkanlığına gönderim", "Raporlar taslak olarak başlar; bölüm başkanı dersin içeriğini (sınavlar, notlar, raporlar) ancak " +
+            "siz \"Bölüm Başkanlığına Gönder\" dedikten sonra görür. Bölüm başkanı revizyon isterse rapor size döner; düzeltip yeniden gönderirsiniz.",
+            "ders", ["#report-status"]),
         new("Öğrenciler, soru bankası, geçmiş yıllar", "Dersin öğrencileri dönem sonuçlarıyla listelenir; Soru Bankası dersin yıllar içindeki sorularını " +
             "başarılarıyla gösterir; Geçmiş Yıllar aynı dersin önceki dönemleriyle karşılaştırma yapar.",
             "ders", ["#course-students", "#question-bank", "#course-history"]),

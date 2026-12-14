@@ -18,6 +18,8 @@ public class DersYapilandirmasi : IEntityTypeConfiguration<Ders>
         olusturucu.Property(c => c.Kredi).HasPrecision(4, 1);
         olusturucu.Property(c => c.Akts).HasPrecision(4, 1);
         olusturucu.Property(c => c.DegerlendirmePlani).HasColumnType("jsonb");
+        olusturucu.Property(c => c.RaporDurumu).HasConversion<string>().HasMaxLength(20);
+        olusturucu.Property(c => c.RevizyonNotu).HasMaxLength(2000);
 
         olusturucu.HasIndex(c => new { c.Kod, c.AkademikDonemId }).IsUnique();
 

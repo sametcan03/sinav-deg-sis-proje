@@ -4,14 +4,26 @@
 }
 <div class="d-flex flex-wrap align-items-start gap-3">
     <div class="flex-grow-1">
-        <partial name="_PageHeader" model="@(new SayfaUstBilgisi("MÜDEK Örnek Kâğıtları", $"{Model.DersKodu} {Model.DersAdi} · {Model.Donem} · her sınavın en iyi, ortalama ve en kötü kâğıdı") { YolParcasi = "MÜDEK örnek kâğıtları" })" />
+        <partial name="_PageHeader" model="@(new SayfaUstBilgisi("MÜDEK Örnek Kâğıtları", $"{Model.DersKodu} {Model.DersAdi} · {Model.Donem} · her sınavın yüksek, orta ve düşük başarı gruplarından seçilen kâğıtlar") { YolParcasi = "MÜDEK örnek kâğıtları" })" />
     </div>
     <div class="page-actions">
         <a class="btn btn-soft btn-sm" asp-action="Ayrinti" asp-route-id="@Model.DersId"><i class="bi bi-arrow-left me-1"></i>Derse dön</a>
     </div>
 </div>
+<form method="get" asp-action="Mudek" asp-route-id="@Model.DersId" class="card card-body mb-3 py-2" id="mudek-counts">
+    <div class="small text-muted-app mb-2">Her başarı grubundan rapora kaç öğrencinin kâğıdı girsin? (0–@Sds.Application.Reports.MudekOrnekServisi.EnFazlaGrupSayisi)</div>
+    <div class="d-flex flex-wrap align-items-end gap-2">
+        <div><label class="form-label small mb-0" for="yuksek">Yüksek başarı</label>
+            <input class="form-control form-control-sm" type="number" min="0" max="@Sds.Application.Reports.MudekOrnekServisi.EnFazlaGrupSayisi" id="yuksek" name="yuksek" value="@Model.Yuksek" style="width:7rem" /></div>
+        <div><label class="form-label small mb-0" for="orta">Orta başarı</label>
+            <input class="form-control form-control-sm" type="number" min="0" max="@Sds.Application.Reports.MudekOrnekServisi.EnFazlaGrupSayisi" id="orta" name="orta" value="@Model.Orta" style="width:7rem" /></div>
+        <div><label class="form-label small mb-0" for="dusuk">Düşük başarı</label>
+            <input class="form-control form-control-sm" type="number" min="0" max="@Sds.Application.Reports.MudekOrnekServisi.EnFazlaGrupSayisi" id="dusuk" name="dusuk" value="@Model.Dusuk" style="width:7rem" /></div>
+        <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-arrow-repeat me-1"></i>Uygula</button>
+    </div>
+</form>
 <div class="mb-3">
-    <partial name="_Downloads" model="@(new IndirmeBaglantilari("mudek", "Örnek kâğıtlar (öğrenci kimliği içerir)", f => Url.Action("MudekDosyasi", new { id = Model.DersId, bicim = f })!))" />
+    <partial name="_Downloads" model="@(new IndirmeBaglantilari("mudek", "Örnek kâğıtlar (öğrenci kimliği içerir)", f => Url.Action("MudekDosyasi", new { id = Model.DersId, bicim = f, yuksek = Model.Yuksek, orta = Model.Orta, dusuk = Model.Dusuk })!))" />
 </div>
 @if (Model.Sinavlar.Count == 0)
 {
@@ -36,25 +48,27 @@
                     {
                         var css = k.Cesit switch { "EnIyi" => "green", "Ortalama" => "yellow", _ => "red" };
                         var icon = k.Cesit switch { "EnIyi" => "arrow-up-circle", "Ortalama" => "dash-circle", _ => "arrow-down-circle" };
-                        <div class="col-lg-4">
+                        <div class="col-lg-4" data-group="@k.Cesit">
                             <div class="inner-card h-100" data-paper="@k.Cesit">
                                 <div class="d-flex align-items-center gap-2 mb-2">
                                     <span class="kpi-icon @css"><i class="bi bi-@icon"></i></span>
                                     <div class="flex-grow-1 min-w-0">
                                         <div class="fw-semibold">@k.Etiket</div>
                                         <div class="fs-xs text-muted-app text-truncate"><span class="mono">@k.OgrenciNo</span> @k.TamAd</div>
+                                        <div class="fs-xs" data-paper-summary>@k.DogruSayisi doğru · @k.YanlisSayisi yanlış@(k.KismiSayisi > 0 ? $" · {k.KismiSayisi} kısmi" : "")@(k.BosSayisi > 0 ? $" · {k.BosSayisi} boş" : "")</div>
                                     </div>
                                     <span class="fs-5 fw-bold">@Ui.N(k.Puan)</span>
                                 </div>
                                 <div class="table-responsive" style="max-height:320px">
                                     <table class="table table-sm mb-0">
-                                        <thead><tr><th>Soru</th><th class="text-center">Cevap</th><th class="text-center">Puan</th><th>ÖÇ</th></tr></thead>
+                                        <thead><tr><th>Soru</th><th class="text-center">Cevap</th><th class="text-center">Sonuç</th><th class="text-center">Puan</th><th>ÖÇ</th></tr></thead>
                                         <tbody>
                                         @foreach (var q in k.Sorular)
                                         {
-                                            <tr class="@(q.Puan >= q.EnYuksekPuan && q.EnYuksekPuan > 0 ? "" : q.Puan == 0 ? "table-danger" : "table-warning")">
+                                            <tr class="@(q.Sonuc switch { "Dogru" => "", "Kismi" => "table-warning", _ => "table-danger" })">
                                                 <td>@q.Numara</td>
                                                 <td class="text-center mono">@(q.Verilen ?? "—")</td>
+                                                <td class="text-center fs-xs">@Sds.Application.Reports.MudekOrnekServisi.SonucAdi(q.Sonuc)</td>
                                                 <td class="text-center">@Ui.N(q.Puan) / @Ui.N(q.EnYuksekPuan)</td>
                                                 <td class="fs-xs">@q.Ciktilar</td>
                                             </tr>
