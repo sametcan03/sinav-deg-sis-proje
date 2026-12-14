@@ -129,9 +129,9 @@
                                 <i class="bi bi-key"></i>Onaylar / Talepler @if (pendingApprovals > 0) { <span class="badge rounded-pill text-bg-danger ms-1" title="Onayınızı bekleyen talep">@pendingApprovals</span> }
                             </a>
                         </li>
-                        @if (panel == PanelTuru.Dekanlik)
+                        @if (panel is not null)
                         {
-                            <li class="nav-item"><a class="nav-link @Active("DenetimKayitlari")" asp-controller="DenetimKayitlari" asp-action="Liste"><i class="bi bi-clock-history"></i>Denetim kayıtları</a></li>
+                            <li class="nav-item"><a class="nav-link @Active("DenetimKayitlari")" asp-controller="DenetimKayitlari" asp-action="Liste" id="nav-audit"><i class="bi bi-clock-history"></i>İşlem kayıtları</a></li>
                         }
                         @if (panelCount > 1)
                         {

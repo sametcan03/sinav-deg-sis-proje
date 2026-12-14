@@ -147,6 +147,10 @@ req GET "/api/courses/$C/mudek-samples" "$H"; check "MÜDEK örnekleri" 200
 [ "$(py "'/'.join(k['cesit'] for k in d['sinavlar'][0]['kagitlar'])")" = "EnIyi/Ortalama/EnKotu" ] && pass "En iyi, ortalama, en kötü kâğıt" || fail "kağıtlar: $(py "d['sinavlar'][0]['kagitlar']")"
 [ "$(py "'%g/%g' % (d['sinavlar'][0]['kagitlar'][0]['puan'], d['sinavlar'][0]['kagitlar'][2]['puan'])")" = "100/50" ] && pass "En iyi 100, en kötü 50" || fail "puanlar"
 [ "$(py "len(d['sinavlar'][0]['kagitlar'][0]['sorular'])")" = "6" ] && pass "Kâğıtta 6 sorunun dökümü" || fail "sorular"
+[ "$(py "d['sinavlar'][0]['kagitlar'][0]['dogruSayisi']")" = "6" ] && pass "100 alan kâğıtta 6 doğru (§6 doğru/yanlış)" || fail "doğru sayısı: $(py "d['sinavlar'][0]['kagitlar'][0]")"
+req GET "/api/courses/$C/mudek-samples?yuksek=2&orta=0&dusuk=1" "$H"; check "Grup başına sayı seçilir (§6)" 200
+[ "$(py "'/'.join(k['cesit'] for k in d['sinavlar'][0]['kagitlar'])")" = "EnIyi/EnIyi/EnKotu" ] && pass "2 yüksek, 0 orta, 1 düşük" || fail "kağıtlar: $(py "[k['cesit'] for k in d['sinavlar'][0]['kagitlar']]")"
+req GET "/api/courses/$C/mudek-samples?yuksek=21" "$H"; check "Grup sayısı sınırı (0–20)" 400
 req GET "/api/courses/$C/mudek-samples" "$ADM"; check "Dekanlık MÜDEK örneklerini görmez" 404
 
 echo; echo "== PDF rapor"

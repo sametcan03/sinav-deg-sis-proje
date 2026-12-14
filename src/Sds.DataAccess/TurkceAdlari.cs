@@ -79,7 +79,7 @@ internal static partial class TurkceAdlari
             ["kod"] = "kod", ["ad"] = "ad", ["akademik_donem_id"] = "akademik_donem_id",
             ["bolum_id"] = "bolum_id", ["vize_agirligi"] = "vize_agirligi",
             ["yariyil"] = "yariyil", ["kredi"] = "kredi", ["akts"] = "akts",
-            ["degerlendirme_plani"] = "degerlendirme_plani", ["baskan_gorebilir"] = "baskan_gorebilir"
+            ["degerlendirme_plani"] = "degerlendirme_plani", ["rapor_durumu"] = "rapor_durumu", ["rapor_gonderim_zamani"] = "rapor_gonderim_zamani", ["revizyon_notu"] = "revizyon_notu"
         },
         ["grading_rule_sets"] = new()
         {

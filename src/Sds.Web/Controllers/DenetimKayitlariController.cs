@@ -6,14 +6,23 @@ using Sds.Web.Security;
 
 namespace Sds.Web.Controllers;
 
-/// <summary>Denetim kayıtları (yalnızca okuma): Dekanlık Yönetimi.</summary>
-[Authorize(Policy = Politikalar.Dekan)]
+/// <summary>
+/// İşlem (denetim) kayıtları, yalnızca okuma (yönerge §8): Dekanlık fakültesini, Bölüm Başkanlığı bölümünü, öğretim
+/// elemanı kendisini ve yardımcılarını görür. Kapsam servistedir. Filtrelenen kayıtlar CSV olarak indirilir.
+/// </summary>
+[Authorize(Policy = Politikalar.KimligiDogrulanmis)]
 public class DenetimKayitlariController(DenetimGunlukServisi denetim) : Controller
 {
     // [FromQuery]: "Action" alanı aksi halde rota değerinden ("Index") bağlanır ve işlem filtresi hiç çalışmaz.
-    public async Task<IActionResult> Liste([FromQuery] DenetimGunlukFiltresi filtre, CancellationToken ct)
-    {
-        var sorgu = new DenetimGunlukSorgusu
+    public async Task<IActionResult> Liste([FromQuery] DenetimGunlukFiltresi filtre, CancellationToken ct) =>
+        View(new DenetimGunlukListelemeGorunumModeli(filtre, await denetim.ListeleAsync(Sorgu(filtre), ct)));
+
+    /// <summary>Filtreye uyan kayıtların CSV dökümü.</summary>
+    public async Task<IActionResult> Indir([FromQuery] DenetimGunlukFiltresi filtre, CancellationToken ct) =>
+        File(await denetim.CsvAsync(Sorgu(filtre), ct), "text/csv; charset=utf-8", $"islem-kayitlari-{DateTime.Now:yyyyMMdd-HHmm}.csv");
+
+    private static DenetimGunlukSorgusu Sorgu(DenetimGunlukFiltresi filtre) =>
+        new DenetimGunlukSorgusu
         {
             KullaniciEpostasi = filtre.KullaniciEpostasi,
             Islem = filtre.Islem,
@@ -25,8 +34,6 @@ public class DenetimKayitlariController(DenetimGunlukServisi denetim) : Controll
             Sayfa = Math.Max(1, filtre.Sayfa),
             SayfaBoyutu = 50
         };
-        return View(new DenetimGunlukListelemeGorunumModeli(filtre, await denetim.ListeleAsync(sorgu, ct)));
-    }
 
     public async Task<IActionResult> Ayrinti(long id, CancellationToken ct) => View(await denetim.GetirAsync(id, ct));
 }

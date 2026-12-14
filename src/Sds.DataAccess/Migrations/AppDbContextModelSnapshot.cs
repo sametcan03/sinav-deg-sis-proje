@@ -290,10 +290,6 @@ namespace Sds.DataAccess.Migrations
                         .HasColumnType("numeric(4,1)")
                         .HasColumnName("akts");
 
-                    b.Property<bool>("BaskanGorebilir")
-                        .HasColumnType("boolean")
-                        .HasColumnName("baskan_gorebilir");
-
                     b.Property<Guid>("BolumId")
                         .HasColumnType("uuid")
                         .HasColumnName("bolum_id");
@@ -320,6 +316,21 @@ namespace Sds.DataAccess.Migrations
                     b.Property<DateTime>("OlusturmaZamani")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("olusturma_zamani");
+
+                    b.Property<string>("RaporDurumu")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("rapor_durumu");
+
+                    b.Property<DateTime?>("RaporGonderimZamani")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rapor_gonderim_zamani");
+
+                    b.Property<string>("RevizyonNotu")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("revizyon_notu");
 
                     b.Property<Guid?>("SilenKullaniciId")
                         .HasColumnType("uuid")

@@ -10,8 +10,8 @@ namespace Sds.Application.Courses;
 /// Rol bazlı ders kapsamı. Ders ve sınav servisleri "kim neyi görür / kim neyi yönetir"
 /// sorusunu buradan sorar; kural tek yerde durur.
 /// Görme: öğretim elemanı atandığı derslerin içeriğini görür. Bölüm Başkanlığı bölümünün derslerini tanım ve atama için
-/// listeler (<see cref="TanimliDerslerAsync"/>); içeriği (sınav, not, rapor) ancak sorumlu öğretim elemanı izin verdiyse
-/// (<see cref="Ders.BaskanGorebilir"/>) görür. Dekanlık ders görmez; fakülteyi yalnız özet raporlardan izler.
+/// listeler (<see cref="TanimliDerslerAsync"/>); içeriği (sınav, not, rapor) ancak sorumlu öğretim elemanı raporları
+/// Bölüm Başkanlığına gönderdiyse (<see cref="Ders.RaporDurumu"/> = Gönderildi, yönerge §11) görür. Dekanlık ders görmez; fakülteyi yalnız özet raporlardan izler.
 /// Ders içeriğini (sınav, soru, not) derse atanmış öğretim elemanı (sorumlu ya da yardımcı) değiştirir;
 /// dersin ayarlarını (ağırlık, öğrenme çıktıları) ve yardımcı atamalarını yalnızca sorumlu öğretim elemanı;
 /// dersin tanımını ve sorumlu atamasını bölümün Bölüm Başkanlığı yönetir.
@@ -40,7 +40,7 @@ public class DersKapsami(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanici
         var bolumId = me.BolumId;
 
         return sorgu.Where(c =>
-            (baskanMi && bolumId != null && c.BolumId == bolumId && (!yalnizIzinli || c.BaskanGorebilir))
+            (baskanMi && bolumId != null && c.BolumId == bolumId && (!yalnizIzinli || c.RaporDurumu == RaporDurumu.Gonderildi))
             || (ogretimElemaniMi && c.OgretimElemanlari.Any(i => i.KullaniciId == kullaniciId)));
     }
 

@@ -37,23 +37,66 @@
         </div>
     }
 </div>
-@if (Model.SorumluMi)
+@{
+    var raporDurumu = c.RaporDurumu;
+    var durumRozeti = raporDurumu switch
+    {
+        "Gonderildi" => ("Gönderildi", "text-bg-success"),
+        "RevizyonIstendi" => ("Revizyon istendi", "text-bg-warning"),
+        _ => ("Taslak", "text-bg-secondary")
+    };
+}
+<div class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2" id="report-status" data-status="@raporDurumu">
+    <i class="bi bi-send@(raporDurumu == "Gonderildi" ? "-check" : "")"></i>
+    <span class="small">Rapor durumu:</span>
+    <span class="badge @durumRozeti.Item2" id="report-status-badge">@durumRozeti.Item1</span>
+    <span class="flex-grow-1 small text-muted">
+        @if (raporDurumu == "Gonderildi")
+        {
+            <text>@(c.RaporGonderimZamani is { } gz ? gz.ToLocalTime().ToString("dd.MM.yyyy HH:mm") + " tarihinde " : "")Bölüm Başkanlığına gönderildi; bölüm başkanı sınavları, notları ve raporları görür.</text>
+        }
+        else
+        {
+            <text>Raporlar Bölüm Başkanlığına gönderilene kadar bölüm başkanı dersin içeriğini göremez.</text>
+        }
+    </span>
+    @if (Model.SorumluMi)
+    {
+        if (raporDurumu == "Gonderildi")
+        {
+            <form asp-action="RaporuGeriCek" asp-route-id="@c.Id" method="post" class="d-inline" id="report-withdraw"
+                  data-confirm="Gönderim geri çekilsin mi? Raporlar yeniden taslak olur ve bölüm başkanına görünmez.">
+                <button class="btn btn-sm btn-soft" type="submit"><i class="bi bi-arrow-counterclockwise me-1"></i>Geri çek</button>
+            </form>
+        }
+        else
+        {
+            <form asp-action="RaporuGonder" asp-route-id="@c.Id" method="post" class="d-inline" id="report-submit"
+                  data-confirm="Raporları inceleyip düzeltmeleri tamamladınız mı? Gönderince bölüm başkanı dersin sınavlarını, notlarını ve raporlarını görür.">
+                <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-send me-1"></i>Bölüm Başkanlığına Gönder</button>
+            </form>
+        }
+    }
+    @if (raporDurumu == "RevizyonIstendi" && !string.IsNullOrWhiteSpace(c.RevizyonNotu))
+    {
+        <div class="w-100 small" id="revision-note"><b>Bölüm başkanının revizyon notu:</b> @c.RevizyonNotu</div>
+    }
+</div>
+@if (Model.IdareYetkisi && Model.IcerikGorunur && raporDurumu == "Gonderildi")
 {
-    <form asp-action="BaskanGorunurlugu" asp-route-id="@c.Id" method="post" class="alert alert-light border d-flex flex-wrap align-items-center gap-2 py-2" id="head-visibility">
-        <i class="bi bi-eye@(c.BaskanGorebilir ? "" : "-slash")"></i>
-        <span class="flex-grow-1 small">
-            @if (c.BaskanGorebilir) { <text>Bölüm başkanı bu dersin sınavlarını, notlarını ve raporlarını <b>görebilir</b>.</text> }
-            else { <text>Bölüm başkanı bu dersin içeriğini <b>göremez</b>; yalnız ders tanımını ve atamaları görür.</text> }
-        </span>
-        <input type="hidden" name="gorebilir" value="@(c.BaskanGorebilir ? "false" : "true")" />
-        <button class="btn btn-sm @(c.BaskanGorebilir ? "btn-soft" : "btn-primary")" type="submit">@(c.BaskanGorebilir ? "İzni kaldır" : "Bölüm başkanı görsün")</button>
+    <form asp-action="RevizyonIste" asp-route-id="@c.Id" method="post" class="card card-body mb-3 py-2" id="revision-request">
+        <label class="form-label small mb-1" for="revizyon-notu">Raporda düzeltilmesi gereken bir şey varsa revizyon isteyin; raporlar öğretim elemanına döner.</label>
+        <div class="d-flex flex-wrap gap-2">
+            <input class="form-control form-control-sm flex-grow-1" id="revizyon-notu" name="not" maxlength="2000" required placeholder="Revizyon gerekçesi" style="min-width:16rem" />
+            <button class="btn btn-sm btn-warning" type="submit"><i class="bi bi-arrow-return-left me-1"></i>Revizyon iste</button>
+        </div>
     </form>
 }
 @if (!Model.IcerikGorunur)
 {
     <div class="empty-panel mb-4" id="content-hidden">
         <i class="bi bi-eye-slash fs-3 d-block mb-2"></i>
-        Dersin sınavları, notları ve raporları, sorumlu öğretim elemanı izin verdiğinde görünür.
+        Dersin sınavları, notları ve raporları, sorumlu öğretim elemanı raporları Bölüm Başkanlığına gönderdiğinde görünür.
         Ders tanımını ve öğretim elemanı atamalarını aşağıdan yönetebilirsiniz.
     </div>
 }

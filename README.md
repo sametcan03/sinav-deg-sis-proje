@@ -62,9 +62,9 @@ Roller yönergeye göredir (`docs/gereksinim-yonergesi.docx` §2); teknik bir y�
 
 | Rol | Kapsam | Yapabilecekleri |
 | --- | --- | --- |
-| Dekanlık Yönetimi | Kendi fakültesi | Dönem açar/kapatır/arşivler, not kurallarını (harf aralıkları, geçme notu, final alt sınırı, varsayılan ağırlık, çıktı eşikleri) sürüm olarak yayımlar, bölüm tanımlar, yalnız bölüm başkanı (ve dekanlık) hesaplarını açar, optik şablonlar, denetim kayıtları, kilitli sınavın kilidini açar/arşivler. Dersleri görmez; fakülteyi "Genel Bakış"taki özet raporlardan izler. |
-| Bölüm Başkanlığı | Kendi bölümü | Ders tanımlar, derse öğretim elemanı atar, bölümündeki öğretim elemanı hesaplarını ve şifrelerini yönetir. Dersin içeriğini (sınav, not, rapor) ancak sorumlu öğretim elemanı "Bölüm başkanı görsün" dediyse görür (`PUT /api/courses/{id}/head-visibility`). |
-| Öğretim Elemanı (sorumlu) | Atandığı dersler | Sınav, cevap anahtarı, optik, not, eşleştirme, rapor; ders ayarları (ağırlık, öğrenme çıktıları); dersine yardımcı atar ve kaldırır; bölüm başkanına dersin içeriğini görme izni verir. |
+| Dekanlık Yönetimi | Kendi fakültesi | Dönem açar/kapatır/arşivler, not kurallarını (harf aralıkları, geçme notu, final alt sınırı, varsayılan ağırlık, çıktı eşikleri) sürüm olarak yayımlar, bölüm tanımlar, yalnız bölüm başkanı (ve dekanlık) hesaplarını açar, optik şablonlar, fakültesinin işlem kayıtları, kilitli sınavın kilidini açar/arşivler. Dersleri görmez; fakülteyi "Genel Bakış"taki özet raporlardan izler. |
+| Bölüm Başkanlığı | Kendi bölümü | Ders tanımlar, derse öğretim elemanı atar, bölümündeki öğretim elemanı hesaplarını ve şifrelerini yönetir. Dersin içeriğini (sınav, not, rapor) ancak sorumlu öğretim elemanı "Bölüm Başkanlığına Gönder" dedikten sonra görür; gerekirse gerekçeyle revizyon ister (rapor durumu Taslak → Gönderildi → Revizyon istendi; `POST /api/courses/{id}/report/submit`, `/withdraw`, `/revision`). |
+| Öğretim Elemanı (sorumlu) | Atandığı dersler | Sınav, cevap anahtarı, optik, not, eşleştirme, rapor; ders ayarları (ağırlık, öğrenme çıktıları); dersine yardımcı atar ve kaldırır; raporları "Bölüm Başkanlığına Gönder"ir ya da geri çeker; kendi ve yardımcılarının işlem kayıtlarını görür. |
 | Yardımcı öğretim elemanı | Atandığı dersler | Sorumluyla aynı sınav, puanlama, eşleştirme ve rapor işleri; yardımcı atayamaz, ders ayarını değiştiremez. |
 
 Fakülteler kurulumda (kurum verisi dosyası ya da ilk Dekanlık hesabı ayarı) oluşur.
@@ -173,8 +173,11 @@ anahtarı, optik veri, sonuçlar, kazanım eşleştirme, rapor). API'yi doğruda
    `PUT /api/exams/{id}/questions/{no}/outcomes` (düzelt) ya da `.../outcome-mapping/approve-all`.
 7. **Rapor**: `GET /api/exams/{id}/report` (JSON), `POST /api/exams/{id}/report/analysis` (yapay zeka yorumu),
    `GET /api/exams/{id}/report/pdf` (grafikli PDF).
-8. **MÜDEK örnek kâğıtları**: `GET /api/courses/{id}/mudek-samples` — her sınavın en iyi, ortalamaya en yakın ve
-   en kötü kâğıdı (soru bazında cevap, puan, öğrenme çıktısı). Arayüzde ders sayfasından PDF/Word/Excel indirilir.
+8. **MÜDEK örnek kâğıtları**: `GET /api/courses/{id}/mudek-samples?yuksek=2&orta=2&dusuk=2` — her sınavın yüksek,
+   orta (ortalamaya en yakın) ve düşük başarı gruplarından öğretim elemanının seçtiği sayıda (0–20, varsayılan 1)
+   kâğıt; soru bazında cevap, puan, doğru/yanlış/kısmi/boş ve öğrenme çıktısı. Arayüzde PDF/Word/Excel indirilir.
+9. **İşlem kayıtları**: `GET /api/audit-logs` (filtre: kullanıcı, işlem, kayıt türü, tarih), `GET /api/audit-logs/export`
+   (filtrelenenler CSV). Dekanlık fakültesini, Bölüm Başkanlığı bölümünü, öğretim elemanı kendini ve yardımcılarını görür.
 
 ### İlk giriş / Şifremi unuttum
 

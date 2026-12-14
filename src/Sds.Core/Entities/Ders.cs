@@ -30,10 +30,16 @@ public class Ders : TemelVarlik, IYumusakSilinebilir
     public string? DegerlendirmePlani { get; set; }
 
     /// <summary>
-    /// Sorumlu öğretim elemanı izin verdiyse bölümün Bölüm Başkanlığı dersin içeriğini (sınav, not, rapor) görür.
-    /// İzin yokken Bölüm Başkanlığı yalnız dersin tanımını ve atamalarını görür.
+    /// Raporların Bölüm Başkanlığına gönderim durumu (yönerge §11). Yalnız <see cref="Sds.Core.Enums.RaporDurumu.Gonderildi"/>
+    /// iken bölümün Bölüm Başkanlığı dersin içeriğini (sınav, not, rapor) görür; aksi hâlde yalnız tanımı ve atamaları görür.
     /// </summary>
-    public bool BaskanGorebilir { get; set; }
+    public Sds.Core.Enums.RaporDurumu RaporDurumu { get; set; } = Sds.Core.Enums.RaporDurumu.Taslak;
+
+    /// <summary>Son gönderim zamanı (UTC).</summary>
+    public DateTime? RaporGonderimZamani { get; set; }
+
+    /// <summary>Bölüm Başkanlığının revizyon isteğindeki açıklama (yeniden gönderilince de geçmiş için durur).</summary>
+    public string? RevizyonNotu { get; set; }
 
     public Guid BolumId { get; set; }
     public Bolum Bolum { get; set; } = null!;

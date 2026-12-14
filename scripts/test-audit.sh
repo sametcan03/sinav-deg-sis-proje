@@ -120,10 +120,18 @@ activate "baskan.$SUF@test.local"; HEAD=$TOKEN
 req GET /api/courses "$HEAD";               check "Bölüm Başkanı dersleri listeler" 200
 contains "Başkan kendi bölümünün dersini görür" "$C1"
 lacks "Başkan aynı fakültenin başka bölümünü görmez" "$C1B"
-req GET /api/audit-logs "$HEAD";            check "Bölüm Başkanı audit okuyamaz" 403
+req GET "/api/audit-logs?sayfaBoyutu=100" "$HEAD"; check "Bölüm Başkanı kendi bölümünün kayıtlarını okur (§8)" 200
+contains "Bölüm başkanı bölümünün dersinin kaydını görür" "$C1"
+lacks "Bölüm başkanı başka bölümün dersini görmez" "$C1B"
+lacks "Bölüm başkanı Dekanlığın kendi kayıtlarını görmez" "\"kullaniciEpostasi\":\"$ADMIN\",\"islem\":\"Login\""
+req GET "/api/audit-logs/export?varlikId=$C1" "$HEAD"; check "Bölüm başkanı filtrelenen kayıtları indirir" 200
+contains "CSV başlığı" "Kayıt no;Zaman"
+contains "CSV'de bölümün dersi" "$C1"
 
 activate "hoca.$SUF@test.local"; INST=$TOKEN
-req GET /api/audit-logs "$INST";            check "Öğretim elemanı audit okuyamaz" 403
+req GET "/api/audit-logs?sayfaBoyutu=100" "$INST"; check "Öğretim elemanı kendi kayıtlarını okur (§8)" 200
+lacks "Öğretim elemanı başkasının kaydını görmez" "baskan.$SUF@test.local"
+contains "Öğretim elemanı kendi girişini görür" "hoca.$SUF@test.local"
 req GET /api/courses "$INST";               check "Atanmamış hoca dersleri listeler" 200
 lacks "Atanmamış hoca hiçbir dersi görmez" "$C1"
 

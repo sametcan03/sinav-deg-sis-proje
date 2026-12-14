@@ -42,18 +42,34 @@ public class RolTestleri
         _kurum.Olarak(_kurum.CsOgretmeni);
         Assert.Equal([csBenim.Id], await GorunurAsync());
 
-        // Bölüm başkanı içeriği yalnız sorumlu öğretim elemanının izin verdiği derste görür; tanımı hepsinde.
+        // Bölüm başkanı içeriği yalnız Bölüm Başkanlığına gönderilmiş derste görür (yönerge §11); tanımı hepsinde.
         _kurum.Olarak(_kurum.CsBaskani);
         Assert.Empty(await GorunurAsync());
         Assert.Equal(new[] { csBenim.Id, csDiger.Id }.Order(), (await _kurum.Kapsam.TanimliDerslerAsync(default)).Select(c => c.Id).ToList().Order());
         _kurum.Olarak(_kurum.CsOgretmeni);
-        await _kurum.Dersler.BaskanGorunurluguAyarlaAsync(csBenim.Id, true, default);
+        Assert.Equal("Gonderildi", (await _kurum.Dersler.RaporuGonderAsync(csBenim.Id, default)).RaporDurumu);
+        await Assert.ThrowsAsync<CakismaHatasi>(() => _kurum.Dersler.RaporuGonderAsync(csBenim.Id, default)); // iki kez gönderilmez
         _kurum.Olarak(_kurum.CsBaskani);
         Assert.Equal([csBenim.Id], await GorunurAsync());
-        _kurum.Olarak(_kurum.CsOgretmen2); // başkasının dersine izin veremez
-        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Dersler.BaskanGorunurluguAyarlaAsync(csBenim.Id, true, default));
-        _kurum.Olarak(_kurum.CsBaskani); // bölüm başkanı kendine izin veremez
-        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Dersler.BaskanGorunurluguAyarlaAsync(csDiger.Id, true, default));
+        _kurum.Olarak(_kurum.CsOgretmen2); // başkasının dersini gönderemez
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Dersler.RaporuGonderAsync(csBenim.Id, default));
+        _kurum.Olarak(_kurum.CsBaskani); // bölüm başkanı kendisi gönderemez, gönderilmemişte revizyon isteyemez
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Dersler.RaporuGonderAsync(csDiger.Id, default));
+        await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Dersler.RevizyonIsteAsync(csDiger.Id, "eksik", default));
+        await Assert.ThrowsAsync<HataliIstekHatasi>(() => _kurum.Dersler.RevizyonIsteAsync(csBenim.Id, " ", default));
+
+        // Revizyon istenince rapor öğretim elemanına döner, bölüm başkanı yeniden gönderilene kadar göremez.
+        var donen = await _kurum.Dersler.RevizyonIsteAsync(csBenim.Id, "Final analizini tamamlayın", default);
+        Assert.Equal(("RevizyonIstendi", "Final analizini tamamlayın"), (donen.RaporDurumu, donen.RevizyonNotu));
+        Assert.Empty(await GorunurAsync());
+        _kurum.Olarak(_kurum.CsOgretmeni);
+        await _kurum.Dersler.RaporuGonderAsync(csBenim.Id, default);
+        _kurum.Olarak(_kurum.CsBaskani);
+        Assert.Equal([csBenim.Id], await GorunurAsync());
+        _kurum.Olarak(_kurum.CsOgretmeni); // geri çekince yeniden taslak
+        Assert.Equal("Taslak", (await _kurum.Dersler.RaporuGeriCekAsync(csBenim.Id, default)).RaporDurumu);
+        _kurum.Olarak(_kurum.CsBaskani);
+        Assert.Empty(await GorunurAsync());
 
         // Dekanlık ders görmez (yalnız özet raporlar).
         _kurum.Olarak(_kurum.TeknikDekani);
@@ -88,7 +104,7 @@ public class RolTestleri
         _kurum.Olarak(_kurum.CsBaskani);
         await Assert.ThrowsAsync<BulunamadiHatasi>(() => _kurum.Erisim.GorunurGetirAsync(sinav.Id, default)); // izin yok
         _kurum.Olarak(_kurum.CsOgretmeni);
-        await _kurum.Dersler.BaskanGorunurluguAyarlaAsync(sinav.DersId, true, default);
+        await _kurum.Dersler.RaporuGonderAsync(sinav.DersId, default);
         _kurum.Olarak(_kurum.CsBaskani);
         Assert.Equal(sinav.Id, (await _kurum.Erisim.GorunurGetirAsync(sinav.Id, default)).Id);
         await Assert.ThrowsAsync<YasakHatasi>(() => _kurum.Erisim.YonetilebilirGetirAsync(sinav.Id, default));
