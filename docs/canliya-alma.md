@@ -222,7 +222,9 @@ değişmez. Gönderim arka plandaki kuyruktan yapılır (3 deneme); hata olursa 
      SPF/DKIM kayıtlarını eklemesi). Bu yapılmadan `@selcuk.edu.tr` adına gönderim, alan adının DMARC politikası
      nedeniyle istenmeyen klasörüne düşebilir ya da reddedilebilir; deneme için doğrulanmış tek bir gönderen
      adresi yeterlidir.
-3. **SMTP & API → API Keys → Generate a new API key.** Anahtar yalnız Render panelinde `Email__Brevo__ApiKey`
+3. **SMTP & API → API keys → Generate a new API key:** erişim **Restricted**, yalnız **Transactional email = All**, diğer yetkiler **None**.
+   Anahtar 1 yıl geçerlidir ve **90 gün kullanılmazsa kendiliğinden düşer**; uzun aradan sonra kod gelmiyorsa anahtarı yenileyin.
+   Anahtar yalnız Render panelinde `Email__Brevo__ApiKey`
    olarak girilir; depoya, sohbete, e-postaya yazılmaz.
 4. `Email__From` = 2. adımdaki doğrulanmış adres.
 5. Deneme: kendi kurum adresinizle **İlk giriş / Şifremi unuttum** → kod gelmeli. Brevo panelinde
