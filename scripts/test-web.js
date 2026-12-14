@@ -399,6 +399,7 @@ const ok = (cond, label, detail = '') => {
     for (let i = 0; i < order.length; i++) await orderSelects.nth(i).selectOption(String(order[i]));
     await submit(page.locator('form[action*=SiraKaydet]'));
     ok((await flash()).includes('soru eşleştirmesi kaydedildi'), 'B kitapçığı soru sırası kaydedildi', await flash());
+    ok((await page.locator('form[action*=SiraKaydet] input[name=secenek]').count()) === 20, 'Kitapçık şık sırası alanları (§9)');
     const matrixRows = page.locator('table.matrix tbody tr');
     for (let q = 1; q <= 20; q++) await matrixRows.nth(Math.floor((q - 1) / 5)).locator('input[type=checkbox]').nth(q - 1).check();
     await snap('sihirbaz-5-ciktilar');
@@ -425,6 +426,14 @@ const ok = (cond, label, detail = '') => {
     const general = page.locator('[data-improvement]').filter({ hasText: 'Genel tekrar yapılmalı' });
     ok((await general.textContent()).includes('Gerekçe eksik') && await general.locator('button[value=Accept]').isDisabled(),
       'Gerekçesi eksik öneri işaretli ve Kabul kapalı (6.1)', await general.textContent());
+    // §10 Genel değerlendirme: yapay zekâ yorumu aktarılır, düzenlenir, kaydedilir.
+    await page.click('#general-evaluation-from-ai');
+    const aktarilan = await page.inputValue('#genel-degerlendirme');
+    ok(aktarilan.length > 20 && aktarilan.includes('- '), 'Yapay zeka yorumu genel değerlendirmeye aktarıldı (§10)', aktarilan.slice(0, 80));
+    await page.fill('#genel-degerlendirme', aktarilan + '\nÖğretim elemanı notu: sayma konusu tekrar edilecek.');
+    await submit(page.locator('#general-evaluation form'));
+    ok((await flash()).includes('Genel değerlendirme kaydedildi') && (await page.inputValue('#genel-degerlendirme')).includes('Öğretim elemanı notu'),
+      'Düzenlenen genel değerlendirme kaydedildi (§10)', await flash());
     await downloads('improvements', 'İyileştirme raporu');
     await page.waitForTimeout(500);
     await snap('rapor');
@@ -518,6 +527,26 @@ const ok = (cond, label, detail = '') => {
     ok(planned.includes('proje bileşeni için sınav yok') && planned.includes('Planda 2 vize var, 1 sınav girildi'), 'Eksik bileşen ve adet uyarıları');
     const termExcel = await page.request.get(BASE + courseUrl.replace('/Ayrinti/', '/DonemExcel/'));
     ok(termExcel.ok(), 'Dönem analizi Excel indirildi');
+    // §7 Gruplu plan: yarıyıl içi %40 (vize %70, proje %20, kısa sınav %10), final %60.
+    await go(courseUrl);
+    await page.check('#plan-grouped');
+    await page.fill('#plan-group-weight', '40');
+    await page.fill('#w-Vize', '70');
+    await page.fill('#w-Proje', '20');
+    await page.fill('#w-KisaSinav', '10');
+    ok((await page.inputValue('#w-Final')) === '60' && (await page.textContent('#plan-total')) === '100'
+      && (await page.textContent('#plan-effective')).includes('%28'), 'Gruplu planda final kalan pay ve etkin ağırlık canlı (§7)', await page.textContent('#plan-effective'));
+    await Promise.all([page.waitForNavigation(), page.click('#plan-form button[type=submit]')]);
+    ok((await flash()).includes('Yarıyıl içi %40') && (await flash()).includes('Vize (2) %70') && (await flash()).includes('Final %60'),
+      'Gruplu değerlendirme planı kaydedildi (§7)', await flash());
+    ok((await page.textContent('[data-plan-part=Vize]')).includes('%28'), 'Vize kutucuğu etkin ağırlığı gösterir (%28)', await page.textContent('[data-plan-part=Vize]'));
+    await page.uncheck('#plan-grouped');
+    await page.fill('#w-Vize', '30');
+    await page.fill('#w-Proje', '20');
+    await page.fill('#w-KisaSinav', '0');
+    await page.fill('#w-Final', '50');
+    await Promise.all([page.waitForNavigation(), page.click('#plan-form button[type=submit]')]);
+    ok((await flash()).includes('Vize (2) %30') && !(await flash()).includes('Yarıyıl içi'), 'Gruptan düz plana dönüldü', await flash());
 
     console.log('\n== Karma sınav, puan tablosu ve sürümler (3.3–3.5)');
     const wizardExamUrl = reportPath.replace('/Rapor/', '/Gecmis/');

@@ -501,6 +501,15 @@ public class SinavlarController(
         return Redirect(Url.Action(nameof(Rapor), new { id }) + "#improvements");
     }
 
+    /// <summary>§10 Sınavın genel değerlendirmesi.</summary>
+    [HttpPost]
+    public async Task<IActionResult> GenelDegerlendirme(Guid id, string? metin, CancellationToken ct)
+    {
+        await raporlar.GenelDegerlendirmeKaydetAsync(id, metin, ct);
+        TempData.Bildirim(BildirimCesiti.Basari, string.IsNullOrWhiteSpace(metin) ? "Genel değerlendirme kaldırıldı." : "Genel değerlendirme kaydedildi.");
+        return Redirect(Url.Action(nameof(Rapor), new { id }) + "#general-evaluation");
+    }
+
     [HttpPost]
     public async Task<IActionResult> Analiz(Guid id, CancellationToken ct)
     {

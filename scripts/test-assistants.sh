@@ -108,6 +108,10 @@ contains "Planda proje var" '"tur":"Proje","agirlik":20'
 req GET "/api/courses/$C/term-report" "$HS"; check "Dönem raporu" 200
 contains "Rapor planı gösterir" '"tur":"Proje","agirlik":20'
 contains "Sınavı olmayan bileşen uyarısı" 'proje bileşeni için sınav yok'
+req PUT "/api/courses/$C/plan" "$HS" '{"yariyilIciAgirligi":40,"bilesenler":[{"tur":"Vize","agirlik":70},{"tur":"Proje","agirlik":20},{"tur":"KisaSinav","agirlik":10}]}'; check "Gruplu plan (§7)" 200
+contains "Grup içi pay ve etkin ağırlık" '"tur":"Vize","agirlik":28,"sayi":1,"grupIciAgirlik":70'
+contains "Final kalan pay" '"tur":"Final","agirlik":60'
+req PUT "/api/courses/$C/plan" "$HS" '{"yariyilIciAgirligi":40,"bilesenler":[{"tur":"Vize","agirlik":70},{"tur":"Proje","agirlik":20}]}'; check "Grup içi toplam 100 değilse reddedilir" 400
 req PUT "/api/courses/$C/plan" "$HS" '{"bilesenler":[{"tur":"Final","agirlik":100}]}'; check "Tek finalli plan" 200
 contains "Vize ağırlığı 0" '"vizeAgirligi":0'
 

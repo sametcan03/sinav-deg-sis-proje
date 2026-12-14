@@ -59,7 +59,13 @@ public sealed class OpenXmlWordCizicisi : IWordRaporCizicisi
                 : q.PuanKutulari is { } b ? string.Join(" ", b.Where(x => x.Sayi > 0).Select(x => $"{x.Etiket}:{x.Sayi}")) : ""
             }).ToList());
 
-        if (r.AiAnalizi is { } ai)
+        if (r.GenelDegerlendirme is { } gd)
+        {
+            AltBaslik(govde, "Sınavın genel değerlendirmesi", 2);
+            foreach (var paragraf in gd.Metin.Split('\n'))
+                Para(govde, paragraf);
+        }
+        else if (r.AiAnalizi is { } ai)
         {
             AltBaslik(govde, "Değerlendirme (yapay zekâ)", 2);
             Para(govde, ai.Ozet);

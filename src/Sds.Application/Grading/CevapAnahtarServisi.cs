@@ -19,8 +19,10 @@ public class CevapAnahtarServisi(IUygulamaDbBaglami db, SinavErisimi erisim, Not
     {
         var sinav = await erisim.GorunurGetirAsync(sinavId, ct);
         var anahtarlar = await notlandirma.AnahtarlarYukleAsync(sinav, ct);
+        var secenekler = await SecenekSiralariAsync(sinavId, ct);
         return anahtarlar.Values.OrderBy(k => k.Kitapcik)
-            .Select(k => new CevapAnahtarDto(k.Kitapcik, k.KonumaGoreDogru.ToList(), k.KonumdakiSoru.ToList()))
+            .Select(k => new CevapAnahtarDto(k.Kitapcik, k.KonumaGoreDogru.ToList(), k.KonumdakiSoru.ToList(),
+                SecenekListesi(secenekler, k.Kitapcik, k.KonumaGoreDogru.Count())))
             .ToList();
     }
 
@@ -39,6 +41,12 @@ public class CevapAnahtarServisi(IUygulamaDbBaglami db, SinavErisimi erisim, Not
         if (cevaplar.Count > 0 && cevaplar.All(a => a.Length == 0))
             throw new HataliIstekHatasi("Cevap anahtarında hiç şık işaretlenmemiş. Her sorunun doğru şıkkını seçin ya da optikten cevap anahtarı satırını seçin; boş bırakılan soru iptal sayılır.");
         var sira = SiraNormallestir(sinav, kitapcik, istek.SoruSirasi);
+        // §9 SecenekSiralari null: kayıtlı şık sıraları korunur (anahtar ya da soru sırası kaydı onları silmez); [] siler.
+        var secenekIstegi = istek.SecenekSiralari;
+        if (secenekIstegi is null && (await SecenekSiralariAsync(sinavId, ct)).TryGetValue(kitapcik, out var kayitli)
+            && kayitli.Keys.All(k => k <= cevaplar.Count))
+            secenekIstegi = Enumerable.Range(1, cevaplar.Count).Select(n => kayitli.GetValueOrDefault(n, "")).ToList();
+        var secenek = SecenekNormallestir(kitapcik, secenekIstegi, cevaplar.Count, secenekSayisi);
 
         var anahtar = await db.CevapAnahtarlari.Include(k => k.Ogeler)
             .FirstOrDefaultAsync(k => k.SinavId == sinavId && k.Kitapcik == kitapcik, ct);
@@ -66,7 +74,8 @@ public class CevapAnahtarServisi(IUygulamaDbBaglami db, SinavErisimi erisim, Not
         var haritalar = await db.KitapcikSoruHaritalari
             .Where(m => m.SinavId == sinavId && m.Kitapcik == kitapcik)
             .ToDictionaryAsync(m => m.Konum, ct);
-        var istenen = sira ?? [];
+        // §9 Şık sırası verildiyse soru sırası aynı olsa da satırlar tutulur.
+        var istenen = sira ?? (secenek is not null ? Enumerable.Range(1, cevaplar.Count).ToList() : []);
         for (var konum = 1; konum <= istenen.Count; konum++)
         {
             if (!haritalar.TryGetValue(konum, out var harita))
@@ -75,17 +84,21 @@ public class CevapAnahtarServisi(IUygulamaDbBaglami db, SinavErisimi erisim, Not
                 db.KitapcikSoruHaritalari.Add(harita);
             }
             harita.SoruNumarasi = istenen[konum - 1];
+            harita.SecenekSirasi = secenek?[konum - 1] is { Length: > 0 } s ? s : null;
         }
         db.KitapcikSoruHaritalari.RemoveRange(haritalar.Values.Where(m => m.Konum > istenen.Count));
 
-        // 3.5: her kayıt bir sürüm (aynı içerik tekrar kaydedilirse yeni sürüm açılmaz).
-        await Surumleme.EkleAsync(db, Surumleme.CevapAnahtari, sinavId, kitapcik, new { cevaplar, sira },
+        // 3.5: her kayıt bir sürüm (aynı içerik tekrar kaydedilirse yeni sürüm açılmaz). Şık sırası yoksa içerik
+        // eski biçimde kalır ki önceki sürümlerle aynı sayılsın.
+        object surumIcerigi = secenek is null ? new { cevaplar, sira } : new { cevaplar, sira, secenek };
+        await Surumleme.EkleAsync(db, Surumleme.CevapAnahtari, sinavId, kitapcik, surumIcerigi,
             guncelKullanici.KullaniciId ?? throw new YetkisizHatasi(), ct);
         await db.SaveChangesAsync(ct);
         await GerekenYenidenNotlaAsync(sinav, ct);
 
         var kaydedilen = (await notlandirma.AnahtarlarYukleAsync(sinav, ct))[kitapcik];
-        return new CevapAnahtarDto(kaydedilen.Kitapcik, kaydedilen.KonumaGoreDogru.ToList(), kaydedilen.KonumdakiSoru.ToList());
+        return new CevapAnahtarDto(kaydedilen.Kitapcik, kaydedilen.KonumaGoreDogru.ToList(), kaydedilen.KonumdakiSoru.ToList(),
+            SecenekListesi(await SecenekSiralariAsync(sinavId, ct), kitapcik, kaydedilen.KonumaGoreDogru.Count()));
     }
 
     public async Task SilAsync(Guid sinavId, string kitapcik, CancellationToken ct)
@@ -121,7 +134,52 @@ public class CevapAnahtarServisi(IUygulamaDbBaglami db, SinavErisimi erisim, Not
         var cevaplar = icerik.GetProperty("cevaplar").EnumerateArray().Select(a => a.GetString() ?? "").ToList();
         var sira = icerik.TryGetProperty("sira", out var o) && o.ValueKind == System.Text.Json.JsonValueKind.Array
             ? o.EnumerateArray().Select(x => x.GetInt32()).ToList() : null;
-        return await AyarlaAsync(sinavId, kitapcik, new CevapAnahtarIstegi { Cevaplar = cevaplar, SoruSirasi = sira }, ct);
+        var secenek = icerik.TryGetProperty("secenek", out var s) && s.ValueKind == System.Text.Json.JsonValueKind.Array
+            ? s.EnumerateArray().Select(x => x.GetString() ?? "").ToList() : null;
+        return await AyarlaAsync(sinavId, kitapcik, new CevapAnahtarIstegi { Cevaplar = cevaplar, SoruSirasi = sira, SecenekSiralari = secenek }, ct);
+    }
+
+    /// <summary>§9 Kitapçık → konum → şık sırası (yalnız asıl sıradan farklı olanlar).</summary>
+    public async Task<Dictionary<string, Dictionary<int, string>>> SecenekSiralariAsync(Guid sinavId, CancellationToken ct) =>
+        (await db.KitapcikSoruHaritalari.AsNoTracking()
+            .Where(m => m.SinavId == sinavId && m.SecenekSirasi != null)
+            .Select(m => new { m.Kitapcik, m.Konum, m.SecenekSirasi })
+            .ToListAsync(ct))
+        .GroupBy(m => m.Kitapcik)
+        .ToDictionary(g => g.Key, g => g.ToDictionary(m => m.Konum, m => m.SecenekSirasi!));
+
+    private static List<string>? SecenekListesi(Dictionary<string, Dictionary<int, string>> hepsi, string kitapcik, int sayi) =>
+        hepsi.TryGetValue(kitapcik, out var k)
+            ? Enumerable.Range(1, sayi).Select(n => k.GetValueOrDefault(n, "")).ToList()
+            : null;
+
+    /// <summary>
+    /// §9 Şık sıralarını denetler: her biri boş ya da ilk N harfin (N = şık sayısı) bir permütasyonu olmalı.
+    /// Asıl sırayla aynı olanlar boş sayılır; hepsi boşsa null.
+    /// </summary>
+    private static List<string>? SecenekNormallestir(string kitapcik, List<string>? siralar, int soruSayisi, int secenekSayisi)
+    {
+        if (siralar is null || siralar.All(string.IsNullOrWhiteSpace))
+            return null;
+        if (kitapcik == "A")
+            throw new HataliIstekHatasi("A kitapçığı asıl sıradır; şık sırası verilmez.");
+        if (siralar.Count != soruSayisi)
+            throw new HataliIstekHatasi($"Şık sırası her soru için girilmeli ({soruSayisi} soru).");
+        var asil = new string(Enumerable.Range(0, secenekSayisi).Select(i => (char)('A' + i)).ToArray());
+        var sonuc = new List<string>();
+        for (var i = 0; i < siralar.Count; i++)
+        {
+            var s = (siralar[i] ?? "").Trim().ToUpperInvariant().Replace(" ", "").Replace(",", "");
+            if (s.Length == 0 || s == asil)
+            {
+                sonuc.Add("");
+                continue;
+            }
+            if (s.Length != secenekSayisi || !s.Order().SequenceEqual(asil))
+                throw new HataliIstekHatasi($"{i + 1}. sorunun şık sırası {asil} harflerinin her birini bir kez içermeli (ör. {asil[2..3]}{asil[..2]}{asil[3..]}).");
+            sonuc.Add(s);
+        }
+        return sonuc.All(x => x.Length == 0) ? null : sonuc;
     }
 
     /// <summary>Cevap anahtarının bütün sürümleri (kitapçık, yeniden eskiye).</summary>

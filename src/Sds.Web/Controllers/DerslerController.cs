@@ -112,11 +112,17 @@ public class DerslerController(
     }
 
     [HttpPost]
-    public async Task<IActionResult> Plan(Guid id, Dictionary<string, int> agirliklar, Dictionary<string, int>? sayilar, CancellationToken ct)
+    public async Task<IActionResult> Plan(Guid id, Dictionary<string, string> agirliklar, Dictionary<string, int>? sayilar,
+        bool gruplu, int? yariyilIci, CancellationToken ct)
     {
+        // Ağırlık "24.5" ya da "24,5" gelebilir (§7 etkin ağırlık); kültürden bağımsız okunur.
+        static decimal Sayi(string? s) =>
+            decimal.TryParse((s ?? "").Trim().Replace(',', '.'), System.Globalization.NumberStyles.Number,
+                System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : throw new HataliIstekHatasi($"Ağırlık sayı değil: {s}");
         var ders = await dersler.DegerlendirmePlaniAyarlaAsync(id, new DegerlendirmePlanIstegi
         {
-            Bilesenler = agirliklar.Select(w => new PlanOgeDto(w.Key, w.Value, sayilar?.GetValueOrDefault(w.Key, 1) ?? 1)).ToList()
+            Bilesenler = agirliklar.Select(w => new PlanOgeDto(w.Key, Sayi(w.Value), sayilar?.GetValueOrDefault(w.Key, 1) ?? 1)).ToList(),
+            YariyilIciAgirligi = gruplu ? yariyilIci ?? throw new HataliIstekHatasi("Yarıyıl içi grubunun ağırlığını girin.") : null
         }, ct);
         TempData.Bildirim(BildirimCesiti.Basari, $"Değerlendirme planı: {Ui.Plan(ders.Plan)}.");
         return Redirect(Url.Action(nameof(Ayrinti), new { id }) + "#plan");

@@ -90,6 +90,43 @@
         </div>
     </div>
 
+    var gd = r.GenelDegerlendirme;
+    var gdDuzenlenebilir = e.YonetmeYetkisi && e.Durum != nameof(SinavDurumu.Kilitli) && e.Durum != nameof(SinavDurumu.Arsivlenen);
+    <div class="card mb-3" id="general-evaluation">
+        <div class="card-header"><i class="bi bi-pencil-square me-1"></i>Sınavın genel değerlendirmesi</div>
+        <div class="card-body">
+            @if (gdDuzenlenebilir)
+            {
+                <form asp-action="GenelDegerlendirme" asp-route-id="@e.Id" method="post" class="no-print">
+                    <textarea class="form-control mb-2" id="genel-degerlendirme" name="metin" rows="6" maxlength="8000"
+                              placeholder="Sınavın genel değerlendirmesini yazın ya da yapay zeka yorumunu aktarıp düzenleyin.">@gd?.Metin</textarea>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <button class="btn btn-sm btn-primary" type="submit" id="general-evaluation-save"><i class="bi bi-check-lg me-1"></i>Kaydet</button>
+                        @if (r.AiAnalizi is { } aiMetin)
+                        {
+                            <button class="btn btn-sm btn-soft" type="button" id="general-evaluation-from-ai" data-ai-text="@aiMetin.DuzMetin()"
+                                    onclick="const t=document.getElementById('genel-degerlendirme'); if (!t.value.trim() || confirm('Mevcut metin yapay zeka yorumuyla değiştirilsin mi?')) { t.value=this.dataset.aiText; t.focus(); }">
+                                <i class="bi bi-stars me-1"></i>Yapay zeka yorumunu aktar</button>
+                        }
+                        <span class="small text-body-secondary">@(gd?.Zaman is { } z ? $"Son kayıt: {Ui.TarihZamani(z)}" : "Henüz kaydedilmedi.") Metin PDF, Word ve Excel raporlarına girer; boş kaydederseniz kaldırılır.</span>
+                    </div>
+                </form>
+            }
+            else if (gd is not null)
+            {
+                <div style="white-space: pre-line" id="general-evaluation-text">@gd.Metin</div>
+            }
+            else
+            {
+                <p class="small text-body-secondary mb-0">Genel değerlendirme yazılmamış.</p>
+            }
+            @if (gdDuzenlenebilir && gd is not null)
+            {
+                <div class="d-none d-print-block" style="white-space: pre-line">@gd.Metin</div>
+            }
+        </div>
+    </div>
+
     @if (Model.Iyilestirmeler is { } imps)
     {
         var canDecide = e.YonetmeYetkisi && e.Durum != nameof(SinavDurumu.Arsivlenen);

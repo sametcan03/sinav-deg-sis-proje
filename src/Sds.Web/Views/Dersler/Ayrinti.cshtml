@@ -117,7 +117,7 @@
     @foreach (var (type, icon) in shown)
     {
         planTypes.TryGetValue(type, out var part);
-        var partText = part is null ? (type == "Butunleme" ? "finalin yerine" : "plan dışı") : $"%{part.Agirlik}" + (part.Sayi > 1 ? $" · {examsByType[type].Count()}/{part.Sayi}" : "");
+        var partText = part is null ? (type == "Butunleme" ? "finalin yerine" : "plan dışı") : $"%{Ui.N(part.Agirlik)}" + (part.Sayi > 1 ? $" · {examsByType[type].Count()}/{part.Sayi}" : "");
         var list = examsByType[type].OrderByDescending(e => e.SinavTarihi).ThenByDescending(e => e.OlusturmaZamani).ToList();
         string? blocker = null;
         Model.Engeller?.TryGetValue(type, out blocker);
@@ -359,9 +359,19 @@
             </div>
             @if (Model.SorumluMi)
             {
+                var gruplu = plan.Any(p => p.GrupIciAgirlik is not null);
+                var grupAgirligi = gruplu ? plan.Where(p => p.Tur != "Final").Sum(p => p.Agirlik) : 40;
                 <form asp-action="Plan" asp-route-id="@c.Id" method="post" class="card-body" id="plan-form">
+                    <div class="form-check form-switch mb-1">
+                        <input class="form-check-input" type="checkbox" id="plan-grouped" name="gruplu" value="true" @(gruplu ? "checked" : "") />
+                        <label class="form-check-label small" for="plan-grouped">Yarıyıl içi bileşenleri grup içi paylarla gir</label>
+                    </div>
+                    <div class="input-group input-group-sm mb-2" id="plan-group-row" style="max-width:16rem">
+                        <span class="input-group-text">Yarıyıl içi grubu %</span>
+                        <input class="form-control" id="plan-group-weight" name="yariyilIci" type="number" min="1" max="100" value="@grupAgirligi.ToString("0", System.Globalization.CultureInfo.InvariantCulture)" aria-label="Yarıyıl içi grubunun dönem notundaki ağırlığı" />
+                    </div>
                     <table class="table table-sm align-middle mb-2">
-                        <thead><tr><th>Bileşen</th><th style="width:70px">Adet</th><th style="width:80px">Ağırlık %</th></tr></thead>
+                        <thead><tr><th>Bileşen</th><th style="width:70px">Adet</th><th style="width:80px" id="plan-weight-header">Ağırlık %</th></tr></thead>
                         <tbody>
                         @foreach (var t in Sds.Application.Grading.DegerlendirmePlani.Bilesenler)
                         {
@@ -370,16 +380,18 @@
                             <tr>
                                 <td><label for="w-@name" class="mb-0">@Ui.SinavTuru(name)</label></td>
                                 <td><input class="form-control form-control-sm" id="n-@name" name="sayilar[@name]" type="number" min="1" max="10" value="@(cur?.Sayi ?? 1)" readonly="@(name == "Final")" aria-label="@Ui.SinavTuru(name) adedi" /></td>
-                                <td><input class="form-control form-control-sm" id="w-@name" name="agirliklar[@name]" type="number" min="0" max="100" value="@(cur?.Agirlik ?? 0)" data-plan-weight aria-label="@Ui.SinavTuru(name) ağırlığı" /></td>
+                                <td><input class="form-control form-control-sm" id="w-@name" name="agirliklar[@name]" type="number" min="0" max="100" step="any" value="@(gruplu && name != "Final" ? (cur?.GrupIciAgirlik ?? 0).ToString() : (cur?.Agirlik ?? 0).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture))" data-plan-weight="@name" aria-label="@Ui.SinavTuru(name) ağırlığı" /></td>
                             </tr>
                         }
                         </tbody>
                     </table>
                     <div class="d-flex align-items-center gap-2">
-                        <span class="small fw-semibold">Toplam: <span id="plan-total">100</span></span>
+                        <span class="small fw-semibold"><span id="plan-total-label">Toplam</span>: <span id="plan-total">100</span></span>
                         <button class="btn btn-primary btn-sm ms-auto" type="submit">Planı kaydet</button>
                     </div>
-                    <div class="form-text">Ağırlığı 0 olan bileşen plana girmez. Aynı türden sınavlar eşit ağırlıkla ortalanır. Bütünleme yalnızca finalin yerine geçer. Tek finalli ders: Final 100.</div>
+                    <div class="form-text">Ağırlığı 0 olan bileşen plana girmez. Aynı türden sınavlar eşit ağırlıkla ortalanır. Bütünleme yalnızca finalin yerine geçer. Tek finalli ders: Final 100.
+                        Grup modunda yarıyıl içi bileşenlerin payları kendi içinde 100'e tamamlanır (ör. vize 70, proje 20, kısa sınav 10); grup dönem notuna yukarıdaki oranla, final kalan oranla katılır.</div>
+                    <div class="small text-muted-app mt-1" id="plan-effective"></div>
                 </form>
             }
             else
@@ -387,7 +399,7 @@
                 <ul class="list-group list-group-flush">
                     @foreach (var p in plan)
                     {
-                        <li class="list-group-item d-flex"><span class="flex-grow-1">@Ui.SinavTuru(p.Tur)@(p.Sayi > 1 ? $" ×{p.Sayi}" : "")</span><span class="fw-semibold">%@p.Agirlik</span></li>
+                        <li class="list-group-item d-flex"><span class="flex-grow-1">@Ui.SinavTuru(p.Tur)@(p.Sayi > 1 ? $" ×{p.Sayi}" : "")</span><span class="fw-semibold">%@Ui.N(p.Agirlik)@(p.GrupIciAgirlik is { } gi ? $" (grup içi %{gi})" : "")</span></li>
                     }
                 </ul>
                 <div class="card-body small text-muted-app pt-2">Planı dersin sorumlu öğretim elemanı@(c.DonemDurumu == "Acik" ? "" : ", açık dönemde,") düzenler.</div>
@@ -517,15 +529,32 @@
 @section Scripts {
     <script>
         (function () {
-            const inputs = document.querySelectorAll('[data-plan-weight]');
+            const inputs = [...document.querySelectorAll('[data-plan-weight]')];
             const total = document.getElementById('plan-total');
             if (!total) return;
+            const grouped = document.getElementById('plan-grouped');
+            const groupWeight = document.getElementById('plan-group-weight');
+            const finalInput = inputs.find(i => i.dataset.planWeight === 'Final');
+            const num = v => parseFloat(String(v).replace(',', '.')) || 0;
+            const fmt = v => (Math.round(v * 100) / 100).toLocaleString('tr-TR');
+            // §7 Grup modunda final kutusu kalan payı gösterir; toplam grup içi payların toplamıdır.
             const update = () => {
-                const sum = [...inputs].reduce((a, i) => a + (parseInt(i.value) || 0), 0);
-                total.textContent = sum;
-                total.className = sum === 100 ? 'text-success' : 'text-danger';
+                const g = grouped && grouped.checked;
+                document.getElementById('plan-group-row').classList.toggle('d-none', !g);
+                document.getElementById('plan-weight-header').textContent = g ? 'Grup içi %' : 'Ağırlık %';
+                document.getElementById('plan-total-label').textContent = g ? 'Grup içi toplam' : 'Toplam';
+                if (finalInput) { finalInput.readOnly = g; if (g) finalInput.value = Math.max(0, 100 - num(groupWeight.value)); }
+                const inner = inputs.filter(i => !g || i !== finalInput);
+                const sum = inner.reduce((a, i) => a + num(i.value), 0);
+                total.textContent = fmt(sum);
+                total.className = Math.abs(sum - 100) < 0.001 ? 'text-success' : 'text-danger';
+                const eff = document.getElementById('plan-effective');
+                eff.textContent = g ? 'Dönem notuna etkin ağırlıklar: ' + inner.filter(i => num(i.value) > 0)
+                    .map(i => `${i.closest('tr').querySelector('label').textContent} %${fmt(num(groupWeight.value) * num(i.value) / 100)}`)
+                    .concat(finalInput && num(finalInput.value) > 0 ? [`Final %${fmt(num(finalInput.value))}`] : []).join(' · ') : '';
             };
-            inputs.forEach(i => i.addEventListener('input', update));
+            [...inputs, groupWeight, grouped].forEach(i => i && i.addEventListener('input', update));
+            grouped && grouped.addEventListener('change', update);
             update();
         })();
 

@@ -199,7 +199,9 @@ AILOG=$(echo "$BODY" | python3 -c 'import sys,json;d=json.load(sys.stdin)["ogele
 case "$AILOG" in *"ehoca.$SUF@test.local | Soru–çıktı eşleştirme önerisi · Claude claude-opus-5-5"*) pass "Kayıtta kullanıcı, özellik, sağlayıcı ve model";; *) fail "kayıt: $AILOG";; esac
 case "$AILOG" in *"kişisel veri bulundu"*"alan kimliksizleştirildi"*|*"alan kimliksizleştirildi"*"kişisel veri bulundu"*) pass "Kayıtta gönderim biçimi ve kimliksizleştirme sayısı";; *) fail "kayıt: $AILOG";; esac
 case "$AILOG" in *"onayıyla"*) pass "Onaylı taranmış PDF gönderimi kayıtlı";; *) fail "onay kaydı yok";; esac
-req GET "/api/audit-logs?islem=AiCall" "$H"; check "Öğretim elemanı denetim kaydını göremez" 403
+req GET "/api/audit-logs?islem=AiCall" "$H"; check "Öğretim elemanı kendi kapsamındaki kayıtları görür (§8)" 200
+[ "$(echo "$BODY" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(all(o.get("kullaniciEpostasi") in (None, sys.argv[1]) for o in d["ogeler"]) and len(d["ogeler"])>0)' "ehoca.$SUF@test.local")" = "True" ] \
+  && pass "Yalnız kendi yapay zekâ kayıtları" || fail "başkasının kaydı görünüyor: ${BODY:0:200}"
 
 echo; echo "== Metin ve Word kağıdı"
 req PUT "/api/exams/$E/paper/text" "$H" "$(J metin "1) Zar atma sorusu. 2) Koşullu olasılık. 3) Beklenen değer. 4) Normal dağılım.")"

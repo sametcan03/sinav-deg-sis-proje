@@ -44,6 +44,7 @@ public class KitapcikSoruHaritaYapilandirmasi : IEntityTypeConfiguration<Kitapci
     {
         olusturucu.ToTable("booklet_question_maps");
         olusturucu.HasKey(m => new { m.SinavId, m.Kitapcik, m.Konum });
+        olusturucu.Property(m => m.SecenekSirasi).HasMaxLength(10);
 
         olusturucu.Property(m => m.Kitapcik).IsRequired().HasMaxLength(5);
 

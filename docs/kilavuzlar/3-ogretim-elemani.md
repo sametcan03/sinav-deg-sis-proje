@@ -49,6 +49,10 @@ Ders kartına tıklayınca ders sayfası açılır:
 - **Değerlendirme planı**: bileşen ağırlıkları (Vize, Kısa Sınav, Ödev, Uygulama, Proje, Final; toplam 100).
   Ağırlığı 0 olan bileşen plana girmez; aynı türden sınavlar eşit ağırlıkla ortalanır; bütünleme yalnız finalin
   yerine geçer. **Planı kaydet** (yalnız sorumlu).
+  **Grup içi ağırlık:** "Yarıyıl içi bileşenleri grup içi paylarla gir" seçilirse vize, kısa sınav, ödev, uygulama ve
+  proje kendi aralarında 100'e tamamlanan paylarla girilir (ör. vize 70, proje 20, kısa sınav 10) ve grup dönem notuna
+  **Yarıyıl içi grubu %** kutusundaki oranla (ör. 40) katılır; final kalan payı (60) otomatik alır. Formun altında
+  dönem notuna etkin ağırlıklar gösterilir (vize %28, proje %8, kısa sınav %4, final %60).
 - **Öğretim elemanları**: sorumlu, listeden **Yardımcı öğretim elemanı seçin** ile yardımcı atar, **×** ile kaldırır.
 
 ![Ders sayfası](img/ogretim-elemani-ders-sayfasi.png)
@@ -99,7 +103,8 @@ no ve cevapları soru sırasıyla yazın (A–E, boş için -), **Kaydet ve puan
 ### Adım 4 — Not Düzenleme
 
 Ham puan, eklemeler, düzeltilmiş puan ve harf notu tablosu. **Proje Notları Yükle** ve **Bonus Ekle** ile puana
-ekleme yapılır. Sınava girmeyen öğrenci **G** görünür. Harf notu dönem notuna (değerlendirme planına) göredir.
+ekleme yapılır. Ek puanla düzeltilmiş puan sınavın toplam puanını aşamaz; tavana takılan öğrenci sayısı bildirilir.
+Sınava girmeyen öğrenci **G** görünür. Harf notu dönem notuna (değerlendirme planına) göredir.
 Altta özet istatistikler (giren, ortalama, medyan, standart sapma, en yüksek/düşük) ve **Excel'e Aktar** vardır.
 
 ![Adım 4](img/ogretim-elemani-sihirbaz-4.png)
@@ -110,6 +115,12 @@ Her soruyu ilgili öğrenme çıktılarına bağlayın (tablodaki kutucuklar). *
 çıktılarını getirir; **Yeni Öğrenme Çıktısı Ekle** ile eklenebilir. **Kağıdı yükle, yapay zeka ile eşle**
 sınav kâğıdına göre öneri yapar; öneriyi kontrol edip düzeltin. **Kaydet ve Analizi Gör** ile sınav tamamlanır ve
 rapora geçilir.
+
+Birden çok kitapçık varsa bu adımda **Kitapçık Soru Eşleştirme** tablosu da çıkar: B (ve sonraki) kitapçığın her
+sırasındaki sorunun A kitapçığındaki numarasını seçin. Şıklar da karıştırıldıysa **Şık sırası** satırına o kitapçığın
+A, B, C... şıklarının A kitapçığındaki karşılığını yazın (ör. **CABDE**: bu kitapçığın A şıkkı A kitapçığındaki C'dir);
+boş bırakılan soru aynı sıradadır. Şık sırası, şık dağılımı ve en çok seçilen yanlış şık analizinin kitapçıklar
+arasında doğru toplanması içindir; puanlama her kitapçığın kendi cevap anahtarıyla yapılır.
 
 ![Adım 5](img/ogretim-elemani-sihirbaz-5.png)
 
@@ -146,6 +157,9 @@ kalan öğrenci oranını, düzeyi ve en zayıf soruları gösterir; satırın a
 hesaplandığını açıkça yazar.
 
 - **Yapay zeka değerlendirmesi ▸ Yorum oluştur**: istatistiklere dayanarak eksik kalınan kazanım ve konuları yazar.
+- **Sınavın genel değerlendirmesi**: kendi metninizi yazın ya da **Yapay zeka yorumunu aktar** ile yorumu kutuya alıp
+  düzenleyin, **Kaydet**. Kaydedilen metin PDF, Word ve Excel raporlarında yapay zekâ yorumunun yerine yer alır; boş
+  kaydederseniz kaldırılır. Kilitli sınavda değiştirilemez.
 - **Öğretim elemanı değerlendirmesi**: alınacak önlemi ve dayanağını (ÖÇ, sorular) yazıp **Ekle**.
 - **İndir**: PDF, Word, Excel; **Kimlikli Excel** öğrenci kimlikli listedir (indirme işlem kaydına yazılır).
   **İyileştirme raporu** önlemleri ayrıca PDF/Excel/Word verir.

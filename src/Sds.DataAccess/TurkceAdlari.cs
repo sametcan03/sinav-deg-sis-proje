@@ -103,7 +103,7 @@ internal static partial class TurkceAdlari
         },
         ["exams"] = new()
         {
-            ["ders_id"] = "ders_id", ["ad"] = "ad", ["sinav_tarihi"] = "sinav_tarihi", ["tur"] = "tur",
+            ["ders_id"] = "ders_id", ["ad"] = "ad", ["sinav_tarihi"] = "sinav_tarihi", ["genel_degerlendirme"] = "genel_degerlendirme", ["genel_degerlendirme_zamani"] = "genel_degerlendirme_zamani", ["tur"] = "tur",
             ["bicim"] = "bicim", ["durum"] = "durum", ["soru_sayisi"] = "soru_sayisi",
             ["coklu_secim_sayisi"] = "coktan_secmeli_soru_sayisi",
             ["en_fazla_puan"] = "toplam_puan", ["kitapcik_sayisi"] = "kitapcik_sayisi",
@@ -181,7 +181,7 @@ internal static partial class TurkceAdlari
         },
         ["booklet_question_maps"] = new()
         {
-            ["sinav_id"] = "sinav_id", ["kitapcik"] = "kitapcik", ["konum"] = "sira", ["soru_numarasi"] = "soru_no"
+            ["sinav_id"] = "sinav_id", ["kitapcik"] = "kitapcik", ["konum"] = "sira", ["soru_numarasi"] = "soru_no", ["secenek_sirasi"] = "secenek_sirasi"
         },
         ["optical_templates"] = new()
         {

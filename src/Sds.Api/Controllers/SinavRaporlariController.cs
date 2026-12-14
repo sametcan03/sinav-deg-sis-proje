@@ -114,6 +114,11 @@ public class SinavRaporlariController(
         await raporlar.OgrenciCiktilariAsync(sinavId, sonucId, ct);
 
     /// <summary>İstatistiklerden yapay zeka yorumu üretir ve saklar; güncel raporu döner.</summary>
+    /// <summary>§10 Sınavın genel değerlendirmesi (öğretim elemanının metni; boş metin kaldırır).</summary>
+    [HttpPut("evaluation")]
+    public async Task<ActionResult<SinavRaporDto>> GenelDegerlendirme(Guid sinavId, GenelDegerlendirmeIstegi istek, CancellationToken ct) =>
+        await raporlar.GenelDegerlendirmeKaydetAsync(sinavId, istek.Metin, ct);
+
     [HttpPost("analysis")]
     public async Task<ActionResult<SinavRaporDto>> AnalizUret(Guid sinavId, CancellationToken ct) =>
         await raporlar.AnalizUretAsync(sinavId, ct);

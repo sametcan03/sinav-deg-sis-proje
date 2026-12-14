@@ -212,11 +212,16 @@ public sealed class ClosedXmlExcelDisaAktarici : IExcelDisaAktarici
         oc.Column(1).Width = 7; oc.Column(2).Width = 60; oc.Column(3).Width = 18;
         oc.Column(4).Width = 11; oc.Column(5).Width = 16; oc.Column(6).Width = 12;
 
-        if (rapor.AiAnalizi is { } ai)
+        var degerlendirme = rapor.GenelDegerlendirme is { } gd
+            ? ("SINAVIN GENEL DEĞERLENDİRMESİ", gd.Metin.Split('\n').Where(x => x.Trim().Length > 0).ToArray())
+            : rapor.AiAnalizi is { } ai
+                ? ("YAPAY ZEKA DEĞERLENDİRMESİ", new[] { ai.Ozet }.Concat(ai.Bulgular.Select(f => $"• {f.Baslik}: {f.Ayrinti}"))
+                    .Concat(ai.Tavsiyeler.Select(r => $"→ {r}")).ToArray())
+                : (null, []);
+        if (degerlendirme.Item1 is { } degerlendirmeBasligi)
         {
-            ocSatiri = Kisim(oc, ocSatiri + 1, "YAPAY ZEKA DEĞERLENDİRMESİ", 6);
-            foreach (var dize in new[] { ai.Ozet }.Concat(ai.Bulgular.Select(f => $"• {f.Baslik}: {f.Ayrinti}"))
-                         .Concat(ai.Tavsiyeler.Select(r => $"→ {r}")))
+            ocSatiri = Kisim(oc, ocSatiri + 1, degerlendirmeBasligi, 6);
+            foreach (var dize in degerlendirme.Item2)
             {
                 oc.Cell(ocSatiri, 1).Value = dize;
                 oc.Range(ocSatiri, 1, ocSatiri, 6).Merge().Style.Alignment.WrapText = true;

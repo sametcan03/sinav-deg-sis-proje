@@ -46,7 +46,21 @@ public class DuzeltmeServisi(
             db.PuanDuzeltmeleri.Add(Yeni(sonucId, DuzeltmeCesiti.Bonus, istek.Miktar, gerekce));
         await db.SaveChangesAsync(ct);
         await notlandirma.FinalPuanlariYenidenHesaplaAsync(sinav, ct);
-        return new DuzeltmeSonucDto(sonuclar.Count, []);
+        return new DuzeltmeSonucDto(sonuclar.Count, await TavanUyarisiAsync(sinav, sonuclar, ct));
+    }
+
+    /// <summary>
+    /// §7 Bonus sınırı: düzeltilmiş puan sınavın toplam puanını aşamaz (fazlası sayılmaz). Tavana takılan öğrenci
+    /// sayısı uyarı olarak döner.
+    /// </summary>
+    private async Task<List<string>> TavanUyarisiAsync(Sinav sinav, List<Guid> sonucIdleri, CancellationToken ct)
+    {
+        var satirlar = await db.SinavSonuclari.AsNoTracking().Where(r => sonucIdleri.Contains(r.Id) && r.HamPuan != null)
+            .Select(r => new { Ham = r.HamPuan!.Value, Ek = db.PuanDuzeltmeleri.Where(a => a.SinavSonucId == r.Id).Sum(a => (decimal?)a.Miktar) ?? 0 })
+            .ToListAsync(ct);
+        var tavan = satirlar.Count(x => x.Ham + x.Ek > sinav.EnFazlaPuan);
+        return tavan == 0 ? [] :
+            [$"{tavan} öğrencinin puanı ek puanla {sinav.EnFazlaPuan:0.##} tavanına ulaştı; fazlası sayılmadı."];
     }
 
     /// <summary>Excel'deki proje puanlarını ek puan olarak yazar; önceki proje puanlarının yerini alır.</summary>

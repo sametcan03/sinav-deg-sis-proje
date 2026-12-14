@@ -57,7 +57,8 @@ public static class Ui
     public static string Plan(IEnumerable<Sds.Application.Reports.PlanOgeDto>? plan, int vizeAgirligi = 40) =>
         plan is null || !plan.Any()
             ? $"Vize %{vizeAgirligi} · Final %{100 - vizeAgirligi}"
-            : string.Join(" · ", plan.Select(p => $"{SinavTuru(p.Tur)}{(p.Sayi > 1 ? $" ({p.Sayi})" : "")} %{p.Agirlik}"));
+            : Sds.Application.Grading.DegerlendirmePlani.Acikla(
+                plan.Select(Sds.Application.Grading.NotKurallariServisi.BilesenYap), t => SinavTuru(t.ToString()));
 
     public static string Bicim(string bicim) => bicim switch
     {
