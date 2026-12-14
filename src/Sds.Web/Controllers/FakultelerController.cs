@@ -9,9 +9,29 @@ namespace Sds.Web.Controllers;
 
 /// <summary>Fakülteler kurulumda oluşur; Dekanlık Yönetimi kendi fakültesinin adını düzenler.</summary>
 [Authorize(Policy = Politikalar.Dekan)]
-public class FakultelerController(FakulteServisi fakulteler) : Controller
+public class FakultelerController(FakulteServisi fakulteler, KurumKapsami kurum) : Controller
 {
-    public async Task<IActionResult> Liste(CancellationToken ct) => View(await fakulteler.ListeleAsync(ct));
+    public async Task<IActionResult> Liste(CancellationToken ct)
+    {
+        ViewBag.TumFakulteler = kurum.TumFakultelerMi;
+        return View(await fakulteler.ListeleAsync(ct));
+    }
+
+    /// <summary>Kurulum sorumlusu yöneteceği fakülteyi seçer; Dekanlık sayfaları bu fakülteyle çalışır.</summary>
+    [HttpPost]
+    public async Task<IActionResult> Sec(Guid id, CancellationToken ct)
+    {
+        if (!kurum.TumFakultelerMi)
+            throw new YasakHatasi("Fakülte seçimi yalnız kurulum sorumlusuna açıktır; Dekanlık kendi fakültesini yönetir.");
+        var fakulte = (await fakulteler.ListeleAsync(ct)).FirstOrDefault(f => f.Id == id) ?? throw new BulunamadiHatasi("Fakülte bulunamadı.");
+        Response.Cookies.Append(GuncelKullanici.SeciliFakulteCerezi, fakulte.Id.ToString(), new CookieOptions
+        {
+            HttpOnly = true, Secure = Request.IsHttps, SameSite = SameSiteMode.Lax, IsEssential = true,
+            Expires = DateTimeOffset.UtcNow.AddDays(30)
+        });
+        TempData.Bildirim(BildirimCesiti.Basari, $"Artık \"{fakulte.Ad}\" Dekanlık işlemlerini yönetiyorsunuz.");
+        return RedirectToAction(nameof(Liste));
+    }
 
     public async Task<IActionResult> Duzenle(Guid id, CancellationToken ct)
     {

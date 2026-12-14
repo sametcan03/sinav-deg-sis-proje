@@ -86,6 +86,10 @@ kurum verisinden hazır gelir.
 
 ![Bölümler](img/dekanlik-bolumler.png)
 
+Her Dekanlık yalnız **kendi fakültesini** görür ve yönetir. **Kurulum sorumlusu** (canlı ortamda `Seed__AdminEmail`
+adresi) **Yönetim ▸ Fakülte** sayfasında tüm fakülteleri görür; bir fakültenin yanındaki **Yönet** düğmesiyle o
+fakültenin Dekanlık sayfalarına (bölümler, dönemler, kullanıcılar, raporlar) geçer ve ilk Dekanlık hesabını atar.
+
 ## 5. Kullanıcılar: bölüm başkanı atama
 
 Dekanlık **bölüm başkanı ve Dekanlık** hesaplarını açar; öğretim elemanı hesaplarını bölümün Bölüm Başkanlığı açar.
@@ -95,6 +99,10 @@ Dekanlık **bölüm başkanı ve Dekanlık** hesaplarını açar; öğretim elem
    aynı zamanda ders veriyorsa **Öğretim Elemanı** da işaretlenir) ve bölümü seçin. **Oluştur**'a basın.
 3. Hesap **şifresiz** açılır. Kişiye yalnız sistem adresini ve e-postasını bildirin; kişi "İlk giriş / Şifremi
    unuttum" ile şifresini kendisi belirler.
+
+**Mevcut öğretim elemanını bölüm başkanı yapmak:** Fakültedeki öğretim elemanlarının hesapları kurulumda hazırdır
+(Bologna). Listede yalnız yönetici hesapları görünür; kişinin adını arama kutusuna yazın, düzenle düğmesine basın,
+**Bölüm Başkanlığı** (ya da **Dekanlık**) rolünü işaretleyip kaydedin. Rolü kaldırmak için işareti kaldırın.
 
 ![Kullanıcılar](img/dekanlik-kullanicilar.png)
 

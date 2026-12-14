@@ -318,10 +318,10 @@ public class RolTestleri
         await fakulteler.GuncelleAsync(_kurum.Teknik.Id, new FakulteIstegi { Ad = "Teknoloji Fakültesi" }, default);
         await Assert.ThrowsAsync<YasakHatasi>(() =>
             fakulteler.GuncelleAsync(_kurum.Eng.Id, new FakulteIstegi { Ad = "x" }, default));
-        // Listede yalnız kendi fakültesi düzenlenebilir işaretlenir (düzenle düğmesi yalnız onda).
+        // Dekanlık listede yalnız kendi fakültesini görür (diğer fakülteler kurulum sorumlusuna açıktır).
         var listeleme = await fakulteler.ListeleAsync(default);
         Assert.Equal([_kurum.Teknik.Id], listeleme.Where(f => f.BenimMi).Select(f => f.Id));
-        Assert.Contains(listeleme, f => f.Id == _kurum.Eng.Id && !f.BenimMi);
+        Assert.DoesNotContain(listeleme, f => f.Id == _kurum.Eng.Id);
     }
 
     [Fact]

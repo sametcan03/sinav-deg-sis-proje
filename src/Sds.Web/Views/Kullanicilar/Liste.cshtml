@@ -10,6 +10,10 @@
     </form>
     <a class="btn btn-sm btn-primary ms-auto" asp-action="Olustur"><i class="bi bi-person-plus me-1"></i>Yeni kullanıcı</a>
 </div>
+@if (User.IsInRole("Dekan") && string.IsNullOrWhiteSpace(ViewData["Search"] as string))
+{
+    <p class="small text-body-secondary mb-2" data-promote-hint>Listede yönetici hesapları (Dekanlık, bölüm başkanı) görünür. Fakültenizdeki bir öğretim elemanını bölüm başkanı ya da Dekanlık yapmak için adını arayın, ardından düzenleyip rolünü işaretleyin.</p>
+}
 <div class="card">
     <div class="table-responsive">
         <table class="table table-hover mb-0">

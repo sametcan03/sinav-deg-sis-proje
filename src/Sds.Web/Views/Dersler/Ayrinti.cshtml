@@ -455,12 +455,10 @@
             {
                 <div class="card-body border-top">
                     <form asp-action="OgretimElemaniEkle" asp-route-id="@c.Id" method="post" class="d-flex flex-wrap gap-2">
-                        <select class="form-select form-select-sm flex-grow-1" name="kullaniciId" required>
+                        <input class="form-control form-control-sm w-100" type="search" placeholder="Öğretim elemanı ara (ad, bölüm ya da fakülte)" data-filter-select="#assign-instructor" aria-label="Öğretim elemanı ara" />
+                        <select class="form-select form-select-sm flex-grow-1" name="kullaniciId" id="assign-instructor" required>
                             <option value="">Öğretim elemanı seçin</option>
-                            @foreach (var u in Model.AtanabilirOgretimElemanlari)
-                            {
-                                <option value="@u.Id">@u.TamAd (@u.BolumAdi)</option>
-                            }
+                            <partial name="_AdaySecenekleri" model="Model.AtanabilirOgretimElemanlari" />
                         </select>
                         <select class="form-select form-select-sm w-auto" name="rol" aria-label="Görev">
                             <option value="Sorumlu">Sorumlu</option>
@@ -473,13 +471,11 @@
             else if (Model.SorumluMi)
             {
                 <div class="card-body border-top">
+                    <input class="form-control form-control-sm mb-2" type="search" placeholder="Öğretim elemanı ara (ad, bölüm ya da fakülte)" data-filter-select="#assign-assistant" aria-label="Öğretim elemanı ara" />
                     <form asp-action="YardimciEkle" asp-route-id="@c.Id" method="post" class="d-flex gap-2">
-                        <select class="form-select form-select-sm" name="kullaniciId" required>
+                        <select class="form-select form-select-sm" name="kullaniciId" id="assign-assistant" required>
                             <option value="">Yardımcı öğretim elemanı seçin</option>
-                            @foreach (var u in Model.AtanabilirOgretimElemanlari)
-                            {
-                                <option value="@u.Id">@u.TamAd (@u.BolumAdi)</option>
-                            }
+                            <partial name="_AdaySecenekleri" model="Model.AtanabilirOgretimElemanlari" />
                         </select>
                         <button class="btn btn-sm btn-primary nowrap" type="submit">Yardımcı ata</button>
                     </form>
@@ -527,6 +523,26 @@
 }
 
 @section Scripts {
+    <script>
+        // Atama listesi (tüm fakültelerin öğretim elemanları) yazılan metne göre süzülür; tek eşleşme seçilir.
+        document.querySelectorAll('[data-filter-select]').forEach(kutu => {
+            const liste = document.querySelector(kutu.dataset.filterSelect);
+            if (!liste) return;
+            const kucuk = v => v.toLocaleLowerCase('tr-TR');
+            kutu.addEventListener('input', () => {
+                const aranan = kucuk(kutu.value.trim());
+                let son = null, sayi = 0;
+                liste.querySelectorAll('option[value]:not([value=""])').forEach(o => {
+                    const uygun = !aranan || kucuk(o.textContent).includes(aranan);
+                    o.hidden = !uygun;
+                    if (uygun) { son = o; sayi++; }
+                });
+                liste.querySelectorAll('optgroup').forEach(g => g.hidden = ![...g.children].some(o => !o.hidden));
+                if (sayi === 1) liste.value = son.value;
+                else if (liste.selectedOptions[0]?.hidden) liste.value = '';
+            });
+        });
+    </script>
     <script>
         (function () {
             const inputs = [...document.querySelectorAll('[data-plan-weight]')];

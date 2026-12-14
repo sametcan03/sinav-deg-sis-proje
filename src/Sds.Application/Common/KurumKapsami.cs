@@ -19,6 +19,8 @@ public class KurumKapsami(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanic
     public bool DekanMi => guncelKullanici.Roller.HasFlag(KullaniciRolleri.Dekan);
     public bool BolumBaskaniMi => guncelKullanici.Roller.HasFlag(KullaniciRolleri.BolumBaskani);
     public bool OgretimElemaniMi => guncelKullanici.Roller.HasFlag(KullaniciRolleri.OgretimElemani);
+    /// <summary>Kurulum sorumlusu: Dekanlık yetkisi tüm fakültelerde geçerlidir (seçtiği fakülte üzerinden).</summary>
+    public bool TumFakultelerMi => DekanMi && guncelKullanici.TumFakultelerMi;
 
     public async Task<Ben> BenAsync(CancellationToken ct)
     {
@@ -32,6 +34,10 @@ public class KurumKapsami(IUygulamaDbBaglami db, IGuncelKullanici guncelKullanic
                   .Select(u => new Ben(u.BolumId, u.Bolum != null ? u.Bolum.FakulteId : null))
                   .FirstOrDefaultAsync(ct)
               ?? new Ben(null, null);
+        // Kurulum sorumlusu seçtiği fakültenin Dekanlığı gibi çalışır; bölümü (Bölüm Başkanlığı kapsamı) değişmez.
+        if (TumFakultelerMi && guncelKullanici.SeciliFakulteId is { } secili && secili != _ben.FakulteId
+            && await db.Fakulteler.AnyAsync(f => f.Id == secili, ct))
+            _ben = _ben with { FakulteId = secili };
         return _ben;
     }
 
