@@ -132,11 +132,7 @@ public class DonemRaporServisi(IUygulamaDbBaglami db, DersKapsami kapsam, NotKur
         var histogram = Enumerable.Range(0, 10).Select(i => new HistogramKutuDto(i * 10, i == 9 ? 100 : (i + 1) * 10,
             agirlikliPuanlar.Count(s => s >= i * 10 && (i == 9 ? s <= 100 : s < (i + 1) * 10)))).ToList();
 
-        var uyarilar = new List<string>();
-        foreach (var c in plan.Where(c => !sinavlar.ContainsKey(c.Tur)))
-            uyarilar.Add(c.Tur == SinavTuru.Final
-                ? "Derste final sınavı yok; harf notları kesinleşmedi."
-                : $"Planda %{c.Agirlik} ağırlıklı {Ui(c.Tur)} bileşeni için sınav yok; puanı 0 sayıldı.");
+        var uyarilar = EksikBilesenUyarilari(plan, sinavlar.Keys).ToList();
         foreach (var c in plan.Where(c => sinavlar.TryGetValue(c.Tur, out var l) && c.Tur != SinavTuru.Final && l.Count != c.Sayi))
             uyarilar.Add(sinavlar[c.Tur].Count < c.Sayi
                 ? $"Planda {c.Sayi} {Ui(c.Tur)} var, {sinavlar[c.Tur].Count} sınav girildi; girilmeyen {c.Sayi - sinavlar[c.Tur].Count} sınav 0 sayıldı."
@@ -167,6 +163,12 @@ public class DonemRaporServisi(IUygulamaDbBaglami db, DersKapsami kapsam, NotKur
         var stdSapma = (decimal)Math.Sqrt(sirali.Average(v => Math.Pow((double)(v - ortalama), 2)));
         return (decimal.Round(ortalama, 2), sirali[0], sirali[^1], decimal.Round(medyan, 2), decimal.Round(stdSapma, 2));
     }
+
+    /// <summary>Planda olup sınavı girilmemiş bileşenlerin uyarıları (fakülte genel bakışı sınavsız derste de kullanır).</summary>
+    internal static IEnumerable<string> EksikBilesenUyarilari(IEnumerable<DegerlendirmeBileseni> plan, ICollection<SinavTuru> mevcut) =>
+        plan.Where(c => !mevcut.Contains(c.Tur)).Select(c => c.Tur == SinavTuru.Final
+            ? "Derste final sınavı yok; harf notları kesinleşmedi."
+            : $"Planda %{c.Agirlik} ağırlıklı {Ui(c.Tur)} bileşeni için sınav yok; puanı 0 sayıldı.");
 
     private static string Ui(SinavTuru t) => t switch
     {

@@ -107,6 +107,7 @@ olusturucu.Services.AddControllersWithViews(o =>
 {
     o.Filters.Add<UygulamaHataFiltresi>();
     o.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());
+    o.Filters.Add<Sds.Web.Infrastructure.FormSuresiFiltresi>();
     TurkceDogrulamaMesajlari.Yapilandir(o);
 });
 olusturucu.Services.AddHttpContextAccessor();
