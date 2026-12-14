@@ -430,3 +430,4 @@ FodyWeavers.xsd
 .neon
 **/mail-outbox/
 scripts/bologna-eposta-rapor.csv
+scripts/selcuk-eposta-rapor.csv
