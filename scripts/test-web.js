@@ -145,7 +145,7 @@ const ok = (cond, label, detail = '') => {
 
     console.log('\n== Dekanlık Yönetimi: bölüm, dönem, bölüm başkanı, optik şablon');
     const nav = await page.locator('nav').first().innerText();
-    ok(nav.includes('Yönetim') && nav.includes('İşlem kayıtları'), 'Dekanlık menüsü (Yönetim, İşlem kayıtları)');
+    ok(nav.includes('Yönetim') && (await page.locator('#nav-audit').count()) === 1, 'Dekanlık menüsü (Yönetim, İşlem kayıtları)');
     ok(nav.includes('Genel Bakış') && !nav.includes('Derslerim') && !nav.includes('Sınavlar'), 'Dekanlık ders görmez: menüde Genel Bakış var, Derslerim/Sınavlar yok');
     await go('/');
     ok(page.url().includes('/KurumRaporlari/Fakulte'), 'Dekanlığın açılış sayfası fakültenin genel bakışı', page.url());
@@ -621,11 +621,11 @@ const ok = (cond, label, detail = '') => {
     ok(page.url().includes('/Anasayfa/PanelSec') && (await page.locator('#panel-select [data-panel]').count()) === 2, 'Çok rollü kullanıcı girişte panel seçer', page.url());
     await submit(page.locator('#panel-select form', { has: page.locator('[data-panel=OgretimElemani]') }));
     let navText = await page.locator('nav').first().innerText();
-    ok(navText.includes('Derslerim') && !navText.includes('Yönetim') && navText.includes('Öğretim Elemanı Paneli'), 'Öğretim elemanı panelinde yalnız ders menüsü', navText);
+    ok(navText.includes('Derslerim') && !navText.includes('Yönetim') && (await page.locator('#switch-panel').textContent()).includes('Öğretim Elemanı Paneli'), 'Öğretim elemanı panelinde yalnız ders menüsü', navText);
     await go('/Anasayfa/PanelSec');
     await submit(page.locator('#panel-select form', { has: page.locator('[data-panel=BolumBaskanligi]') }));
     navText = await page.locator('nav').first().innerText();
-    ok(navText.includes('Bölüm Dersleri') && navText.includes('Yönetim') && navText.includes('Bölüm Başkanlığı Paneli'), 'Bölüm başkanlığı panelinde yönetim menüsü', navText);
+    ok(navText.includes('Bölüm Dersleri') && navText.includes('Yönetim') && (await page.locator('#switch-panel').textContent()).includes('Bölüm Başkanlığı Paneli'), 'Bölüm başkanlığı panelinde yönetim menüsü', navText);
     await go(courseUrl);
     ok((await page.locator('#type-cards').count()) === 1 && (await page.locator('#content-hidden').count()) === 0, 'Gönderilince bölüm başkanı dersin içeriğini görür');
     await page.fill('#revizyon-notu', 'Final analizini tamamlayın');
