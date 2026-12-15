@@ -140,16 +140,15 @@ ortam kurulumu: [docs/canliya-alma.md](docs/canliya-alma.md).
 ### Yapay zeka
 
 Soru–kazanım eşleştirmesi ve rapor yorumu için kullanılır; kapalıyken de sistem çalışır
-(eşleştirme elle yapılır, rapor yorumsuz üretilir). Sağlayıcı `Ai:Provider` ayarıyla seçilir;
-`Claude` ve `Gemini` desteklenir; başka bir sağlayıcı için `IAiIstemcisi` arayüzünün yeni bir uygulaması eklenir.
+(eşleştirme elle yapılır, rapor yorumsuz üretilir). `Claude` ve `Gemini` desteklenir; yalnız sağlayıcının
+anahtarı verilince o sağlayıcı kendiliğinden seçilir (`Ai:Provider` ile açıkça da seçilebilir). Gemini'nin
+Google AI Studio'da ücretsiz kullanım kotası vardır. Başka bir sağlayıcı için `IAiIstemcisi` arayüzünün yeni bir uygulaması eklenir.
 Komutlar `src/Sds.Web` (ve API kullanılıyorsa `src/Sds.Api`) klasöründe çalıştırılır; ayar açılışta okunur.
 
 ```bash
 # Claude
-dotnet user-secrets set "Ai:Provider" "Claude"
 dotnet user-secrets set "Ai:Claude:ApiKey" "sk-ant-api03-..."   # console.anthropic.com
 # ya da Gemini
-dotnet user-secrets set "Ai:Provider" "Gemini"
 dotnet user-secrets set "Ai:Gemini:ApiKey" "AIza..."            # aistudio.google.com › Get API key
 ```
 
