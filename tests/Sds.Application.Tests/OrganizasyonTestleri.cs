@@ -195,6 +195,8 @@ public class OrganizasyonTestleri
         var fakulte = await new OrganizasyonRaporServisi(_kurum.Db, _kurum.Kurum, Donemler).FakulteAsync(null, default);
         Assert.True((await new OrganizasyonRaporServisi(_kurum.Db, _kurum.Kurum, Donemler).BolumAsync(_kurum.Cs.Id, null, default)).BolumSecenekleri!.Count > 1);
         Assert.Equal((2, 1), (fakulte.Bolumler.Single().DersSayisi, fakulte.Bolumler.Single().TamamlananSayi));
+        // Bölüm satırı bölüm raporuna bağlantı verir; kimliği boş olmamalı.
+        Assert.Equal(_kurum.Cs.Id, fakulte.Bolumler.Single().BolumId);
         _kurum.Olarak(_kurum.EngDekani);
         Assert.Empty((await new OrganizasyonRaporServisi(_kurum.Db, _kurum.Kurum, Donemler).FakulteAsync(null, default)).Dersler);
     }
