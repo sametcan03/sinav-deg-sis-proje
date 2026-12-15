@@ -9,7 +9,7 @@ namespace Sds.Application.Reports;
 /// <param name="Eksik">Tamamlanmamışsa eksik adımlar.</param>
 public record DersTamamlanmaDto(Guid DersId, string Kod, string Ad, string Bolum, string OgretimElemanlari,
     int SinavSayisi, int TaslakSayisi, int OgrenciSayisi, decimal AgirlikliOrtalama, decimal BasariOrani, int ZayifCiktilar, int Olcerme,
-    bool Tamamlanan, List<string> Eksik);
+    bool Tamamlanan, List<string> Eksik, Guid BolumId = default);
 
 public record BolumOzetDto(Guid BolumId, string Ad, int DersSayisi, int TamamlananSayi, int OgrenciSayisi,
     decimal? OrtalamaBasariOrani, int ZayifCiktiliDersler);
@@ -77,7 +77,7 @@ public class OrganizasyonRaporServisi(IUygulamaDbBaglami db, KurumKapsami kurum,
     private async Task<List<DersTamamlanmaDto>> DerslerKurAsync(IQueryable<Core.Entities.Ders> sorgu, CancellationToken ct)
     {
         var dersler = await sorgu.AsNoTracking().OrderBy(c => c.Kod)
-            .Select(c => new { c.Id, c.Kod, c.Ad, Bolum = c.Bolum.Ad, c.DegerlendirmePlani, c.VizeAgirligi }).ToListAsync(ct);
+            .Select(c => new { c.Id, c.Kod, c.Ad, Bolum = c.Bolum.Ad, c.BolumId, c.DegerlendirmePlani, c.VizeAgirligi }).ToListAsync(ct);
         var idler = dersler.Select(c => c.Id).ToList();
         var ogretimElemanlari = (await db.DersOgretimElemanlari.AsNoTracking().Where(i => idler.Contains(i.DersId))
                 .Join(db.Kullanicilar, i => i.KullaniciId, u => u.Id, (i, u) => new { i.DersId, i.Rol, u.TamAd }).ToListAsync(ct))
@@ -104,7 +104,7 @@ public class OrganizasyonRaporServisi(IUygulamaDbBaglami db, KurumKapsami kurum,
                     eksikler.Add("Değerlendirme/önlem yazılmadı");
                 sonuc.Add(new DersTamamlanmaDto(c.Id, c.Kod, c.Ad, c.Bolum,
                     string.Join(", ", ogretimElemanlari[c.Id].OrderBy(i => i.Rol).Select(i => i.TamAd)),
-                    0, 0, 0, 0, 0, 0, olcerme.GetValueOrDefault(c.Id), false, eksikler.Distinct().ToList()));
+                    0, 0, 0, 0, 0, 0, olcerme.GetValueOrDefault(c.Id), false, eksikler.Distinct().ToList(), c.BolumId));
                 continue;
             }
             var rapor = await donemler.HedefIcinKurAsync(db.Dersler.AsNoTracking(), c.Id, ct);
@@ -124,14 +124,14 @@ public class OrganizasyonRaporServisi(IUygulamaDbBaglami db, KurumKapsami kurum,
             sonuc.Add(new DersTamamlanmaDto(c.Id, c.Kod, c.Ad, c.Bolum,
                 string.Join(", ", ogretimElemanlari[c.Id].OrderBy(i => i.Rol).Select(i => i.TamAd)),
                 dersSinavlari.Count, taslaklar, rapor.Ozet.OgrenciSayisi, rapor.Ozet.AgirlikliOrtalama, rapor.Ozet.BasariOrani,
-                zayif, m, eksik.Count == 0, eksik.Distinct().ToList()));
+                zayif, m, eksik.Count == 0, eksik.Distinct().ToList(), c.BolumId));
         }
         return sonuc;
     }
 
     private List<BolumOzetDto> Ozetler(List<DersTamamlanmaDto> dersler) => dersler
-        .GroupBy(c => c.Bolum)
-        .Select(g => new BolumOzetDto(Guid.Empty, g.Key, g.Count(), g.Count(c => c.Tamamlanan), g.Sum(c => c.OgrenciSayisi),
+        .GroupBy(c => (c.BolumId, c.Bolum))
+        .Select(g => new BolumOzetDto(g.Key.BolumId, g.Key.Bolum, g.Count(), g.Count(c => c.Tamamlanan), g.Sum(c => c.OgrenciSayisi),
             g.Any(c => c.OgrenciSayisi > 0) ? decimal.Round(g.Where(c => c.OgrenciSayisi > 0).Average(c => c.BasariOrani), 1) : null,
             g.Count(c => c.ZayifCiktilar > 0)))
         .OrderBy(d => d.Ad).ToList();
