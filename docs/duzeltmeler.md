@@ -43,7 +43,7 @@ Her satır **Tespit edilen eksiklik – Yapılan düzeltme – Son durum** düze
 | GitHub, README, kurulum | README ve `docs/canliya-alma.md` |
 | Canlı sistem | Render + Neon PostgreSQL; e-posta Brevo ([canliya-alma.md](canliya-alma.md)) |
 | Sesli tanıtım videosu | Ekip tarafından çekilecek |
-| Kullanıcı kılavuzları | `docs/kilavuzlar`: Dekanlık, Bölüm Başkanlığı, Öğretim Elemanı, Yardımcı (Markdown + PDF; `scripts/kilavuz-pdf.sh` ile yeniden üretilir) |
+| Kullanıcı kılavuzları | Tek parça kılavuz `docs/kilavuzlar/Sinav-Degerlendirme-Sistemi-Kullanim-Kilavuzu.pdf` (kapak, içindekiler; giriş, kurulum sorumlusu, Dekanlık, Bölüm Başkanlığı, Öğretim Elemanı, Yardımcı bölümleri; her işlemde ekran görüntüsü, işlem sırası, düğmeler, dikkat edilmesi gerekenler ve olası hata mesajları) ve rol başına ayrı PDF'ler. Kaynak Markdown; `scripts/kilavuz-pdf.sh` ile yeniden üretilir |
 | Temiz sistem | Canlıda demo verisi kapalı (`Seed__DemoData` yok); yalnız kurum yapısı ve Bologna ders kataloğu yüklenir |
 | İlk yönetici hesapları | Dekanlık ve Bölüm Başkanlığı başlangıç hesapları **geçici şifreyle** açılır (`Seed__InitialAccounts`, yalnız Render panelinde); ilk girişte şifre değiştirilmeden hiçbir sayfa açılmaz, geçici şifre bir daha kullanılamaz. Kullanıcı adları ve geçici şifreler teslim e-postasında |
 | Öğretim elemanı hesapları | Bologna ve personel rehberinden; 1.742 kişinin 1.710'u gerçek kurum adresiyle, kalan 32 kişinin adresini Bölüm Başkanlığı düzeltir (liste: `scripts/selcuk-eposta-uygula.py` raporu) |
