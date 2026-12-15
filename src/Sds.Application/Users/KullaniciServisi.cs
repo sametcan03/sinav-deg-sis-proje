@@ -21,21 +21,45 @@ public class KullaniciServisi(IUygulamaDbBaglami db, ISifreOzetleyicisi ozetleyi
     /// <summary>Dekanlığın tanımladığı hesapta bulunması gereken rollerden biri.</summary>
     private const KullaniciRolleri YoneticiRolleri = KullaniciRolleri.BolumBaskani | KullaniciRolleri.Dekan;
 
-    public async Task<List<KullaniciDto>> ListeleAsync(string? arama, CancellationToken ct)
-    {
-        var sorgu = await YonetilebilirKullanicilarAsync(ct);
-        if (!string.IsNullOrWhiteSpace(arama))
-        {
-            var s = arama.Trim().ToLower();
-            sorgu = sorgu.Where(u => u.Eposta.ToLower().Contains(s) || u.TamAd.ToLower().Contains(s));
-        }
-        else if (await DekanFakultesiAsync(ct) is { } fakulte && await BaskanBolumuAsync(ct) is var bolum)
-        {
-            // Dekanlık listesi yönetici hesaplarıdır; fakültenin öğretim elemanları aranınca çıkar (yetki vermek için).
-            sorgu = sorgu.Where(u => (u.Roller & YoneticiRolleri) != 0 || (bolum != null && u.BolumId == bolum));
-        }
+    public async Task<List<KullaniciDto>> ListeleAsync(string? arama, CancellationToken ct) =>
+        await SatirlarAsync(Ara(await YonetilebilirKullanicilarAsync(ct), arama), ct);
 
-        var satirlar = await sorgu.OrderBy(u => u.TamAd)
+    /// <summary>
+    /// Web listesi: Dekanlık fakültedeki herkesi (öğretim elemanı, araştırma görevlisi, yöneticiler) görür. Kalabalık
+    /// fakültede sayfa hızlı açılsın diye bölüm süzgeci ve sayfalama vardır; liste bölüme, sonra ada göre sıralıdır.
+    /// </summary>
+    public async Task<KullaniciSayfasiDto> SayfaAsync(string? arama, Guid? bolumId, int sayfa, CancellationToken ct)
+    {
+        var tum = await YonetilebilirKullanicilarAsync(ct);
+        var bolumler = await tum.Where(u => u.Bolum != null).Select(u => new { u.Bolum!.Id, u.Bolum.Ad }).Distinct()
+            .OrderBy(b => b.Ad).ToListAsync(ct);
+        var sorgu = Ara(tum, arama);
+        if (bolumId is { } b)
+            sorgu = sorgu.Where(u => u.BolumId == b);
+        var toplam = await sorgu.CountAsync(ct);
+        var sayfaSayisi = Math.Max(1, (toplam + SayfaBoyutu - 1) / SayfaBoyutu);
+        sayfa = Math.Clamp(sayfa, 1, sayfaSayisi);
+        var satirlar = await SatirlarAsync(sorgu, ct, (sayfa - 1) * SayfaBoyutu, SayfaBoyutu);
+        return new KullaniciSayfasiDto(satirlar, toplam, sayfa, sayfaSayisi,
+            bolumler.Select(x => new Reports.KurumSecenekDto(x.Id, x.Ad)).ToList());
+    }
+
+    public const int SayfaBoyutu = 100;
+
+    private static IQueryable<Kullanici> Ara(IQueryable<Kullanici> sorgu, string? arama)
+    {
+        if (string.IsNullOrWhiteSpace(arama))
+            return sorgu;
+        var s = arama.Trim().ToLower();
+        return sorgu.Where(u => u.Eposta.ToLower().Contains(s) || u.TamAd.ToLower().Contains(s));
+    }
+
+    private static async Task<List<KullaniciDto>> SatirlarAsync(IQueryable<Kullanici> sorgu, CancellationToken ct, int atla = 0, int? al = null)
+    {
+        var sirali = sorgu.OrderBy(u => u.Bolum != null ? u.Bolum.Ad : "").ThenBy(u => u.TamAd).ThenBy(u => u.Id).Skip(atla);
+        if (al is { } n)
+            sirali = sirali.Take(n);
+        var satirlar = await sirali
             .Select(u => new
             {
                 u.Id, u.Eposta, u.TamAd, u.KadroNumarasi, u.Roller, u.AktifMi, u.SifreDegistirmesiGerekir,

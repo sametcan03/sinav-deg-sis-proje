@@ -101,7 +101,8 @@ Dekanlık **bölüm başkanı ve Dekanlık** hesaplarını açar; öğretim elem
    unuttum" ile şifresini kendisi belirler.
 
 **Mevcut öğretim elemanını bölüm başkanı yapmak:** Fakültedeki öğretim elemanlarının hesapları kurulumda hazırdır
-(Bologna). Listede yalnız yönetici hesapları görünür; kişinin adını arama kutusuna yazın, düzenle düğmesine basın,
+(Bologna). Listede fakültenin bütün hesapları (öğretim elemanları, araştırma görevlileri, yöneticiler) bölüme göre
+sıralı görünür; bölüm kutusuyla süzebilir ya da adı arayabilirsiniz. Kişinin düzenle düğmesine basın,
 **Bölüm Başkanlığı** (ya da **Dekanlık**) rolünü işaretleyip kaydedin. Rolü kaldırmak için işareti kaldırın.
 
 ![Kullanıcılar](img/dekanlik-kullanicilar.png)

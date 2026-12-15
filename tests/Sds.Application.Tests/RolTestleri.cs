@@ -266,13 +266,26 @@ public class RolTestleri
     }
 
     [Fact]
-    public async Task Dekan_listeler_fakultesindeki_yonetici_hesaplarini()
+    public async Task Dekan_sayfasi_bolume_gore_suzer()
+    {
+        var hepsi = await Kullanicilar.SayfaAsync(null, null, 1, default);
+        Assert.Contains(hepsi.Bolumler, b => b.Id == _kurum.Cs.Id);
+        Assert.DoesNotContain(hepsi.Bolumler, b => b.Id == _kurum.Ben.Id);
+        var cs = await Kullanicilar.SayfaAsync(null, _kurum.Cs.Id, 1, default);
+        Assert.NotEmpty(cs.Kullanicilar);
+        Assert.All(cs.Kullanicilar, u => Assert.Equal(_kurum.Cs.Id, u.BolumId));
+        Assert.Equal(cs.Kullanicilar.Count, cs.Toplam);
+        Assert.Equal(1, (await Kullanicilar.SayfaAsync(null, null, 99, default)).Sayfa); // taşan sayfa sona çekilir
+    }
+
+    [Fact]
+    public async Task Dekan_listeler_fakultesindeki_butun_hesaplari()
     {
         var listelenen = (await Kullanicilar.ListeleAsync(null, default)).Select(u => u.Id).ToHashSet();
 
         Assert.Contains(_kurum.EeBaskani.Id, listelenen);
-        // Dekanlık yalnız yönetici hesaplarını yönetir; öğretim elemanlarını Bölüm Başkanlığı.
-        Assert.DoesNotContain(_kurum.CsOgretmeni.Id, listelenen);
+        // Dekanlık fakültedeki öğretim elemanlarını da görür; başka fakülteyi görmez.
+        Assert.Contains(_kurum.CsOgretmeni.Id, listelenen);
         Assert.DoesNotContain(_kurum.BenOgretmeni.Id, listelenen);
         Assert.DoesNotContain(_kurum.EngDekani.Id, listelenen);
     }

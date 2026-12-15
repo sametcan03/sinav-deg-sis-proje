@@ -46,3 +46,6 @@ public class KullaniciGuncellemeIstegi
 
 /// <summary>Hesap şifresiz açılır; kişi ilk girişte e-posta koduyla şifresini kendisi belirler.</summary>
 public record KullaniciOlusturmaSonucu(KullaniciDto Kullanici);
+
+/// <summary>Kullanıcı listesinin bir sayfası; Bolumler süzgeç seçenekleridir.</summary>
+public record KullaniciSayfasiDto(List<KullaniciDto> Kullanicilar, int Toplam, int Sayfa, int SayfaSayisi, List<Sds.Application.Reports.KurumSecenekDto> Bolumler);
