@@ -26,28 +26,51 @@
         if (message && !confirm(message)) e.preventDefault();
     });
 
-    // Çift gönderimi önle: sunucu yanıt verene kadar aynı form yeniden gönderilmez, düğme "Bekleyin…" olur.
+    const unlock = b => {
+        b.disabled = false; b.removeAttribute('aria-busy');
+        if (b.dataset.label !== undefined) { b.innerHTML = b.dataset.label; delete b.dataset.label; }
+    };
+    // Çift gönderimi önle: sunucu yanıt verene kadar aynı form yeniden gönderilmez.
+    // data-loading="…" olan formlarda (yapay zekâ, 1–2 dk sürebilir) düğmede bu yazı ve dönen simge görünür, kilit uzun tutulur.
     // (Girişe iki kez basmak, ilk istek oturumu açtıktan sonra ikincinin geçersiz sayılmasına yol açıyordu.)
     document.addEventListener('submit', e => {
         const form = e.target;
         if (e.defaultPrevented || form.target || form.hasAttribute('data-allow-resubmit')) return;
         const now = Date.now();
-        if (form.dataset.sentAt && now - Number(form.dataset.sentAt) < 15000) { e.preventDefault(); return; }
+        const lockMs = form.hasAttribute('data-loading') ? 360000 : 15000;
+        if (form.dataset.sentAt && now - Number(form.dataset.sentAt) < lockMs) { e.preventDefault(); return; }
         form.dataset.sentAt = String(now);
         const buttons = [...form.querySelectorAll('button[type=submit], button:not([type]), input[type=submit]')];
         // Başka bir betik gönderimi kendisi üstlendiyse (fetch ile) kilitleme.
         setTimeout(() => {
             if (e.defaultPrevented) { delete form.dataset.sentAt; return; }
             buttons.forEach(b => { b.disabled = true; b.setAttribute('aria-busy', 'true'); });
+            const msg = form.getAttribute('data-loading'), main = e.submitter || buttons[buttons.length - 1];
+            if (msg && main) {
+                main.dataset.label = main.innerHTML;
+                main.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>';
+                main.append(msg);
+            } else if (msg) {
+                // Düğmesiz, dosya seçilince gönderilen form: etiketin yanında bekleme yazısı.
+                const note = document.createElement('span');
+                note.className = 'small text-body-secondary ms-2';
+                note.setAttribute('data-loading-note', '');
+                note.innerHTML = '<span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>';
+                note.append(msg);
+                form.querySelectorAll('label.btn').forEach(l => l.classList.add('disabled'));
+                form.append(note);
+            }
         }, 0);
-        setTimeout(() => { delete form.dataset.sentAt; buttons.forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); }); }, 15000);
+        setTimeout(() => { delete form.dataset.sentAt; buttons.forEach(unlock); }, lockMs);
     });
     // Geri tuşuyla dönülen sayfada düğmeler yeniden etkin olsun.
     window.addEventListener('pageshow', ev => {
         if (!ev.persisted) return;
         document.querySelectorAll('form[data-sent-at]').forEach(f => {
             delete f.dataset.sentAt;
-            f.querySelectorAll('[aria-busy]').forEach(b => { b.disabled = false; b.removeAttribute('aria-busy'); });
+            f.querySelectorAll('[aria-busy]').forEach(unlock);
+            f.querySelectorAll('[data-loading-note]').forEach(n => n.remove());
+            f.querySelectorAll('label.btn.disabled').forEach(l => l.classList.remove('disabled'));
         });
     });
 
@@ -160,7 +183,7 @@
         all.closest('table').querySelectorAll('tbody tr:not(.d-none) input[type=checkbox]:not(:disabled)').forEach(c => c.checked = all.checked);
     }));
     document.getElementById('bonus-modal')?.addEventListener('show.bs.modal', () => {
-        const n = document.querySelectorAll('input[name=studentIds]:checked').length;
+        const n = document.querySelectorAll('input[name=ogrenciIdler]:checked').length;
         const el = document.querySelector('[data-selected-count]');
         if (el) el.textContent = n > 0 ? `${n} seçili öğrenciye eklenecek.` : 'Seçim yok: sınava giren tüm öğrencilere eklenecek.';
     });

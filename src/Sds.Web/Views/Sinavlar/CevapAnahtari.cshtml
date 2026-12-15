@@ -32,7 +32,7 @@
             </span>
             @if (editable)
             {
-                <form asp-action="AnahtarAyristir" asp-route-id="@e.Id" method="post" class="d-flex align-items-center gap-2">
+                <form asp-action="AnahtarAyristir" asp-route-id="@e.Id" method="post" class="d-flex align-items-center gap-2" data-loading="Yapay zekâ soru dosyasını okuyor…">
                     @if (TempData["ScanConfirm"] is true)
                             {
                                 <div class="form-check small mb-0" id="scan-confirm">

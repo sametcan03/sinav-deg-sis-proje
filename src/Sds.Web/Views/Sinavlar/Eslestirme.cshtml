@@ -177,13 +177,4 @@
         <span class="badge border text-body">Gri</span> bağlı değil. Kaydedilen seçim onaylanır; seçimden çıkarılan öneri reddedilir ve tekrar önerilmez.
     </div>
 </div>
-@section Scripts {
-    <script>
-        // Uzun süren yapay zeka isteğinde düğme kilitlenir ve bilgi gösterilir.
-        document.querySelectorAll('form[data-loading]').forEach(f => f.addEventListener('submit', () => {
-            const btn = f.querySelector('button[type=submit]');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + f.getAttribute('data-loading');
-        }));
-    </script>
-}
+

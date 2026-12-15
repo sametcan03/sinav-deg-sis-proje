@@ -47,7 +47,7 @@ public static class HizliTur
         new("Öğrenciler, soru bankası, geçmiş yıllar", "Dersin öğrencileri dönem sonuçlarıyla listelenir; Soru Bankası dersin yıllar içindeki sorularını " +
             "başarılarıyla gösterir; Geçmiş Yıllar aynı dersin önceki dönemleriyle karşılaştırma yapar.",
             "ders", ["#course-students", "#question-bank", "#course-history"]),
-        new("MÜDEK örnek kâğıtları", "Her sınavın en iyi, ortalamaya en yakın ve en kötü kâğıdı soru bazında cevap ve puanlarıyla buradadır. " +
+        new("MÜDEK örnek kâğıtları", "Her sınavın yüksek, orta ve düşük başarılı kâğıtlarından seçtiğiniz sayıda örnek, soru bazında cevap ve puanlarıyla buradadır. " +
             "Akreditasyon dosyası için PDF, Word ya da Excel olarak indirirsiniz.", "ders", ["#mudek-samples"]),
         new("Sınavlar", "Tüm derslerinizin sınavları tek listede durumlarıyla görünür; buradan sınava ve raporuna geçersiniz.", "/Sinavlar/Liste", ["main h1"]),
         new("Onaylar / Talepler", "Açtığınız ders, yardımcı ve optik form talepleri burada izlenir; sonuçlandığında bildirimi görürsünüz.",
@@ -76,7 +76,8 @@ public static class HizliTur
         new("Not kuralları", "Vize/final ağırlıkları, geçme eşiği ve harf notu ölçeği burada düzenlenir; her değişiklik sürüm olarak saklanır.",
             "/NotKurallari/Liste", ["main h1"]),
         new("Bölümler", "Fakültenin bölümlerini tanımlarsınız.", "/Bolumler/Liste", ["main h1"]),
-        new("Bölüm başkanları", "Dekanlık yalnız bölüm başkanı (ve dekanlık) hesaplarını tanımlar. Öğretim elemanı hesaplarını bölüm başkanlığı açar.",
+        new("Kullanıcılar", "Fakültenizdeki bütün hesaplar (öğretim elemanları, araştırma görevlileri, yöneticiler) bölüme göre listelenir. " +
+            "Bir öğretim elemanını düzenleyip bölüm başkanı ya da Dekanlık yaparsınız; öğretim elemanı hesaplarını bölüm başkanlığı açar.",
             "/Kullanicilar/Liste", ["main h1"]),
         new("Optik şablonlar", "Optik okuyucu dosyasındaki alanların konumlarını tanımlar, örnek satırlarla denersiniz.", "/OptikSablonlar/Liste", ["main h1"]),
         new("Denetim kayıtları", "Yapılan tüm değişiklikler kim, ne zaman ve hangi gerekçeyle yaptı bilgisiyle burada kayıtlıdır.",

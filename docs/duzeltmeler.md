@@ -52,3 +52,7 @@ Her satır **Tespit edilen eksiklik – Yapılan düzeltme – Son durum** düze
 | Canlıda yavaşlık | Fakülte genel bakışı her ders için ayrı rapor kuruyordu (195 ders → 790 sorgu; uzak veritabanında dakikalar). Sınavı olmayan derste rapor kurulmaz → 10 sorgu |
 | Girişte "400" hatası | Düğmeye iki kez basınca ikinci gönderim geçersiz sayılıyordu. Gönderilen form yanıt gelene kadar yeniden gönderilmez; süresi dolmuş form da 400 yerine uyarıyla sayfaya döner |
 | Dekanlık kullanıcı listesi | Fakültenin bütün hesapları (araştırma görevlileri dâhil) bölüme göre sıralı listelenir; bölüm süzgeci eklendi |
+| Optik şablon satır önizlemesi | Renkli alan blokları çizilmiyordu (alan adları Türkçeleştirilince betik eski adları arıyordu); düzeltildi |
+| Bonus penceresi | Seçili öğrenci sayısı gösterilmiyordu (aynı ad değişikliği); düzeltildi |
+| Yapay zekâ canlıda | Yalnız `Ai__Claude__ApiKey` girilince açılır; uzun süren yapay zekâ işlemlerinde düğme "…okuyor" yazısıyla kilitli kalır, ikinci istek gitmez |
+| Hızlı tur | Bölüm Başkanlığı turu ilk adımda Genel Bakış sayfasını açar; Dekanlık turundaki Kullanıcılar adımı güncellendi |

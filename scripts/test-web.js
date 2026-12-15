@@ -209,6 +209,11 @@ const ok = (cond, label, detail = '') => {
     for (const [id, v] of [['OgrenciNoBaslangic', 1], ['OgrenciNoBitis', 12], ['TamAdBaslangic', 13], ['TamAdBitis', 30], ['KitapcikBaslangic', 31], ['KitapcikBitis', 31], ['CevaplarBaslangic', 32]])
       await page.fill('#' + id, String(v));
     await page.uncheck('#AktifMi'); // sınavlarda seçilmesin; yalnızca önizleme denenir
+    await page.fill('#opt-sample', '123456789012' + 'ÖRNEK ÖĞRENCİ'.padEnd(18) + 'AAB*CD');
+    await page.waitForTimeout(300);
+    const cetvel = await page.locator('#opt-values').innerText();
+    ok((await page.locator('#opt-ruler .f-student').count()) > 0 && cetvel.includes('123456789012') && cetvel.includes('ÖRNEK ÖĞRENCİ'),
+      'Satır önizlemesi: alan blokları çizilir, alanlar okunur', cetvel.slice(0, 120));
     await submit(page.locator('main form'));
     ok(page.url().includes('/OptikSablonlar/Onizleme'), 'Şablon oluşturuldu, önizlemeye geçildi');
     await page.fill('textarea[name=dizeler]', `${'123456789012'}${'ÖRNEK ÖĞRENCİ'.padEnd(18)}AAB*CD`);
