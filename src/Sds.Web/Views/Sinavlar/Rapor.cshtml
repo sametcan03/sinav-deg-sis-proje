@@ -362,11 +362,4 @@
             })();
         </script>
     }
-    <script>
-        document.querySelectorAll('form[data-loading]').forEach(f => f.addEventListener('submit', () => {
-            const btn = f.querySelector('button[type=submit]');
-            btn.disabled = true;
-            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>' + f.getAttribute('data-loading');
-        }));
-    </script>
 }

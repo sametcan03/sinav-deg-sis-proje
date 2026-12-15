@@ -7,10 +7,10 @@
     if (!root) return;
 
     const FIELDS = [
-        { key: 'student', label: 'Öğrenci no', s: 'StudentNoStart', e: 'StudentNoEnd', cls: 'f-student' },
-        { key: 'name', label: 'Ad soyad', s: 'FullNameStart', e: 'FullNameEnd', cls: 'f-name' },
-        { key: 'booklet', label: 'Kitapçık', s: 'BookletStart', e: 'BookletEnd', cls: 'f-booklet' },
-        { key: 'examType', label: 'Sınav türü', s: 'ExamTypeStart', e: 'ExamTypeEnd', cls: 'f-exam' },
+        { key: 'student', label: 'Öğrenci no', s: 'OgrenciNoBaslangic', e: 'OgrenciNoBitis', cls: 'f-student' },
+        { key: 'name', label: 'Ad soyad', s: 'TamAdBaslangic', e: 'TamAdBitis', cls: 'f-name' },
+        { key: 'booklet', label: 'Kitapçık', s: 'KitapcikBaslangic', e: 'KitapcikBitis', cls: 'f-booklet' },
+        { key: 'examType', label: 'Sınav türü', s: 'SinavTurBaslangic', e: 'SinavTurBitis', cls: 'f-exam' },
     ];
     const MAX_POS = 1000;
 
@@ -41,10 +41,10 @@
         const list = FIELDS
             .map((f) => ({ ...f, start: num(f.s), end: num(f.e) }))
             .filter((f) => f.start !== null && f.end !== null);
-        const answersStart = num('AnswersStart');
+        const answersStart = num('CevaplarBaslangic');
         if (answersStart !== null) {
             list.push({
-                key: 'answers', label: 'Cevaplar', s: 'AnswersStart', cls: 'f-answers', answers: true,
+                key: 'answers', label: 'Cevaplar', s: 'CevaplarBaslangic', cls: 'f-answers', answers: true,
                 start: answersStart, end: answersStart + questionCount() - 1,
             });
         }
@@ -123,8 +123,8 @@
             values.innerHTML = '<div class="small text-body-secondary">Okunan değerleri görmek için yukarıya optik dosyanızdan bir satır yapıştırın.</div>';
             return;
         }
-        const blank = byId('BlankMarker')?.value ?? ' ';
-        const multi = byId('MultipleMarker')?.value ?? '*';
+        const blank = byId('BosIsaret')?.value ?? ' ';
+        const multi = byId('CokluIsaret')?.value ?? '*';
         let html = '';
         for (const r of list) {
             if (r.answers) continue;
@@ -179,7 +179,7 @@
             end = drag.end + shift;
         }
         if (drag.answers) {
-            setNum('AnswersStart', start);
+            setNum('CevaplarBaslangic', start);
             if (drag.mode !== 'move') questionInput.value = end - start + 1;
         } else {
             setNum(drag.s, start);
@@ -196,7 +196,7 @@
     track.addEventListener('pointercancel', endDrag);
 
     // ---- Formdaki değişiklikleri izle ----
-    const watched = [...FIELDS.flatMap((f) => [f.s, f.e]), 'AnswersStart', 'BlankMarker', 'MultipleMarker'];
+    const watched = [...FIELDS.flatMap((f) => [f.s, f.e]), 'CevaplarBaslangic', 'BosIsaret', 'CokluIsaret'];
     for (const id of watched) {
         byId(id)?.addEventListener('input', () => { if (!drag) render(); });
         byId(id)?.addEventListener('change', () => { if (!drag) render(); });
@@ -205,7 +205,7 @@
     zoomInput.addEventListener('input', render);
     sampleInput.addEventListener('input', () => {
         // Soru sayısını yapıştırılan satırın uzunluğundan tahmin et.
-        const answersStart = num('AnswersStart');
+        const answersStart = num('CevaplarBaslangic');
         const line = firstLine();
         if (answersStart !== null && line.length >= answersStart) questionInput.value = line.length - answersStart + 1;
         render();

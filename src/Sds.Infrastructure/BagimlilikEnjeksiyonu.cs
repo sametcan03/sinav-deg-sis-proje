@@ -63,7 +63,7 @@ public static class BagimlilikEnjeksiyonu
         // Yapay zeka sağlayıcısı yapılandırmadan seçilir; yeni sağlayıcı için IAiIstemcisi uygulaması eklenir.
         var ai = ayar.GetSection("Ai");
         servisler.Configure<AiSecenekleri>(ai);
-        switch (ai["Provider"]?.Trim().ToLowerInvariant())
+        switch (AiSaglayicisi(ai))
         {
             case "claude":
                 servisler.AddSingleton<IAiIstemcisi, ClaudeAiIstemcisi>();
@@ -76,5 +76,19 @@ public static class BagimlilikEnjeksiyonu
                 break;
         }
         return servisler;
+    }
+
+    /// <summary>
+    /// Ai:Provider verilmişse o; verilmemiş ya da "None" ise anahtarı girilmiş sağlayıcı seçilir (canlıda yalnız
+    /// Ai__Claude__ApiKey girilince yapay zekâ kendiliğinden açılır).
+    /// </summary>
+    internal static string AiSaglayicisi(IConfiguration ai)
+    {
+        var secilen = ai["Provider"]?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(secilen) && secilen != "none")
+            return secilen;
+        if (!string.IsNullOrWhiteSpace(ai["Claude:ApiKey"]))
+            return "claude";
+        return !string.IsNullOrWhiteSpace(ai["Gemini:ApiKey"]) ? "gemini" : "none";
     }
 }

@@ -5,7 +5,7 @@
     if (!data) return;
     const steps = JSON.parse(data.textContent);
     const seenKey = `sds-tour-seen-${data.dataset.user}-${data.dataset.panel}`;
-    const stepKey = 'sds-tour-step';
+    const stepKey = `sds-tour-step-${data.dataset.user}-${data.dataset.panel}`; // panel değişince başka panelin adımı taşınmaz
     const courseKey = 'sds-tour-course';
     const store = {
         get: (s, k) => { try { return s.getItem(k); } catch (e) { return null; } },
@@ -112,5 +112,5 @@
 
     const stored = Number(store.get(sessionStorage, stepKey));
     if (store.get(sessionStorage, stepKey) !== null && Number.isInteger(stored)) show(stored);
-    else if (store.get(localStorage, seenKey) !== '1' && store.get(localStorage, 'sds-tour-auto') !== 'off') show(0);
+    else if (store.get(localStorage, seenKey) !== '1' && store.get(localStorage, 'sds-tour-auto') !== 'off') go(0); // ilk adımın sayfası açılır
 })();
