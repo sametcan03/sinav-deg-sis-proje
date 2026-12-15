@@ -11,10 +11,11 @@ namespace Sds.Web.Controllers;
 [Authorize(Policy = Politikalar.HesapYoneticisi)]
 public class KullanicilarController(KullaniciServisi kullanicilar) : Controller
 {
-    public async Task<IActionResult> Liste(string? arama, CancellationToken ct)
+    public async Task<IActionResult> Liste(string? arama, Guid? bolum, int sayfa, CancellationToken ct)
     {
         ViewData["Search"] = arama;
-        return View(await kullanicilar.ListeleAsync(arama, ct));
+        ViewData["Bolum"] = bolum;
+        return View(await kullanicilar.SayfaAsync(arama, bolum, sayfa, ct));
     }
 
     public async Task<IActionResult> Olustur(CancellationToken ct) =>

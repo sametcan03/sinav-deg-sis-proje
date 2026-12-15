@@ -187,6 +187,19 @@ const ok = (cond, label, detail = '') => {
     ok((await page.locator('#tempPassword').count()) === 0, 'Geçici şifre üretilmez/gösterilmez');
     await snap('sifresiz-hesap');
 
+    // Dekanlık kullanıcı listesinde fakültenin yalnız öğretim elemanı olan hesapları da görünür; bölüm süzgeci çalışır.
+    await go('/Kullanicilar');
+    const satirlar = page.locator('tr[data-department]');
+    const yalnizOe = await satirlar.evaluateAll(trs => trs.filter(tr => { const r = [...tr.querySelectorAll('td:nth-child(3) .badge')].map(b => b.textContent.trim()); return r.length === 1 && r[0] === 'Öğretim Elemanı'; }).length);
+    ok(yalnizOe > 0, 'Dekanlık listesinde fakültenin öğretim elemanları da görünür', String(yalnizOe));
+    if (await page.locator('[data-department-filter]').count()) {
+      await Promise.all([page.waitForURL(/bolum=/), page.selectOption('[data-department-filter]', { label: department })]);
+      await page.waitForLoadState('networkidle');
+      const gorunen = await satirlar.evaluateAll(trs => trs.filter(tr => !tr.hidden).map(tr => tr.dataset.department));
+      ok(gorunen.length > 0 && gorunen.every(d => d === department), 'Bölüm süzgeci yalnız seçilen bölümü gösterir', gorunen.slice(0, 3).join(','));
+    }
+    ok((await page.locator('tr[data-department]').count()) <= 100, 'Kullanıcı listesi sayfalıdır (en çok 100 satır)');
+
     await go('/Dersler/Olustur');
     ok((await main()).includes('Yetkiniz yok'), 'Dekanlık ders tanımlamaz (Bölüm Başkanlığının işi)');
     consoleErrors.length = 0; // bilinçli 403 denemesi konsola "Failed to load resource" yazar

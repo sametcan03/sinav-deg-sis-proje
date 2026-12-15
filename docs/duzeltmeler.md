@@ -51,3 +51,4 @@ Her satır **Tespit edilen eksiklik – Yapılan düzeltme – Son durum** düze
 | Bölümler/fakülteler arası ders | Başka bölümün ya da fakültenin öğretim elemanı derse atanabilir ve dersi görür; atama listesi "Bu fakülte / Diğer fakülteler" diye gruplu ve aranabilir |
 | Canlıda yavaşlık | Fakülte genel bakışı her ders için ayrı rapor kuruyordu (195 ders → 790 sorgu; uzak veritabanında dakikalar). Sınavı olmayan derste rapor kurulmaz → 10 sorgu |
 | Girişte "400" hatası | Düğmeye iki kez basınca ikinci gönderim geçersiz sayılıyordu. Gönderilen form yanıt gelene kadar yeniden gönderilmez; süresi dolmuş form da 400 yerine uyarıyla sayfaya döner |
+| Dekanlık kullanıcı listesi | Fakültenin bütün hesapları (araştırma görevlileri dâhil) bölüme göre sıralı listelenir; bölüm süzgeci eklendi |

@@ -74,8 +74,8 @@ public class FakulteKapsamTestleri
     [Fact]
     public async Task Dekan_mevcut_ogretim_elemanini_bolum_baskani_yapar_ve_geri_alir()
     {
-        // Listede yalnız yöneticiler; öğretim elemanı aranınca çıkar.
-        Assert.DoesNotContain(await Kullanicilar.ListeleAsync(null, default), u => u.Id == _kurum.EeOgretmeni.Id);
+        // Listede fakültenin bütün hesapları var; öğretim elemanı aranınca da çıkar.
+        Assert.Contains(await Kullanicilar.ListeleAsync(null, default), u => u.Id == _kurum.EeOgretmeni.Id);
         Assert.Contains(await Kullanicilar.ListeleAsync("hoca.elk", default), u => u.Id == _kurum.EeOgretmeni.Id);
         // Başka fakültenin öğretim elemanı aranınca da çıkmaz.
         Assert.Empty(await Kullanicilar.ListeleAsync("hoca.mak", default));
