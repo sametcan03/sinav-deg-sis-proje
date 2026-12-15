@@ -77,6 +77,44 @@ public static class DbTohumlayicisi
         await db.SaveChangesAsync(ct);
     }
 
+    public const string BaslangicTohumOzeti = "Başlangıç hesabına geçici şifre verildi (seed)";
+
+    /// <summary>
+    /// Teslim/inceleme için başlangıç hesapları (Seed:InitialAccounts, her öğe "eposta;geçici şifre[;Rol+Rol]").
+    /// Yalnız <b>hiç şifre belirlememiş</b> mevcut hesaba geçici şifre verilir ve ilk girişte değiştirmek zorunlu olur;
+    /// verilen roller eklenir. Kullanıcı şifresini belirledikten sonra yeniden başlatmalar hesaba dokunmaz.
+    /// Şifreler depoda tutulmaz; yalnız ortam değişkeninden (Render paneli) gelir.
+    /// </summary>
+    public static async Task TohumBaslangicHesaplariAsync(IServiceProvider servisler, IEnumerable<string>? ogeler, CancellationToken ct = default)
+    {
+        var liste = (ogeler ?? []).Where(o => !string.IsNullOrWhiteSpace(o)).ToList();
+        if (liste.Count == 0) return;
+        using var kapsam = servisler.CreateScope();
+        var db = kapsam.ServiceProvider.GetRequiredService<UygulamaDbBaglami>();
+        var ozetleyici = kapsam.ServiceProvider.GetRequiredService<ISifreOzetleyicisi>();
+        foreach (var oge in liste)
+        {
+            var p = oge.Split(';', StringSplitOptions.TrimEntries);
+            if (p.Length < 2 || p[1].Length < 8) continue; // eksik ya da çok kısa geçici şifre
+            var eposta = p[0].ToLowerInvariant();
+            var kullanici = await db.Kullanicilar.FirstOrDefaultAsync(u => u.Eposta == eposta, ct);
+            if (kullanici is null || !string.IsNullOrEmpty(kullanici.SifreKarmasi)) continue;
+            if (p.Length > 2)
+                foreach (var ad in p[2].Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+                    if (Enum.TryParse<KullaniciRolleri>(ad, out var rol) && rol != KullaniciRolleri.Yok)
+                        kullanici.Roller |= rol;
+            kullanici.SifreKarmasi = ozetleyici.Karma(p[1]);
+            kullanici.SifreDegistirmesiGerekir = true;
+            kullanici.AktifMi = true;
+            db.DenetimKayitlari.Add(new DenetimGunlugu
+            {
+                GerceklesmeZamani = DateTime.UtcNow, KullaniciEpostasi = "system", Islem = DenetimIslemleri.Guncelleme,
+                VarlikTuru = "User", VarlikId = kullanici.Id.ToString(), Ozet = $"{BaslangicTohumOzeti}: {kullanici.TamAd}"
+            });
+        }
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>E-posta → (ad, roller) — demo hesapları. Yardımcılık derse göre atanır (rol değil).</summary>
     public static readonly IReadOnlyList<(string Eposta, string Ad, KullaniciRolleri Roller)> DemoHesaplari =
     [

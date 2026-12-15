@@ -110,6 +110,9 @@
 
     document.getElementById('tour-start')?.addEventListener('click', () => go(0));
 
+    // Panel seçimi ekranında tur kendiliğinden açılmaz (seçimden önce sayfayı değiştirmesin); panel seçilince başlar.
+    if (norm(location.pathname).startsWith('/anasayfa/panelsec')) return;
+
     const stored = Number(store.get(sessionStorage, stepKey));
     if (store.get(sessionStorage, stepKey) !== null && Number.isInteger(stored)) show(stored);
     else if (store.get(localStorage, seenKey) !== '1' && store.get(localStorage, 'sds-tour-auto') !== 'off') go(0); // ilk adımın sayfası açılır

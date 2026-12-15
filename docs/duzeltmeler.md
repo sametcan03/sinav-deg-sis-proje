@@ -45,7 +45,7 @@ Her satır **Tespit edilen eksiklik – Yapılan düzeltme – Son durum** düze
 | Sesli tanıtım videosu | Ekip tarafından çekilecek |
 | Kullanıcı kılavuzları | `docs/kilavuzlar`: Dekanlık, Bölüm Başkanlığı, Öğretim Elemanı, Yardımcı (Markdown + PDF; `scripts/kilavuz-pdf.sh` ile yeniden üretilir) |
 | Temiz sistem | Canlıda demo verisi kapalı (`Seed__DemoData` yok); yalnız kurum yapısı ve Bologna ders kataloğu yüklenir |
-| İlk yönetici hesapları | Teslim e-postasında; ilk girişte e-posta koduyla şifre belirlenir |
+| İlk yönetici hesapları | Dekanlık ve Bölüm Başkanlığı başlangıç hesapları **geçici şifreyle** açılır (`Seed__InitialAccounts`, yalnız Render panelinde); ilk girişte şifre değiştirilmeden hiçbir sayfa açılmaz, geçici şifre bir daha kullanılamaz. Kullanıcı adları ve geçici şifreler teslim e-postasında |
 | Öğretim elemanı hesapları | Bologna ve personel rehberinden; 1.742 kişinin 1.710'u gerçek kurum adresiyle, kalan 32 kişinin adresini Bölüm Başkanlığı düzeltir (liste: `scripts/selcuk-eposta-uygula.py` raporu) |
 | Fakülte kapsamı | Her Dekanlık yalnız kendi fakültesini görür; kurulum sorumlusu (`Seed__AdminEmail`) tüm fakülteleri görür ve "Yönet" ile seçtiği fakülteyi yönetir. Dekanlık, fakültedeki mevcut öğretim elemanını aratıp bölüm başkanı/Dekanlık yapabilir |
 | Bölümler/fakülteler arası ders | Başka bölümün ya da fakültenin öğretim elemanı derse atanabilir ve dersi görür; atama listesi "Bu fakülte / Diğer fakülteler" diye gruplu ve aranabilir |
@@ -56,3 +56,4 @@ Her satır **Tespit edilen eksiklik – Yapılan düzeltme – Son durum** düze
 | Bonus penceresi | Seçili öğrenci sayısı gösterilmiyordu (aynı ad değişikliği); düzeltildi |
 | Yapay zekâ canlıda | Yalnız `Ai__Claude__ApiKey` girilince açılır; uzun süren yapay zekâ işlemlerinde düğme "…okuyor" yazısıyla kilitli kalır, ikinci istek gitmez |
 | Hızlı tur | Bölüm Başkanlığı turu ilk adımda Genel Bakış sayfasını açar; Dekanlık turundaki Kullanıcılar adımı güncellendi |
+| Panel seçimi | Birden çok rolü olan kullanıcıda hızlı tur panel seçimi ekranında kendiliğinden açılıp sayfayı değiştiriyordu; artık panel seçildikten sonra açılır. İlk girişte şifre değişince de panel seçimi gelir |
