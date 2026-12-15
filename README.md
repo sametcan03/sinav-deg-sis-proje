@@ -199,6 +199,15 @@ derse atanır / şablon kaydedilir) ya da gerekçe yazarak reddeder. API: `/api/
 Optik okuyucunun okumadığı öğrencinin cevapları sihirbazın optik adımında ya da sınavın **Optik veri** sekmesinde
 elle girilir ve puanlanır (`POST /api/exams/{id}/optical-records/manual`).
 
+## Kullanım kılavuzu
+
+- Tek parça kılavuz: [`docs/kilavuzlar/Sinav-Degerlendirme-Sistemi-Kullanim-Kilavuzu.pdf`](docs/kilavuzlar/Sinav-Degerlendirme-Sistemi-Kullanim-Kilavuzu.pdf)
+  (sisteme giriş, kurulum sorumlusu, Dekanlık, Bölüm Başkanlığı, Öğretim Elemanı, Yardımcı Öğretim Elemanı).
+- Rol başına: [Dekanlık](docs/kilavuzlar/1-dekanlik.pdf), [Bölüm Başkanlığı](docs/kilavuzlar/2-bolum-baskanligi.pdf),
+  [Öğretim Elemanı](docs/kilavuzlar/3-ogretim-elemani.pdf), [Yardımcı](docs/kilavuzlar/4-yardimci.pdf).
+- Kaynak `docs/kilavuzlar/*.md`; PDF'ler `bash scripts/kilavuz-pdf.sh` ile yeniden üretilir (pandoc + Chromium).
+  Uygulamada her panelde **Hızlı Tur** da vardır.
+
 ## Testler
 
 `scripts/` altındaki betikler çalışan API'ye karşı uçtan uca test yapar (ör. `bash scripts/test-grading.sh`).

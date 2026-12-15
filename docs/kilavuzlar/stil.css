@@ -1,15 +1,39 @@
-@page { size: A4; margin: 16mm 15mm 18mm 15mm; }
-body { font-family: "DejaVu Sans", "Liberation Sans", Arial, sans-serif; font-size: 10pt; line-height: 1.45; color:#1d1d1f; }
+@page { size: A4; margin: 16mm 17mm 18mm 17mm; }
+body { font-family: "Inter", "Noto Sans", "DejaVu Sans", Arial, sans-serif; font-size: 10pt; line-height: 1.5; color:#1d1d1f; max-width: none; margin: 0; padding: 0; }
 header#title-block-header { text-align:center; border-bottom: 3px solid #e3b400; padding-bottom: 10px; margin-bottom: 14px; }
 h1.title { font-size: 20pt; margin: 0 0 4px; } p.subtitle { margin:0; color:#555; font-size: 11pt; }
 nav#TOC { page-break-after: always; } nav#TOC h2 { font-size: 13pt; } nav#TOC ul { list-style:none; padding-left: 14px; } nav#TOC > ul { padding-left:0; }
 nav#TOC a { color:#1d1d1f; text-decoration:none; }
-h1 { font-size: 16pt; border-bottom: 2px solid #e3b400; padding-bottom: 3px; }
-h2 { font-size: 13pt; margin-top: 18px; page-break-after: avoid; color:#5a4600; }
+h1 { font-size: 17pt; border-bottom: 3px solid #e3b400; padding-bottom: 4px; }
+h2 { font-size: 14pt; margin-top: 20px; page-break-after: avoid; border-bottom: 2px solid #e3b400; padding-bottom: 3px; }
 h3 { font-size: 11pt; page-break-after: avoid; }
+h4 { font-size: 11pt; color:#6b5300; margin: 14px 0 6px; page-break-after: avoid; }
 table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 9pt; page-break-inside: avoid; }
-th, td { border: 1px solid #ccc; padding: 4px 6px; vertical-align: top; text-align:left; } th { background: #fff4c2; }
-figure { margin: 8px 0 12px; text-align:center; page-break-inside: avoid; }
-figure img, p > img { max-width: 100%; max-height: 100mm; border: 1px solid #ddd; }
-figcaption { font-size: 8.5pt; color:#666; font-style: italic; }
+th, td { border: 1px solid #d6d6d6; padding: 5px 7px; vertical-align: top; text-align:left; } th { background: #fff4c2; }
+td:first-child strong { white-space: nowrap; }
+.hata th { background: #fde2e2; }
+.dikkat { background: #fffbea; border: 1px solid #f0d36b; border-radius: 6px; padding: 6px 12px; margin: 10px 0; page-break-inside: avoid; }
+.dikkat p { margin: 4px 0; } .dikkat ul { margin: 4px 0; padding-left: 18px; }
+figure { margin: 10px 0 12px; text-align:center; page-break-inside: avoid; }
+figure img, p > img { max-width: 100%; max-height: 105mm; border: 1px solid #ddd; border-radius: 4px; }
+figcaption { font-size: 8.5pt; color:#666; margin-top: 4px; }
 code { font-size: 9pt; }
+/* Tek parça kılavuz */
+.kapak { page-break-after: always; height: 225mm; display: flex; flex-direction: column; justify-content: center; border-left: 10px solid #e3b400; padding-left: 14mm; }
+.kapak-logo { width: 28mm; margin-bottom: 10mm; border: 0; }
+.kapak-ust { font-size: 11pt; color:#555; }
+.kapak-baslik { font-size: 34pt; border: 0; margin: 4mm 0 2mm; }
+.kapak-alt { font-size: 17pt; color:#6b5300; margin-bottom: 10mm; }
+.kapak-giris { font-size: 11pt; max-width: 140mm; color:#333; }
+.kapak-surum { margin-top: 14mm; font-size: 10pt; color:#555; }
+.icindekiler { page-break-after: always; }
+.icindekiler-baslik { font-size: 17pt; border-bottom: 3px solid #e3b400; }
+.icindekiler { font-size: 9.5pt; } .icindekiler ol { line-height: 1.5; margin: 0; } .icindekiler ol ol { margin: 0 0 4px; }
+.icindekiler a { color:#1d1d1f; text-decoration: none; }
+.bolum-kapak { page-break-before: always; page-break-after: always; padding-top: 14mm; }
+.bolum-kapak table { font-size: 8.5pt; margin: 4px 0 6px; } .bolum-kapak th, .bolum-kapak td { padding: 3px 6px; }
+.bolum-no { font-size: 12pt; color:#6b5300; font-weight: 600; letter-spacing: .5px; }
+.bolum-kapak h1 { font-size: 26pt; margin-top: 2mm; }
+.bu-bolumde { background:#fffbea; border-left: 5px solid #e3b400; padding: 4px 14px; margin-top: 6mm; font-size: 9.5pt; } .bu-bolumde ol { margin: 2px 0; line-height: 1.4; }
+body.tam h2 { page-break-before: always; }
+body.tam .bolum-kapak + h2 { page-break-before: auto; }
