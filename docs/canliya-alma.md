@@ -58,6 +58,7 @@ yoktur: **her öğretim elemanı kendi kurum e-postasıyla, e-postasına gelen 6
    |---|---|
    | `DATABASE_URL` | Neon adresi (§2) |
    | `Seed__AdminEmail` | İlk Dekanlık hesabının kurum adresi (şifre verilmez). Bu hesap **kurulum sorumlusudur**: tüm fakülteleri görür, "Yönet" ile seçtiği fakültenin Dekanlığını atar. Ek kurulum sorumluları: `Auth__SystemAdmins__0`, `__1`… |
+   | `Seed__InitialAccounts__0`, `__1`… | (İsteğe bağlı) inceleme için başlangıç hesapları: `eposta;geçici şifre;Dekan+OgretimElemani`. Yalnız hiç şifre belirlememiş hesaba geçici şifre verilir; ilk girişte şifre değiştirmek zorunludur. Örnek rol adları: `Dekan`, `BolumBaskani`, `OgretimElemani` |
    | `Email__Brevo__ApiKey` | Brevo API anahtarı (§4.2) |
    | `Email__From` | Gönderen adres, Brevo'da doğrulanmış olmalı (§4.2) |
    | `Ai__Claude__ApiKey` ya da `Ai__Gemini__ApiKey` | (İsteğe bağlı) yapay zekâ özellikleri için (Gemini'nin ücretsiz kotası var); yalnız Render panelinde girilir. Anahtar girilince yapay zekâ kendiliğinden açılır (`Ai__Provider` gerekmez); girilmezse yapay zekâ düğmeleri pasif görünür |

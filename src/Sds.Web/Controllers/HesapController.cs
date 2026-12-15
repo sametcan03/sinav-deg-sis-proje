@@ -152,6 +152,10 @@ public class HesapController(OturumServisi oturum, DogrulamaKoduServisi kodlar) 
         await OturumAcAsync(me.Id, me.Eposta ?? "", me.Ad ?? "", me.Roller, sifreDegistirmesiGerekir: false,
             await oturum.GuvenlikDamgasiAsync(me.Id, HttpContext.RequestAborted));
         TempData.Bildirim(BildirimCesiti.Basari, "Şifreniz değiştirildi.");
+        // İlk girişte (henüz panel seçilmemişken) birden çok rolü olan kullanıcı çalışacağı paneli seçer.
+        if (Paneller.Secili(HttpContext) is null
+            && me.Roller.Count(r => r is nameof(KullaniciRolleri.Dekan) or nameof(KullaniciRolleri.BolumBaskani) or nameof(KullaniciRolleri.OgretimElemani)) > 1)
+            return RedirectToAction("PanelSec", "Anasayfa");
         return RedirectToAction("Liste", "Anasayfa");
     }
 

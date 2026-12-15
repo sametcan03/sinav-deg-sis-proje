@@ -141,6 +141,7 @@ await DbTohumlayicisi.TohumYoneticisiAsync(
     uygulama.Configuration["Seed:AdminPassword"],
     uygulama.Configuration["Seed:FacultyName"],
     uygulama.Configuration["Seed:DepartmentName"]);
+await DbTohumlayicisi.TohumBaslangicHesaplariAsync(uygulama.Services, uygulama.Configuration.GetSection("Seed:InitialAccounts").Get<string[]>());
 // Sentetik demo verisi canlı ortama hiçbir zaman yüklenmez; demo hesaplarının hazır şifresi yoktur.
 var demoVeri = uygulama.Configuration.GetValue<bool>("Seed:DemoData") && !uygulama.Environment.IsProduction();
 await DbTohumlayicisi.TohumDemoHesaplariAsync(uygulama.Services, uygulama.Configuration["Seed:AdminEmail"], demoVeri);

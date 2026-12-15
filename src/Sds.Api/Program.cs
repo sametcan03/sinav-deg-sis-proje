@@ -114,6 +114,7 @@ await DbTohumlayicisi.TohumYoneticisiAsync(
     uygulama.Configuration["Seed:AdminPassword"],
     uygulama.Configuration["Seed:FacultyName"],
     uygulama.Configuration["Seed:DepartmentName"]);
+await DbTohumlayicisi.TohumBaslangicHesaplariAsync(uygulama.Services, uygulama.Configuration.GetSection("Seed:InitialAccounts").Get<string[]>());
 await DbTohumlayicisi.TohumVarsayilanSablonAsync(uygulama.Services);
 
 uygulama.UseExceptionHandler();

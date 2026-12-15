@@ -12,6 +12,12 @@ services:
       # İlk Dekanlık hesabı: yalnız e-posta verilir; şifre ilk girişte e-posta koduyla belirlenir.
       - key: Seed__AdminEmail
         sync: false
+      # İnceleme için başlangıç hesapları: "eposta;geçici şifre;Rol+Rol". Yalnız hiç şifre belirlememiş hesaba uygulanır,
+      # ilk girişte şifre değiştirmek zorunludur. Şifre yalnız Render panelinde girilir, depoya yazılmaz.
+      - key: Seed__InitialAccounts__0
+        sync: false
+      - key: Seed__InitialAccounts__1
+        sync: false
       # Bologna'dan çekilen fakülte/bölüm/öğretim elemanı listesi ve ders kataloğu (hesaplar şifresiz açılır).
       - key: Seed__OrganizationFile
         value: "Seeding/Data/selcuk-teknoloji-bilgisayar-2026.json;Seeding/Data/selcuk-bologna-2026.json"
