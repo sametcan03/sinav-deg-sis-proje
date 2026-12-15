@@ -29,6 +29,9 @@ services:
         sync: false
       - key: Email__From
         sync: false
+      # Yapay zekâ (isteğe bağlı): ikisinden birinin anahtarı girilince o sağlayıcı açılır; Gemini'nin ücretsiz kotası var.
       - key: Ai__Claude__ApiKey
+        sync: false
+      - key: Ai__Gemini__ApiKey
         sync: false
 
