@@ -4,6 +4,10 @@ Sınav değerlendirme sistemi: optik okuyucu verisini cevap anahtarıyla puanlar
 çıktılarıyla (kazanımlarla) yapay zeka yardımıyla eşleştirir ve hangi kazanımda, hangi konuda,
 hangi sorularda eksik olunduğunu gösteren grafikli bir rapor üretir.
 
+- **Canlı sistem:** https://sinav-degerlendirme-mgyt.onrender.com (ilk açılış ~1 dk sürebilir)
+- **Tanıtım videosu:** https://youtu.be/XbQ5k7Ak5eY (12 dk, Türkçe seslendirmeli ve altyazılı)
+- **Kullanım kılavuzu:** [docs/kilavuzlar](docs/kilavuzlar) (bkz. [Kullanım kılavuzu](#kullanım-kılavuzu))
+
 ## Mimari
 
 | Katman | Proje | İçerik |
